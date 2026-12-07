@@ -1,0 +1,26 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox","--allow-file-access-from-files"])
+    pg = b.new_context(viewport={"width": 1100, "height": 900}).new_page()
+    errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto("file:///home/claude/test-v12-multi.html"); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(2500)
+    pg.click("#settingsToggle"); pg.select_option("#lang", "vi"); pg.click("#settingsToggle")
+    pg.fill("#problem", "x"); pg.fill("#background", "Lớp 9"); pg.click("#runBtn"); pg.wait_for_timeout(1500)
+    if pg.is_visible("#previewGo"): pg.click("#previewGo")
+    for i in range(400):
+        pg.wait_for_timeout(500)
+        st = pg.evaluate("[...document.querySelectorAll('.qchip')].map(c=>c.className)")
+        if st and all("st-done" in s or "st-error" in s for s in st): break
+    print("status:", st)
+    print("jobs:", [(j[0], j[1], j[2].get('results') or j[2].get('value')) for j in pg.evaluate("window.__jobs")])
+    print("translate calls:", pg.evaluate("window.__calls.filter(c=>c.route&&c.route.startsWith('You translate')).length"))
+    ap = pg.evaluate("(window.__calls.find(c=>c.route&&c.route.startsWith('computer-algebra'))||{}).prompt||''")
+    print("algebra focus:", [l for l in ap.splitlines() if l.startswith("FOCUS")])
+    print("geo badge:", pg.inner_text("#geoPanel .geo-status"), "| alg badge:", pg.inner_text("#algPanel .alg-status") if pg.is_visible("#algPanel") else "(hidden)")
+    print("parts:", pg.evaluate("[...document.querySelectorAll('#geoPanel .geo-claims li')].map(l=>l.innerText.replace(/\\n/g,' ').slice(0,70))"))
+    sp = pg.evaluate("window.__calls.find(c=>c.route==='WRITE-UP STYLE FOR ## Solution').prompt")
+    print("solve prompt per-part lines:", [l[:90] for l in sp.splitlines() if l.startswith("- Part ")])
+    print("solve prompt has algebra result:", "ALGEBRA ENGINE" in sp or "algebra engine" in sp.lower())
+    pg.locator("#geoPanel").screenshot(path="/home/claude/v12-geo.png")
+    print("errors:", errs[:3])
+    b.close()

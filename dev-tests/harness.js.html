@@ -1,0 +1,90 @@
+<script>
+try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH) localStorage.setItem("mpt-auto-path", "1"); } catch (e) {}
+
+(function(){
+  const get = (id) => document.getElementById(id).textContent;
+  const calls = []; window.__calls = calls;
+  let active = 0, maxActive = 0; window.__conc = () => maxActive;
+  async function stream(text, opts) {
+    active++; maxActive = Math.max(maxActive, active);
+    try {
+      for (let i = 1; i <= 6; i++) {
+        await new Promise(r => setTimeout(r, 70));
+        if (opts && opts.signal && opts.signal.aborted) throw { code: "cancelled" };
+        if (opts && opts.onText) opts.onText({ text: text.slice(0, Math.round(text.length * i / 6)), delta: "" });
+      }
+      return { text, truncated: false, modelApplied: opts && opts.model };
+    } finally { active--; }
+  }
+  const P2 = "<practice><q>Solve $\\frac{x-1}{x+2}\\ge0$.</q><hint>Sign chart.</hint><sol>$(-\\infty,-2)\\cup[1,+\\infty)$</sol></practice><practice><q>Solve $\\frac{1}{x}<2$.</q><hint>One side.</hint><sol>$(-\\infty,0)\\cup(\\tfrac12,+\\infty)$</sol></practice>";
+  async function sample(input, opts) {
+    const p = typeof input === "string" ? input : input.map(t => t.content).join("\n");
+    const rec = { kind: p.slice(0, 60), model: opts && opts.model, effort: opts && opts.effort, prompt: p, images: opts && opts.images ? opts.images.map((x) => [x.type, x.size]) : null };
+    calls.push(rec);
+    const S = window.__SCENARIO || {};
+    for (const [needle, reply] of (S.routes || [])) {
+      if (p.includes(needle)) {
+        rec.route = needle;
+        const S2 = window.__SCENARIO;
+        S2.fails = S2.fails || {};
+        if (S2.failFirst && S2.failFirst[needle] && (S2.fails[needle] || 0) < S2.failFirst[needle]) {
+          S2.fails[needle] = (S2.fails[needle] || 0) + 1;
+          rec.failed = "empty_completion";
+          throw { code: "empty_completion" };
+        }
+        return stream(typeof reply === "function" ? reply(p) : reply, opts);
+      }
+    }
+    if (p.includes("experienced mathematics teacher who knows school curricula")) { rec.route = "profile"; return stream(get("demo-profile"), opts); }
+    if (p.includes("You are an outstanding, careful mathematics teacher")) { rec.route = "solve"; return stream(get("demo-solution"), opts); }
+    if (p.includes("strict examiner")) { rec.route = "verify"; return stream("<verdict>CORRECT</verdict><checks>- ok</checks><issues>None</issues><corrected></corrected>", opts); }
+    if (p.includes("You design learning paths")) { rec.route = "plan"; return stream(get("demo-plan"), opts); }
+    if (p.includes("mechanics hub lists theorems")) { rec.route = "map"; return stream("<map><i>1</i><existing></existing><name>x</name><summary>s</summary></map><map><i>2</i><existing></existing><name>y</name><summary>s</summary></map>", opts); }
+    if (p.includes("YOUR PART: Theorem 1")) { rec.route = "track"; return stream(get("demo-track-1"), opts); }
+    if (p.includes("YOUR PART: Theorem 2")) { rec.route = "track"; return stream(get("demo-track-2"), opts); }
+    rec.route = "other";
+    return stream("**Correct**", opts);
+  }
+  sample.json = async () => ({});
+  sample.limits = async () => ({ maxPromptBytes: 262144, tools: { maxCount: 8 }, modelTiers: ["default", "complex", "quick", "inherit"] });
+  // fake account database, persisted across reloads
+  const mem = JSON.parse(localStorage.getItem("mockdb") || "{}");
+  const persist = () => localStorage.setItem("mockdb", JSON.stringify(mem));
+  const segs = (p) => p.split("/").length;
+  function docRef(path) {
+    return { path, id: path.split("/").pop(),
+      get: async () => ({ id: path.split("/").pop(), exists: path in mem, data: () => mem[path] }),
+      set: async (d) => { if (JSON.stringify(d).length > 256 * 1024) throw { code: "invalid_argument" }; mem[path] = JSON.parse(JSON.stringify(d)); persist(); },
+      delete: async () => { delete mem[path]; persist(); },
+      collection: (c) => colRef(path + "/" + c) };
+  }
+  function colRef(path, order, lim) {
+    return { path,
+      orderBy: (f, d) => colRef(path, [f, d], lim), limit: (n) => colRef(path, order, n),
+      doc: (id) => docRef(path + "/" + id),
+      get: async () => {
+        let keys = Object.keys(mem).filter((k) => k.startsWith(path + "/") && segs(k) === segs(path) + 1);
+        let docs = keys.map((k) => ({ id: k.split("/").pop(), exists: true, data: () => mem[k] }));
+        if (order) docs.sort((a, b) => (order[1] === "desc" ? -1 : 1) * ((a.data()[order[0]] || 0) - (b.data()[order[0]] || 0)));
+        docs = docs.slice(0, lim || 1000);
+        return { docs, size: docs.length, empty: !docs.length };
+      } };
+  }
+  const db = { doc: docRef, collection: colRef };
+  const user = { id: async () => "u1", can: async () => true };
+
+  window.__workerInit = null;
+  class FakeWorker {
+    constructor() {}
+    postMessage(msg) {
+      if (msg.type === "init") { window.__workerInit = Object.fromEntries(Object.entries(msg.files).map(([k, v]) => [k, v.length])); setTimeout(() => this.onmessage({ data: { id: msg.id, ok: true } }), 30); return; }
+      fetch("http://127.0.0.1:8766/" + (msg.module ? (msg.module === "alg_runner" ? "alg" : "ag") : ("params" in msg.job || "model" in msg.job || msg.job.mode === "bash" || msg.job.mode === "solve") ? "alg" : "ag"), { method: "POST", body: JSON.stringify(msg.job) })
+        .then((r) => r.json()).then((res) => { (window.__jobs = window.__jobs || []).push([msg.job.mode || msg.job.kind || "prove", res.status, res]); this.onmessage({ data: { id: msg.id, ok: true, result: res } }); })
+        .catch((e) => this.onmessage({ data: { id: msg.id, ok: false, error: String(e) } }));
+    }
+    terminate() {}
+  }
+  if (!window.__REAL_WORKER) window.Worker = FakeWorker;
+  window.claude = { use: async (name) => (name === "sample" ? sample : name === "db" ? db : name === "user" ? user : null) };
+})();
+</script>

@@ -1,0 +1,1886 @@
+"""Portfolio solver for high-school and olympiad algebra, run in the browser (Pyodide, SymPy 1.12, mpmath, numpy).
+
+Claude translates each part of a problem into a small task (kind, variables, domain, givens, goal). For every
+task several methods run in order, cheapest first, each with its own hard time limit (guard.py), so a slow
+method only loses its slice of the time:
+
+  1. numeric:  high-precision numeric search (multistart Newton, sign scans, local minimisation, brute force)
+               — always answers within a few seconds;
+  2. exact:    SymPy / Sturm / resultants / Gröbner / certificates, run only inside their budget;
+  3. recognise: numeric values turned into exact numbers (rationals, square roots, minimal polynomials via
+               PSLQ/findpoly), then checked back in the ORIGINAL problem.
+
+Every answer carries how sure it is: exact+checked, numeric (evidence), or nothing. What the engine can't
+settle is reported as such, so Claude fills the gap (and the geometry engines can hand parts here).
+"""
+import json, math, random, time
+import sympy as sp
+import mpmath
+from sympy.parsing.sympy_parser import parse_expr, standard_transformations, convert_xor
+from guard import budget, attempt, timed, left, Deadline
+
+TRANS = standard_transformations + (convert_xor,)
+REL_OPS = ["<=", ">=", "!=", "==", "<", ">", "="]
+DPS = 40
+
+# ---------------------------------------------------------------- parsing
+class BadInput(Exception):
+    pass
+
+def _symbols(task):
+    dom = (task.get("domain") or "real").lower()
+    syms = {}
+    for raw in task.get("vars") or []:
+        name, _, d = str(raw).partition(":")
+        name = name.strip(); d = (d.strip().lower() or dom)
+        if not name: continue
+        kw = {"real": True}
+        if d in ("positive", "pos"): kw = {"positive": True}
+        elif d in ("nonnegative", "nonneg"): kw = {"nonnegative": True}
+        elif d in ("integer", "int", "z"): kw = {"integer": True}
+        elif d in ("natural", "n", "positive_integer"): kw = {"integer": True, "positive": True}
+        elif d in ("nonnegative_integer",): kw = {"integer": True, "nonnegative": True}
+        elif d in ("complex", "c"): kw = {}
+        syms[name] = sp.Symbol(name, **kw)
+    return syms
+
+def _locals(syms):
+    loc = {"ln": sp.log, "abs": sp.Abs, "Abs": sp.Abs, "sqrt": sp.sqrt, "cbrt": lambda x: sp.real_root(x, 3),
+           "root": lambda x, n: sp.real_root(x, n), "pi": sp.pi, "e": sp.E, "E": sp.E, "I": sp.I,
+           "floor": sp.floor, "ceil": sp.ceiling, "ceiling": sp.ceiling, "Mod": sp.Mod, "mod": sp.Mod,
+           "gcd": sp.gcd, "lcm": sp.lcm, "binomial": sp.binomial, "C": sp.binomial, "factorial": sp.factorial,
+           "f": sp.Function("f"), "g": sp.Function("g"), "h": sp.Function("h"),
+           "Sum": sp.Sum, "Product": sp.Product, "oo": sp.oo, "inf": sp.oo,
+           "sin": sp.sin, "cos": sp.cos, "tan": sp.tan, "cot": sp.cot, "asin": sp.asin, "acos": sp.acos, "atan": sp.atan,
+           "log": sp.log, "exp": sp.exp, "Max": sp.Max, "Min": sp.Min, "max": sp.Max, "min": sp.Min, "sign": sp.sign}
+    loc.update(syms)
+    return loc
+
+def _split_rel(s):
+    depth = 0
+    for i, ch in enumerate(s):
+        if ch in "([{": depth += 1
+        elif ch in ")]}": depth -= 1
+        elif depth == 0:
+            for op in REL_OPS:
+                if s.startswith(op, i):
+                    if op == "=" and i > 0 and s[i - 1] in "<>!=": continue
+                    if op in ("<", ">") and s.startswith(op + "=", i): continue
+                    return s[:i], ("==" if op == "=" else op), s[i + len(op):]
+    return s, None, None
+
+def _expr(s, loc):
+    s = str(s).strip().replace("−", "-").replace("·", "*").replace("×", "*").replace("√", "sqrt")
+    if not s: raise BadInput("empty expression")
+    try:
+        return parse_expr(s, local_dict=loc, transformations=TRANS, evaluate=True)
+    except Exception as e:
+        raise BadInput("can't read '%s': %s" % (s[:80], str(e)[:80]))
+
+def _rel(s, loc):
+    """'lhs op rhs' -> (lhs - rhs, op).  A bare expression means expr == 0."""
+    a, op, b = _split_rel(str(s))
+    if op is None: return _expr(a, loc), "=="
+    return sp.sympify(_expr(a, loc) - _expr(b, loc)), op
+
+# ---------------------------------------------------------------- numeric helpers
+def _mp(x):
+    return mpmath.mpf(x) if not isinstance(x, mpmath.mpf) else x
+
+def _evalf(expr, subs, dps=30):
+    """Real value of expr at subs (dict Symbol->number) with dps digits, or None."""
+    try:
+        v = sp.N(expr.subs(subs), dps) if subs else sp.N(expr, dps)
+        if v.has(sp.zoo, sp.nan, sp.oo, -sp.oo): return None
+        c = complex(v)
+        if abs(c.imag) > 1e-12 * max(1.0, abs(c.real)): return None
+        return c.real if math.isfinite(c.real) else None
+    except Exception:
+        return None
+
+def _lam(expr, syms):
+    """Fast float function (numpy/math) returning nan on failure."""
+    try:
+        f = sp.lambdify(syms, expr, modules=["math", {"Abs": abs, "sign": lambda x: (x > 0) - (x < 0)}])
+    except Exception:
+        f = None
+    def F(*a):
+        try:
+            if f is None: raise ValueError
+            v = f(*a)
+            v = complex(v)
+            if abs(v.imag) > 1e-9 * max(1.0, abs(v.real)): return float("nan")
+            return v.real
+        except Exception:
+            try:
+                c = complex(sp.N(expr.subs(dict(zip(syms, a))), 15))
+                return c.real if abs(c.imag) < 1e-9 * max(1.0, abs(c.real)) else float("nan")
+            except Exception:
+                return float("nan")
+    return F
+
+def _ranges(task, syms):
+    rng = task.get("range") or {}
+    out = {}
+    for n, s in syms.items():
+        r = rng.get(n) if isinstance(rng, dict) else None
+        if r and len(r) == 2:
+            out[s] = (float(r[0]), float(r[1]))
+        elif s.is_positive:
+            out[s] = (1e-3, 12.0)
+        elif s.is_nonnegative:
+            out[s] = (0.0, 12.0)
+        else:
+            out[s] = (-15.0, 15.0)
+    return out
+
+def _sample_point(syms, rngs, rnd):
+    p = []
+    for s in syms:
+        lo, hi = rngs[s]
+        if rnd.random() < 0.25 and lo >= 0 and hi > 1:      # log-uniform part for positive ranges
+            p.append(math.exp(rnd.uniform(math.log(max(lo, 1e-3)), math.log(hi))))
+        else:
+            p.append(rnd.uniform(lo, hi))
+    return p
+
+def _constraints_ok(cons, subs, tol=1e-9):
+    for e, op in cons:
+        v = _evalf(e, subs, 20)
+        if v is None: return False
+        if op == ">=" and v < -tol: return False
+        if op == ">" and v <= tol * 0: return False if v <= 0 else True
+        if op == "<=" and v > tol: return False
+        if op == "<" and v >= 0: return False
+        if op == "==" and abs(v) > 1e-7: return False
+        if op == "!=" and abs(v) < 1e-9: return False
+    return True
+
+# ---------------------------------------------------------------- exact recognition
+SURDS = [sp.sqrt(2), sp.sqrt(3), sp.sqrt(5), sp.sqrt(6), sp.sqrt(7), sp.pi]
+
+def denest(e):
+    """sqrt(a + b*sqrt(c)) = sqrt((a+d)/2) + sign(b)*sqrt((a-d)/2) when a^2 - b^2 c = d^2 (SymPy 1.12 misses many)."""
+    def rep_(q):
+        if not (isinstance(q, sp.Pow) and q.exp == sp.Rational(1, 2)): return q
+        a, rest = q.base.as_coeff_Add()
+        if not a.is_Rational: return q
+        b, r = rest.as_coeff_Mul()
+        if not (b.is_Rational and isinstance(r, sp.Pow) and r.exp == sp.Rational(1, 2) and r.base.is_Rational): return q
+        c = r.base
+        D = a ** 2 - b ** 2 * c
+        if D < 0: return q
+        d = sp.sqrt(D)
+        if not d.is_Rational or a + d < 0 or a - d < 0: return q
+        return sp.sqrt((a + d) / 2) + sp.sign(b) * sp.sqrt((a - d) / 2)
+    try:
+        return sp.expand(e.replace(lambda q: isinstance(q, sp.Pow) and q.exp == sp.Rational(1, 2), rep_))
+    except Exception:
+        return e
+
+def recognise(x, maxdeg=4, maxcoeff=2000, tol=None):
+    """Exact candidates for the real number x (mpf, ~40 digits): rational, quadratic surd, small algebraic,
+    simple pi multiples. Returns a SymPy number or None. Candidates must still be checked by the caller."""
+    x = _mp(x)
+    if not mpmath.isfinite(x): return None
+    lowprec = tol is not None and tol > 1e-20
+    tol = tol or mpmath.mpf(10) ** (-28)
+    if abs(x) < tol: return sp.Integer(0)
+    qmax = 1000 if lowprec else 10 ** 6
+    # rational (continued fractions)
+    fr = sp.Rational(str(mpmath.nstr(x, 35))).limit_denominator(qmax)
+    if abs(sp.N(fr, DPS) - sp.Float(x, DPS)) < tol * (1 + abs(x)) and abs(fr.p) <= 10 ** 9:
+        return fr
+    if lowprec: maxdeg, maxcoeff = min(maxdeg, 2), 200
+    # minimal polynomial of small degree, then the matching radical root
+    for deg in range(2, maxdeg + 1):
+        try:
+            cs = mpmath.findpoly(x, deg, maxcoeff=maxcoeff, tol=tol) if lowprec else mpmath.findpoly(x, deg, maxcoeff=maxcoeff)
+        except Exception:
+            cs = None
+        if not cs: continue
+        t = sp.Symbol("t")
+        poly = sp.Poly([sp.Integer(c) for c in cs], t)
+        best = None
+        for fac, _m in sp.factor_list(poly.as_expr())[1]:
+            fp = sp.Poly(fac, t)
+            if fp.degree() < 1: continue
+            if fp.degree() > 2 and best is None:
+                # cubic/quartic: radicals are ugly; keep a CRootOf only if nothing nicer
+                pass
+            try:
+                rts = sp.roots(fp, multiple=True) if fp.degree() <= 2 else sp.Poly(fp).all_roots()
+            except Exception:
+                continue
+            for r in rts:
+                rv = _evalf(r, {}, DPS)
+                if rv is not None and abs(rv - float(x)) < 1e-7 and abs(sp.N(r, DPS) - sp.Float(x, DPS)) < (tol * 10 if lowprec else 1e-25):
+                    best = r
+                    break
+            if best is not None: break
+        if best is not None:
+            return sp.nsimplify(best) if best.is_number and not isinstance(best, sp.CRootOf) else best
+    # simple constants
+    try:
+        if not lowprec:
+            g = sp.nsimplify(sp.Float(x, DPS), SURDS, tolerance=mpmath.mpf(10) ** (-25))
+            if g.is_number and sp.count_ops(g) < 25 and not (g.is_Rational and g.q > 10 ** 6) and abs(sp.N(g, DPS) - sp.Float(x, DPS)) < 1e-25: return g
+    except Exception:
+        pass
+    return None
+
+def _is_zero_exact(expr, seconds=3.0):
+    """True when expr is exactly 0 (cheap SymPy first, heavier only within the budget); None if unknown."""
+    def go():
+        e = sp.sympify(expr)
+        if e == 0: return True
+        c = sp.cancel(sp.together(e))
+        if c == 0: return True
+        if sp.count_ops(c) < 200:
+            if sp.nsimplify(sp.simplify(c)) == 0: return True
+            if e.has(sp.sqrt) or any(isinstance(a, sp.Pow) and not a.exp.is_Integer for a in e.atoms(sp.Pow)):
+                if sp.radsimp(sp.sqrtdenest(c)) == 0: return True
+        try:
+            mp = sp.minimal_polynomial(c, sp.Symbol("t"))
+            if sp.Poly(mp).degree() == 1 and sp.Poly(mp).TC() == 0: return True
+        except Exception:
+            pass
+        return None
+    return attempt(go, seconds, None)
+
+def _check_value(expr, subs, dps=50):
+    """|expr(subs)| at dps digits, or None."""
+    v = _evalf(expr, subs, dps)
+    return None if v is None else abs(v)
+
+# ---------------------------------------------------------------- results
+class Result:
+    def __init__(self, task):
+        self.task = task
+        self.out = {"id": task.get("id"), "part": task.get("part", ""), "kind": task.get("kind"), "status": "unknown",
+                    "methods": [], "notes": []}
+    def method(self, name, status, t0, info=""):
+        self.out["methods"].append({"name": name, "status": status, "seconds": round(time.perf_counter() - t0, 2), "info": str(info)[:200]})
+    def set(self, **kw):
+        self.out.update(kw)
+    def note(self, s):
+        self.out["notes"].append(s)
+
+def _latex(x):
+    try: return sp.latex(x)
+    except Exception: return str(x)
+
+# ================================================================ EQUATIONS
+def _poly_num(e, syms):
+    """Numerator polynomial of e after clearing denominators, or None if e isn't rational."""
+    try:
+        n, d = sp.fraction(sp.together(e))
+        if all(sp.Poly(n, *syms).is_polynomial if True else False for _ in [0]):
+            return sp.Poly(n, *syms), d
+    except Exception:
+        return None
+    return None
+
+def _valid_solution(eqs, cons, subs, dps=40, tol=1e-25):
+    """Check a candidate in the ORIGINAL equations (catches extraneous roots from squaring / denominators)."""
+    for e in eqs:
+        v = _evalf(e, subs, dps)
+        if v is None or abs(v) > tol: return False
+    return _constraints_ok(cons, subs)
+
+def _numeric_roots_1d(e, s, lo, hi, deadline, n=1200):
+    """All real roots of e(s)=0 on [lo, hi] found by a sign scan plus minima of |e| (double roots)."""
+    F = _lam(e, [s])
+    xs = [lo + (hi - lo) * i / n for i in range(n + 1)]
+    ys = [F(x) for x in xs]
+    cands = []
+    for i in range(n):
+        if time.perf_counter() > deadline: break
+        a, b, fa, fb = xs[i], xs[i + 1], ys[i], ys[i + 1]
+        if not (math.isfinite(fa) and math.isfinite(fb)): continue
+        if fa == 0: cands.append(a)
+        if fa * fb < 0: cands.append((a + b) / 2)
+        if i > 0 and math.isfinite(ys[i - 1]):
+            if abs(fa) < abs(ys[i - 1]) and abs(fa) < abs(fb) and abs(fa) < 1e-2 * (1 + abs(ys[i - 1]) + abs(fb)):
+                cands.append(a)
+    roots = []
+    for c in cands:
+        if time.perf_counter() > deadline: break
+        try:
+            mpmath.mp.dps = DPS
+            f = lambda t: sp.N(e.subs(s, t), DPS)
+            r = mpmath.findroot(lambda t: mpmath.mpf(str(f(sp.Float(t, DPS)))), mpmath.mpf(c), tol=mpmath.mpf(10) ** (-30), maxsteps=60)
+        except Exception:
+            # double roots: minimise |e| instead
+            try:
+                r = mpmath.findroot(lambda t: mpmath.diff(lambda u: mpmath.mpf(str(sp.N(e.subs(s, sp.Float(u, DPS)), DPS))), t), mpmath.mpf(c), maxsteps=40)
+            except Exception:
+                continue
+        try:
+            r = mpmath.mpf(r)
+        except Exception:
+            continue
+        if not (lo - 1e-9 <= r <= hi + 1e-9): continue
+        if all(abs(r - q) > 1e-12 * (1 + abs(q)) for q in roots):
+            roots.append(r)
+    return sorted(roots)
+
+def _newton_multi(eqs, syms, rngs, cons, deadline, rnd, starts=300):
+    """Real solutions of a square-ish system by multistart Newton (numpy), polished with mpmath."""
+    import numpy as np
+    k = len(syms)
+    Fs = [_lam(e, syms) for e in eqs]
+    J = [[_lam(sp.diff(e, s), syms) for s in syms] for e in eqs]
+    found = []
+    for it in range(starts):
+        if time.perf_counter() > deadline: break
+        x = np.array(_sample_point(syms, rngs, rnd), dtype=float)
+        ok = False
+        for _ in range(60):
+            fv = np.array([f(*x) for f in Fs]);
+            if not np.all(np.isfinite(fv)): break
+            if np.max(np.abs(fv)) < 1e-12: ok = True; break
+            Jm = np.array([[j(*x) for j in row] for row in J])
+            if not np.all(np.isfinite(Jm)): break
+            try:
+                dx = np.linalg.lstsq(Jm, -fv, rcond=None)[0]
+            except Exception:
+                break
+            x = x + dx
+            if np.max(np.abs(x)) > 1e8: break
+        if not ok: continue
+        subs = dict(zip(syms, [sp.Float(v, 20) for v in x]))
+        if any(all(abs(float(subs[s]) - float(q[s])) < 1e-7 * (1 + abs(float(q[s]))) for s in syms) for q in found): continue
+        # polish with mpmath
+        try:
+            mpmath.mp.dps = DPS
+            fl = [sp.lambdify(syms, e, "mpmath") for e in eqs]
+            if len(eqs) == k:
+                r = mpmath.findroot(fl if k > 1 else fl[0], [mpmath.mpf(v) for v in x] if k > 1 else mpmath.mpf(x[0]), tol=mpmath.mpf(10) ** (-30), maxsteps=50)
+                vals = [mpmath.mpf(r[i]) for i in range(k)] if k > 1 else [mpmath.mpf(r)]
+            else:
+                vals = [mpmath.mpf(v) for v in x]
+        except Exception:
+            vals = [mpmath.mpf(v) for v in x]
+        cand = dict(zip(syms, [sp.Float(v, DPS) for v in vals]))
+        if not _constraints_ok(cons, cand): continue
+        if all(abs(_evalf(e, cand, 30) or 1) < 1e-15 for e in eqs):
+            found.append(cand)
+    return found
+
+def solve_equation(task, R, budget_s):
+    syms_d = _symbols(task); syms = list(syms_d.values()); loc = _locals(syms_d)
+    eqs, cons = [], []
+    for s in (task.get("equations") or ([task["goal"]] if task.get("goal") else [])):
+        e, op = _rel(s, loc)
+        if op == "==": eqs.append(e)
+        else: cons.append((e, op))
+    for g in task.get("given") or []:
+        e, op = _rel(g, loc)
+        cons.append((e, op)) if op != "==" else eqs.append(e)
+    if not eqs: raise BadInput("no equation found")
+    if not syms: syms = sorted(set().union(*[e.free_symbols for e in eqs]), key=str)
+    dom = (task.get("domain") or "real").lower()
+    if all(s.is_integer for s in syms) or dom in ("integer", "natural"):
+        return solve_integer(task, R, budget_s, eqs, cons, syms)
+    rngs = _ranges(task, syms_d)
+    rnd = random.Random(7)
+    t_end = time.perf_counter() + budget_s
+    exact_sols, exact_complete = None, False
+    numeric = []
+
+    # --- exact 1: univariate rational -> polynomial numerator, Sturm-certified complete root set
+    if len(syms) == 1 and len(eqs) == 1:
+        s = syms[0]; e = eqs[0]
+        t0 = time.perf_counter()
+        def exact1():
+            n, d = sp.fraction(sp.together(e))
+            P = sp.Poly(n, s)              # fails for non-polynomial (radicals, abs, trig)
+            out = []
+            for r in sp.Poly(P).real_roots() if dom != "complex" else sp.Poly(P).all_roots():
+                r2 = r
+                if isinstance(r, sp.CRootOf) and sp.Poly(P).degree() <= 4:
+                    pass
+                out.append(r2)
+            # nicer radicals for low degree factors
+            nice = []
+            for fac, _m in sp.factor_list(P.as_expr())[1]:
+                fp = sp.Poly(fac, s)
+                if fp.degree() <= 2 or (fp.degree() <= 4 and fp.length() <= 3):
+                    rr = sp.roots(fp, filter=None if dom == "complex" else "R", multiple=True)
+                    if len(rr) == (fp.degree() if dom == "complex" else len([q for q in fp.real_roots()])):
+                        nice += rr; continue
+                if fp.degree() == 3 and dom != "complex" and len(fp.real_roots()) == 3:
+                    tr = _cubic_trig(fp, s)
+                    if tr: nice += tr; continue
+                nice += list(fp.real_roots() if dom != "complex" else fp.all_roots())
+            sols = []
+            for r in nice:
+                subs = {s: r}
+                if _evalf(d, subs, 30) in (None, 0.0) or (abs(_evalf(d, subs, 30) or 0) < 1e-25): continue
+                if not _constraints_ok(cons, subs): continue
+                if r not in sols: sols.append(r)
+            return sols
+        v, st = timed(exact1, min(budget_s * 0.4, 6))
+        if st.startswith("error") and ("generator" in st or "polynomial" in st.lower()): st = "not applicable (not a polynomial equation)"
+        R.method("exact polynomial roots (Sturm, complete)", "ok" if v is not None else st, t0, "" if v is None else str(len(v)) + " root(s)")
+        if v is not None:
+            exact_sols, exact_complete = [{s: r} for r in v], True
+
+    # --- numeric: always (gives evidence and catches what exact methods miss)
+    t0 = time.perf_counter()
+    def numeric_run():
+        if len(syms) == 1 and len(eqs) == 1:
+            s = syms[0]; lo, hi = rngs[s]
+            lo2, hi2 = (lo, hi) if task.get("range") else (min(lo, -60.0) if not s.is_nonnegative else lo, max(hi, 60.0))
+            rts = _numeric_roots_1d(eqs[0], s, lo2, hi2, time.perf_counter() + max(1.0, min(left(), budget_s * 0.35)))
+            return [{s: sp.Float(r, DPS)} for r in rts if _valid_solution(eqs, cons, {s: sp.Float(r, DPS)}, 30, 1e-15)]
+        return _newton_multi(eqs, syms, rngs, cons, time.perf_counter() + max(1.0, budget_s * 0.35), rnd)
+    v, st = timed(numeric_run, max(1.5, budget_s * 0.4))
+    numeric = v or []
+    R.method("numeric search", "ok" if v is not None else st, t0, "%d solution(s) found" % len(numeric))
+
+    # --- exact 2: SymPy solve (systems, radicals, abs) inside a budget
+    if exact_sols is None and time.perf_counter() < t_end - 0.5:
+        t0 = time.perf_counter()
+        def exact2():
+            res = sp.solve(eqs if len(eqs) > 1 else eqs[0], syms, dict=True, check=False)
+            out = []
+            for d in res:
+                if any(not val.is_real for val in d.values()) and dom != "complex":
+                    if any(_evalf(val, {}, 30) is None for val in d.values()): continue
+                if not _valid_solution(eqs, cons, d, 40, 1e-20): continue
+                out.append(d)
+            return out
+        v, st = timed(exact2, min(6.0, max(1.0, t_end - time.perf_counter())))
+        R.method("SymPy solve (checked in the original equations)", "ok" if v is not None else st, t0, "" if v is None else str(len(v)) + " solution(s)")
+        if v is not None:
+            exact_sols = v
+            # complete only if it agrees with the numeric search
+            exact_complete = len(v) >= len(numeric)
+
+    # --- exact 3: Gröbner basis for polynomial systems
+    if exact_sols is None and len(eqs) > 1 and time.perf_counter() < t_end - 0.5:
+        t0 = time.perf_counter()
+        def gb():
+            nums = [sp.fraction(sp.together(e))[0] for e in eqs]
+            G = sp.groebner(nums, *syms, order="lex")
+            return sp.solve(list(G), syms, dict=True, check=False)
+        v, st = timed(gb, min(6.0, max(1.0, t_end - time.perf_counter())))
+        R.method("Gröbner basis (lex)", "ok" if v is not None else st, t0)
+        if v is not None:
+            v = [d for d in v if _valid_solution(eqs, cons, d, 40, 1e-20) and (dom == "complex" or all(_evalf(x, {}, 30) is not None for x in d.values()))]
+            exact_sols, exact_complete = v, True
+
+    if exact_sols is not None and not exact_sols and numeric:
+        R.note("the exact method returned no solution but the numeric search found %d; using the numeric results" % len(numeric))
+        exact_sols = None
+    # --- recognise numeric solutions exactly when no exact method finished
+    recog = []
+    if exact_sols is None and numeric:
+        t0 = time.perf_counter()
+        def rec():
+            out = []
+            for d in numeric:
+                ex = {}
+                for s in syms:
+                    r = recognise(mpmath.mpf(str(d[s])))
+                    if r is None: return out
+                    ex[s] = r
+                if _valid_solution(eqs, cons, ex, 50, 1e-35): out.append(ex)
+            return out
+        recog = attempt(rec, min(4.0, max(1.0, t_end - time.perf_counter())), []) or []
+        R.method("exact recognition of numeric roots (checked to 50 digits)", "ok", t0, "%d of %d recognised" % (len(recog), len(numeric)))
+
+    def fmt(d):
+        return {str(s): {"latex": _latex(d[s]), "approx": float(sp.N(sp.re(d[s]) if dom != "complex" else d[s], 15)) if dom != "complex" else str(sp.N(d[s], 12))} for s in syms if s in d}
+
+    if exact_sols is not None:
+        # cross-check: numeric solutions not covered by the exact list mean the exact list is incomplete
+        missing = [d for d in numeric if not any(all(abs(float(sp.N(sp.re(e[s]), 20)) - float(d[s])) < 1e-6 * (1 + abs(float(d[s]))) for s in syms if s in e) for e in exact_sols)]
+        if missing:
+            exact_complete = False
+            R.note("the numeric search found %d solution(s) the exact method missed" % len(missing))
+        R.set(status="solved_exact" if exact_complete else "partial",
+              solutions=[fmt(d) for d in exact_sols], extra_numeric=[fmt(d) for d in missing], complete=exact_complete,
+              answer_latex=_sol_latex(exact_sols, syms))
+    elif recog and len(recog) == len(numeric):
+        R.set(status="solved_recognised", solutions=[fmt(d) for d in recog], complete=False,
+              answer_latex=_sol_latex(recog, syms),
+              evidence="exact values recognised from 40-digit numerics and checked to 50 digits in the original equation; completeness from a numeric search on %s" % ", ".join("%s∈[%g,%g]" % (s, *rngs[s]) for s in syms))
+    elif numeric:
+        R.set(status="solved_numeric", solutions=[fmt(d) for d in numeric], complete=False,
+              answer_latex=_sol_latex(numeric, syms, approx=True))
+    else:
+        R.set(status="no_real_solution_found", solutions=[], complete=False,
+              evidence="no solution found numerically on " + ", ".join("%s∈[%g,%g]" % (s, *rngs[s]) for s in syms))
+    _check_claim(task, R, syms, eqs, cons, loc)
+
+def _cubic_trig(fp, s):
+    """Three real roots of a rational cubic in the trigonometric (Viète) form, checked numerically."""
+    a3, a2, a1, a0 = [sp.nsimplify(c) for c in fp.all_coeffs()]
+    b, c, d = a2 / a3, a1 / a3, a0 / a3
+    p = c - b ** 2 / 3
+    q = 2 * b ** 3 / 27 - b * c / 3 + d
+    if p >= 0: return None
+    m = 2 * sp.sqrt(-p / 3)
+    arg = sp.Rational(3) * q / (p * m) 
+    th = sp.acos(arg)
+    out = [sp.simplify(m * sp.cos((th - 2 * sp.pi * k) / 3) - b / 3) for k in range(3)]
+    num = sorted(float(sp.N(r)) for r in out)
+    ref = sorted(float(sp.N(r)) for r in fp.real_roots())
+    if all(abs(u - v) < 1e-9 for u, v in zip(num, ref)): return out
+    return None
+
+def _sol_latex(sols, syms, approx=False):
+    if not sols: return "\\varnothing"
+    parts = []
+    for d in sols:
+        if len(syms) == 1:
+            parts.append(("%.10g" % float(d[syms[0]])) if approx else _latex(d[syms[0]]))
+        else:
+            parts.append("(" + ", ".join(("%.10g" % float(d[s])) if approx else _latex(d[s]) for s in syms if s in d) + ")")
+    return ", ".join(parts)
+
+def _check_claim(task, R, syms, eqs, cons, loc):
+    """Claude's own answer (task['claim'], e.g. 'x = 2; x = -3' or '(1,2),(2,1)') checked in the original equations."""
+    claim = task.get("claim")
+    if not claim: return
+    try:
+        vals = []
+        for chunk in str(claim).replace(" or ", ";").split(";"):
+            chunk = chunk.strip()
+            if not chunk: continue
+            if "=" in chunk and len(syms) >= 1:
+                d = {}
+                for a in chunk.split(","):
+                    if "=" in a:
+                        k, v = a.split("=", 1); k = k.strip()
+                        for s in syms:
+                            if str(s) == k: d[s] = _expr(v, loc)
+                vals.append(d)
+            else:
+                xs = [_expr(v, loc) for v in chunk.strip("()").split(",")]
+                vals.append(dict(zip(syms, xs)))
+        bad = [d for d in vals if not _valid_solution(eqs, cons, d, 40, 1e-20)]
+        ok = len(vals) - len(bad)
+        n_engine = len(R.out.get("solutions") or [])
+        R.set(claim_check={"checked": len(vals), "valid": ok, "invalid": [{str(k): _latex(v) for k, v in d.items()} for d in bad],
+                           "engine_count": n_engine, "count_matches": (n_engine == len(vals)) if R.out.get("complete") else None})
+    except Exception as e:
+        R.set(claim_check={"error": str(e)[:120]})
+
+# ================================================================ INTEGERS / NUMBER THEORY
+def _int_code(e, syms):
+    """Exact integer evaluator for numerator/denominator of e (Python ints, no floats)."""
+    n, d = sp.fraction(sp.together(e))
+    def mk(x):
+        x = sp.expand(x)
+        den = 1
+        if x.is_polynomial(*syms):
+            for c in sp.Poly(x, *syms).coeffs(): den = sp.ilcm(den, sp.fraction(c)[1])
+        x = sp.expand(x * den)
+        code = sp.pycode(x, fully_qualified_modules=False)
+        names = [str(s) for s in syms]
+        fn = eval("lambda %s: %s" % (", ".join(names) if names else "", code), {"math": math, "Mod": lambda a, b: a % b, "floor": math.floor, "factorial": math.factorial, "binomial": math.comb, "gcd": math.gcd, "lcm": math.lcm, "sqrt": math.isqrt})
+        return fn
+    return mk(n), mk(d)
+
+def solve_integer(task, R, budget_s, eqs=None, cons=None, syms=None):
+    syms_d = _symbols(task); loc = _locals(syms_d)
+    if eqs is None:
+        eqs, cons = [], []
+        for s in (task.get("equations") or ([task["goal"]] if task.get("goal") else [])) + (task.get("given") or []):
+            e, op = _rel(s, loc)
+            (eqs.append(e) if op == "==" else cons.append((e, op)))
+        syms = list(syms_d.values())
+    t_end = time.perf_counter() + budget_s
+    # bounded brute force with exact integer arithmetic
+    rng = task.get("range") or {}
+    k = len(syms)
+    default = {1: 10000, 2: 300, 3: 60, 4: 22}.get(k, 12)
+    bounds = []
+    for s in syms:
+        r = rng.get(str(s)) if isinstance(rng, dict) else None
+        lo, hi = (int(r[0]), int(r[1])) if r else ((1 if s.is_positive else 0 if s.is_nonnegative else -default), default)
+        bounds.append((lo, hi))
+    t0 = time.perf_counter()
+    sols, complete = [], True
+    try:
+        evs = [_int_code(e, syms) for e in eqs]
+        cvs = [(_int_code(e, syms), op) for e, op in cons]
+    except Exception as ex:
+        evs = None
+        R.method("exact integer search", "error: " + str(ex)[:100], t0)
+    if evs is not None:
+        import itertools
+        def ok_cons(vals):
+            for (fn, fd), op in cvs:
+                n = fn(*vals); d = fd(*vals)
+                if d == 0: return False
+                v = n * (1 if d > 0 else -1)
+                if op == ">=" and v < 0: return False
+                if op == ">" and v <= 0: return False
+                if op == "<=" and v > 0: return False
+                if op == "<" and v >= 0: return False
+                if op == "!=" and v == 0: return False
+            return True
+        def search():
+            cnt = 0
+            for vals in itertools.product(*[range(lo, hi + 1) for lo, hi in bounds]):
+                cnt += 1
+                if not (cnt & 4095) and time.perf_counter() > t_end - budget_s * 0.35:
+                    return False
+                good = True
+                for fn, fd in evs:
+                    try:
+                        if fn(*vals) != 0 or fd(*vals) == 0: good = False; break
+                    except (ZeroDivisionError, ValueError, OverflowError):
+                        good = False; break
+                if good and ok_cons(vals):
+                    sols.append(vals)
+                    if len(sols) > 400: return False
+            return True
+        res, st = timed(search, budget_s * 0.65)
+        complete = bool(res)
+        R.method("exact integer search on " + ", ".join("%s∈[%d,%d]" % (s, lo, hi) for s, (lo, hi) in zip(syms, bounds)), "ok" if res is not None else st, t0, "%d solution(s)%s" % (len(sols), "" if complete else " (search stopped early)"))
+    # modular obstruction: no solutions mod m proves there are none at all (for equations over all integers)
+    obstruction = None
+    if not sols and eqs and k <= 3:
+        t0 = time.perf_counter()
+        def modsearch():
+            import itertools
+            fns = [_int_code(e, syms)[0] for e in eqs]
+            for m in [2, 3, 4, 5, 7, 8, 9, 11, 13, 16, 17, 19, 25, 27, 32, 37, 49]:
+                if m ** k > 40000: continue
+                if all(any(fn(*v) % m != 0 for fn in fns) for v in itertools.product(range(m), repeat=k)):
+                    return m
+            return None
+        obstruction = attempt(modsearch, min(3.0, max(0.5, t_end - time.perf_counter())), None)
+        R.method("modular obstruction search", "ok", t0, ("no solutions modulo %d" % obstruction) if obstruction else "none found")
+    # SymPy's diophantine for the classical forms
+    dio = None
+    if len(eqs) == 1 and time.perf_counter() < t_end - 0.3:
+        t0 = time.perf_counter()
+        dio = attempt(lambda: sp.diophantine(sp.fraction(sp.together(eqs[0]))[0], syms=syms), min(3.0, max(0.5, t_end - time.perf_counter())), None)
+        R.method("SymPy diophantine (parametric families)", "ok" if dio is not None else "timeout/unsupported", t0, "" if dio is None else str(list(dio))[:160])
+    fmt = lambda v: {str(s): x for s, x in zip(syms, v)}
+    if obstruction:
+        R.set(status="proven_none", solutions=[], complete=True, answer_latex="\\varnothing",
+              evidence="every value of the left side is non-zero modulo %d, so there are no integer solutions" % obstruction, modulus=obstruction)
+    else:
+        R.set(status="solved_search" if sols else "no_solution_in_range", solutions=[fmt(v) for v in sols[:60]], count=len(sols),
+              complete_in_range=complete, search_box={str(s): b for s, b in zip(syms, bounds)},
+              answer_latex=", ".join("(" + ", ".join(str(x) for x in v) + ")" if k > 1 else str(v[0]) for v in sols[:30]) if sols else "\\varnothing",
+              evidence=("all solutions with " + ", ".join("%s∈[%d,%d]" % (s, lo, hi) for s, (lo, hi) in zip(syms, bounds))) if complete else "search stopped early")
+        if dio:
+            R.set(families=[[_latex(x) for x in t] for t in list(dio)[:6]])
+    if task.get("claim"):
+        _check_claim(task, R, syms, eqs, cons, loc)
+
+# ================================================================ INEQUALITY: solve for the set
+def solve_inequality_set(task, R, budget_s):
+    syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
+    e, op = _rel(task.get("goal"), loc)
+    if op not in ("<", ">", "<=", ">="): raise BadInput("goal must be an inequality")
+    if len(syms) != 1: raise BadInput("inequality solving needs exactly one variable")
+    s = syms[0]
+    cons = [_rel(g, loc) for g in task.get("given") or []]
+    t0 = time.perf_counter()
+    rel = {"<": sp.Lt, ">": sp.Gt, "<=": sp.Le, ">=": sp.Ge}[op](e, 0)
+    sR = sp.Symbol(str(s), real=True)
+    def ex():
+        return sp.solve_univariate_inequality(rel.subs(s, sR), sR, relational=False)
+    v, st = timed(ex, min(budget_s * 0.5, 6))
+    R.method("SymPy univariate inequality", "ok" if v is not None else st, t0)
+    # numeric sign chart as an independent check
+    t0 = time.perf_counter()
+    F = _lam(e, [s])
+    def chart():
+        lo, hi = -60.0, 60.0
+        n = 6000
+        xs = [lo + (hi - lo) * i / n for i in range(n + 1)]
+        good = []
+        for x in xs:
+            y = F(x)
+            okc = math.isfinite(y) and ((op == "<" and y < 0) or (op == ">" and y > 0) or (op == "<=" and y <= 1e-12) or (op == ">=" and y >= -1e-12))
+            good.append(okc)
+        return xs, good
+    ch = attempt(chart, 3.0, None)
+    R.method("numeric sign chart on [-60, 60]", "ok" if ch else "timeout", t0)
+    agree = None
+    if v is not None and ch:
+        xs, good = ch
+        mism = 0
+        step = max(1, len(xs) // 400)
+        for x, g in list(zip(xs, good))[::step]:
+            try:
+                inside = bool(v.contains(sp.Float(x)))
+            except Exception:
+                continue
+            if inside != g:
+                # boundary points can differ by rounding
+                if abs(F(x)) > 1e-7: mism += 1
+        agree = mism == 0
+    if v is not None:
+        if cons:
+            try:
+                for ce, cop in cons:
+                    cs = sp.solve_univariate_inequality({"<": sp.Lt, ">": sp.Gt, "<=": sp.Le, ">=": sp.Ge, "==": sp.Eq, "!=": sp.Ne}[cop](ce.subs(s, sR), 0), sR, relational=False)
+                    v = v.intersect(cs)
+            except Exception:
+                pass
+        R.set(status="solved_exact" if agree is not False else "partial", answer_latex=_latex(v), set=str(v), numeric_agrees=agree)
+    elif ch:
+        xs, good = ch
+        ivs, start = [], None
+        for x, g in zip(xs, good):
+            if g and start is None: start = x
+            if not g and start is not None: ivs.append((start, x)); start = None
+        if start is not None: ivs.append((start, xs[-1]))
+        R.set(status="solved_numeric", intervals=[[round(a, 6), round(b, 6)] for a, b in ivs][:20],
+              answer_latex=" \\cup ".join("[%.6g, %.6g]" % iv for iv in ivs[:20]))
+
+# ================================================================ PROVE: inequality / identity for all values
+def _eliminate_equalities(goal, cons, syms):
+    """Use linear equality constraints (a+b+c=3, xyz=1 is kept) to eliminate one variable each."""
+    goal = sp.sympify(goal); rest = []; free = list(syms); subs = {}
+    for e, op in cons:
+        if op != "==": rest.append((e, op)); continue
+        done = False
+        for s in list(free):
+            try:
+                if sp.degree(e, s) == 1:
+                    sol = sp.solve(e, s)
+                    if len(sol) == 1:
+                        subs[s] = sol[0]; free.remove(s); goal = goal.subs(s, sol[0])
+                        rest = [(x.subs(s, sol[0]), o) for x, o in rest]
+                        done = True; break
+            except Exception:
+                continue
+        if not done: rest.append((e, op))
+    rest = [(x.subs(subs), o) for x, o in rest]
+    # the eliminated variable keeps its sign condition
+    for s, val in subs.items():
+        if s.is_positive: rest.append((val, ">"))
+        elif s.is_nonnegative: rest.append((val, ">="))
+    return goal, rest, free, subs
+
+def _minimise(F, syms, rngs, cons_f, deadline, rnd, starts=60):
+    """Smallest value of F on the box subject to cons (penalty), multistart Nelder–Mead. Returns (val, point)."""
+    import numpy as np
+    lo = np.array([rngs[s][0] for s in syms]); hi = np.array([rngs[s][1] for s in syms])
+    def G(x):
+        x = np.minimum(np.maximum(x, lo), hi)
+        for c in cons_f:
+            if c(*x) is False: return float("inf")
+        v = F(*x)
+        return v if math.isfinite(v) else float("inf")
+    best = (float("inf"), None)
+    pts = []
+    for _ in range(600):
+        if time.perf_counter() > deadline: break
+        p = np.array(_sample_point(syms, rngs, rnd)); v = G(p)
+        if math.isfinite(v): pts.append((v, p))
+    pts.sort(key=lambda t: t[0])
+    # symmetric points (all equal) are where olympiad equality cases live
+    for t in [0.25, 0.5, 1.0, 1.5, 2.0, 3.0]:
+        p = np.array([min(max(t, rngs[s][0]), rngs[s][1]) for s in syms]); v = G(p)
+        if math.isfinite(v): pts.insert(0, (v, p))
+    n = len(syms)
+    hits = 0
+    for v0, p0 in pts[:starts]:
+        if time.perf_counter() > deadline: break
+        if hits >= 6: break          # six local searches agreed on the best value: stop early
+        simplex = [p0] + [p0 + np.eye(n)[i] * 0.1 * (hi[i] - lo[i] if math.isfinite(hi[i] - lo[i]) else 1) for i in range(n)]
+        vals = [G(x) for x in simplex]
+        for _ in range(250 * n):
+            order = np.argsort(vals); simplex = [simplex[i] for i in order]; vals = [vals[i] for i in order]
+            if abs(vals[-1] - vals[0]) < 1e-13 * (1 + abs(vals[0])): break
+            c = np.mean(simplex[:-1], axis=0)
+            xr = c + (c - simplex[-1]); fr = G(xr)
+            if fr < vals[0]:
+                xe = c + 2 * (c - simplex[-1]); fe = G(xe)
+                simplex[-1], vals[-1] = (xe, fe) if fe < fr else (xr, fr)
+            elif fr < vals[-2]:
+                simplex[-1], vals[-1] = xr, fr
+            else:
+                xc = c + 0.5 * (simplex[-1] - c); fc = G(xc)
+                if fc < vals[-1]: simplex[-1], vals[-1] = xc, fc
+                else:
+                    simplex = [simplex[0] + 0.5 * (x - simplex[0]) for x in simplex]; vals = [G(x) for x in simplex]
+        i = int(np.argmin(vals))
+        if vals[i] < best[0] - 1e-10 * (1 + abs(best[0])) if math.isfinite(best[0]) else True:
+            best = (vals[i], np.minimum(np.maximum(simplex[i], lo), hi)); hits = 1
+        elif abs(vals[i] - best[0]) <= 1e-8 * (1 + abs(best[0])):
+            hits += 1
+            if vals[i] < best[0]: best = (vals[i], np.minimum(np.maximum(simplex[i], lo), hi))
+    return best
+
+def _cert_positive_coeffs(num, syms):
+    P = sp.Poly(sp.expand(num), *syms)
+    cs = P.coeffs()
+    return bool(cs) and all(c >= 0 for c in cs)
+
+def _cert_buffalo(num, syms):
+    """Buffalo Way: for every ordering x1<=x2<=..., put x_{i+1} = x_i + d_i (d_i >= 0); all coefficients >= 0 => proof."""
+    import itertools
+    syms = list(syms)
+    n = len(syms)
+    if n > 4: return False
+    ds = sp.symbols("d0:%d" % n, nonnegative=True)
+    for perm in itertools.permutations(range(n)):
+        sub = {}
+        acc = ds[0]
+        sub[syms[perm[0]]] = acc
+        for j in range(1, n):
+            acc = acc + ds[j]; sub[syms[perm[j]]] = acc
+        if not _cert_positive_coeffs(sp.expand(num.subs(sub, simultaneous=True)), ds):
+            return False
+    return True
+
+def _interval_of(s, cons, lo):
+    """Interval for s from linear constraints like 1 - s > 0 (and s > 0 from its sign)."""
+    hi = None
+    for e, op in cons:
+        try:
+            P = sp.Poly(sp.expand(e), s)
+        except Exception:
+            return None
+        if P.degree() != 1: return None
+        a_, b_ = P.all_coeffs()
+        r = -b_ / a_
+        if op in (">", ">="):
+            if a_ > 0: lo = r if lo is None else sp.Max(lo, r)
+            else: hi = r if hi is None else sp.Min(hi, r)
+        elif op in ("<", "<="):
+            if a_ > 0: hi = r if hi is None else sp.Min(hi, r)
+            else: lo = r if lo is None else sp.Max(lo, r)
+        else:
+            return None
+    return lo, hi
+
+# ---------------------------------------------------------------- sum of squares (SOS) with an exact certificate
+def _ldl_exact(G):
+    """Exact LDLᵀ of a symmetric matrix of Fractions; None if it isn't positive semidefinite."""
+    from fractions import Fraction
+    n = len(G)
+    L = [[Fraction(int(i == j)) for j in range(n)] for i in range(n)]
+    D = [Fraction(0)] * n
+    for j in range(n):
+        D[j] = G[j][j] - sum(L[j][k] ** 2 * D[k] for k in range(j))
+        if D[j] < 0: return None
+        for i in range(j + 1, n):
+            v = G[i][j] - sum(L[i][k] * L[j][k] * D[k] for k in range(j))
+            if D[j] == 0:
+                if v != 0: return None
+            else:
+                L[i][j] = v / D[j]
+    return L, D
+
+def sos_certificate(P, X, zeros=(), deadline=None):
+    """Write the polynomial P (in X) as Σ d_k·u_k² with rational d_k ≥ 0, exactly.
+    Numerics find a Gram matrix (alternating projections between the linear constraints and the PSD cone);
+    known zeros of P shrink the basis first (facial reduction), so equality cases don't block the rounding;
+    the matrix is then rounded to rationals, projected back exactly, and factored exactly (LDLᵀ).
+    Returns [(d_k, u_k)] or None. The identity P = Σ d_k u_k² is re-checked symbolically."""
+    import numpy as np, itertools
+    from fractions import Fraction
+    from sympy.polys.matrices import DomainMatrix
+    from sympy import QQ
+    deadline = deadline or (time.perf_counter() + 5)
+    Pp = sp.Poly(sp.expand(P), *X)
+    if Pp.is_zero: return []
+    terms = {m: Fraction(int(sp.fraction(c)[0]), int(sp.fraction(c)[1])) for m, c in Pp.terms()}
+    D = Pp.total_degree()
+    if D % 2: return None
+    d, k = D // 2, len(X)
+    maxe = [max(m[i] for m in terms) for i in range(k)]
+    mine = [min(m[i] for m in terms) for i in range(k)]
+    lo_tot = (min(sum(m) for m in terms) + 1) // 2
+    basis = []
+    for tot in range(d if Pp.is_homogeneous else lo_tot, d + 1):
+        for c in itertools.combinations_with_replacement(range(k), tot):
+            a = [0] * k
+            for i in c: a[i] += 1
+            if all(2 * a[i] <= maxe[i] and 2 * a[i] >= mine[i] for i in range(k)): basis.append(tuple(a))
+    n = len(basis)
+    if n == 0 or n > 36: return None
+    # facial reduction: P(z) = 0 forces Q·m(z) = 0
+    B = sp.eye(n)
+    if zeros:
+        V = sp.Matrix([[sp.prod([sp.Integer(zi) ** ai for zi, ai in zip(z, a)]) for a in basis] for z in zeros])
+        ns = V.nullspace()
+        if not ns: return None
+        B = sp.Matrix.hstack(*ns)
+    r = B.shape[1]
+    Bf = [[Fraction(int(sp.fraction(B[i, j])[0]), int(sp.fraction(B[i, j])[1])) for j in range(r)] for i in range(n)]
+    pairs = [(a, b) for a in range(r) for b in range(a, r)]
+    gam = {}
+    for i in range(n):
+        for j in range(n):
+            g = tuple(x + y for x, y in zip(basis[i], basis[j]))
+            gam.setdefault(g, []).append((i, j))
+    if any(m not in gam for m in terms): return None
+    rows = list(gam)
+    A = [[sum((Bf[i][a] * Bf[j][b] + (Bf[i][b] * Bf[j][a] if a != b else 0)) for i, j in gam[g]) for (a, b) in pairs] for g in rows]
+    c = [terms.get(g, Fraction(0)) for g in rows]
+    An = np.array([[float(x) for x in row] for row in A]); cn = np.array([float(x) for x in c])
+    Ap = np.linalg.pinv(An)
+    def unvec(v):
+        G = np.zeros((r, r))
+        for t, (a, b) in enumerate(pairs): G[a, b] = G[b, a] = v[t]
+        return G
+    def vec(G): return np.array([G[a, b] for a, b in pairs])
+    g = Ap @ cn
+    scale = max(1.0, float(np.max(np.abs(cn))))
+    ok = False
+    for it in range(1500):
+        if time.perf_counter() > deadline: return None
+        w, U = np.linalg.eigh(unvec(g))
+        if w.min() > 1e-9 * scale and np.linalg.norm(An @ g - cn) < 1e-9 * scale: ok = True; break
+        G2 = (U * np.maximum(w, 1e-6 * scale)) @ U.T
+        g2 = vec(G2)
+        g = g2 - Ap @ (An @ g2 - cn)
+    if not ok:
+        w = np.linalg.eigvalsh(unvec(g))
+        if w.min() < -1e-7 * scale: return None
+    # exact: keep independent constraint rows, round, project back exactly, factor exactly
+    Mq = DomainMatrix([[QQ(x.numerator, x.denominator) for x in row] for row in A], (len(A), len(pairs)), QQ)
+    _rref, piv = Mq.transpose().rref()
+    idx = list(piv)
+    Ai = [A[t] for t in idx]; ci = [c[t] for t in idx]
+    AAt = DomainMatrix([[QQ(sum(x * y for x, y in zip(Ai[p_], Ai[q_])).numerator, sum(x * y for x, y in zip(Ai[p_], Ai[q_])).denominator) for q_ in range(len(Ai))] for p_ in range(len(Ai))], (len(Ai), len(Ai)), QQ)
+    for den in (2, 4, 6, 12, 24, 60, 120, 10 ** 3, 10 ** 4, 10 ** 6, 10 ** 9):     # small denominators first: a readable certificate
+        if time.perf_counter() > deadline: return None
+        gr = [Fraction(float(x)).limit_denominator(den) for x in g]
+        res = [sum(a * b for a, b in zip(row, gr)) - cc for row, cc in zip(Ai, ci)]
+        rhs = DomainMatrix([[QQ(x.numerator, x.denominator)] for x in res], (len(res), 1), QQ)
+        try:
+            y = AAt.lu_solve(rhs)
+        except Exception:
+            return None
+        yv = [Fraction(int(y[i, 0].element.numerator), int(y[i, 0].element.denominator)) for i in range(len(res))]
+        ge = [gr[t] - sum(Ai[q_][t] * yv[q_] for q_ in range(len(Ai))) for t in range(len(pairs))]
+        G = [[Fraction(0)] * r for _ in range(r)]
+        for t, (a, b) in enumerate(pairs): G[a][b] = G[b][a] = ge[t]
+        f = _ldl_exact(G)
+        if f is None: continue
+        Lm, Dg = f
+        mono = [sp.prod([x ** e for x, e in zip(X, a)]) for a in basis]
+        z = [sum(sp.Rational(Bf[i][j].numerator, Bf[i][j].denominator) * mono[i] for i in range(n)) for j in range(r)]   # Bᵀ m
+        out = []
+        for kk in range(r):
+            if Dg[kk] == 0: continue
+            u = sp.expand(sum(sp.Rational(Lm[j][kk].numerator, Lm[j][kk].denominator) * z[j] for j in range(r)))
+            out.append((sp.Rational(Dg[kk].numerator, Dg[kk].denominator), u))
+        if sp.expand(sum(dk * u ** 2 for dk, u in out) - sp.expand(P)) == 0:
+            return out
+    return None
+
+def _sos_zero_candidates(P, X):
+    """Typical olympiad equality points (all equal, one zero, two zeros, ±1 signs) where P vanishes exactly."""
+    import itertools
+    k = len(X); cands = set()
+    for pat in itertools.product((0, 1, -1), repeat=k):
+        if not any(pat): continue
+        if sp.expand(P.subs(dict(zip(X, pat)), simultaneous=True)) == 0: cands.add(pat)
+    return sorted(cands)
+
+def _try_sos(num, syms, positive, deadline):
+    """SOS for num ≥ 0: over the reals directly, or for positive variables after x = w² (degree doubles)."""
+    W = sp.symbols("w0:%d" % len(syms), real=True) if positive else tuple(syms)
+    P = sp.expand(num.subs({s: w ** 2 for s, w in zip(syms, W)}, simultaneous=True)) if positive else sp.expand(num)
+    for mult in (1, sum(w ** 2 for w in W)):
+        Q = sp.expand(P * mult)
+        zs = _sos_zero_candidates(Q, W) if len(W) <= 4 else []
+        cert = sos_certificate(Q, W, zs, deadline)
+        if cert is not None:
+            return cert, W, mult
+        if time.perf_counter() > deadline: break
+    return None
+
+def _back_to_vars(dk, u, W, syms):
+    """d·u² in the w-variables (x = w²) rewritten as d·m·v² in the original ones when possible, e.g. (w0·w1² − w0·w2²)² = x(y − z)²."""
+    terms = sp.Poly(u, *W).terms()
+    g = [min(m[i] for m, _ in terms) for i in range(len(W))]
+    mono = sp.prod([w ** e for w, e in zip(W, g)])
+    v = sp.expand(u / mono)
+    vp = sp.Poly(v, *W)
+    if any(e % 2 for m, _ in vp.terms() for e in m): return None
+    back = {w: sp.sqrt(s) for w, s in zip(W, syms)}
+    vv = sp.factor(sp.expand(v.subs(back)))
+    mm = sp.expand(mono ** 2).subs({w ** 2: s for w, s in zip(W, syms)})
+    mm = sp.expand(mm.subs(back))
+    if mm.has(sp.sqrt) or vv.has(sp.sqrt): return None
+    return dk * mm, vv
+
+def _sos_text(cert, W, syms, positive, mult):
+    parts, plain = [], True
+    for dk, u in cert[:12]:
+        if positive:
+            bk = _back_to_vars(dk, u, W, syms)
+            if bk is not None:
+                coef, vv = bk
+                parts.append(("" if coef == 1 else sp.latex(coef)) + "\\left(" + sp.latex(vv) + "\\right)^2")
+                continue
+            plain = False
+        parts.append(("" if dk == 1 else sp.latex(dk)) + "\\left(" + sp.latex(u) + "\\right)^2")
+    terms = " + ".join(parts)
+    if positive and plain and mult != 1:
+        mult = sp.expand(mult.subs({w ** 2: s for w, s in zip(W, syms)}))
+    lhs = ("\\left(" + sp.latex(mult) + "\\right)\\cdot " if mult != 1 else "") + "P"
+    sub = (", with " + ", ".join("%s = %s^2" % (s, w) for s, w in zip(syms, W))) if positive and not plain else ""
+    return "$" + lhs + " = " + terms + (" + \\dots" if len(cert) > 12 else "") + "$" + sub
+
+def _cert_univariate(num, den, s, lo_strict, cons):
+    """One variable: a polynomial with no real root of odd multiplicity inside the domain, and of the right
+    sign at one point, keeps that sign there (exact real-root isolation)."""
+    P = sp.Poly(sp.expand(num), s)
+    sq = sp.Poly(sp.sqf_part(P.as_expr()), s)
+    iv = _interval_of(s, cons, 0 if lo_strict is not None else None)
+    if iv is None: return False
+    lo, hi = iv
+    roots = [r for r in sq.real_roots() if (lo is None or r > lo) and (hi is None or r < hi)]
+    for r in roots:
+        # every root inside must have even multiplicity in P
+        m = 0; Q = P
+        while Q.eval(r) == 0 if r.is_Rational else abs(sp.N(Q.as_expr().subs(s, r), 40)) < 1e-30:
+            m += 1; Q = Q.diff(s)
+            if m > P.degree(): break
+        if m % 2: return False
+    if lo is not None and hi is not None: t = (lo + hi) / 2
+    elif lo is not None: t = lo + 1
+    elif hi is not None: t = hi - 1
+    else: t = sp.Integer(0)
+    for _ in range(50):
+        if all(t != r for r in roots): break
+        t = (t + (hi if hi is not None else t + 1)) / 2 if hi is not None else t + sp.Rational(1, 7)
+    return sp.sign(P.eval(t)) * sp.sign(den.subs(s, t)) > 0 or (sp.sign(P.eval(t)) > 0 and den.is_positive)
+
+def prove(task, R, budget_s):
+    syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
+    e, op = _rel(task.get("goal"), loc)
+    cons = [_rel(g, loc) for g in task.get("given") or []]
+    t_end = time.perf_counter() + budget_s
+    rnd = random.Random(11)
+    if op == "==":
+        return prove_identity(task, R, budget_s, e, syms, cons)
+    if op not in (">=", ">", "<=", "<"): raise BadInput("goal must be an inequality or an identity")
+    f = e if op in (">=", ">") else -e                       # want f >= 0 (or > 0)
+    strict = op in (">", "<")
+    g, rest, free, elim = _eliminate_equalities(f, cons, syms)
+    rngs = _ranges(task, syms_d)
+    cons_f = []
+    for ce, cop in rest:
+        F_ = _lam(ce, free)
+        cons_f.append((lambda F_, cop: (lambda *x: (lambda v: (math.isfinite(v) and ((cop == ">" and v > 0) or (cop == ">=" and v >= -1e-12) or (cop == "<" and v < 0) or (cop == "<=" and v <= 1e-12) or (cop == "!=" and abs(v) > 1e-12) or (cop == "==" and abs(v) < 1e-7))) or False)(F_(*x))))(F_, cop))
+    # --- numeric: search for a counterexample and the equality case
+    t0 = time.perf_counter()
+    Fg = _lam(g, free)
+    quick = task.get("_bound_check")      # called from extremum: the minimum is already known, so search briefly
+    v, st = timed(lambda: _minimise(Fg, free, rngs, cons_f, time.perf_counter() + (0.6 if quick else min(budget_s * 0.35, 8)), rnd, starts=8 if quick else 60), 1.0 if quick else min(budget_s * 0.4, 9))
+    if v is None or v[1] is None:
+        R.method("numeric minimum search", st if v is None else "no valid point", t0)
+        mn, arg = None, None
+    else:
+        mn, arg = float(v[0]), [float(t) for t in v[1]]
+        R.method("numeric minimum search", "ok", t0, "smallest value %.6g" % mn)
+    argd = {str(s): float(x) for s, x in zip(free, arg)} if arg is not None else {}
+    for s, val in elim.items():
+        if arg is not None: argd[str(s)] = float(sp.N(val.subs(dict(zip(free, [float(x) for x in arg])))))
+    if mn is not None and mn < -1e-7:
+        R.set(status="false", min=mn, argmin=argd, answer_latex="\\text{counterexample}",
+              evidence="the inequality fails at " + ", ".join("%s = %.6g" % kv for kv in argd.items()))
+        return
+    if mn is not None and strict and abs(mn) < 1e-9:
+        R.note("the difference reaches 0 numerically: the strict inequality may fail at the equality point")
+    equality = mn is not None and abs(mn) < 1e-7
+    R.set(status="holds_numerically" if mn is not None else "unknown", min=mn, argmin=argd, equality=equality)
+    if equality:
+        R.set(equality_case={k: _latex(attempt(recognise, 0.5, None, mpmath.mpf(v_), 2, 200, 1e-6) or sp.Float(v_, 6)) for k, v_ in argd.items()})
+    # --- certificates, cheapest first
+    def denom_sign_ok(den):
+        if den.is_positive: return True
+        try:
+            Pd = sp.Poly(sp.expand(den), *free)
+            return all(c > 0 for c in Pd.coeffs()) and all(s.is_positive for s in free)
+        except Exception:
+            return False
+    def certs():
+        num, den = sp.fraction(sp.together(sp.expand(g) if g.is_polynomial(*free) else g))
+        num = sp.expand(num)
+        if not denom_sign_ok(den):
+            # move a negative-or-unknown denominator: multiply by den^2 keeps the sign of the fraction
+            num, den = sp.expand(num * den), sp.expand(den ** 2)
+        if not num.is_polynomial(*free):
+            return None, "not a polynomial after clearing denominators (roots or absolute values: substitute first)"
+        allpos = all(s.is_positive or s.is_nonnegative for s in free) and not rest
+        if allpos and _cert_positive_coeffs(num, free):
+            return "positive_coefficients", "after clearing positive denominators every coefficient is non-negative"
+        if len(free) == 1:
+            s = free[0]
+            if True:
+                if _cert_univariate(num, den, s, 0 if (s.is_positive or s.is_nonnegative) else None, rest):
+                    return "sturm", "one variable: the numerator has no real root of odd multiplicity in the domain (Sturm count) and is positive at a test point"
+        if not rest and len(free) <= 4 and time.perf_counter() < t_end - 0.5:
+            sres = attempt(_try_sos, max(0.5, min(6.0, (t_end - time.perf_counter()) * 0.5)), None, num, free, allpos, time.perf_counter() + max(0.5, min(6.0, (t_end - time.perf_counter()) * 0.5)))
+            if sres:
+                cert, W, mult = sres
+                R.set(sos=_sos_text(cert, W, free, allpos, mult))
+                return "sos", "sum of squares (SOS), checked exactly: after clearing positive denominators the numerator P satisfies " + _sos_text(cert, W, free, allpos, mult)
+        if allpos and len(free) <= 4 and _cert_buffalo(num, free):
+            return "buffalo_way", "Buffalo Way: for every ordering of the variables, writing each as the smaller plus a non-negative gap gives only non-negative coefficients"
+        # homogenise with a linear equality L = k (a+b+c = 3 etc.): every monomial of degree j is multiplied by
+        # (L/k)^(D-j); on the constraint surface nothing changes, and the result is homogeneous in ALL variables
+        lin = [(ce, op) for ce, op in cons if op == "=="]
+        if lin and all(s.is_positive or s.is_nonnegative for s in syms) and len(syms) <= 4:
+            fe = f
+            for ce, _op in lin[:1]:
+                Lp = sp.Poly(sp.expand(ce), *syms)
+                if Lp.total_degree() == 1:
+                    k = -Lp.coeff_monomial(1)
+                    L = sp.expand(ce + k)
+                    if k != 0:
+                        nf, df = sp.fraction(sp.together(fe))
+                        P = sp.Poly(sp.expand(nf), *syms); Q = sp.Poly(sp.expand(df), *syms)
+                        D = max(P.total_degree(), Q.total_degree())
+                        def hom(Pp):
+                            return sp.expand(sum(c * sp.prod([v_ ** e_ for v_, e_ in zip(syms, m)]) * (L / k) ** (D - sum(m)) for m, c in Pp.terms()))
+                        hn, hd = hom(P), hom(Q)
+                        if all(c > 0 for c in sp.Poly(hd, *syms).coeffs()) or hd.is_positive:
+                            if _cert_positive_coeffs(hn, syms):
+                                return "positive_coefficients", "using %s = %s to make the inequality homogeneous, every coefficient is non-negative" % (sp.sstr(L), sp.sstr(k))
+                            if _cert_buffalo(hn, syms):
+                                return "buffalo_way", "using %s = %s to make the inequality homogeneous, the Buffalo Way (each variable = the smaller one + a non-negative gap, for every ordering) gives only non-negative coefficients" % (sp.sstr(L), sp.sstr(k))
+        # product constraint xyz = k^3 (or xy = k^2): the classical substitution x = k·a/b, y = k·b/c, z = k·c/a
+        prod = [(ce, op) for ce, op in cons if op == "=="]
+        if prod and all(s.is_positive for s in syms) and len(syms) in (2, 3):
+            ce = sp.expand(prod[0][0])
+            Pp = sp.Poly(ce, *syms)
+            terms = Pp.terms()
+            mono = [m for m, c in terms if sum(m) > 0]
+            if len(terms) == 2 and len(mono) == 1 and all(e == 1 for e in mono[0]):
+                k_ = -Pp.coeff_monomial(1) / Pp.coeff_monomial(mono[0])
+                root = sp.root(k_, len(syms))
+                if k_ > 0 and root.is_Rational:
+                    abc = sp.symbols("p q r", positive=True)[:len(syms)]
+                    sub = {syms[i]: root * abc[i] / abc[(i + 1) % len(syms)] for i in range(len(syms))}
+                    hn, hd = sp.fraction(sp.together(f.subs(sub)))
+                    hn, hd = sp.expand(hn), sp.expand(hd)
+                    if hd.is_positive or all(c > 0 for c in sp.Poly(hd, *abc).coeffs()):
+                        if _cert_positive_coeffs(hn, abc):
+                            return "positive_coefficients", "substituting %s, every coefficient is non-negative" % ", ".join("%s = %s" % (k, sp.sstr(v)) for k, v in sub.items())
+                        if _cert_buffalo(hn, abc):
+                            return "buffalo_way", "substituting %s (allowed because the product is %s), the Buffalo Way gives only non-negative coefficients" % (", ".join("%s = %s" % (k, sp.sstr(v)) for k, v in sub.items()), sp.sstr(k_))
+        return None, "no certificate found among: positive coefficients, Sturm (one variable), Buffalo Way, homogenising with the constraint, the substitution for a product constraint"
+    t0 = time.perf_counter()
+    if time.perf_counter() < t_end - 0.3:
+        v, st = timed(certs, max(0.5, t_end - time.perf_counter()))
+        if v is None:
+            R.method("certificates", st, t0)
+        else:
+            name, msg = v
+            R.method("certificates", "proved" if name else "none", t0, msg)
+            if name and (mn is None or mn > -1e-7):
+                R.set(status="proven", certificate=name, evidence=msg)
+    # SOS-Schur hint for three symmetric variables: report the Schur-like decomposition test numerically
+    if R.out["status"] != "proven" and len(free) == 3 and equality:
+        R.note("equality at %s: try SOS / Schur / tangent-line around that point" % ", ".join("%s=%.4g" % kv for kv in argd.items()))
+
+def prove_identity(task, R, budget_s, e, syms, cons):
+    t0 = time.perf_counter()
+    rnd = random.Random(3)
+    worst, got = 0.0, 0
+    rngs = _ranges(task, _symbols(task))
+    for _ in range(40):
+        if got >= 8: break
+        subs = {s: sp.Rational(rnd.randint(1, 10 ** 6), 10 ** 6) * sp.Rational(int((rngs[s][1] - rngs[s][0]) * 1000), 1000) + sp.Rational(int(rngs[s][0] * 1000), 1000) for s in syms}
+        if not _constraints_ok(cons, subs): continue
+        v = _evalf(e, subs, 40)
+        if v is None: continue
+        got += 1; worst = max(worst, abs(v))
+    R.method("random 40-digit test at %d points" % got, "ok", t0, "largest |difference| %.3g" % worst)
+    if got and worst > 1e-25:
+        R.set(status="false", evidence="the two sides differ, e.g. by %.6g" % worst); return
+    t0 = time.perf_counter()
+    z = _is_zero_exact(e, max(1.0, budget_s * 0.7)) if not cons else None
+    R.method("exact simplification", "proved" if z else "not finished", t0)
+    R.set(status="proven" if z else ("holds_numerically" if got else "unknown"),
+          evidence="the difference simplifies to 0 exactly" if z else "zero to 30+ digits at %d random points" % got)
+
+# ================================================================ EXTREMUM
+def extremum(task, R, budget_s):
+    syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
+    want = (task.get("want") or "min").lower()
+    obj = _expr(task.get("goal"), loc)
+    cons = [_rel(g, loc) for g in task.get("given") or []]
+    f = obj if want.startswith("min") else -obj
+    g, rest, free, elim = _eliminate_equalities(f, cons, syms)
+    rngs = _ranges(task, syms_d)
+    rnd = random.Random(5)
+    t_end = time.perf_counter() + budget_s
+    cons_f = []
+    for ce, cop in rest:
+        F_ = _lam(ce, free)
+        cons_f.append((lambda F_, cop: (lambda *x: (lambda v: (math.isfinite(v) and ((cop == ">" and v > 0) or (cop == ">=" and v >= -1e-12) or (cop == "<" and v < 0) or (cop == "<=" and v <= 1e-12) or (cop == "==" and abs(v) < 1e-7))) or False)(F_(*x))))(F_, cop))
+    t0 = time.perf_counter()
+    v, st = timed(lambda: _minimise(_lam(g, free), free, rngs, cons_f, time.perf_counter() + min(budget_s * 0.4, 9), rnd, starts=80), min(budget_s * 0.45, 10))
+    if v is not None and v[1] is not None: v = (float(v[0]), [float(t) for t in v[1]])
+    if v is None or v[1] is None:
+        R.method("numeric optimisation", st, t0); R.set(status="unknown"); return
+    mn, arg = v
+    R.method("numeric optimisation", "ok", t0, "%s ≈ %.10g" % (want, mn if want.startswith("min") else -mn))
+    # is it on the boundary of the search box? then it may be an infimum / unbounded
+    edge = any(abs(float(x) - rngs[s][0]) < 1e-6 or abs(float(x) - rngs[s][1]) < 1e-6 for s, x in zip(free, arg))
+    # polish the value with 40 digits at the recognised point
+    point = {}
+    for s, x in zip(free, arg):
+        r = attempt(recognise, 0.6, None, mpmath.mpf(float(x)), 2, 200, 1e-6)
+        point[s] = r if r is not None and abs(float(sp.N(r)) - float(x)) < 1e-5 else sp.Float(float(x), 15)
+    val_exact = None
+    t0 = time.perf_counter()
+    def exact_val():
+        val = sp.nsimplify(sp.simplify(g.subs(point))) if all(not isinstance(p, sp.Float) for p in point.values()) else None
+        if val is not None and abs(float(sp.N(val)) - mn) < 1e-6: return val
+        return recognise(mpmath.mpf(mn), maxdeg=4, tol=1e-8)
+    val_exact = attempt(exact_val, min(3.0, max(0.5, t_end - time.perf_counter())), None)
+    if val_exact is not None and abs(float(sp.N(val_exact)) - mn) > 1e-6: val_exact = None
+    R.method("exact value", "ok" if val_exact is not None else "not recognised", t0, _latex(val_exact) if val_exact is not None else "")
+    # Lagrange / critical points exactly (small problems)
+    if val_exact is None and len(free) <= 2 and not rest and time.perf_counter() < t_end - 1:
+        t0 = time.perf_counter()
+        def lag():
+            crit = sp.solve([sp.diff(g, s) for s in free], free, dict=True)
+            best = None
+            for c in crit:
+                vv = g.subs(c)
+                fv = _evalf(vv, {}, 30)
+                if fv is not None and abs(fv - mn) < 1e-6: best = sp.nsimplify(sp.simplify(vv)); break
+            return best
+        val_exact = attempt(lag, min(4.0, t_end - time.perf_counter()), None)
+        R.method("critical points (derivative = 0)", "ok" if val_exact is not None else "not finished", t0)
+    sign = 1 if want.startswith("min") else -1
+    ans = (sign * val_exact) if val_exact is not None else None
+    argd = {str(s): (_latex(point[s]) if not isinstance(point[s], sp.Float) else "%.8g" % float(point[s])) for s in free}
+    for s, val in elim.items():
+        try: argd[str(s)] = _latex(sp.nsimplify(val.subs(point)))
+        except Exception: pass
+    R.set(status="value_numeric", value_float=sign * mn, at=argd, on_box_edge=edge,
+          answer_latex=_latex(ans) if ans is not None else "%.10g" % (sign * mn))
+    if ans is not None:
+        R.set(status="value_recognised", value_latex=_latex(ans))
+        # prove the bound: obj - ans >= 0 (min) or ans - obj >= 0 (max)
+        sub = dict(task); sub["_bound_check"] = True; sub["goal"] = ("(%s) - (%s) >= 0" if want.startswith("min") else "(%s) - (%s) >= 0") % ((task.get("goal"), sp.sstr(ans)) if want.startswith("min") else (sp.sstr(ans), task.get("goal")))
+        R2 = Result(sub)
+        if time.perf_counter() < t_end - 0.5:
+            try:
+                prove(sub, R2, max(0.5, t_end - time.perf_counter()))
+            except (BadInput, Exception) as ex:
+                R2.set(status="unknown")
+            R.out["methods"] += [dict(m, name="bound: " + m["name"]) for m in R2.out["methods"]]
+            if R2.out["status"] == "proven":
+                R.set(status="value_proven", certificate=R2.out.get("certificate"), evidence="the bound holds by " + str(R2.out.get("evidence")) + " and is attained at " + ", ".join("%s = %s" % kv for kv in argd.items()))
+            elif R2.out["status"] == "false":
+                R.set(status="value_numeric", notes=R.out["notes"] + ["the recognised value fails as a bound; trust only the numeric value"])
+    if edge:
+        R.note("the optimum sits on the edge of the search box: the true " + want + " may not be attained (infimum/supremum) or may lie outside the box")
+
+# ================================================================ EVALUATE (expressions, sums, limits, integrals)
+def evaluate(task, R, budget_s):
+    syms_d = _symbols(task); loc = _locals(syms_d)
+    e = _expr(task.get("goal"), loc)
+    t_end = time.perf_counter() + budget_s
+    # numeric first: 50 digits
+    t0 = time.perf_counter()
+    def num():
+        if isinstance(e, sp.Sum) and any(l[2] == sp.oo for l in e.limits):
+            mpmath.mp.dps = 30
+            return sp.Float(sp.N(e, 30), 30)
+        if isinstance(e, sp.Limit):
+            return sp.N(e.doit(), 30)
+        return sp.N(e, 50)
+    v, st = timed(num, min(budget_s * 0.35, 6))
+    vf = None
+    if v is not None:
+        try: vf = complex(v)
+        except Exception: vf = None
+    R.method("numeric value (50 digits)", "ok" if vf is not None else st, t0, "" if vf is None else "%.15g" % vf.real)
+    # exact
+    t0 = time.perf_counter()
+    def ex():
+        w = e.doit() if hasattr(e, "doit") else e
+        if sp.count_ops(w) < 300: w = sp.simplify(w)
+        if any(isinstance(q, sp.Pow) and q.exp == sp.Rational(1, 2) for q in w.atoms(sp.Pow)):
+            w2 = sp.radsimp(denest(sp.sqrtdenest(w)))
+            if sp.count_ops(w2) <= sp.count_ops(w): w = sp.simplify(w2) if sp.count_ops(w2) < 120 else w2
+        return w
+    w, st = timed(ex, max(0.5, min(budget_s * 0.45, t_end - time.perf_counter())))
+    R.method("exact evaluation", "ok" if w is not None else st, t0, _latex(w) if w is not None else "")
+    exact = None
+    if w is not None and w.is_number and not w.has(sp.Sum, sp.Integral, sp.Limit):
+        wf = _evalf(w, {}, 40)
+        if vf is None or (wf is not None and abs(wf - vf.real) < 1e-12 * (1 + abs(vf.real))):
+            exact = w
+        else:
+            R.note("SymPy's exact form disagrees with the numeric value; it was discarded")
+    if exact is None and vf is not None and abs(vf.imag) < 1e-20:
+        r = attempt(lambda: recognise(mpmath.mpf(str(sp.re(v)))), 3.0, None)
+        if r is not None:
+            exact = r; R.method("recognised from the digits", "ok", time.perf_counter(), _latex(r))
+    if exact is not None:
+        R.set(status="value_exact", answer_latex=_latex(exact), value_float=float(sp.N(sp.re(exact), 15)))
+    elif vf is not None:
+        R.set(status="value_numeric", value_float=vf.real, answer_latex="%.12g" % vf.real)
+    if task.get("claim"):
+        try:
+            c = _expr(task["claim"], loc)
+            cv = _evalf(c, {}, 40)
+            R.set(claim_check={"matches": cv is not None and vf is not None and abs(cv - vf.real) < 1e-9 * (1 + abs(vf.real))})
+        except Exception:
+            pass
+
+# ================================================================ SEQUENCES
+def sequence(task, R, budget_s):
+    """task: vars ['n'], recurrence 'a(n) = 2*a(n-1) + a(n-2)', initial {'a(0)': 1, 'a(1)': 1}, goal 'a(2024)' or 'closed form'."""
+    t_end = time.perf_counter() + budget_s
+    n = sp.Symbol("n", integer=True)
+    a = sp.Function("a")
+    loc = {"n": n, "a": a, "sqrt": sp.sqrt, "floor": sp.floor, "Mod": sp.Mod, "binomial": sp.binomial, "factorial": sp.factorial}
+    rec_l, op, rec_r = _split_rel(task.get("recurrence") or "")
+    if op != "==": raise BadInput("recurrence must look like a(n) = …")
+    rhs = parse_expr(rec_r, local_dict=loc, transformations=TRANS)
+    init = {}
+    for k, v_ in (task.get("initial") or {}).items():
+        idx = int(str(k).split("(")[1].split(")")[0]) if "(" in str(k) else int(k)
+        init[idx] = sp.nsimplify(parse_expr(str(v_), local_dict=loc, transformations=TRANS))
+    if not init: raise BadInput("initial values missing")
+    start = max(init) + 1
+    terms = dict(init)
+    # dependencies: a(n-k)
+    t0 = time.perf_counter()
+    target = None
+    gl = str(task.get("goal") or "")
+    if gl.startswith("a(") and gl[2:-1].strip().lstrip("-").isdigit():
+        target = int(gl[2:-1])
+    limit_n = min(max(60, (target or 0) + 1), 20000)
+    def compute():
+        for k in range(start, limit_n):
+            if not (k & 63) and time.perf_counter() > t_end - budget_s * 0.4: break
+            val = rhs.subs(n, k)
+            val = val.replace(lambda q: isinstance(q, sp.core.function.AppliedUndef) and q.func == a, lambda q: terms[int(q.args[0])])
+            terms[k] = sp.nsimplify(val) if not val.is_Rational else val
+        return len(terms)
+    timed(compute, budget_s * 0.5)
+    R.method("exact terms", "ok", t0, "%d terms" % len(terms))
+    seq = [terms[i] for i in sorted(terms)]
+    first = sorted(terms)[0]
+    R.set(first_terms=[_latex(x) for x in seq[:12]], first_index=first)
+    # period
+    for p in range(1, min(60, len(seq) // 3)):
+        if all(seq[i] == seq[i + p] for i in range(len(seq) - p)):
+            R.set(period=p); R.note("the sequence is periodic with period %d" % p); break
+    # linear recurrence with constant coefficients (guessing)
+    t0 = time.perf_counter()
+    lr = attempt(lambda: sp.sequence(0).find_linear_recurrence if False else _guess_linear(seq[:40]), 2.0, None)
+    if lr: R.method("guess a linear recurrence", "ok", t0, str(lr)); R.set(linear_recurrence=[_latex(c) for c in lr])
+    # closed form by rsolve
+    t0 = time.perf_counter()
+    def cf():
+        expr = a(n) - rhs
+        return sp.rsolve(expr, a(n), {a(k): v for k, v in init.items()})
+    closed = attempt(cf, min(4.0, max(0.5, t_end - time.perf_counter())), None)
+    if closed is not None:
+        ok = all(sp.simplify(closed.subs(n, k) - terms[k]) == 0 for k in sorted(terms)[:8])
+        R.method("closed form (rsolve), checked on the first terms", "ok" if ok else "mismatch", t0, _latex(closed))
+        if ok: R.set(closed_form=_latex(sp.simplify(closed)))
+    if target is not None:
+        if target in terms:
+            R.set(status="value_exact", answer_latex=_latex(terms[target]), value=str(terms[target])[:400])
+        elif R.out.get("period"):
+            p = R.out["period"]; idx = first + ((target - first) % p)
+            R.set(status="value_exact", answer_latex=_latex(terms[idx]), evidence="period %d" % p)
+        elif R.out.get("closed_form") and closed is not None:
+            R.set(status="value_exact", answer_latex=_latex(sp.simplify(closed.subs(n, target))))
+        else:
+            R.set(status="partial")
+    else:
+        R.set(status="solved_exact" if R.out.get("closed_form") else "partial")
+
+def _guess_precursive(ns, seq):
+    """a(n) = sum_{i=1..r} p_i(n) a(n-i), p_i of degree <= d (r <= 2, d <= 2), fitted exactly and checked on spare terms."""
+    n = sp.Symbol("n")
+    vals = dict(zip(ns, seq))
+    for r in (1, 2):
+        for d in (1, 2):
+            unk = sp.symbols("u0:%d" % (r * (d + 1)))
+            rows = [k for k in ns if all((k - i) in vals for i in range(1, r + 1))]
+            if len(rows) < len(unk) + 2: continue
+            eqs = []
+            for k in rows:
+                e = -vals[k]
+                for i in range(1, r + 1):
+                    for j in range(d + 1):
+                        e += unk[(i - 1) * (d + 1) + j] * k ** j * vals[k - i]
+                eqs.append(e)
+            sol = sp.solve(eqs, unk, dict=True)
+            if len(sol) != 1 or len(sol[0]) < len(unk): continue
+            co = [[sol[0][unk[(i - 1) * (d + 1) + j]] for j in range(d + 1)] for i in range(1, r + 1)]
+            if all(all(c == 0 for c in row) for row in co): continue
+            return [sp.factor(sum(c * n ** j for j, c in enumerate(row))) for row in co]
+    return None
+
+def pr_latex(form):
+    return " + ".join("\\left(%s\\right) a(n-%d)" % (sp.latex(c), i + 1) for i, c in enumerate(form) if c != 0)
+
+def _guess_linear(seq):
+    """Smallest order-k constant-coefficient recurrence fitting the terms (exact rational linear algebra)."""
+    for k in range(1, min(8, len(seq) // 2 - 1)):
+        M = sp.Matrix([[seq[i + j] for j in range(k)] for i in range(k)])
+        if M.det() == 0: continue
+        c = M.solve(sp.Matrix([seq[i + k] for i in range(k)]))
+        if all(sum(c[j] * seq[i + j] for j in range(k)) == seq[i + k] for i in range(len(seq) - k)):
+            return list(reversed(list(c)))
+    return None
+
+# ================================================================ FUNCTIONAL EQUATIONS
+def functional(task, R, budget_s):
+    """Find all f among small families (polynomials up to degree 3, c/x, a*x + b/x) satisfying the equation identically."""
+    syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
+    eqs = [_rel(s, loc)[0] for s in (task.get("equations") or [task.get("goal")])]
+    f = loc["f"]
+    t_end = time.perf_counter() + budget_s
+    found = []
+    x = sp.Symbol("x_")
+    cs = sp.symbols("c0:5")
+    fams = [("polynomial of degree ≤ 3", cs[0] + cs[1] * x + cs[2] * x ** 2 + cs[3] * x ** 3, cs[:4]),
+            ("c/x", cs[0] / x, cs[:1]), ("a·x + b/x", cs[0] * x + cs[1] / x, cs[:2]), ("a·x^k", cs[0] * x ** cs[1], cs[:2])]
+    for name, form, unk in fams:
+        if time.perf_counter() > t_end - 0.3: break
+        t0 = time.perf_counter()
+        def fit():
+            lam = sp.Lambda(x, form)
+            exprs = [sp.expand(e.replace(f, lam)) for e in eqs]
+            # coefficients of the free variables must all vanish
+            conds = []
+            rnd = random.Random(2)
+            for ex in exprs:
+                try:
+                    P = sp.Poly(sp.together(ex).as_numer_denom()[0], *syms)
+                    conds += [c for c in P.coeffs()]
+                except Exception:
+                    for _ in range(len(unk) + 3):
+                        conds.append(ex.subs({s: sp.Rational(rnd.randint(1, 30), rnd.randint(1, 7)) for s in syms}))
+            sols = sp.solve(conds, unk, dict=True)
+            out = []
+            for sd in sols:
+                cand = sp.simplify(form.subs(sd))
+                lamc = sp.Lambda(x, cand)
+                if all(_is_zero_exact(sp.expand(e.replace(f, lamc)), 2.0) for e in eqs):
+                    out.append(cand)
+            return out
+        v, st = timed(fit, min(4.0, max(0.5, t_end - time.perf_counter())))
+        R.method("try f = " + name, "ok" if v is not None else st, t0, ", ".join(_latex(c.subs(x, sp.Symbol("x"))) for c in (v or [])))
+        for c in v or []:
+            c2 = c.subs(x, sp.Symbol("x"))
+            if all(sp.simplify(c2 - q) != 0 for q in found): found.append(c2)
+    R.set(status="candidates" if found else "none_in_families", candidates=[_latex(c) for c in found],
+          answer_latex=", ".join("f(x) = " + _latex(c) for c in found),
+          evidence="these satisfy the equation identically; that there are no other solutions still needs a proof")
+
+# ================================================================ CODE (tool-integrated reasoning)
+def run_code(task, R, budget_s):
+    """Claude's own Python (SymPy/mpmath/itertools available) run under the time guard: the gap-filler for
+    counting, brute force and anything without a dedicated method. The program sets `answer` (and may print)."""
+    import io, contextlib, itertools, fractions, functools
+    code = str(task.get("code") or "")
+    if not code.strip(): raise BadInput("no code")
+    env = {"sp": sp, "sympy": sp, "mpmath": mpmath, "math": math, "itertools": itertools, "fractions": fractions,
+           "Fraction": fractions.Fraction, "functools": functools, "random": random.Random(1), "__name__": "__task__"}
+    exec("from sympy import *", env)
+    buf = io.StringIO()
+    t0 = time.perf_counter()
+    def go():
+        with contextlib.redirect_stdout(buf):
+            import guard as _g
+            cc = compile(code, "<claude>", "exec")
+            _g.watch_code(cc)
+            exec(cc, env)
+        return env.get("answer", None)
+    v, st = timed(go, budget_s)
+    printed = buf.getvalue()[-3000:]
+    R.method("run Claude's program", "ok" if st == "ok" else st, t0, printed[-160:])
+    if st != "ok":
+        R.set(status="timeout" if st == "timeout" else "error", message=st, output=printed); return
+    ans = v
+    try:
+        lat = _latex(sp.sympify(ans)) if ans is not None else ""
+    except Exception:
+        lat = str(ans)
+    R.set(status="computed", answer_latex=lat, answer=str(ans)[:2000] if ans is not None else None, output=printed)
+    if task.get("claim") and ans is not None:
+        try:
+            R.set(claim_check={"matches": sp.simplify(sp.sympify(task["claim"]) - sp.sympify(ans)) == 0})
+        except Exception:
+            R.set(claim_check={"matches": str(task["claim"]).strip() == str(ans).strip()})
+
+# ================================================================ PARAMETER (tìm m để …)
+def parameter(task, R, budget_s):
+    """All values of a parameter m for which an equation / inequality in x has a property:
+    want = has_solution | count (exactly k solutions) | all_x (inequality true for every x in the domain) | exists_x.
+    The property is computed on a fine scan of m (exact Sturm root counts when the equation is polynomial in x),
+    change points are refined by bisection, snapped to exact critical values (discriminant, leading coefficient,
+    roots at the domain's ends) and the property is evaluated AT each boundary to decide open/closed ends."""
+    t_end = time.perf_counter() + budget_s
+    syms_d = _symbols(task)
+    pname = str(task.get("param") or "m")
+    m = sp.Symbol(pname, real=True)
+    syms_d.pop(pname, None)
+    loc = _locals(syms_d); loc[pname] = m
+    xs = list(syms_d.values())
+    if len(xs) != 1: raise BadInput("parameter problems need exactly one main variable")
+    x = xs[0]
+    e, op = _rel(task.get("goal"), loc)
+    want = str(task.get("want") or ("has_solution" if op == "==" else "all_x")).lower()
+    kreq = int(task.get("count") or 0)
+    cons = [_rel(g, loc) for g in task.get("given") or []]
+    iv = _interval_of(x, [c for c in cons if c[1] != "=="], 0 if x.is_positive or x.is_nonnegative else None) if cons or x.is_positive or x.is_nonnegative else (None, None)
+    if iv is None: iv = (None, None)
+    xlo, xhi = iv
+    strict_lo = any(cop == ">" for _, cop in cons) or bool(x.is_positive)
+    strict_hi = any(cop == "<" for _, cop in cons)
+    mr = task.get("param_range") or [-30, 30]
+    mlo, mhi = sp.Rational(str(mr[0])), sp.Rational(str(mr[1]))
+    num_e = sp.fraction(sp.together(e))[0]
+    den_e = sp.fraction(sp.together(e))[1]
+    try:
+        poly_ok = sp.Poly(num_e, x).degree() >= 1 and all(c.free_symbols <= {m} for c in sp.Poly(num_e, x).coeffs())
+    except Exception:
+        poly_ok = False
+    XL, XH = float(xlo) if xlo is not None else -60.0, float(xhi) if xhi is not None else 60.0
+
+    def in_dom(v):
+        if xlo is not None and (v < xlo or (strict_lo and v == xlo)): return False
+        if xhi is not None and (v > xhi or (strict_hi and v == xhi)): return False
+        return True
+    def count_solutions(mv):
+        """number of distinct real solutions x in the domain, for m = mv (exact rational when possible)."""
+        if poly_ok and op == "==":
+            P = sp.Poly(num_e.subs(m, mv), x)
+            if P.is_zero: return 10 ** 6                  # every x is a solution
+            roots = [r for r in sp.Poly(sp.sqf_part(P.as_expr()), x).real_roots()] if P.degree() >= 1 else []
+            good = 0
+            for r in roots:
+                if not in_dom(r): continue
+                if den_e != 1 and sp.simplify(den_e.subs({m: mv, x: r})) == 0: continue
+                if not _constraints_ok([c for c in cons if c[1] != "=="], {x: r, m: mv}): continue
+                good += 1
+            return good
+        f = e.subs(m, mv)
+        rts = _numeric_roots_1d(f, x, XL, XH, time.perf_counter() + 0.8, n=500)
+        return sum(1 for r in rts if in_dom(sp.Float(r, 30)) and _constraints_ok(cons, {x: sp.Float(r, 30), m: mv}))
+    F = _lam(e, [x, m])
+    grid_x = [XL + (XH - XL) * i / 800 for i in range(801)]
+    def ineq_holds(mv, mode):
+        mvf = float(mv)
+        vals = [F(t, mvf) for t in grid_x if in_dom(t) and _constraints_ok([c for c in cons if c[1] != "=="], {x: t, m: mvf})]
+        vals = [v for v in vals if math.isfinite(v)]
+        if not vals: return False
+        sat = (lambda v: v >= -1e-10) if op == ">=" else (lambda v: v > 1e-10) if op == ">" else (lambda v: v <= 1e-10) if op == "<=" else (lambda v: v < -1e-10)
+        return all(sat(v) for v in vals) if mode == "all_x" else any(sat(v) for v in vals)
+    def prop(mv):
+        if op == "==":
+            c = count_solutions(mv)
+            if want == "count": return c == kreq
+            if want in ("unique", "one"): return c == 1
+            return c >= 1
+        return ineq_holds(mv, "exists_x" if want in ("exists_x", "has_solution") else "all_x")
+    # exact critical values of m
+    crit = set()
+    t0 = time.perf_counter()
+    if poly_ok:
+        def crits():
+            out = set()
+            P = sp.Poly(num_e, x)
+            for piece in [sp.discriminant(P.as_expr(), x), P.LC()] + [num_e.subs(x, b) for b in (xlo, xhi) if b is not None]:
+                piece = sp.factor(piece)
+                if piece.free_symbols != {m}: continue
+                for r in sp.Poly(piece, m).real_roots():
+                    out.add(r)
+            return out
+        crit = attempt(crits, min(4.0, budget_s * 0.3), set()) or set()
+        R.method("exact critical values (discriminant, leading coefficient, domain ends)", "ok", t0, ", ".join(sp.latex(c) for c in sorted(crit, key=lambda z: float(z))[:8]))
+    # isolation m = g(x), when the parameter appears linearly (the usual school method)
+    try:
+        if sp.degree(num_e, m) == 1:
+            g = sp.solve(num_e, m)
+            if len(g) == 1: R.set(isolated="%s = %s" % (pname, sp.latex(sp.simplify(g[0]))))
+    except Exception:
+        pass
+    # the school method first: isolate m = g(x) and read the answer off g's table of variation
+    if op == "==" and R.out.get("isolated") and want in ("has_solution", "count", "unique", "one"):
+        t0 = time.perf_counter()
+        res = attempt(_isolation_answer, min(6.0, budget_s * 0.45), None, sp.solve(num_e, m)[0], x, xlo, xhi, strict_lo, strict_hi, want, (1 if want in ("unique", "one") else kreq), den_e, m)
+        R.method("isolate the parameter and use the table of variation of g", "ok" if res else "not finished", t0)
+        if res:
+            S, table = res
+            R.set(status="solved_exact", answer_latex=pname + " \\in " + sp.latex(S), set=str(S), table=table,
+                  evidence="from the table of variation of " + R.out["isolated"] + " on the domain (exact critical points and end values)")
+            return
+    # scan
+    t0 = time.perf_counter()
+    N = 240
+    ms = [mlo + (mhi - mlo) * sp.Rational(i, N) for i in range(N + 1)]
+    for c in crit:
+        if mlo < c < mhi: ms.append(c)
+    ms = sorted(set(ms), key=lambda z: float(z))
+    vals = []
+    for mv in ms:
+        if time.perf_counter() > t_end - budget_s * 0.25: break
+        vals.append((mv, prop(mv)))
+    R.method("scan of %s on [%s, %s]" % (pname, mlo, mhi), "ok", t0, "%d values" % len(vals))
+    if len(vals) < 10:
+        R.set(status="unknown", message="the scan ran out of time"); return
+    # change points between neighbours (refined), boundaries snapped to exact critical values
+    bounds = []
+    for (a, pa), (b, pb) in zip(vals, vals[1:]):
+        if pa == pb: continue
+        lo, hi = a, b
+        cand = [c for c in crit if lo <= c <= hi]
+        if cand:
+            bounds.append(cand[0]); continue
+        for _ in range(40):
+            if time.perf_counter() > t_end - 0.2: break
+            mid = (lo + hi) / 2
+            if prop(mid) == pa: lo = mid
+            else: hi = mid
+        rv = recognise(mpmath.mpf(float((lo + hi) / 2)), tol=1e-8) if True else None
+        bounds.append(rv if rv is not None and lo - sp.Rational(1, 10 ** 6) <= rv <= hi + sp.Rational(1, 10 ** 6) else sp.Float((lo + hi) / 2, 12))
+    # isolated points (property true only exactly at a critical value)
+    pts = [mv for (mv, pv) in vals if pv and mv in crit and all(not pv2 for (mv2, pv2) in vals if abs(float(mv2 - mv)) < float(mhi - mlo) / N * 1.5 and mv2 != mv)]
+    # build the set: test the middle of each piece and each boundary
+    cuts = sorted(set([b for b in bounds if mlo < b < mhi]), key=lambda z: float(z))
+    edges = [mlo] + cuts + [mhi]
+    S = sp.EmptySet
+    for i in range(len(edges) - 1):
+        a, b = edges[i], edges[i + 1]
+        if prop((a + b) / 2):
+            S = sp.Union(S, sp.Interval(a, b, True, True))
+    for c in cuts:
+        if prop(c): S = sp.Union(S, sp.FiniteSet(c))
+    for c in pts: S = sp.Union(S, sp.FiniteSet(c))
+    # ends of the scan window: the set probably continues past them
+    lat = sp.latex(S)
+    reaches = []
+    if vals and vals[0][1]: reaches.append("−∞")
+    if vals and vals[-1][1]: reaches.append("+∞")
+    if reaches:
+        S2 = S
+        try:
+            if vals[0][1]: S2 = S2.union(sp.Interval(-sp.oo, mlo, True, False))
+            if vals[-1][1]: S2 = S2.union(sp.Interval(mhi, sp.oo, False, True))
+            lat = sp.latex(S2)
+        except Exception:
+            pass
+    exact_cuts = all(not isinstance(c, sp.Float) for c in cuts)
+    R.set(status="solved_exact" if exact_cuts and poly_ok else "solved_recognised" if exact_cuts else "solved_numeric",
+          answer_latex=pname + " \\in " + lat, set=str(S), boundaries=[sp.latex(c) for c in cuts],
+          evidence=("boundaries are exact critical values; " if exact_cuts and poly_ok else "") + "the property was evaluated on %d values of %s in [%s, %s] and at every boundary%s" % (len(vals), pname, mlo, mhi, "" if not reaches else "; it still holds at the window's edge, so the set continues to " + " and ".join(reaches) + " (assumed)"))
+    if task.get("claim"):
+        try:
+            c = sp.sympify(task["claim"], locals={pname: m})
+            R.set(claim_check={"matches": sp.simplify(c.symmetric_difference(S2 if reaches else S)) == sp.EmptySet if isinstance(c, sp.Set) else None})
+        except Exception:
+            pass
+
+def _isolation_answer(g, x, xlo, xhi, slo, shi, want, k, den_e, m):
+    """m = g(x): split the domain at the critical points and poles of g; on each piece g is monotone, so its
+    image is the interval between its end values (limits at open ends). has_solution = union of images;
+    exactly k solutions = the m covered by exactly k pieces (end values counted where they are attained)."""
+    g = sp.simplify(g)
+    dg = sp.together(sp.diff(g, x))
+    num_d, den_d = sp.fraction(dg)
+    lo = xlo if xlo is not None else -sp.oo
+    hi = xhi if xhi is not None else sp.oo
+    pts = set()
+    for expr in (num_d, den_d, sp.fraction(sp.together(g))[1]):
+        if not expr.has(x): continue
+        sol = sp.solveset(expr, x, domain=sp.Interval(lo, hi))
+        if sol == sp.EmptySet: continue
+        if not isinstance(sol, sp.FiniteSet): return None
+        pts |= set(sol)
+    cuts = sorted([p_ for p_ in pts if p_.is_real], key=lambda z: float(z))
+    nodes = [lo] + [c for c in cuts if (lo == -sp.oo or c > lo) and (hi == sp.oo or c < hi)] + [hi]
+    defined = lambda t: (t.is_finite and sp.simplify(sp.fraction(sp.together(g))[1].subs(x, t)) != 0 and (den_e == 1 or sp.simplify(den_e.subs(x, t)) != 0))
+    pieces, table = [], []
+    for a, b in zip(nodes, nodes[1:]):
+        if a == b: continue
+        ga = sp.limit(g, x, a, "+") if a != -sp.oo else sp.limit(g, x, -sp.oo)
+        gb = sp.limit(g, x, b, "-") if b != sp.oo else sp.limit(g, x, sp.oo)
+        inc_a = a.is_finite and defined(a) and not (a == xlo and slo) and a in nodes and (a != lo or xlo is not None)
+        inc_b = b.is_finite and defined(b) and not (b == xhi and shi) and (b != hi or xhi is not None)
+        lo_v, hi_v = (ga, gb) if (ga <= gb) == True else (gb, ga)
+        lo_closed = inc_a if lo_v == ga else inc_b
+        hi_closed = inc_b if hi_v == gb else inc_a
+        pieces.append((sp.nsimplify(lo_v), sp.nsimplify(hi_v), lo_closed, hi_closed))
+        table.append("x ∈ (%s, %s): g from %s to %s" % (sp.latex(a), sp.latex(b), sp.latex(ga), sp.latex(gb)))
+    # an x-node that belongs to the domain contributes its own value once (shared by two pieces)
+    node_vals = []
+    for c in nodes:
+        if c.is_finite and defined(c) and not (c == xlo and slo) and not (c == xhi and shi) and (lo == -sp.oo or c >= lo) and (hi == sp.oo or c <= hi):
+            node_vals.append((c, sp.nsimplify(sp.simplify(g.subs(x, c)))))
+    def count(mv):
+        n_ = 0
+        for (lv, hv, lc, hc) in pieces:
+            if (lv < mv < hv) == True: n_ += 1
+        for c, v in node_vals:
+            if sp.simplify(v - mv) == 0: n_ += 1
+        return n_
+    if want == "has_solution":
+        S = sp.EmptySet
+        for (lv, hv, lc, hc) in pieces:
+            S = sp.Union(S, sp.Interval(lv, hv, not lc, not hc)) if lv != hv else S
+        for c, v in node_vals: S = sp.Union(S, sp.FiniteSet(v))
+        return S, table
+    vals = sorted(set([v for p_ in pieces for v in p_[:2] if v.is_finite] + [v for _, v in node_vals]), key=lambda z: float(z))
+    edges = [-sp.oo] + vals + [sp.oo]
+    S = sp.EmptySet
+    for a, b in zip(edges, edges[1:]):
+        mid = (a + b) / 2 if a.is_finite and b.is_finite else (b - 1 if a == -sp.oo and b.is_finite else a + 1 if b == sp.oo and a.is_finite else sp.Integer(0))
+        if count(mid) == k: S = sp.Union(S, sp.Interval(a, b, True, True))
+    for v in vals:
+        if count(v) == k: S = sp.Union(S, sp.FiniteSet(v))
+    return S, table
+
+# ================================================================ PATTERN (combinatorics: small cases -> formula)
+def pattern(task, R, budget_s):
+    """Brute-force f(n) for small n (Claude's program), then check the claimed formula on every value, or guess one:
+    polynomial, constant-coefficient linear recurrence, or polynomial times n!, 2^n, 3^n, C(2n, n), Catalan(n).
+    Agreement on small cases is strong evidence, not a proof; a mismatch is a definite counterexample."""
+    import io, contextlib, itertools, fractions, functools
+    code = str(task.get("code") or "")
+    if "def f" not in code: raise BadInput("the program must define f(n)")
+    env = {"sp": sp, "sympy": sp, "math": math, "itertools": itertools, "fractions": fractions, "Fraction": fractions.Fraction,
+           "functools": functools, "random": random.Random(1), "__name__": "__task__"}
+    exec("from sympy import *", env)
+    import guard as _g
+    cc = compile(code, "<claude>", "exec"); _g.watch_code(cc)
+    buf = io.StringIO()
+    t0 = time.perf_counter()
+    with contextlib.redirect_stdout(buf):
+        _v, st = timed(lambda: exec(cc, env), min(2.0, budget_s * 0.2))
+    f = env.get("f")
+    if st != "ok" or not callable(f):
+        R.set(status="error", message="the program didn't define f(n): " + st); return
+    lo, hi = int(task.get("n_from", 1)), int(task.get("n_to", 10))
+    vals = {}
+    t_end = time.perf_counter() + budget_s * 0.6
+    for n in range(lo, hi + 1):
+        left_t = t_end - time.perf_counter()
+        if left_t < 0.05: break
+        v, st = timed(lambda: f(n), left_t)
+        if st != "ok": break
+        try: vals[n] = sp.nsimplify(v) if not isinstance(v, int) else sp.Integer(v)
+        except Exception: break
+    R.method("brute force f(n)", "ok", t0, ", ".join("f(%d)=%s" % (k, vals[k]) for k in list(vals)[:12]))
+    if len(vals) < 3:
+        R.set(status="unknown", message="too few small cases computed (%d)" % len(vals)); return
+    ns = sorted(vals); seq = [vals[k] for k in ns]
+    n = sp.Symbol("n", integer=True, positive=True)
+    loc = {"n": n, "binomial": sp.binomial, "C": sp.binomial, "factorial": sp.factorial, "catalan": sp.catalan, "fibonacci": sp.fibonacci,
+           "floor": sp.floor, "ceiling": sp.ceiling, "sqrt": sp.sqrt, "Mod": sp.Mod}
+    R.set(values={str(k): str(vals[k]) for k in ns}, n_range=[ns[0], ns[-1]])
+    # claimed formula
+    if task.get("claim"):
+        try:
+            cl = parse_expr(str(task["claim"]).split("=")[-1], local_dict=loc, transformations=TRANS)
+            bad = [k for k in ns if sp.simplify(cl.subs(n, k) - vals[k]) != 0]
+            R.set(claim_check={"matches": not bad, "first_mismatch": ({"n": bad[0], "claim": str(cl.subs(n, bad[0])), "count": str(vals[bad[0]])} if bad else None)})
+            if bad:
+                R.set(status="false", answer_latex=_latex(cl), evidence="the formula gives %s at n = %d but brute force counts %s" % (cl.subs(n, bad[0]), bad[0], vals[bad[0]]))
+                return
+            R.set(status="pattern_verified", answer_latex=_latex(cl), evidence="matches the brute-force count for n = %d…%d" % (ns[0], ns[-1]))
+            return
+        except Exception as e:
+            R.note("couldn't read the claimed formula: " + str(e)[:80])
+    # guess a formula
+    t1 = time.perf_counter()
+    def guess():
+        k0 = ns[0]
+        # polynomial in n (needs two spare points to confirm)
+        for deg in range(0, min(6, len(ns) - 3) + 1):
+            pts = list(zip(ns[:deg + 1], seq[:deg + 1]))
+            poly = sp.expand(sp.interpolate(pts, n)) if deg > 0 else seq[0]
+            if all(sp.simplify(sp.sympify(poly).subs(n, k) - vals[k]) == 0 for k in ns):
+                return sp.factor(poly), "polynomial"
+        # polynomial times a classical sequence
+        for name, base in [("n!", sp.factorial(n)), ("2^n", 2 ** n), ("3^n", 3 ** n), ("C(2n,n)", sp.binomial(2 * n, n)), ("Catalan", sp.catalan(n))]:
+            try:
+                ratio = [sp.nsimplify(vals[k] / base.subs(n, k)) for k in ns]
+            except Exception:
+                continue
+            for deg in range(0, min(4, len(ns) - 3) + 1):
+                pts = list(zip(ns[:deg + 1], ratio[:deg + 1]))
+                poly = sp.expand(sp.interpolate(pts, n)) if deg > 0 else ratio[0]
+                cand = sp.sympify(poly) * base
+                if all(sp.simplify(cand.subs(n, k) - vals[k]) == 0 for k in ns):
+                    return sp.factor(poly) * base, "polynomial × " + name
+        lr = _guess_linear(seq)
+        if lr:
+            return lr, "linear recurrence"
+        pr = _guess_precursive(ns, seq)
+        if pr:
+            return pr, "recurrence with polynomial coefficients"
+        return None, None
+    g, gs = timed(guess, max(0.5, budget_s * 0.35))
+    res = g if gs == "ok" else (None, None)
+    form, how = res if res else (None, None)
+    R.method("guess a formula", "ok" if form is not None else ("not found" if gs == "ok" else gs), t1, how or "")
+    if form is None:
+        R.set(status="computed", answer_latex=", ".join(str(x) for x in seq[:12]), evidence="small cases computed by brute force; no simple formula found")
+    elif how == "recurrence with polynomial coefficients":
+        R.set(status="pattern_found", answer_latex="a(n) = " + pr_latex(form), evidence="a recurrence with coefficients polynomial in n fits all %d computed values (evidence, not a proof)" % len(seq))
+    elif how == "linear recurrence":
+        k = len(form)
+        rec = " + ".join("(%s)·a(n-%d)" % (c, i + 1) for i, c in enumerate(form))
+        R.set(status="pattern_found", answer_latex="a(n) = " + rec, recurrence=[str(c) for c in form], evidence="a linear recurrence of order %d fits all %d computed values (evidence, not a proof)" % (k, len(seq)))
+    else:
+        R.set(status="pattern_found", answer_latex=_latex(form), formula=str(form), evidence="%s fits all computed values for n = %d…%d (evidence, not a proof)" % (how, ns[0], ns[-1]))
+
+# ================================================================ dispatcher
+KINDS = {"equation": solve_equation, "system": solve_equation, "integer": solve_integer, "diophantine": solve_integer,
+         "inequality_solve": solve_inequality_set, "solve_inequality": solve_inequality_set,
+         "prove": prove, "inequality": prove, "identity": prove,
+         "extremum": extremum, "min": extremum, "max": extremum, "optimize": extremum,
+         "evaluate": evaluate, "value": evaluate, "compute": evaluate,
+         "sequence": sequence, "recurrence": sequence, "functional": functional, "code": run_code, "count": run_code, "pattern": pattern, "combinatorics": pattern, "parameter": parameter, "param": parameter}
+
+def run_solve(job):
+    tasks = job.get("tasks") or []
+    total = float(job.get("seconds") or 20)
+    t_start = time.perf_counter()
+    out = []
+    with budget(total + 2):
+        for i, task in enumerate(tasks):
+            remaining = total - (time.perf_counter() - t_start)
+            share = max(1.0, remaining / max(1, len(tasks) - i))
+            kind = str(task.get("kind") or "").lower()
+            if kind in ("min", "max"): task.setdefault("want", kind)
+            R = Result(task)
+            fn = KINDS.get(kind)
+            if fn is None:
+                R.set(status="unsupported", notes=["unknown kind " + kind]); out.append(R.out); continue
+            t0 = time.perf_counter()
+            try:
+                with budget(share):
+                    fn(task, R, share * 0.9)
+            except Deadline:
+                R.note("stopped at its time limit (%.0f s); the results so far are kept" % share)
+                if R.out["status"] == "unknown": R.set(status="timeout")
+            except BadInput as e:
+                R.set(status="bad_input", message=str(e))
+            except Exception as e:
+                R.set(status="error", message=(type(e).__name__ + ": " + str(e))[:200])
+            R.out["seconds"] = round(time.perf_counter() - t0, 2)
+            out.append(R.out)
+    return {"status": "done", "results": out, "seconds": round(time.perf_counter() - t_start, 2)}
