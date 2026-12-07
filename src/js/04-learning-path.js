@@ -624,6 +624,8 @@
   // is retried with less effort; a dropped connection is retried once after a short wait.
   const NO_RETRY = ["cancelled", "not_granted", "sampling_disabled", "capability_disabled", "not_declared", "capability_removed", "rate_limited", "session_expired", "refused", "image_rejected", "images_unavailable", "prompt_too_large"];
   const LOWER = { max: "high", xhigh: "high", high: "medium", medium: "low", low: "low" };
+  // Calls made outside a run (the Grading works page) report their usage to a sink registered under their id.
+  const USAGE_SINKS = new Map();
   function withRetry(raw) {
     if (!raw) return raw;
     const call = async (input, opts) => {
@@ -637,6 +639,7 @@
         const tout = u.output_tokens != null ? u.output_tokens : Math.round(String((res && res.text) || "").length / 3.2);
         const box = R ? (R.usage = R.usage || { calls: 0, tin: 0, tout: 0, saved: 0 }) : null;
         if (box) { box.calls++; box.tin += tin; box.tout += tout; if (isSel(R)) renderUsage(R); }
+        else if (runId && USAGE_SINKS.has(runId)) { try { USAGE_SINKS.get(runId)(tin, tout); } catch (e) {} }
         return res;
       };
       for (let attempt = 0; ; attempt++) {
