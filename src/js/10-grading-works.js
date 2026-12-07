@@ -573,6 +573,176 @@
     if (downloads) { try { await downloads.save({ filename: fname, data: blob }); return; } catch (e) {} }
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click();
   }
+  // ---------- reports to hand back: one student, or the whole class in one PDF ----------
+  function gwLabels(vi) {
+    return {
+      BASIS: vi ? { official: "Theo đáp án", judgement: "Cách khác · máy đánh giá", mixed: "Kết hợp" } : { official: "Official key", judgement: "Other route · judgement", mixed: "Mixed" },
+      KIND: vi ? { logic: "lập luận", mechanism: "cơ chế", calculation: "tính toán", "missing case": "thiếu trường hợp", notation: "kí hiệu" } : { logic: "logic", mechanism: "mechanism", calculation: "calculation", "missing case": "missing case", notation: "notation" },
+      STEP: vi ? { config: "Phụ thuộc cấu hình", proven: "Chứng minh", general: "Đúng tổng quát", numeric: "Đúng (số)", figure: "Đúng trên hình", false: "Sai", unchecked: "Chưa kiểm" } : { config: "Depends on configuration", proven: "Proved", general: "True in general", numeric: "True (numeric)", figure: "True in figure", false: "False", unchecked: "Not checked" }
+    };
+  }
+  // What goes into a report. Engine details, teacher-only notes and the transcript are off by default:
+  // the report is written for the student and the family.
+  const GW_REPORT_PARTS = [
+    ["items", "Từng ý chấm và nhận xét", "Each marking item and its comment", true],
+    ["mistakes", "Lỗi sai", "Mistakes", true],
+    ["corrected", "Bản sửa theo hướng làm của học sinh", "Corrected version along the student's route", true],
+    ["conclusion", "Kết luận từng câu", "Conclusion for each question", true],
+    ["transcript", "Bài làm (máy đọc, đánh số dòng)", "The work as read, with line numbers", false],
+    ["engine", "Kiểm tra bằng engine", "Engine check of each claim", false],
+    ["teacher", "Ghi chú cho giáo viên (cách chấm, chấm hai lần, góp ý, chỗ đọc chưa chắc, mức dùng)", "Notes for the teacher (basis, double grading, feedback, unsure readings, usage)", false]
+  ];
+  function gwReportOpts() {
+    const saved = (GW.ws.settings && GW.ws.settings.report) || {};
+    return Object.fromEntries(GW_REPORT_PARTS.map(([k, , , d]) => [k, k in saved ? !!saved[k] : d]));
+  }
+  function gwReportSheet(T0, st, o) {
+    const vi = gwVi(), r = st.result, { BASIS, KIND, STEP } = gwLabels(vi);
+    const sheet = document.createElement("div"); sheet.className = "pdfsheet gw-report";
+    const add = (cls, text, tagName) => { const d = document.createElement(tagName || "div"); if (cls) d.className = cls; if (text != null) d.textContent = text; sheet.appendChild(d); return d; };
+    const md = (src, cls) => { const d = document.createElement("div"); d.className = "md" + (cls ? " " + cls : ""); d.innerHTML = mdToHtml(String(src || ""), false, { noBreak: true }); hydrateFigures(d, vi ? "Hình vẽ" : "Figure"); sheet.appendChild(d); return d; };
+    const inl = (node, src) => { const sp = document.createElement("span"); sp.innerHTML = mdToHtml(String(src || ""), true); node.appendChild(sp); return sp; };
+    const where = (w) => (o.transcript && w ? " (" + w + ")" : "");
+    const mark = (a, m) => fmtMark(a, vi) + " / " + fmtMark(m, vi);
+    add("pdf-title", vi ? "PHIẾU NHẬN XÉT BÀI LÀM" : "GRADED PAPER");
+    add("pdf-sub", (T0.title || gwL("Bài kiểm tra", "Test")) + (st.at ? " · " + new Date(st.at).toLocaleDateString(vi ? "vi-VN" : "en-GB") : ""));
+    // the head: name and score, the teacher's own comment
+    const head = add("rp-head");
+    const who = document.createElement("div"); who.className = "rp-who";
+    const nm = document.createElement("div"); nm.className = "rp-name"; nm.textContent = (vi ? "Học sinh: " : "Student: ") + st.name; who.appendChild(nm);
+    const sc = document.createElement("div"); sc.className = "rp-qscores";
+    (r.questions || []).forEach((Q) => { const c = document.createElement("span"); c.textContent = gwQLabel(T0, Q.q) + ": " + mark(Q.score, Q.max); sc.appendChild(c); });
+    who.appendChild(sc); head.appendChild(who);
+    const box = document.createElement("div"); box.className = "rp-score";
+    const bl = document.createElement("div"); bl.className = "rp-score-label"; bl.textContent = vi ? "ĐIỂM" : "SCORE"; box.appendChild(bl);
+    const bv = document.createElement("div"); bv.className = "rp-score-val"; bv.textContent = fmtMark(r.total, vi); box.appendChild(bv);
+    const bm = document.createElement("div"); bm.className = "rp-score-max"; bm.textContent = "/ " + fmtMark(r.max, vi); box.appendChild(bm);
+    head.appendChild(box);
+    const lp = add("rp-comment");
+    const lpl = document.createElement("div"); lpl.className = "rp-comment-label"; lpl.textContent = vi ? "Lời phê của giáo viên" : "Teacher's comment"; lp.appendChild(lpl);
+    const lpt = document.createElement("div"); lpt.className = "rp-comment-text"; lpt.textContent = String(st.teacherNote || "").trim() || " "; lp.appendChild(lpt);
+    if (r.overall) { add("pdf-h", vi ? "NHẬN XÉT CHUNG" : "OVERALL"); md(r.overall); }
+    // every question and part
+    (r.questions || []).forEach((Q) => {
+      add("pdf-h rp-q", gwQLabel(T0, Q.q) + "  —  " + mark(Q.score, Q.max));
+      const lone = (Q.parts || []).length === 1 && !Q.parts[0].part;   // the question's own heading already shows its mark
+      (Q.parts || []).forEach((P) => {
+        const ph = lone && !o.teacher ? document.createElement("div") : add("rp-part");
+        if (!lone) { const pt = document.createElement("strong"); pt.textContent = (P.part ? P.part + ")  " : "") + mark(P.awarded, P.max); ph.appendChild(pt); }
+        if (o.teacher) { const b = document.createElement("span"); b.className = "rp-tag"; b.textContent = (BASIS[P.basis] || P.basis || "") + (P.basis !== "official" ? " · " + (P.reaches_goal ? gwL("tới đích", "reaches the goal") : gwL("chưa tới đích", "doesn't reach the goal")) : ""); ph.appendChild(b); }
+        if (o.teacher && P.flag && P.second) { const f = document.createElement("span"); f.className = "rp-tag rp-flag"; f.textContent = gwL("⚑ lần chấm 2 cho ", "⚑ second grading gave ") + fmtMark(P.second.awarded, vi); ph.appendChild(f); }
+        if (P.route && P.basis !== "official") { const d = add("rp-line"); const b = document.createElement("em"); b.textContent = gwL("Hướng làm: ", "Route: "); d.appendChild(b); inl(d, P.route); }
+        if (o.items) (P.items || []).forEach((it) => {
+          const d = add("rp-item");
+          const m = document.createElement("span"); m.className = "rp-mark " + (it.awarded >= it.max && it.max ? "full" : it.awarded > 0 ? "part" : "none"); m.textContent = mark(it.awarded, it.max); d.appendChild(m);
+          const t = document.createElement("span"); t.className = "rp-item-text"; d.appendChild(t);
+          if (it.idea) { const b = document.createElement("strong"); inl(b, it.idea); t.appendChild(b); }
+          if (where(it.where)) t.appendChild(document.createTextNode(where(it.where)));
+          if (it.comment) { t.appendChild(document.createTextNode(" — ")); inl(t, it.comment); }
+        });
+        if (o.mistakes && (P.mistakes || []).length) {
+          (P.mistakes || []).forEach((mm) => {
+            const d = add("rp-mistake");
+            const k = document.createElement("span"); k.className = "rp-kind"; k.textContent = (gwL("Lỗi ", "Mistake: ") + (KIND[mm.kind] || mm.kind || "")).trim() + where(mm.where); d.appendChild(k);
+            inl(d, mm.what);
+          });
+        }
+        if (o.corrected && P.corrected) { add("rp-sub", gwL("Bản sửa theo đúng hướng làm của em", "Corrected version along your own route")); md(P.corrected, "rp-corrected"); }
+      });
+      const c = Q.conclusion || {};
+      if (o.conclusion && (c.missed || c.points_note || c.correct_throughout != null)) {
+        const d = add("rp-concl");
+        const b = document.createElement("strong"); b.textContent = gwL("Kết luận: ", "Conclusion: "); d.appendChild(b);
+        d.appendChild(document.createTextNode(c.correct_throughout ? gwL("Đúng trọn vẹn. ", "Correct throughout. ") : gwL("Chưa trọn vẹn. ", "Not fully correct. ")));
+        if (c.missed) { d.appendChild(document.createTextNode(gwL("Còn thiếu: ", "Missed: "))); inl(d, c.missed); d.appendChild(document.createTextNode(/[.!?…]\s*$/.test(c.missed) ? " " : ". ")); }
+        if (c.points_note) { const e = document.createElement("em"); inl(e, c.points_note); d.appendChild(e); }
+      }
+    });
+    if (o.engine && Array.isArray(st.steps) && st.steps.some((x) => x.status !== "skip")) {
+      add("pdf-h", vi ? "KIỂM TRA TỪNG KHẲNG ĐỊNH BẰNG ENGINE" : "ENGINE CHECK OF EACH CLAIM");
+      st.steps.filter((x) => x.status !== "skip").forEach((x) => {
+        const d = add("rp-item");
+        const m = document.createElement("span"); m.className = "rp-mark " + ({ proven: "full", general: "full", false: "none" }[x.status] || "part"); m.textContent = STEP[x.status] || x.status; d.appendChild(m);
+        const t = document.createElement("span"); t.className = "rp-item-text"; d.appendChild(t);
+        inl(t, (o.transcript && x.line ? "L" + x.line + " " : "") + (x.say || "") + (x.note ? " — " + (vi ? viNote(x.note) : x.note) : ""));
+      });
+    }
+    if (o.transcript && String(st.transcript || "").trim()) {
+      add("pdf-h", vi ? "BÀI LÀM CỦA EM (MÁY ĐỌC)" : "YOUR WORK, AS READ");
+      gwNumber(st.transcript).split("\n").forEach((line) => {
+        if (!line.trim()) return;
+        const m = line.match(/^L(\d+):\s?(.*)$/);
+        const d = add("rp-tline");
+        const n = document.createElement("span"); n.className = "rp-ln"; n.textContent = m ? "L" + m[1] : ""; d.appendChild(n);
+        inl(d, m ? m[2] : line);
+      });
+    }
+    if (o.teacher) {
+      const notes = [];
+      if (r.double) notes.push(r.double.flagged ? gwL("Chấm hai lần: " + r.double.flagged + " ý lệch nhau quá 0,25" + (gwFlags(st) ? " (" + gwFlags(st) + " ý chưa quyết định; phiếu dùng điểm lần 1)" : " (đã quyết định)") + ".", "Double grading: " + r.double.flagged + " part(s) differed by more than 0.25" + (gwFlags(st) ? " (" + gwFlags(st) + " still undecided; this report uses the first grading)" : " (decided)") + ".") : gwL("Chấm hai lần: hai lần khớp nhau.", "Double grading: both gradings agreed."));
+      (st.history || []).forEach((h) => notes.push(gwL("Góp ý: ", "Feedback: ") + "“" + h.feedback + "” " + fmtMark(h.before, vi) + " → " + fmtMark(h.after, vi)));
+      if (st.unclear) notes.push(gwL("Chỗ máy đọc chưa chắc: ", "Unsure readings: ") + st.unclear);
+      if (st.usage && st.usage.calls) notes.push(gwUsageText(st.usage, gwL("Dùng Claude: ", "Claude usage: ")));
+      if (notes.length) { add("pdf-h", vi ? "GHI CHÚ CHO GIÁO VIÊN" : "NOTES FOR THE TEACHER"); notes.forEach((t) => add("rp-line", t)); }
+    }
+    const sig = add("rp-sign");
+    const sl = document.createElement("div"); sl.textContent = vi ? "Giáo viên chấm" : "Graded by"; sig.appendChild(sl);
+    return sheet;
+  }
+  async function gwReportPdf(list, btn) {
+    const T0 = GW.test, vi = gwVi();
+    if (!T0 || !list.length) return;
+    const flagged = list.filter((st) => gwFlags(st)).length;
+    if (flagged && !confirm(gwL(flagged + " bài còn ý chấm hai lần lệch nhau chưa quyết định (⚑). Phiếu sẽ dùng điểm của lần chấm thứ nhất. Vẫn tạo phiếu?", flagged + " paper(s) still have parts where the two gradings differ (⚑). The report will use the first grading's marks. Make it anyway?"))) return;
+    const label = btn ? btn.textContent : "";
+    const step = (t) => { if (btn) btn.textContent = t; };
+    if (btn) btn.disabled = true;
+    const o = gwReportOpts();
+    let sheet = null;
+    try {
+      step(gwL("Đang chuẩn bị…", "Preparing…"));
+      await Promise.all(PDF_LIBS.map(loadScript));
+      const pdf = pdfNew(), parts = [];
+      for (let i = 0; i < list.length; i++) {
+        step(list.length > 1 ? gwL("Đang tạo phiếu " + (i + 1) + "/" + list.length + "…", "Making report " + (i + 1) + "/" + list.length + "…") : gwL("Đang tạo PDF…", "Making the PDF…"));
+        sheet = gwReportSheet(T0, list[i], o);
+        document.body.appendChild(sheet);
+        await pdfPrepareSheet(sheet);
+        const from = pdf.__used + 1;
+        const done = await pdfAddSheet(pdf, sheet);
+        parts.push({ from, count: done.pages, label: list.length > 1 ? list[i].name : "" });
+        sheet.remove(); sheet = null;
+      }
+      pdfNumberPages(pdf, parts);
+      const fname = list.length > 1
+        ? (vi ? "phieu-nhan-xet-ca-lop-" : "reports-") + pdfSlug(T0.title, vi ? "bai-kiem-tra" : "test") + ".pdf"
+        : (vi ? "phieu-nhan-xet-" : "report-") + pdfSlug(list[0].name, "student") + "-" + pdfSlug(T0.title, vi ? "bai-kiem-tra" : "test") + ".pdf";
+      window.__lastReport = { pages: pdf.getNumberOfPages(), parts, name: fname };
+      await pdfSave(pdf, fname, vi);
+      GW.note = gwL("Đã tạo ", "Made ") + fname + " (" + pdf.getNumberOfPages() + gwL(" trang).", pdf.getNumberOfPages() === 1 ? " page)." : " pages).");
+    } catch (e) {
+      window.__lastPdfError = String((e && e.message) || e);
+      GW.note = gwL("Không tạo được PDF: ", "Couldn't make the PDF: ") + ((e && e.message) || e);
+    }
+    if (sheet) sheet.remove();
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+    gwRender();
+  }
+  function gwReportOptions() {
+    const det = gwEl("details", "fold gw-report-opts");
+    det.appendChild(gwEl("summary", "", gwL("Nội dung phiếu nhận xét", "What the reports include")));
+    const o = gwReportOpts();
+    const grid = gwEl("div", "gw-report-grid");
+    GW_REPORT_PARTS.forEach(([k, v, e]) => {
+      const lb = document.createElement("label"); lb.className = "check";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = o[k];
+      cb.addEventListener("change", () => { GW.ws.settings = Object.assign({}, GW.ws.settings); GW.ws.settings.report = Object.assign({}, gwReportOpts(), { [k]: cb.checked }); gwSaveWs(); });
+      lb.appendChild(cb); lb.appendChild(document.createTextNode(" " + gwL(v, e))); grid.appendChild(lb);
+    });
+    det.appendChild(grid);
+    det.appendChild(gwEl("p", "footnote", gwL("Phiếu luôn có tên, điểm từng câu, lời phê của cô (gõ trong thẻ của từng học sinh) và chỗ ký. Mã dòng như L7 chỉ hiện khi in kèm bài làm.", "Every report has the name, the score of each question, your comment (typed on each student's card) and a place to sign. Line references like L7 appear only when the work is included.")));
+    return det;
+  }
   // ---------- the page ----------
   function gwFilePicker(id, label, slot, multi) {
     const wrap = document.createElement("span");
@@ -735,7 +905,10 @@
         if (graded.length) {
           const avg = graded.reduce((a, x) => a + x.result.total, 0) / graded.length;
           const ex = gwEl("div", "coach-actions"); ex.appendChild(gwEl("span", "footnote", gwL("Điểm trung bình: ", "Class average: ") + fmtMark(Math.round(avg * 100) / 100, gwVi()) + " / " + fmtMark(gwTotalMax(T0), gwVi())));
-          ex.appendChild(gwEl("span", "grow")); ex.appendChild(gwBtn(gwL("Tải bảng điểm (CSV)", "Download marks (CSV)"), "ghost small", gwExport)); s3.appendChild(ex);
+          ex.appendChild(gwEl("span", "grow")); ex.appendChild(gwBtn(gwL("Tải bảng điểm (CSV)", "Download marks (CSV)"), "ghost small", gwExport));
+          const allBtn = gwBtn(gwL("Phiếu nhận xét cả lớp (PDF)", "All reports (PDF)"), "ghost small", () => gwReportPdf(T0.students.filter((x) => x.result), allBtn), (T0.students || []).some((x) => x.busy));
+          ex.appendChild(allBtn); s3.appendChild(ex);
+          s3.appendChild(gwReportOptions());
         }
         // usage for this test: setup + every paper, and the average per graded paper
         const papers = gwSum((T0.students || []).map((x) => x.usage)), all = gwSum([T0.usage, papers]);
@@ -770,13 +943,15 @@
     tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { T0.students = T0.students.filter((x) => x.id !== st.id); gwSaveTest(); gwRender(); }));
     td.appendChild(tr); box.appendChild(td);
     const r = st.result; if (!r) return box;
+    const rr = gwEl("div", "coach-actions"); rr.appendChild(gwEl("span", "grow"));
+    const rb = gwBtn(gwL("Phiếu nhận xét (PDF)", "Report (PDF)"), "ghost small", () => gwReportPdf([st], rb), st.busy);
+    rr.appendChild(rb); box.appendChild(rr);
     if (r.overall) { const o = gwEl("div", "md"); setMD(o, r.overall); box.appendChild(o); }
     if (r.doubleNote) box.appendChild(gwEl("p", "footnote coach-err", r.doubleNote));
     else if (r.double) box.appendChild(gwEl("p", "footnote", r.double.flagged
       ? gwL("Chấm hai lần: " + r.double.flagged + " ý lệch nhau quá 0,25 (đánh dấu ⚑ bên dưới) — cô chọn điểm nào giữ. Các ý còn lại hai lần chấm khớp nhau.", "Double grading: " + r.double.flagged + " part(s) differ by more than 0.25 (marked ⚑ below) — choose which mark to keep. Every other part agreed.")
       : gwL("Chấm hai lần: hai lần chấm khớp nhau ở mọi ý.", "Double grading: both gradings agree on every part.")));
-    const BASIS = vi ? { official: "Theo đáp án", judgement: "Cách khác · máy đánh giá", mixed: "Kết hợp" } : { official: "Official key", judgement: "Other route · judgement", mixed: "Mixed" };
-    const KIND = vi ? { logic: "lập luận", mechanism: "cơ chế", calculation: "tính toán", "missing case": "thiếu trường hợp", notation: "kí hiệu" } : {};
+    const { BASIS, KIND } = gwLabels(vi);
     r.questions.forEach((Q) => {
       const qs = gwEl("section", "grade-part gw-qres");
       qs.appendChild(gwEl("h4", "", gwQLabel(T0, Q.q) + " — " + fmtMark(Q.score, vi) + "/" + fmtMark(Q.max, vi)));
@@ -819,11 +994,18 @@
     });
     if (st.steps && st.steps.some((x) => x.status !== "skip")) {
       const det = gwEl("details", "fold"); det.appendChild(gwEl("summary", "", gwL("Engine kiểm từng khẳng định trong bài", "Engine check of every claim in the paper")));
-      const W = vi ? { config: "Phụ thuộc cấu hình", proven: "Chứng minh", general: "Đúng tổng quát", numeric: "Đúng (số)", figure: "Đúng trên hình", false: "Sai", unchecked: "Chưa kiểm" } : { config: "Depends on configuration", proven: "Proved", general: "True in general", numeric: "True (numeric)", figure: "True in figure", false: "False", unchecked: "Not checked" };
+      const W = gwLabels(vi).STEP;
       const ul = gwEl("ul", "geo-claims");
       st.steps.filter((x) => x.status !== "skip").forEach((x) => { const li = gwEl("li"); li.appendChild(gwEl("span", "badge " + ({ proven: "ok", general: "ok", numeric: "fixed", figure: "fixed", config: "fixed", false: "bad" }[x.status] || ""), W[x.status] || x.status)); const d = gwEl("div", "md"); setMD(d, (x.line ? "**L" + x.line + "** " : "") + (x.say || "") + (x.note ? "  \n_" + (vi ? viNote(x.note) : x.note) + "_" : "")); li.appendChild(d); ul.appendChild(li); });
       det.appendChild(ul); box.appendChild(det);
     }
+    // the teacher's own comment, printed in the report's "Lời phê" box
+    const nb = gwEl("div", "gw-note");
+    const nl = gwEl("label", "label", gwL("Lời phê của cô (in trên phiếu nhận xét)", "Your comment (printed on the report)")); nl.htmlFor = "gwNote-" + st.id; nb.appendChild(nl);
+    const nt = gwEl("textarea"); nt.id = "gwNote-" + st.id; nt.rows = 2; nt.value = st.teacherNote || "";
+    nt.placeholder = gwL("VD: Em nắm phương pháp tốt, cần cẩn thận điều kiện xác định.", "E.g. Good grasp of the method; take care with the domain conditions.");
+    nt.addEventListener("input", () => { st.teacherNote = nt.value; gwSaveTest(); });
+    nb.appendChild(nt); box.appendChild(nb);
     // in-process learning
     const fb = gwEl("div", "gw-feedback");
     fb.appendChild(gwEl("p", "label", gwL("Góp ý của cô cho bài chấm này", "Your feedback on this grading")));
