@@ -12,9 +12,26 @@
   const gwVi = () => el.lang && el.lang.value === "vi";
   const gwL = (vi, en) => (gwVi() ? vi : en);
   const gwLang = () => LANGS[el.lang.value] || "English";
-  function gwR(test) {
-    // a run-shaped object so the shared helpers (models, usage, engines) work here
-    return { id: "gw", ctx: { problem: test ? test.text : "", lang: gwLang(), solution: test ? gwSolutionsText(test) : "", kind: test && test.geometry ? "geometry" : "", profileText: "" }, model: MODEL, saveUsage: el.saveUsage ? el.saveUsage.checked : true, quick: false, statusText: "", view: newView() };
+  // ---------- usage: every Claude call here counts toward a student, a test's setup, or the learning ----------
+  let gwSinkN = 0;
+  function gwSink(target) {
+    if (!target) return "gw";
+    if (!target.__sink) {
+      const id = "gw:" + (++gwSinkN);
+      Object.defineProperty(target, "__sink", { value: id, enumerable: false, configurable: true });
+      USAGE_SINKS.set(id, (tin, tout) => { const u = target.usage || (target.usage = { calls: 0, tin: 0, tout: 0 }); u.calls++; u.tin += tin; u.tout += tout; });
+    }
+    return target.__sink;
+  }
+  const gwK = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(".", gwVi() ? "," : ".") + "k" : String(Math.round(n || 0)));
+  function gwUsageText(u, lead) {
+    if (!u || !u.calls) return "";
+    return lead + gwL("khoảng ", "about ") + gwK(u.tin) + gwL(" token vào, ", " tokens in, ") + gwK(u.tout) + gwL(" token ra, ", " out, ") + u.calls + gwL(" lượt gọi", u.calls === 1 ? " call" : " calls") + ".";
+  }
+  const gwSum = (list) => list.reduce((a, u) => (u ? { calls: a.calls + u.calls, tin: a.tin + u.tin, tout: a.tout + u.tout } : a), { calls: 0, tin: 0, tout: 0 });
+  function gwR(test, target) {
+    // a run-shaped object so the shared helpers (models, engines) work here; its id routes usage to target
+    return { id: gwSink(target), ctx: { problem: test ? test.text : "", lang: gwLang(), solution: test ? gwSolutionsText(test) : "", kind: test && test.geometry ? "geometry" : "", profileText: "" }, model: MODEL, saveUsage: el.saveUsage ? el.saveUsage.checked : true, quick: false, statusText: "", view: newView() };
   }
   async function gwLoad() {
     if (GW.loaded) return;
@@ -171,8 +188,8 @@
       "OUTPUT only: <page>the corrected transcription</page><changes>a short list of what you changed, or 'none'</changes>"
     ].join("\n");
   }
-  async function gwRead(blobs, kind, context, careful, onStep) {
-    const R0 = gwR(GW.test);
+  async function gwRead(blobs, kind, context, careful, onStep, target) {
+    const R0 = gwR(GW.test, target);
     const pages = [], unclear = [];
     for (let i = 0; i < blobs.length; i++) {
       onStep && onStep(gwL("Đang đọc trang ", "Reading page ") + (i + 1) + "/" + blobs.length + "…");
@@ -307,25 +324,65 @@
     g.max = gwTotalMax(test) || g.questions.reduce((a, Q) => a + Q.max, 0);
     return g;
   }
+  function gwHash(text) { let h = 5381; const t = String(text || ""); for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + ":" + t.length; }
+  function gwRetotal(g) {
+    (g.questions || []).forEach((Q) => { Q.score = q4((Q.parts || []).reduce((a, P) => a + P.awarded, 0)); Q.max = (Q.parts || []).reduce((a, P) => a + P.max, 0); });
+    g.total = q4((g.questions || []).reduce((a, Q) => a + Q.score, 0));
+    return g;
+  }
+  // Double grading: two independent gradings; a part where they differ by more than 0.25 is flagged and the
+  // second grading is kept beside it, so the teacher decides. Parts that agree keep the first grading.
+  const GW_PART_FIELDS = ["awarded", "basis", "items", "route", "reaches_goal", "mistakes", "corrected"];
+  function gwCompare(a, b) {
+    let flagged = 0;
+    (a.questions || []).forEach((Q) => {
+      const QB = (b.questions || []).find((x) => String(x.q) === String(Q.q));
+      (Q.parts || []).forEach((P) => {
+        const PB = QB && (QB.parts || []).find((x) => String(x.part) === String(P.part));
+        if (PB && Math.abs((P.awarded || 0) - (PB.awarded || 0)) > 0.25 + 1e-9) {
+          P.second = Object.fromEntries(GW_PART_FIELDS.map((k) => [k, PB[k]]));
+          P.flag = true; flagged++;
+        }
+      });
+    });
+    a.double = { flagged };
+    return a;
+  }
+  function gwFlags(st) { return st.result ? (st.result.questions || []).reduce((n, Q) => n + (Q.parts || []).filter((P) => P.flag).length, 0) : 0; }
+  function gwDecide(st, Q, P, useSecond) {
+    if (useSecond && P.second) GW_PART_FIELDS.forEach((k) => { P[k] = P.second[k]; });
+    delete P.second; P.flag = false;
+    gwRetotal(st.result); gwSaveTest(); gwRender();
+  }
   async function gwGradeStudent(st) {
     const test = GW.test;
     if (!test || !test.questions.length) return;
     st.busy = true; st.error = ""; gwRender();
     try {
       if (st.blobs && st.blobs.length && !st.transcript) {
-        const r = await gwRead(st.blobs, "student", test.text, GW.careful !== false, (m) => { st.stage = m; gwRender(); });
+        const r = await gwRead(st.blobs, "student", test.text, GW.careful !== false, (m) => { st.stage = m; gwRender(); }, st);
         st.transcript = r.text; st.unclear = r.unclear;
       }
       if (!String(st.transcript || "").trim()) throw new Error(gwL("Chưa có bài làm.", "No work to grade."));
-      st.stage = gwL("Engine đang kiểm từng khẳng định…", "The engines are checking every claim…"); gwRender();
-      const R0 = gwR(test);
-      try { st.steps = await stepCheckCore(R0, gwNumber(st.transcript), new AbortController().signal, R0.ctx.solution, true); }
-      catch (e) { if (e && isPermanent(e.code)) throw e; st.steps = null; }
-      st.stage = gwL("Đang chấm…", "Grading…"); gwRender();
-      const res = await sample(gwGradePrompt(test, st), modelOptsFor(R0, { effort: "medium", cache: false }));
-      const g = parseJsonTag(res.text, "grade");
-      if (!g || !Array.isArray(g.questions)) throw { code: "bad_output" };
-      st.result = gwNormalise(test, g); st.at = Date.now(); st.history = st.history || [];
+      const R0 = gwR(test, st);
+      // the step check depends only on the paper and the reference solutions: run it once per version of them
+      const stepsKey = gwHash(gwNumber(st.transcript) + "\n" + R0.ctx.solution);
+      if (!(Array.isArray(st.steps) && st.stepsKey === stepsKey)) {
+        st.stage = gwL("Engine đang kiểm từng khẳng định…", "The engines are checking every claim…"); gwRender();
+        try { st.steps = await stepCheckCore(R0, gwNumber(st.transcript), new AbortController().signal, R0.ctx.solution, true); st.stepsKey = Array.isArray(st.steps) ? stepsKey : ""; }
+        catch (e) { if (e && isPermanent(e.code)) throw e; st.steps = null; st.stepsKey = ""; }
+      }
+      const twice = !!(GW.ws.settings && GW.ws.settings.double);
+      st.stage = twice ? gwL("Đang chấm hai lần độc lập…", "Grading twice, independently…") : gwL("Đang chấm…", "Grading…"); gwRender();
+      const prompt = gwGradePrompt(test, st);
+      const one = () => sample(prompt, modelOptsFor(R0, { effort: "medium", cache: false }))
+        .then((res) => { const g = parseJsonTag(res.text, "grade"); return g && Array.isArray(g.questions) ? gwNormalise(test, g) : null; })
+        .catch((e) => { if (e && isPermanent(e.code)) throw e; return null; });
+      const got = (await Promise.all(twice ? [one(), one()] : [one()])).filter(Boolean);
+      if (!got.length) throw { code: "bad_output" };
+      st.result = got.length === 2 ? gwCompare(got[0], got[1]) : got[0];
+      if (twice && got.length < 2) st.result.doubleNote = gwL("Lần chấm thứ hai không thành công; chỉ có một kết quả.", "The second grading failed; only one result.");
+      st.at = Date.now(); st.history = st.history || [];
     } catch (e) {
       st.error = e && e.code === "bad_output" ? gwL("Kết quả chấm không đọc được, bấm Chấm lại.", "The grading came back unreadable; press Grade again.") : (e && e.message) || errorCopy(e);
     }
@@ -356,7 +413,7 @@
     if (!fb.trim() || !st.result) return;
     st.busy = true; st.error = ""; st.stage = gwL("Đang chấm lại theo góp ý của cô…", "Regrading with your feedback…"); gwRender();
     try {
-      const R0 = gwR(test);
+      const R0 = gwR(test, st);
       const before = st.result.total;
       const res = await sample(gwFeedbackPrompt(test, st, fb), modelOptsFor(R0, { effort: "medium", cache: false }));
       const g = parseJsonTag(res.text, "grade");
@@ -406,12 +463,12 @@
     if (!files.length && !notes.trim()) return;
     GW.busy = "learn"; GW.note = ""; gwRender();
     try {
-      const R0 = gwR(GW.test);
+      const R0 = gwR(GW.test, P);
       let testText = "";
-      if (testFiles.length) testText = (await gwRead(testFiles, "test", "", false, (m) => { GW.note = m; gwRender(); })).text;
+      if (testFiles.length) testText = (await gwRead(testFiles, "test", "", false, (m) => { GW.note = m; gwRender(); }, P)).text;
       let rulesNew = [];
       if (files.length) {
-        const graded = await gwRead(files, "graded", testText, GW.careful !== false, (m) => { GW.note = m; gwRender(); });
+        const graded = await gwRead(files, "graded", testText, GW.careful !== false, (m) => { GW.note = m; gwRender(); }, P);
         GW.note = gwL("Đang học cách chấm của cô…", "Learning how you grade…"); gwRender();
         const res = await sample(gwLearnPrompt(graded.text, testText, notes), modelOptsFor(R0, { effort: "medium", cache: false }));
         const L = parseJsonTag(res.text, "learned");
@@ -447,9 +504,9 @@
     try {
       const typed = (q("#gwTestText") || {}).value || "";
       let text = typed.trim();
-      if (GW.files.test.length) { const r = await gwRead(GW.files.test, "test", "", GW.careful !== false, (m) => { GW.note = m; gwRender(); }); text = (text ? text + "\n\n" : "") + r.text; GW.note = r.unclear ? gwL("Chỗ chưa chắc: ", "Unsure: ") + r.unclear : ""; }
+      if (GW.files.test.length) { const r = await gwRead(GW.files.test, "test", "", GW.careful !== false, (m) => { GW.note = m; gwRender(); }, T0); text = (text ? text + "\n\n" : "") + r.text; GW.note = r.unclear ? gwL("Chỗ chưa chắc: ", "Unsure: ") + r.unclear : ""; }
       if (!text) throw new Error(gwL("Hãy tải đề lên hoặc gõ đề.", "Upload or type the test first."));
-      const res = await sample(gwTestPrompt(text), lightOptsFor(gwR(T0), { effort: "medium", cache: false }));
+      const res = await sample(gwTestPrompt(text), lightOptsFor(gwR(T0, T0), { effort: "medium", cache: false }));
       const t = parseJsonTag(res.text, "test");
       if (!t || !Array.isArray(t.questions) || !t.questions.length) throw { code: "bad_output" };
       GW.drawnTest = null;
@@ -464,9 +521,9 @@
     try {
       const typed = (q("#gwKeyText") || {}).value || "";
       let text = typed.trim();
-      if (GW.files.key.length) { const r = await gwRead(GW.files.key, "key", T0.text, GW.careful !== false, (m) => { GW.note = m; gwRender(); }); text = (text ? text + "\n\n" : "") + r.text; }
+      if (GW.files.key.length) { const r = await gwRead(GW.files.key, "key", T0.text, GW.careful !== false, (m) => { GW.note = m; gwRender(); }, T0); text = (text ? text + "\n\n" : "") + r.text; }
       if (!text) throw new Error(gwL("Hãy tải đáp án lên hoặc gõ đáp án.", "Upload or type the answer key first."));
-      const res = await sample(gwKeyPrompt(T0, text), modelOptsFor(gwR(T0), { effort: "medium", cache: false }));
+      const res = await sample(gwKeyPrompt(T0, text), modelOptsFor(gwR(T0, T0), { effort: "medium", cache: false }));
       const k = parseJsonTag(res.text, "key");
       if (!k || !Array.isArray(k.items) || !k.items.length) throw { code: "bad_output" };
       T0.key = k.items.map((it) => Object.assign(it, { marks: Number(it.marks) || 0 }));
@@ -481,7 +538,7 @@
     GW.busy = "solve"; GW.note = ""; gwRender();
     try {
       const needKey = !(T0.key && T0.key.length && T0.keySource === "official");
-      const R0 = gwR(T0);
+      const R0 = gwR(T0, T0);
       const res = await sample(gwSolvePrompt(T0, needKey), modelOptsFor(R0, { effort: "medium", cache: false }));
       const sv = parseJsonTag(res.text, "solve");
       if (!sv || !Array.isArray(sv.parts)) throw { code: "bad_output" };
@@ -550,6 +607,12 @@
     cl.querySelector("span").textContent = gwL("Đọc kỹ (soát lại từng trang với ảnh — chính xác hơn, tốn gấp đôi lượt đọc)", "Careful reading (each page proofread against its image — more accurate, twice the reading usage)");
     cl.querySelector("input").addEventListener("change", (e) => { GW.careful = e.target.checked; });
     top.appendChild(cl);
+    const dl = document.createElement("label"); dl.className = "toggle compact";
+    dl.innerHTML = '<input type="checkbox" id="gwDouble"><span></span>';
+    dl.querySelector("input").checked = !!(GW.ws.settings && GW.ws.settings.double);
+    dl.querySelector("span").textContent = gwL("Chấm hai lần (hai lần chấm độc lập, đánh dấu ý lệch nhau quá 0,25 để cô quyết định — tốn gấp đôi lượt chấm)", "Double grading (two independent gradings; parts that differ by more than 0.25 are flagged for you to decide — twice the grading usage)");
+    dl.querySelector("input").addEventListener("change", (e) => { GW.ws.settings = Object.assign({}, GW.ws.settings, { double: e.target.checked }); gwSaveWs(); });
+    top.appendChild(dl);
     top.appendChild(gwEl("span", "grow"));
     top.appendChild(gwBtn(gwL("Sao lưu (JSON)", "Back up (JSON)"), "ghost small", gwBackup, !GW.ws.tests.length && !P.rules.length && !P.exemplars.length));
     const rl0 = document.createElement("label"); rl0.className = "ghost small filebtn"; rl0.htmlFor = "gwRestoreFile"; rl0.textContent = gwL("Khôi phục…", "Restore…");
@@ -571,6 +634,7 @@
     const r1b = gwEl("div", "coach-actions"); r1b.appendChild(gwEl("span", "grow"));
     r1b.appendChild(gwBtn(busy === "learn" ? gwL("Đang học…", "Learning…") : gwL("Học từ bài này", "Learn from this"), "primary", gwLearn, !!busy || !sample));
     s1.appendChild(r1b);
+    if (P.usage && P.usage.calls) s1.appendChild(gwEl("p", "footnote", gwUsageText(P.usage, gwL("Dùng Claude cho việc học cách chấm: ", "Claude usage for learning how you grade: "))));
     const rl = gwEl("details", "fold"); rl.open = P.rules.length > 0 && P.rules.length <= 8;
     rl.appendChild(gwEl("summary", "", gwL("Cách chấm đã học: ", "What it has learned: ") + P.rules.length + gwL(" quy tắc, ", " rules, ") + P.exemplars.length + gwL(" ví dụ chấm", " graded examples") + (P.calib && P.calib.n ? gwL(" · góp ý đã nhận: ", " · corrections received: ") + P.calib.n : "")));
     const ul = gwEl("ul", "gw-rules");
@@ -629,6 +693,7 @@
         s2.appendChild(sd);
       }
     }
+    if (T0 && T0.usage && T0.usage.calls) s2.appendChild(gwEl("p", "footnote", gwUsageText(T0.usage, gwL("Dùng Claude cho đề và đáp án: ", "Claude usage for the test and key: "))));
     if (GW.note) s2.appendChild(gwEl("p", "footnote coach-status", GW.note));
     root.appendChild(s2);
     // 3. students
@@ -659,7 +724,9 @@
         const tb = gwEl("table", "grade-items gw-class");
         const hr = gwEl("tr"); [gwL("Học sinh", "Student")].concat(T0.questions.map((Q) => Q.label || "Q" + Q.q), [gwL("Tổng", "Total")]).forEach((h) => hr.appendChild(gwEl("th", "", h))); tb.appendChild(hr);
         T0.students.forEach((st) => {
-          const tr = gwEl("tr"); const a = gwEl("td"); a.appendChild(gwBtn(st.name, "textbtn", () => { GW.open = GW.open === st.id ? null : st.id; gwRender(); })); tr.appendChild(a);
+          const tr = gwEl("tr"); const a = gwEl("td"); a.appendChild(gwBtn(st.name, "textbtn", () => { GW.open = GW.open === st.id ? null : st.id; gwRender(); }));
+          const nf = gwFlags(st); if (nf) { const fl = gwEl("span", "badge bad", "⚑ " + nf); fl.title = gwL("Ý cần cô quyết định (hai lần chấm lệch nhau)", "Parts for you to decide (the two gradings differ)"); a.appendChild(fl); }
+          tr.appendChild(a);
           T0.questions.forEach((Q) => { const g = st.result && st.result.questions.find((x) => String(x.q) === String(Q.q)); tr.appendChild(gwEl("td", g ? (g.score >= g.max ? "gi-mark full" : g.score > 0 ? "gi-mark part" : "gi-mark none") : "", g ? fmtMark(g.score, gwVi()) : st.busy ? "…" : "")); });
           tr.appendChild(gwEl("td", "gi-mark", st.result ? fmtMark(st.result.total, gwVi()) + "/" + fmtMark(st.result.max, gwVi()) : st.busy ? (st.stage || "…") : st.error ? "!" : ""));
           tb.appendChild(tr);
@@ -669,6 +736,13 @@
           const avg = graded.reduce((a, x) => a + x.result.total, 0) / graded.length;
           const ex = gwEl("div", "coach-actions"); ex.appendChild(gwEl("span", "footnote", gwL("Điểm trung bình: ", "Class average: ") + fmtMark(Math.round(avg * 100) / 100, gwVi()) + " / " + fmtMark(gwTotalMax(T0), gwVi())));
           ex.appendChild(gwEl("span", "grow")); ex.appendChild(gwBtn(gwL("Tải bảng điểm (CSV)", "Download marks (CSV)"), "ghost small", gwExport)); s3.appendChild(ex);
+        }
+        // usage for this test: setup + every paper, and the average per graded paper
+        const papers = gwSum((T0.students || []).map((x) => x.usage)), all = gwSum([T0.usage, papers]);
+        if (all.calls) {
+          const withUse = (T0.students || []).filter((x) => x.usage && x.usage.calls).length;
+          s3.appendChild(gwEl("p", "footnote", gwUsageText(all, gwL("Dùng Claude cho cả bài kiểm tra: ", "Claude usage for this whole test: ")) +
+            (withUse ? " " + gwL("Trung bình mỗi bài làm: khoảng ", "Per paper on average: about ") + gwK((papers.tin + papers.tout) / withUse) + gwL(" token.", " tokens.") : "")));
         }
       }
       // the open student's report
@@ -685,6 +759,7 @@
     const h = gwEl("div", "geo-head"); h.appendChild(gwEl("h3", "", st.name + (st.result ? " — " + fmtMark(st.result.total, vi) + "/" + fmtMark(st.result.max, vi) : "")));
     const bb = gwEl("span", "badge " + (st.busy ? "" : st.error ? "bad" : st.result ? "ok" : ""), st.busy ? (st.stage || gwL("Đang chấm…", "Grading…")) : st.error ? gwL("Lỗi", "Error") : st.result ? gwL("Đã chấm", "Graded") : "");
     h.appendChild(bb); box.appendChild(h);
+    if (st.usage && st.usage.calls) box.appendChild(gwEl("p", "footnote", gwUsageText(st.usage, gwL("Dùng Claude cho bài này: ", "Claude usage for this paper: "))));
     if (st.error) box.appendChild(gwEl("p", "footnote coach-err", st.error));
     // transcript (editable) + regrade
     const td = gwEl("details", "fold"); td.open = !st.result && !st.busy;
@@ -696,6 +771,10 @@
     td.appendChild(tr); box.appendChild(td);
     const r = st.result; if (!r) return box;
     if (r.overall) { const o = gwEl("div", "md"); setMD(o, r.overall); box.appendChild(o); }
+    if (r.doubleNote) box.appendChild(gwEl("p", "footnote coach-err", r.doubleNote));
+    else if (r.double) box.appendChild(gwEl("p", "footnote", r.double.flagged
+      ? gwL("Chấm hai lần: " + r.double.flagged + " ý lệch nhau quá 0,25 (đánh dấu ⚑ bên dưới) — cô chọn điểm nào giữ. Các ý còn lại hai lần chấm khớp nhau.", "Double grading: " + r.double.flagged + " part(s) differ by more than 0.25 (marked ⚑ below) — choose which mark to keep. Every other part agreed.")
+      : gwL("Chấm hai lần: hai lần chấm khớp nhau ở mọi ý.", "Double grading: both gradings agree on every part.")));
     const BASIS = vi ? { official: "Theo đáp án", judgement: "Cách khác · máy đánh giá", mixed: "Kết hợp" } : { official: "Official key", judgement: "Other route · judgement", mixed: "Mixed" };
     const KIND = vi ? { logic: "lập luận", mechanism: "cơ chế", calculation: "tính toán", "missing case": "thiếu trường hợp", notation: "kí hiệu" } : {};
     r.questions.forEach((Q) => {
@@ -708,6 +787,16 @@
         hd.appendChild(gwEl("span", "badge " + (Pp.basis === "official" ? "ok" : "fixed"), BASIS[Pp.basis] || Pp.basis || ""));
         if (Pp.basis !== "official") hd.appendChild(gwEl("span", "badge " + (Pp.reaches_goal ? "ok" : "bad"), Pp.reaches_goal ? gwL("Tới đích", "Reaches the goal") : gwL("Chưa tới đích", "Doesn't reach the goal")));
         pd.appendChild(hd);
+        if (Pp.flag && Pp.second) {
+          const fx = gwEl("div", "gw-flag");
+          const fm = gwEl("div", "md");
+          setMD(fm, "⚑ " + gwL("Hai lần chấm lệch nhau: lần 1 cho **" + fmtMark(Pp.awarded, vi) + "**, lần 2 cho **" + fmtMark(Pp.second.awarded, vi) + "**.", "The two gradings differ: first **" + fmtMark(Pp.awarded, vi) + "**, second **" + fmtMark(Pp.second.awarded, vi) + "**.") + (Pp.second.route ? "  \n_" + gwL("Lần 2: ", "Second: ") + Pp.second.route + "_" : ""));
+          fx.appendChild(fm);
+          const fb = gwEl("div", "coach-actions");
+          fb.appendChild(gwBtn(gwL("Giữ ", "Keep ") + fmtMark(Pp.awarded, vi), "ghost small", () => gwDecide(st, Q, Pp, false), st.busy));
+          fb.appendChild(gwBtn(gwL("Dùng ", "Use ") + fmtMark(Pp.second.awarded, vi), "ghost small", () => gwDecide(st, Q, Pp, true), st.busy));
+          fx.appendChild(fb); pd.appendChild(fx);
+        }
         if (Pp.route) { const ro = gwEl("div", "md"); setMD(ro, "**" + gwL("Hướng làm:", "Route:") + "** " + Pp.route); pd.appendChild(ro); }
         if ((Pp.items || []).length) {
           const it = gwEl("table", "grade-items");
