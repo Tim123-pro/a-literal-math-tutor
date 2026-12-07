@@ -752,12 +752,12 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 
 <header class="top">
   <h1>Math Path Tutor</h1>
-  <p>Solve hard problems, then learn them one step at a time, starting from what you already know.</p>
-  <nav class="pages" aria-label="Pages">
-    <button type="button" data-page="solve" aria-current="page">Solve</button>
-    <button type="button" data-page="history" aria-current="false">History</button>
-    <button type="button" data-page="hub" aria-current="false">Hub</button>
-    <button type="button" data-page="grading" aria-current="false">Grading works</button>
+  <p data-i18n="tagline">Solve hard problems, then learn them one step at a time, starting from what you already know.</p>
+  <nav class="pages" aria-label="Pages" data-i18n-aria="navPages">
+    <button type="button" data-page="solve" aria-current="page" data-i18n="navSolve">Solve</button>
+    <button type="button" data-page="history" aria-current="false" data-i18n="navHistory">History</button>
+    <button type="button" data-page="hub" aria-current="false" data-i18n="navHub">Hub</button>
+    <button type="button" data-page="grading" aria-current="false" data-i18n="navGrading">Grading works</button>
   </nav>
 </header>
 
@@ -1029,10 +1029,10 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 
 <main class="wrap" id="page-history" hidden>
   <section class="card pagehead">
-    <h2>History</h2>
-    <p class="footnote">Every problem you've solved here. Open one to see its solution, steps and quiz again.</p>
-    <label class="label" for="histSearch">Search</label>
-    <input type="search" id="histSearch" class="search" placeholder="Search by problem or mechanic">
+    <h2 data-i18n="histTitle">History</h2>
+    <p class="footnote" data-i18n="histIntro">Every problem you've solved here. Open one to see its solution, steps and quiz again.</p>
+    <label class="label" for="histSearch" data-i18n="search">Search</label>
+    <input type="search" id="histSearch" class="search" placeholder="Search by problem or mechanic" data-i18n-ph="histSearchPh">
     <p class="footnote store-note"></p>
     <p class="footnote" id="histStatus" role="status" aria-live="polite"></p>
   </section>
@@ -1042,7 +1042,7 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 
 <main class="wrap" id="page-grading" hidden>
   <section class="card pagehead">
-    <h2>Grading works</h2>
+    <h2 data-i18n="gradingTitle">Grading works</h2>
     <p class="footnote" id="gwIntro"></p>
   </section>
   <div id="gwRoot"></div>
@@ -1050,15 +1050,15 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 
 <main class="wrap" id="page-hub" hidden>
   <section class="card pagehead">
-    <h2>Mechanics hub <span class="count" id="hubCount"></span></h2>
-    <p class="footnote">Every theorem and technique your problems have used, with how it is built, where you met it, your quiz record and extra practice.</p>
+    <h2><span data-i18n="hubTitle">Mechanics hub</span> <span class="count" id="hubCount"></span></h2>
+    <p class="footnote" data-i18n="hubIntro">Every theorem and technique your problems have used, with how it is built, where you met it, your quiz record and extra practice.</p>
     <div class="hubctl">
-      <div class="field"><label for="hubSearch">Search</label><input type="search" id="hubSearch" class="search" placeholder="Search mechanics"></div>
-      <div class="field"><label for="hubSort">Sort</label>
+      <div class="field"><label for="hubSearch" data-i18n="search">Search</label><input type="search" id="hubSearch" class="search" placeholder="Search mechanics" data-i18n-ph="hubSearchPh"></div>
+      <div class="field"><label for="hubSort" data-i18n="sort">Sort</label>
         <select id="hubSort">
-          <option value="used">Most used</option>
-          <option value="recent">Recently seen</option>
-          <option value="weak">Needs practice</option>
+          <option value="used" data-i18n="sortUsed">Most used</option>
+          <option value="recent" data-i18n="sortRecent">Recently seen</option>
+          <option value="weak" data-i18n="sortWeak">Needs practice</option>
           <option value="az">A–Z</option>
         </select>
       </div>
@@ -11791,25 +11791,82 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       return null;
     }
   }
+  // Vietnamese for the notes under each checked step. Notes come from the geometry step check (JS) and from
+  // solver.py (evidence, certificate messages, errors); LaTeX inside them is left alone. Longer patterns first.
+  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way" };
+  const VI_NOTES = [
+    // geometry step check
+    [/ \(in the figure written for the check\)/, " (trên hình dựng riêng để kiểm)"],
+    [/true in the figure and in (\d+) other random figures with the same givens/, "đúng trên hình và trên $1 hình ngẫu nhiên khác dựng theo cùng giả thiết"],
+    [/false in the solution's own figure \(off by ([^)]*)\)/, "sai ngay trên hình của lời giải (lệch $1)"],
+    [/true in this drawing but false in (\d+) of (\d+) other figures built from the same givens: it holds only by coincidence/, "đúng trên hình này nhưng sai trên $1/$2 hình khác cùng giả thiết: chỉ đúng do tình cờ"],
+    [/true in the figure \(an order of points; it depends on the figure's shape\)/, "đúng trên hình (thứ tự điểm, phụ thuộc hình dạng)"],
+    [/the order of the points changes in (\d+) of (\d+) nearby figures with the same givens: the solution must justify this order \(or split into cases\)/, "thứ tự các điểm thay đổi trên $1/$2 hình gần đó cùng giả thiết: lời giải cần lý giải thứ tự này (hoặc chia trường hợp)"],
+    [/this order of points holds in the figure and in (\d+) nearby figures with the same givens/, "thứ tự điểm này đúng trên hình và trên $1 hình gần đó cùng giả thiết"],
+    [/true in the solution's figure/, "đúng trên hình của lời giải"],
+    [/the figure written for the check/, "hình dựng riêng để kiểm"],
+    [/the claim uses a point or a form the figure doesn't have/, "khẳng định dùng điểm hoặc dạng mà hình không có"],
+    [/no figure to check it in/, "không có hình để kiểm"],
+    // algebra step check (JS)
+    [/the engine's answer is/, "đáp án của máy là"], [/these claimed values fail:/, "các giá trị khẳng định không thỏa:"],
+    [/the number of solutions differs/, "số nghiệm khác với lời giải"],
+    [/^counterexample found$/, "có phản ví dụ"], [/^checked exactly$/, "đã kiểm chính xác"],
+    [/holds in every numeric test/, "đúng ở mọi phép thử số"], [/the solver couldn't settle it/, "bộ giải chưa kết luận được"],
+    [/^no task$/, "bước này không có bài toán cho bộ giải"],
+    [/^certificate: (\w+)$/, (m, c) => "chứng chỉ: " + (VI_CERT[c] || c)],
+    // solver.py: inequality certificates
+    [/after clearing positive denominators every coefficient is non-negative/, "sau khi khử các mẫu dương, mọi hệ số đều không âm"],
+    [/one variable: the numerator has no real root of odd multiplicity in the domain \(Sturm count\) and is positive at a test point/, "một biến: tử số không có nghiệm thực bội lẻ trong miền (đếm Sturm) và dương tại một điểm thử"],
+    [/sum of squares \(SOS\), checked exactly: after clearing positive denominators the numerator P satisfies/, "tổng bình phương (SOS), đã kiểm chính xác: sau khi khử các mẫu dương, tử số P thỏa"],
+    [/\$, with (?=\S+ = \S+\^2)/, "$, với "],
+    [/Buffalo Way: for every ordering of the variables, writing each as the smaller plus a non-negative gap gives only non-negative coefficients/, "Buffalo Way: với mọi thứ tự của các biến, viết mỗi biến bằng biến nhỏ hơn cộng một khoảng không âm thì mọi hệ số đều không âm"],
+    [/using (.+?) = (.+?) to make the inequality homogeneous, the Buffalo Way \(each variable = the smaller one \+ a non-negative gap, for every ordering\) gives only non-negative coefficients/, "dùng $1 = $2 để thuần nhất hóa bất đẳng thức, Buffalo Way (mỗi biến = biến nhỏ hơn + một khoảng không âm, với mọi thứ tự) cho mọi hệ số đều không âm"],
+    [/using (.+?) = (.+?) to make the inequality homogeneous, every coefficient is non-negative/, "dùng $1 = $2 để thuần nhất hóa bất đẳng thức, mọi hệ số đều không âm"],
+    [/substituting (.+?) \(allowed because the product is (.+?)\), the Buffalo Way gives only non-negative coefficients/, "đặt $1 (được vì tích bằng $2), Buffalo Way cho mọi hệ số đều không âm"],
+    [/substituting (.+?), every coefficient is non-negative/, "đặt $1, mọi hệ số đều không âm"],
+    // solver.py: extremum, identity, inequality
+    [/the bound holds by /, "cận đúng nhờ: "], [/ and is attained at /, "; dấu bằng đạt tại "],
+    [/the inequality fails at/, "bất đẳng thức sai tại"], [/the two sides differ, e\.g\. by/, "hai vế khác nhau, ví dụ lệch"],
+    [/the difference simplifies to 0 exactly/, "hiệu rút gọn chính xác về 0"],
+    [/zero to 30\+ digits at (\d+) random points/, "bằng 0 tới hơn 30 chữ số tại $1 điểm ngẫu nhiên"],
+    // solver.py: equations and integers
+    [/exact values recognised from 40-digit numerics and checked to 50 digits in the original equation; completeness from a numeric search on/, "giá trị chính xác nhận ra từ phép tính số 40 chữ số và kiểm tới 50 chữ số trong phương trình ban đầu; tính đầy đủ dựa vào tìm kiếm số trên"],
+    [/no solution found numerically on/, "không tìm thấy nghiệm bằng tìm kiếm số trên"],
+    [/every value of the left side is non-zero modulo (\d+), so there are no integer solutions/, "mọi giá trị của vế trái đều khác 0 theo modulo $1, nên không có nghiệm nguyên"],
+    [/^all solutions with /, "mọi nghiệm với "], [/^search stopped early$/, "tìm kiếm dừng sớm"],
+    // solver.py: sequences, functional equations, parameters
+    [/^period (\d+)$/, "chu kỳ $1"],
+    [/these satisfy the equation identically; that there are no other solutions still needs a proof/, "các hàm này thỏa phương trình đồng nhất; việc không còn nghiệm nào khác vẫn cần chứng minh"],
+    [/from the table of variation of (.+) on the domain \(exact critical points and end values\)/, "từ bảng biến thiên của $1 trên miền xác định (điểm tới hạn và giá trị đầu mút chính xác)"],
+    [/boundaries are exact critical values; /, "các điểm biên là giá trị tới hạn chính xác; "],
+    [/the property was evaluated on (\d+) values of (\w+) in \[([^\]]*)\] and at every boundary/, "tính chất được kiểm tại $1 giá trị của $2 trong [$3] và tại mọi điểm biên"],
+    [/; it still holds at the window's edge, so the set continues to (.+?) \(assumed\)/, (m, w) => "; tính chất vẫn đúng ở mép khoảng quét, nên tập hợp kéo dài tới " + w.replace(/ and /g, " và ") + " (giả định)"],
+    // solver.py: combinatorics patterns
+    [/matches the brute-force count for n = (\d+)…(\d+)/, "khớp với phép đếm vét cạn cho n = $1…$2"],
+    [/the formula gives (.+) at n = (\d+) but brute force counts (.+)$/, "công thức cho $1 tại n = $2 nhưng đếm vét cạn được $3"],
+    [/small cases computed by brute force; no simple formula found/, "đã tính các trường hợp nhỏ bằng vét cạn; chưa tìm được công thức đơn giản"],
+    [/a recurrence with coefficients polynomial in n fits all (\d+) computed values \(evidence, not a proof\)/, "một hệ thức truy hồi với hệ số đa thức theo n khớp cả $1 giá trị đã tính (bằng chứng, chưa phải chứng minh)"],
+    [/a linear recurrence of order (\d+) fits all (\d+) computed values \(evidence, not a proof\)/, "một hệ thức truy hồi tuyến tính cấp $1 khớp cả $2 giá trị đã tính (bằng chứng, chưa phải chứng minh)"],
+    [/^polynomial( × \S+)? fits all computed values for n = (\d+)…(\d+) \(evidence, not a proof\)/, (m, k, a, b) => "dạng đa thức" + (k || "") + " khớp mọi giá trị đã tính cho n = " + a + "…" + b + " (bằng chứng, chưa phải chứng minh)"],
+    // solver.py / alg_runner.py: messages when a step couldn't be run
+    [/^stopped at the time limit$/, "dừng vì hết thời gian"], [/^timeout$/, "hết thời gian"],
+    [/^the scan ran out of time$/, "quét hết thời gian"],
+    [/^too few small cases computed \((\d+)\)$/, "tính được quá ít trường hợp nhỏ ($1)"],
+    [/^the program didn't define f\(n\): /, "chương trình chưa định nghĩa f(n): "],
+    [/^the program must define f\(n\)$/, "chương trình phải định nghĩa f(n)"],
+    [/^no code$/, "không có chương trình"], [/^empty expression$/, "biểu thức rỗng"],
+    [/^can't read '(.*)': /, "không đọc được '$1': "],
+    [/^no equation found$/, "không tìm thấy phương trình"],
+    [/^goal must be an inequality or an identity$/, "mục tiêu phải là bất đẳng thức hoặc đẳng thức"],
+    [/^goal must be an inequality$/, "mục tiêu phải là bất đẳng thức"],
+    [/^inequality solving needs exactly one variable$/, "giải bất phương trình cần đúng một biến"],
+    [/^recurrence must look like a\(n\) = …$/, "hệ thức truy hồi phải có dạng a(n) = …"],
+    [/^initial values missing$/, "thiếu giá trị ban đầu"],
+    [/^parameter problems need exactly one main variable$/, "bài toán tham số cần đúng một biến chính"],
+    [/^error: /, "lỗi: "]
+  ];
   function viNote(n) {
-    return String(n || "")
-      .replace(/ \(in the figure written for the check\)/, " (trên hình dựng riêng để kiểm)")
-      .replace(/true in the figure and in (\d+) other random figures with the same givens/, "đúng trên hình và trên $1 hình ngẫu nhiên khác dựng theo cùng giả thiết")
-      .replace(/false in the solution's own figure \(off by ([^)]*)\)/, "sai ngay trên hình của lời giải (lệch $1)")
-      .replace(/true in this drawing but false in (\d+) of (\d+) other figures built from the same givens: it holds only by coincidence/, "đúng trên hình này nhưng sai trên $1/$2 hình khác cùng giả thiết: chỉ đúng do tình cờ")
-      .replace(/true in the figure \(an order of points; it depends on the figure's shape\)/, "đúng trên hình (thứ tự điểm, phụ thuộc hình dạng)")
-      .replace(/the order of the points changes in (\d+) of (\d+) nearby figures with the same givens: the solution must justify this order \(or split into cases\)/, "thứ tự các điểm thay đổi trên $1/$2 hình gần đó cùng giả thiết: lời giải cần lý giải thứ tự này (hoặc chia trường hợp)")
-      .replace(/this order of points holds in the figure and in (\d+) nearby figures with the same givens/, "thứ tự điểm này đúng trên hình và trên $1 hình gần đó cùng giả thiết")
-      .replace(/true in the solution's figure/, "đúng trên hình của lời giải")
-      .replace(/the figure written for the check/, "hình dựng riêng để kiểm")
-      .replace(/the engine's answer is/, "đáp án của máy là").replace(/these claimed values fail:/, "các giá trị khẳng định không thỏa:")
-      .replace(/the number of solutions differs/, "số nghiệm khác với lời giải")
-      .replace(/the difference simplifies to 0 exactly/, "hiệu rút gọn chính xác về 0").replace(/holds in every numeric test/, "đúng ở mọi phép thử số")
-      .replace(/matches the brute-force count for n = (\d+)…(\d+)/, "khớp với phép đếm vét cạn cho n = $1…$2")
-      .replace(/^counterexample found$/, "có phản ví dụ").replace(/no figure to check it in/, "không có hình để kiểm")
-      .replace(/the inequality fails at/, "bất đẳng thức sai tại").replace(/the two sides differ, e\.g\. by/, "hai vế khác nhau, ví dụ lệch")
-      .replace(/the claim uses a point or a form the figure doesn't have/, "khẳng định dùng điểm hoặc dạng mà hình không có")
-      .replace(/the solver couldn't settle it/, "bộ giải chưa kết luận được").replace(/^checked exactly$/, "đã kiểm chính xác");
+    return VI_NOTES.reduce((t, [re, to]) => t.replace(re, to), String(n || ""));
   }
   function renderStepsPanel(R) {
     let panel = q("#stepsPanel");
@@ -13273,7 +13330,16 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     return rec;
   }
   function renderStoreNote() {
-    document.querySelectorAll(".store-note").forEach((n) => { n.textContent = Store.note; });
+    const VI = {
+      "Saved to your Claude account, visible only to you.": "Đã lưu vào tài khoản Claude của bạn, chỉ bạn xem được.",
+      "Saved in this browser only.": "Chỉ lưu trong trình duyệt này.",
+      "History can't be saved in this view.": "Không lưu được lịch sử ở chế độ xem này.",
+      "Your Claude account can't save here, so history is saved in this browser only.": "Tài khoản Claude không lưu được ở đây, nên lịch sử chỉ lưu trong trình duyệt này.",
+      "Storage is full. Delete some old problems in History.": "Bộ nhớ đã đầy. Hãy xóa bớt bài cũ trong Lịch sử.",
+      "This browser's storage is full. Delete some old problems in History.": "Bộ nhớ của trình duyệt đã đầy. Hãy xóa bớt bài cũ trong Lịch sử."
+    };
+    const t = el.lang && el.lang.value === "vi" && VI[Store.note] ? VI[Store.note] : Store.note;
+    document.querySelectorAll(".store-note").forEach((n) => { n.textContent = t; });
   }
 
   // ---------- the hub: every mechanic used across problems ----------
@@ -13343,6 +13409,37 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     }
   };
 
+  // ---------- interface language: menu, page heads and page intros follow "Explanations in" ----------
+  const uiVi = () => !!(el.lang && el.lang.value === "vi");
+  const uiL = (vi, en) => (uiVi() ? vi : en);
+  const UI_VI = {
+    tagline: "Giải bài khó, rồi học từng bước một, bắt đầu từ những gì bạn đã biết.",
+    navPages: "Trang",
+    navSolve: "Giải bài", navHistory: "Lịch sử", navHub: "Kho kiến thức", navGrading: "Chấm bài",
+    histTitle: "Lịch sử",
+    histIntro: "Mọi bài bạn đã giải ở đây. Mở một bài để xem lại lời giải, các bước và bài kiểm tra nhanh.",
+    search: "Tìm kiếm", histSearchPh: "Tìm theo đề bài hoặc định lý, kỹ thuật",
+    gradingTitle: "Chấm bài",
+    hubTitle: "Kho định lý và kỹ thuật",
+    hubIntro: "Mọi định lý và kỹ thuật mà các bài của bạn đã dùng: cách xây dựng, gặp ở bài nào, kết quả kiểm tra nhanh và bài luyện thêm.",
+    hubSearchPh: "Tìm định lý, kỹ thuật",
+    sort: "Sắp xếp", sortUsed: "Dùng nhiều nhất", sortRecent: "Gặp gần đây", sortWeak: "Cần luyện thêm"
+  };
+  function uiSet(node, attr, key) {
+    // the English original is read from the page the first time and kept on the node
+    const en = node.__en || (node.__en = {});
+    if (!(attr in en)) en[attr] = attr === "text" ? node.textContent : node.getAttribute(attr);
+    const v = uiVi() && UI_VI[key] ? UI_VI[key] : en[attr];
+    if (attr === "text") node.textContent = v; else node.setAttribute(attr, v);
+  }
+  function applyUiLang() {
+    document.documentElement.lang = uiVi() ? "vi" : "en";
+    document.querySelectorAll("[data-i18n]").forEach((n) => uiSet(n, "text", n.dataset.i18n));
+    document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
+    document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));
+    renderStoreNote();
+  }
+
   // ---------- pages: Solve · History · Hub ----------
   const PAGES = ["solve", "history", "hub", "grading"];
   function showPage(name, fromHash) {
@@ -13383,7 +13480,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       .filter((p) => !term || Hub.norm(p.title + " " + p.problem + " " + (p.mechanics || []).map((m) => m.name).join(" ")).includes(term));
     el.histList.innerHTML = "";
     el.histEmpty.hidden = !!items.length;
-    el.histEmpty.textContent = History.list.length ? "No problems match your search." : "No problems yet. Problems you solve appear here.";
+    el.histEmpty.textContent = History.list.length ? uiL("Không có bài nào khớp với từ khóa.", "No problems match your search.") : uiL("Chưa có bài nào. Các bài bạn giải sẽ hiện ở đây.", "No problems yet. Problems you solve appear here.");
     items.forEach((p) => {
       const r = live.get(p.id);
       const status = r ? r.status : p.status;
@@ -13471,8 +13568,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     items.sort(by[sort] || by.used);
     el.hubList.innerHTML = "";
     el.hubEmpty.hidden = !!items.length;
-    el.hubEmpty.textContent = Hub.mechs.size ? "No mechanics match your search." : "No mechanics yet. Every theorem and technique your problems use will be collected here.";
-    el.hubCount.textContent = Hub.mechs.size ? Hub.mechs.size + (Hub.mechs.size === 1 ? " mechanic" : " mechanics") : "";
+    el.hubEmpty.textContent = Hub.mechs.size ? uiL("Không có định lý, kỹ thuật nào khớp với từ khóa.", "No mechanics match your search.") : uiL("Chưa có gì. Mọi định lý và kỹ thuật các bài của bạn dùng sẽ được gom về đây.", "No mechanics yet. Every theorem and technique your problems use will be collected here.");
+    el.hubCount.textContent = Hub.mechs.size ? Hub.mechs.size + uiL(" mục", Hub.mechs.size === 1 ? " mechanic" : " mechanics") : "";
     items.forEach((m) => el.hubList.appendChild(mechCard(m)));
   }
   function mechCard(m) {
@@ -13645,7 +13742,14 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const saved = localStorage.getItem("mpt-lang");
     el.lang.value = saved && LANGS[saved] ? saved : ((navigator.language || "").toLowerCase().startsWith("vi") ? "vi" : "en");
   } catch (e) {}
-  el.lang.addEventListener("change", () => { try { localStorage.setItem("mpt-lang", el.lang.value); } catch (e) {} });
+  applyUiLang();
+  el.lang.addEventListener("change", () => {
+    try { localStorage.setItem("mpt-lang", el.lang.value); } catch (e) {}
+    applyUiLang();
+    if (!el.pageHistory.hidden) renderHistory();
+    if (!el.pageHub.hidden) renderHub();
+    if (!q("#page-grading").hidden) gwRender();
+  });
   // Quick mode and Save usage are remembered on this device.
   [["useWeb", "mpt-use-web"], ["quickMode", "mpt-quick"], ["saveUsage", "mpt-save-usage"], ["autoPath", "mpt-auto-path"], ["altSolution", "mpt-alt-solution"], ["examStyle", "mpt-exam-style"], ["examPoints", "mpt-exam-points-2"]].forEach(([k, key]) => {
     try { const v = localStorage.getItem(key); if (v === "1" || v === "0") el[k].checked = v === "1"; } catch (e) {}
