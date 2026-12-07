@@ -1,0 +1,2 @@
+sign_scan · 1/(x-1)+1/(x+1)-2/x on [-10, 10] → − on [-10, -1) · undefined at -1 · + on (-1, 0) · undefined at 0 · − on (0, 1) · undefined at 1 · + on (1, 10]
+evaluate · x = -0.5 → 5.3333 · x = 0.5 → -5.3333 · x = 2 → 0.3333 · x = -2 → -0.3333

@@ -1,0 +1,642 @@
+  // =====================================================================================================
+  // GRADING WORKS — a teacher grades a class against the OFFICIAL answer key, learning her way of grading
+  //  · learning beforehand: her past graded papers (her marks in another ink) → rules + real examples
+  //  · test + official key: read, split into parts and marking items, solved briefly, answers engine-checked
+  //  · each student: pages read (two passes), every claim checked by the step engine, graded item by item;
+  //    off-track methods: follow the student's route to the goal, name the mistakes, a corrected version,
+  //    points by judgement calibrated on her rules and examples
+  //  · in-process learning: her feedback regrades the paper and becomes a rule for the next ones
+  // =====================================================================================================
+  let gwStoreReady; const gwStoreP = new Promise((r) => { gwStoreReady = r; });
+  const GW = { ws: null, test: null, loaded: false, busy: "", note: "", files: { test: [], key: [], graded: [], student: [] } };
+  const gwVi = () => el.lang && el.lang.value === "vi";
+  const gwL = (vi, en) => (gwVi() ? vi : en);
+  const gwLang = () => LANGS[el.lang.value] || "English";
+  function gwR(test) {
+    // a run-shaped object so the shared helpers (models, usage, engines) work here
+    return { id: "gw", ctx: { problem: test ? test.text : "", lang: gwLang(), solution: test ? gwSolutionsText(test) : "", kind: test && test.geometry ? "geometry" : "", profileText: "" }, model: MODEL, saveUsage: el.saveUsage ? el.saveUsage.checked : true, quick: false, statusText: "", view: newView() };
+  }
+  async function gwLoad() {
+    if (GW.loaded) return;
+    await Promise.race([gwStoreP, new Promise((r) => setTimeout(r, 8000))]);
+    if (GW.loaded) return;
+    GW.ws = (await Store.getKV("gw-ws", null)) || { profile: { rules: [], exemplars: [], calib: { n: 0, mean: 0 } }, tests: [] };
+    const last = GW.ws.tests[0];
+    GW.test = last ? await Store.getKV("gw-test-" + last.id, null) : null;
+    GW.loaded = true;
+  }
+  function gwSaveWs() { return Store.setKV("gw-ws", GW.ws); }
+  function gwSaveTest() {
+    const T0 = GW.test; if (!T0) return;
+    const i = GW.ws.tests.findIndex((t) => t.id === T0.id);
+    const sum = { id: T0.id, title: T0.title || gwL("Bài kiểm tra", "Test"), at: Date.now(), n: (T0.students || []).length };
+    if (i >= 0) GW.ws.tests.splice(i, 1);
+    GW.ws.tests.unshift(sum);
+    gwSaveWs();
+    return Store.setKV("gw-test-" + T0.id, JSON.parse(JSON.stringify(T0, (k, v) => (k === "blobs" ? undefined : v))));
+  }
+  function gwNewTest() {
+    GW.test = { id: "t" + Date.now().toString(36), title: "", text: "", questions: [], key: [], keySource: "", keyText: "", solutions: [], students: [], geometry: false };
+    gwSaveTest();
+  }
+  // ---------- the reader (OCR): one page at a time, then a proofreading pass against the same image ----------
+  const OCR_KIND = {
+    test: "a TEST paper (printed or handwritten): every question, its parts a), b), … and the marks written next to them",
+    key: "an OFFICIAL ANSWER KEY / marking scheme: the solution steps and the marks of each step (e.g. 0,25đ)",
+    student: "a STUDENT'S handwritten answers to a test",
+    graded: "a student's answers that a TEACHER has already graded: her marks, ticks, crosses, underlines and comments are in a different ink or in the margins"
+  };
+  function ocrPrompt2(kind, pageNo, pages, context) {
+    return [
+      "Read page " + pageNo + " of " + pages + ": " + OCR_KIND[kind] + ".",
+      "Transcribe it EXACTLY, line by line, in reading order: the writer's own words, symbols and mistakes. Never correct, complete, reorder or improve anything; never invent text you can't see.",
+      "Math in $…$ LaTeX ($\\frac{a}{b}$, $\\sqrt{x}$, $x^2$, $\\widehat{ABC}$, $\\Rightarrow$, $\\Leftrightarrow$, systems as \\begin{cases}…\\end{cases}). Keep the Vietnamese exactly, with its diacritics.",
+      "Crossed-out text is left out. A word or symbol you can't read becomes [?]; two possible readings: [a|b]. A drawn figure becomes one line [figure: what it shows, with its point labels].",
+      kind === "student" || kind === "graded" ? "Keep the student's labels (Câu 1, Bài 2, a), b), …) as written, each on its own line." : "",
+      kind === "graded" ? "The TEACHER'S marks go on their own lines right after the line they refer to: [GV: what she wrote, e.g. '0,25', '✓', '✗', 'thiếu đk', the score of a part or of the paper]. Never mix her ink with the student's text." : "",
+      context ? "\nCONTEXT (only to resolve unclear symbols; never copy from it):\n" + String(context).slice(0, 2500) : "",
+      "",
+      "OUTPUT only: <page>…</page><unclear>what you were unsure of, or 'none'</unclear>"
+    ].filter(Boolean).join("\n");
+  }
+  function proofPrompt(kind, draft) {
+    return [
+      "Proofread this transcription of the attached page (" + OCR_KIND[kind] + ") against the image, character by character: digits, signs, exponents, fractions, square roots, indices, letters of points, inequality directions, Vietnamese diacritics" + (kind === "graded" ? ", and the teacher's marks [GV: …]" : "") + ".",
+      "Fix ONLY what differs from the image; keep everything that is right exactly as it is, mistakes of the writer included.",
+      "",
+      "TRANSCRIPTION:", draft,
+      "",
+      "OUTPUT only: <page>the corrected transcription</page><changes>a short list of what you changed, or 'none'</changes>"
+    ].join("\n");
+  }
+  async function gwRead(blobs, kind, context, careful, onStep) {
+    const R0 = gwR(GW.test);
+    const pages = [], unclear = [];
+    for (let i = 0; i < blobs.length; i++) {
+      onStep && onStep(gwL("Đang đọc trang ", "Reading page ") + (i + 1) + "/" + blobs.length + "…");
+      const res = await sample(ocrPrompt2(kind, i + 1, blobs.length, context), modelOptsFor(R0, { effort: "low", images: [blobs[i]], cache: false }));
+      let text = tag(res.text, "page") || "";
+      const un = (tag(res.text, "unclear") || "").trim();
+      if (careful && text.trim()) {
+        onStep && onStep(gwL("Đang soát lại trang ", "Proofreading page ") + (i + 1) + "/" + blobs.length + "…");
+        try {
+          const pr = await sample(proofPrompt(kind, text), modelOptsFor(R0, { effort: "low", images: [blobs[i]], cache: false }));
+          const fixed = tag(pr.text, "page");
+          if (fixed && fixed.trim().length > text.trim().length * 0.6) text = fixed;
+        } catch (e) { if (e && isPermanent(e.code)) throw e; }
+      }
+      if (un && !/^none\.?$/i.test(un)) unclear.push((blobs.length > 1 ? "p." + (i + 1) + ": " : "") + un);
+      pages.push((blobs.length > 1 ? "[" + gwL("Trang ", "Page ") + (i + 1) + "]\n" : "") + text.trim());
+    }
+    return { text: pages.join("\n\n"), unclear: unclear.join(" · ") };
+  }
+  async function gwPrepFiles(list) {
+    const out = [];
+    for (const f of list) {
+      if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) out.push(...(await pdfPages(f, 12)));
+      else out.push(await shrinkImage(f, 2000));
+      if (out.length >= 16) break;
+    }
+    return out.slice(0, 16);
+  }
+  function gwNumber(text) {
+    let n = 0;
+    return String(text || "").split("\n").map((l) => (/^\[(Trang|Page) \d+\]$/.test(l.trim()) || !l.trim() ? l : "L" + (++n) + ": " + l.replace(/^L\d+:\s*/, ""))).join("\n");
+  }
+  // ---------- the test, the official key, brief solutions ----------
+  function gwTestPrompt(text) {
+    return [
+      "Structure this test: every question, its parts, and their marks exactly as printed (\"(1,5 điểm)\" → 1.5). If a question has no parts, give it one part with label \"\". Unknown marks: null.",
+      "", "TEST:", text, "",
+      "Also say whether the test contains geometry.",
+      "OUTPUT only: <test>{\"title\": \"…\", \"geometry\": true|false, \"questions\": [{\"q\": \"1\", \"label\": \"Câu 1\", \"text\": \"the question's common statement\", \"parts\": [{\"part\": \"a\", \"text\": \"…\", \"marks\": 1.0}]}]}</test>"
+    ].join("\n");
+  }
+  function gwKeyPrompt(test, keyText) {
+    return [
+      "This is the OFFICIAL answer key / marking scheme of the test below. Turn it into marking items: for every question and part, each step that earns marks, with its marks exactly as in the key (0,25 → 0.25), and the alternatives the key accepts. Keep the key's own wording of each step short. Add nothing the key doesn't say.",
+      "", "TEST (structured):", JSON.stringify(test.questions), "", "OFFICIAL KEY:", keyText, "",
+      "OUTPUT only: <key>{\"items\": [{\"q\": \"1\", \"part\": \"a\", \"idea\": \"…\", \"marks\": 0.25, \"alternatives\": \"…\"}], \"solutions\": [{\"q\": \"1\", \"part\": \"a\", \"text\": \"the key's solution of this part, concise\"}]}</key>"
+    ].join("\n");
+  }
+  function gwSolvePrompt(test, needKey) {
+    return [
+      "Solve every part of this test BRIEFLY: the shortest correct method, at most 8 lines per part, final answer stated. This is the grader's reference, not a lesson.",
+      "", "TEST:", test.text, "", "STRUCTURE:", JSON.stringify(test.questions), "",
+      test.key && test.key.length ? "OFFICIAL KEY ITEMS (your solutions must agree with them):\n" + JSON.stringify(test.key).slice(0, 8000) : "",
+      "For a part whose final answer an algebra engine can compute, add \"engine\": {\"kind\": \"equation\" | \"system\" | \"evaluate\" | \"extremum\" | \"parameter\" | \"prove\" | \"integer\", \"vars\": [...], \"goal\": \"SymPy syntax\", \"given\": [...], \"want\": \"min\"|\"max\" for extremum, \"param\" for parameter}; otherwise null.",
+      needKey ? "There is NO official key: also write a marking scheme in the style of a Vietnamese exam board (items in multiples of 0.25 summing to each part's marks; the decisive idea carries the most)." : "",
+      "Write in " + gwLang() + ". Math in $…$.",
+      "OUTPUT only: <solve>{\"parts\": [{\"q\": \"1\", \"part\": \"a\", \"answer\": \"…\", \"solution\": \"…\", \"engine\": null}]" + (needKey ? ", \"key\": [{\"q\": \"1\", \"part\": \"a\", \"idea\": \"…\", \"marks\": 0.25, \"alternatives\": \"…\"}]" : "") + "}</solve>"
+    ].join("\n");
+  }
+  function gwSolutionsText(test) {
+    return (test.solutions || []).map((p) => "### " + (gwQLabel(test, p.q)) + (p.part ? " " + p.part + ")" : "") + "\n" + (p.solution || "") + (p.answer ? "\n**" + gwL("Đáp số", "Answer") + ":** " + p.answer : "") + (p.check === "checked" ? " ✓" : p.check === "wrong" ? " ✗" : "")).join("\n\n");
+  }
+  function gwQLabel(test, q) { const Q = (test.questions || []).find((x) => String(x.q) === String(q)); return Q ? Q.label || gwL("Câu ", "Q") + q : gwL("Câu ", "Q") + q; }
+  function gwPartMax(test, q, part) {
+    const Q = (test.questions || []).find((x) => String(x.q) === String(q)); if (!Q) return 0;
+    const P = (Q.parts || []).find((p) => String(p.part) === String(part)) || (Q.parts || [])[0];
+    const keySum = (test.key || []).filter((k) => String(k.q) === String(q) && String(k.part || "") === String(part || "")).reduce((a, k) => a + (Number(k.marks) || 0), 0);
+    return P && P.marks != null ? Number(P.marks) : keySum;
+  }
+  function gwTotalMax(test) { return (test.questions || []).reduce((a, Q) => a + (Q.parts || []).reduce((b, P) => b + gwPartMax(test, Q.q, P.part), 0), 0); }
+  // ---------- grading one student ----------
+  function gwExemplars(test, n) {
+    const ex = (GW.ws.profile.exemplars || []).slice(-40);
+    // examples of the same kind of question first (shared words), then the most recent
+    const words = new Set(String(test.text || "").toLowerCase().split(/[^a-zà-ỹ0-9]+/i).filter((w) => w.length > 3));
+    const score = (e) => String((e.question || "") + " " + (e.student_did || "")).toLowerCase().split(/[^a-zà-ỹ0-9]+/i).filter((w) => words.has(w)).length;
+    return ex.map((e, i) => [score(e) * 10 + i / 100, e]).sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => x[1]);
+  }
+  function gwProfileText(test) {
+    const P = GW.ws.profile;
+    const rules = (P.rules || []).map((r) => "- " + r.text).join("\n");
+    const ex = gwExemplars(test, 6).map((e) => "- [" + (e.q || "") + (e.part ? e.part : "") + "] student: " + (e.student_did || "") + " → teacher gave " + e.awarded + "/" + e.max + (e.teacher_comment ? " (" + e.teacher_comment + ")" : "")).join("\n");
+    const c = P.calib || { n: 0, mean: 0 };
+    const cal = c.n >= 2 && Math.abs(c.mean) >= 0.2 ? "After " + c.n + " of your gradings were corrected, the teacher changed totals by " + (c.mean > 0 ? "+" : "") + (Math.round(c.mean * 100) / 100) + " on average: be " + (c.mean < 0 ? "STRICTER" : "MORE GENEROUS") + " in the same way." : "";
+    return [rules ? "THE TEACHER'S GRADING RULES (learned from her past grading and her feedback; follow them):\n" + rules : "", ex ? "EXAMPLES OF HER PAST JUDGEMENTS (calibrate on them):\n" + ex : "", cal].filter(Boolean).join("\n\n");
+  }
+  function gwGradePrompt(test, st) {
+    return [
+      "You grade a student's test paper for a teacher. Correctness first; be fair and consistent with HER way of grading.",
+      "",
+      "TEST:", test.text,
+      "", "PARTS AND MARKS:", JSON.stringify(test.questions.map((Q) => ({ q: Q.q, label: Q.label, parts: (Q.parts || []).map((P) => ({ part: P.part, marks: gwPartMax(test, Q.q, P.part) })) }))),
+      "", (test.keySource === "official" ? "OFFICIAL MARKING ITEMS (the key):" : "MARKING ITEMS (generated, the test has no official key):"), JSON.stringify(test.key || []).slice(0, 12000),
+      "", "REFERENCE SOLUTIONS (checked; one valid route each):", gwSolutionsText(test).slice(0, 9000),
+      "", gwProfileText(test),
+      "", "THE STUDENT'S PAPER (transcribed; numbered lines):", gwNumber(st.transcript),
+      st.steps && st.steps.length ? "\nENGINE CHECK OF EVERY CLAIM IN THE PAPER (exact solver and random figures; FALSE is certainly wrong; a figure claim true only by coincidence is wrong):\n" + st.steps.filter((x) => x.status !== "skip").map((x) => "- " + (x.part ? "[" + x.part + "] " : "") + (x.line ? "L" + x.line + " " : "") + (x.say || "") + ": " + (STEP_WORDS[x.status] || x.status) + (x.note ? " — " + x.note : "")).join("\n") : "",
+      "",
+      "FOR EVERY PART:",
+      "1. Decide whether the student follows the OFFICIAL route (basis \"official\") or another one (\"judgement\"), or both (\"mixed\").",
+      "2. Official: award each marking item only when the paper states it AND justifies it; quote the lines. A claim the engine marks FALSE earns nothing, nor does what depends on it.",
+      "3. Another route: (a) follow the student's own method toward the goal and find how it COULD reach it; (b) check whether the student actually reaches the goal; (c) name each mistake in the logic or the mechanism (where, what, kind); (d) write the CORRECTED VERSION along the student's own route, concise; (e) award marks by judgement: the share of the part's marks that the student's correct progress is worth toward solving it, calibrated on the teacher's rules and examples. Never more than the part's marks.",
+      "4. Marks in multiples of 0.25.",
+      "Then a short CONCLUSION per question: correct throughout or not; if not, the mechanism or idea they missed; why the points were given.",
+      "Write every comment in " + gwLang() + ", for the teacher, briefly. Math in $…$.",
+      "",
+      "OUTPUT only: <grade>{\"questions\": [{\"q\": \"1\", \"parts\": [{\"part\": \"a\", \"max\": 1, \"awarded\": 0.75, \"basis\": \"official\"|\"judgement\"|\"mixed\", \"items\": [{\"idea\": \"…\", \"max\": 0.25, \"awarded\": 0.25, \"where\": \"L3–L5\", \"comment\": \"…\"}], \"route\": \"one sentence on the student's method\", \"reaches_goal\": true, \"mistakes\": [{\"where\": \"L7\", \"kind\": \"logic\"|\"mechanism\"|\"calculation\"|\"missing case\"|\"notation\", \"what\": \"…\"}], \"corrected\": \"corrected version along the student's route, or ''\"}], \"conclusion\": {\"correct_throughout\": true, \"missed\": \"…\", \"points_note\": \"…\"}}], \"overall\": \"two sentences\"}</grade>"
+    ].join("\n");
+  }
+  function gwNormalise(test, g) {
+    (g.questions || []).forEach((Q) => {
+      (Q.parts || []).forEach((P) => {
+        const max = gwPartMax(test, Q.q, P.part) || Number(P.max) || 0;
+        P.max = max;
+        (P.items || []).forEach((it) => { it.max = Math.max(0, Number(it.max) || 0); it.awarded = Math.min(q4(it.awarded), it.max || q4(it.awarded)); });
+        const itemSum = (P.items || []).reduce((a, it) => a + it.awarded, 0);
+        const claimed = q4(P.awarded);
+        P.awarded = Math.min(max, P.basis === "judgement" ? claimed : (P.items || []).length ? q4(itemSum) : claimed);
+      });
+      Q.score = q4((Q.parts || []).reduce((a, P) => a + P.awarded, 0));
+      Q.max = (Q.parts || []).reduce((a, P) => a + P.max, 0);
+    });
+    // parts the grader skipped get 0 of their marks
+    (test.questions || []).forEach((TQ) => {
+      let Q = (g.questions || []).find((x) => String(x.q) === String(TQ.q));
+      if (!Q) { Q = { q: TQ.q, parts: [], conclusion: { correct_throughout: false, missed: gwL("Không có bài làm cho câu này.", "No work for this question."), points_note: "" } }; (g.questions = g.questions || []).push(Q); }
+      (TQ.parts || []).forEach((TP) => { if (!(Q.parts || []).some((P) => String(P.part) === String(TP.part))) Q.parts.push({ part: TP.part, max: gwPartMax(test, TQ.q, TP.part), awarded: 0, basis: "official", items: [], route: "", reaches_goal: false, mistakes: [], corrected: "" }); });
+      Q.score = q4(Q.parts.reduce((a, P) => a + P.awarded, 0)); Q.max = Q.parts.reduce((a, P) => a + P.max, 0);
+    });
+    g.questions.sort((a, b) => (test.questions.findIndex((x) => String(x.q) === String(a.q))) - (test.questions.findIndex((x) => String(x.q) === String(b.q))));
+    g.total = q4(g.questions.reduce((a, Q) => a + Q.score, 0));
+    g.max = gwTotalMax(test) || g.questions.reduce((a, Q) => a + Q.max, 0);
+    return g;
+  }
+  async function gwGradeStudent(st) {
+    const test = GW.test;
+    if (!test || !test.questions.length) return;
+    st.busy = true; st.error = ""; gwRender();
+    try {
+      if (st.blobs && st.blobs.length && !st.transcript) {
+        const r = await gwRead(st.blobs, "student", test.text, GW.careful !== false, (m) => { st.stage = m; gwRender(); });
+        st.transcript = r.text; st.unclear = r.unclear;
+      }
+      if (!String(st.transcript || "").trim()) throw new Error(gwL("Chưa có bài làm.", "No work to grade."));
+      st.stage = gwL("Engine đang kiểm từng khẳng định…", "The engines are checking every claim…"); gwRender();
+      const R0 = gwR(test);
+      try { st.steps = await stepCheckCore(R0, gwNumber(st.transcript), new AbortController().signal, R0.ctx.solution, true); }
+      catch (e) { if (e && isPermanent(e.code)) throw e; st.steps = null; }
+      st.stage = gwL("Đang chấm…", "Grading…"); gwRender();
+      const res = await sample(gwGradePrompt(test, st), modelOptsFor(R0, { effort: "medium", cache: false }));
+      const g = parseJsonTag(res.text, "grade");
+      if (!g || !Array.isArray(g.questions)) throw { code: "bad_output" };
+      st.result = gwNormalise(test, g); st.at = Date.now(); st.history = st.history || [];
+    } catch (e) {
+      st.error = e && e.code === "bad_output" ? gwL("Kết quả chấm không đọc được, bấm Chấm lại.", "The grading came back unreadable; press Grade again.") : (e && e.message) || errorCopy(e);
+    }
+    st.busy = false; st.stage = ""; gwSaveTest(); gwRender();
+  }
+  // ---------- in-process learning: the teacher's feedback ----------
+  function gwFeedbackPrompt(test, st, fb) {
+    return [
+      "The TEACHER reviewed your grading of this paper and gave feedback. She is the authority: apply it exactly, and adjust anything else in the paper that the same reasoning affects. Keep everything she didn't question.",
+      "", "TEST:", test.text,
+      "", "MARKING ITEMS:", JSON.stringify(test.key || []).slice(0, 10000),
+      "", "THE STUDENT'S PAPER:", gwNumber(st.transcript),
+      "", "YOUR PREVIOUS GRADING (JSON):", JSON.stringify(st.result).slice(0, 14000),
+      "", "HER FEEDBACK:", fb,
+      "", "OUTPUT only the full corrected grading in the same JSON schema: <grade>{…}</grade>"
+    ].join("\n");
+  }
+  function gwRulePrompt(fb, before, after) {
+    return [
+      "A teacher corrected an automatic grading with this feedback. Turn it into GENERAL grading rules that should apply to future papers (other students, other tests), in her terms, one line each, in " + gwLang() + ". If the feedback only concerns this one paper and teaches nothing general, return an empty list.",
+      "", "FEEDBACK:", fb, "", "Score before → after: " + before + " → " + after,
+      "", "Existing rules (don't repeat them):", (GW.ws.profile.rules || []).map((r) => "- " + r.text).join("\n") || "(none)",
+      "", "OUTPUT only: <rules>[\"…\"]</rules>"
+    ].join("\n");
+  }
+  async function gwFeedback(st, fb, remember) {
+    const test = GW.test;
+    if (!fb.trim() || !st.result) return;
+    st.busy = true; st.error = ""; st.stage = gwL("Đang chấm lại theo góp ý của cô…", "Regrading with your feedback…"); gwRender();
+    try {
+      const R0 = gwR(test);
+      const before = st.result.total;
+      const res = await sample(gwFeedbackPrompt(test, st, fb), modelOptsFor(R0, { effort: "medium", cache: false }));
+      const g = parseJsonTag(res.text, "grade");
+      if (!g || !Array.isArray(g.questions)) throw { code: "bad_output" };
+      st.history = (st.history || []).concat([{ at: Date.now(), feedback: fb, before, after: null }]);
+      st.result = gwNormalise(test, g);
+      st.history[st.history.length - 1].after = st.result.total;
+      const P = GW.ws.profile; const c = P.calib || (P.calib = { n: 0, mean: 0 });
+      c.mean = (c.mean * c.n + (st.result.total - before)) / (c.n + 1); c.n += 1;
+      if (remember) {
+        st.stage = gwL("Đang ghi nhớ cách chấm của cô…", "Learning from your feedback…"); gwRender();
+        const rr = await sample(gwRulePrompt(fb, before, st.result.total), lightOptsFor(R0, { effort: "medium", cache: false }));
+        const rules = parseJsonTag(rr.text, "rules");
+        (Array.isArray(rules) ? rules : []).filter((x) => typeof x === "string" && x.trim()).slice(0, 4).forEach((text) => P.rules.push({ text: text.trim(), source: "feedback", at: Date.now() }));
+      }
+      gwSaveWs();
+    } catch (e) {
+      st.error = e && e.code === "bad_output" ? gwL("Chưa chấm lại được, thử lại nhé.", "Couldn't regrade; try again.") : (e && e.message) || errorCopy(e);
+    }
+    st.busy = false; st.stage = ""; gwSaveTest();
+    const fbx = q("#gwFb-" + st.id); if (fbx && !st.error) fbx.value = "";
+    gwRender();
+  }
+  // ---------- learning beforehand: her past graded papers ----------
+  function gwLearnPrompt(graded, testText, notes) {
+    return [
+      "A teacher graded this student paper by hand (her marks are the [GV: …] lines). Learn HOW SHE GRADES.",
+      testText ? "\nTHE TEST:\n" + testText : "",
+      "", "THE GRADED PAPER:", graded,
+      notes ? "\nWHAT SHE SAYS ABOUT HER GRADING:\n" + notes : "",
+      "",
+      "1. Records: for every part she marked, what the student did (one short line), the marks she gave, the maximum (if visible) and her comment.",
+      "2. Rules: what her marks reveal about her grading (how she treats missing conditions or cases, unjustified steps, arithmetic slips after a correct method, alternative methods, presentation, partial progress; strict or generous). Only rules the paper supports; one line each, in " + gwLang() + ".",
+      "OUTPUT only: <learned>{\"records\": [{\"q\": \"1\", \"part\": \"a\", \"question\": \"short\", \"student_did\": \"…\", \"awarded\": 0.5, \"max\": 1, \"teacher_comment\": \"…\"}], \"rules\": [\"…\"]}</learned>"
+    ].join("\n");
+  }
+  function gwMergeRulesPrompt(rules) {
+    return [
+      "Merge these grading rules of one teacher into at most 20 clear, non-overlapping rules, keeping her terms and every distinct point; drop exact repeats. In " + gwLang() + ".",
+      "", rules.map((r) => "- " + r).join("\n"), "", "OUTPUT only: <rules>[\"…\"]</rules>"
+    ].join("\n");
+  }
+  async function gwLearn() {
+    const P = GW.ws.profile;
+    const files = GW.files.graded, testFiles = GW.files.test2 || [];
+    const notes = (q("#gwNotes") || {}).value || "";
+    if (!files.length && !notes.trim()) return;
+    GW.busy = "learn"; GW.note = ""; gwRender();
+    try {
+      const R0 = gwR(GW.test);
+      let testText = "";
+      if (testFiles.length) testText = (await gwRead(testFiles, "test", "", false, (m) => { GW.note = m; gwRender(); })).text;
+      let rulesNew = [];
+      if (files.length) {
+        const graded = await gwRead(files, "graded", testText, GW.careful !== false, (m) => { GW.note = m; gwRender(); });
+        GW.note = gwL("Đang học cách chấm của cô…", "Learning how you grade…"); gwRender();
+        const res = await sample(gwLearnPrompt(graded.text, testText, notes), modelOptsFor(R0, { effort: "medium", cache: false }));
+        const L = parseJsonTag(res.text, "learned");
+        if (!L) throw { code: "bad_output" };
+        (L.records || []).forEach((r) => P.exemplars.push(Object.assign({ at: Date.now() }, r)));
+        P.exemplars = P.exemplars.slice(-60);
+        rulesNew = (L.rules || []).filter((x) => typeof x === "string");
+        GW.note = gwL("Đã học " + (L.records || []).length + " ý chấm và " + rulesNew.length + " quy tắc từ bài này.", "Learned " + (L.records || []).length + " graded parts and " + rulesNew.length + " rules from this paper.");
+      }
+      if (notes.trim()) notes.split("\n").map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean).forEach((x) => rulesNew.push(x));
+      let all = P.rules.map((r) => r.text).concat(rulesNew);
+      if (all.length > 20) {
+        const mr = await sample(gwMergeRulesPrompt(all), lightOptsFor(R0, { effort: "medium", cache: false }));
+        const merged = parseJsonTag(mr.text, "rules");
+        if (Array.isArray(merged) && merged.length) all = merged;
+        P.rules = all.map((t) => ({ text: t, source: "merged", at: Date.now() }));
+      } else {
+        rulesNew.forEach((t) => P.rules.push({ text: t, source: notes.includes(t) ? "teacher" : "past grading", at: Date.now() }));
+      }
+      GW.files.graded = []; GW.files.test2 = [];
+      if (q("#gwNotes")) q("#gwNotes").value = "";
+      gwSaveWs();
+    } catch (e) {
+      GW.note = e && e.code === "bad_output" ? gwL("Không học được từ bài này, thử ảnh rõ hơn.", "Couldn't learn from this paper; try clearer photos.") : (e && e.message) || errorCopy(e);
+    }
+    GW.busy = ""; gwRender();
+  }
+  // ---------- test setup actions ----------
+  async function gwReadTest() {
+    if (!GW.test) gwNewTest();
+    const T0 = GW.test;
+    GW.busy = "test"; GW.note = ""; gwRender();
+    try {
+      const typed = (q("#gwTestText") || {}).value || "";
+      let text = typed.trim();
+      if (GW.files.test.length) { const r = await gwRead(GW.files.test, "test", "", GW.careful !== false, (m) => { GW.note = m; gwRender(); }); text = (text ? text + "\n\n" : "") + r.text; GW.note = r.unclear ? gwL("Chỗ chưa chắc: ", "Unsure: ") + r.unclear : ""; }
+      if (!text) throw new Error(gwL("Hãy tải đề lên hoặc gõ đề.", "Upload or type the test first."));
+      const res = await sample(gwTestPrompt(text), lightOptsFor(gwR(T0), { effort: "medium", cache: false }));
+      const t = parseJsonTag(res.text, "test");
+      if (!t || !Array.isArray(t.questions) || !t.questions.length) throw { code: "bad_output" };
+      GW.drawnTest = null;
+      Object.assign(T0, { text, title: t.title || T0.title, geometry: !!t.geometry, questions: t.questions.map((Q) => Object.assign(Q, { parts: (Q.parts && Q.parts.length ? Q.parts : [{ part: "", text: "", marks: null }]) })) });
+      GW.files.test = [];
+    } catch (e) { GW.note = e && e.code === "bad_output" ? gwL("Không tách được câu hỏi, kiểm tra lại đề.", "Couldn't split the test into questions.") : (e && e.message) || errorCopy(e); }
+    GW.busy = ""; gwSaveTest(); gwRender();
+  }
+  async function gwReadKey() {
+    const T0 = GW.test; if (!T0 || !T0.questions.length) return;
+    GW.busy = "key"; GW.note = ""; gwRender();
+    try {
+      const typed = (q("#gwKeyText") || {}).value || "";
+      let text = typed.trim();
+      if (GW.files.key.length) { const r = await gwRead(GW.files.key, "key", T0.text, GW.careful !== false, (m) => { GW.note = m; gwRender(); }); text = (text ? text + "\n\n" : "") + r.text; }
+      if (!text) throw new Error(gwL("Hãy tải đáp án lên hoặc gõ đáp án.", "Upload or type the answer key first."));
+      const res = await sample(gwKeyPrompt(T0, text), modelOptsFor(gwR(T0), { effort: "medium", cache: false }));
+      const k = parseJsonTag(res.text, "key");
+      if (!k || !Array.isArray(k.items) || !k.items.length) throw { code: "bad_output" };
+      T0.key = k.items.map((it) => Object.assign(it, { marks: Number(it.marks) || 0 }));
+      T0.keySource = "official"; T0.keyText = text; GW.drawnTest = null;
+      T0.keySolutions = k.solutions || [];
+      GW.files.key = [];
+    } catch (e) { GW.note = e && e.code === "bad_output" ? gwL("Không đọc được biểu điểm.", "Couldn't read the marking scheme.") : (e && e.message) || errorCopy(e); }
+    GW.busy = ""; gwSaveTest(); gwRender();
+  }
+  async function gwSolve() {
+    const T0 = GW.test; if (!T0 || !T0.questions.length) return;
+    GW.busy = "solve"; GW.note = ""; gwRender();
+    try {
+      const needKey = !(T0.key && T0.key.length && T0.keySource === "official");
+      const R0 = gwR(T0);
+      const res = await sample(gwSolvePrompt(T0, needKey), modelOptsFor(R0, { effort: "medium", cache: false }));
+      const sv = parseJsonTag(res.text, "solve");
+      if (!sv || !Array.isArray(sv.parts)) throw { code: "bad_output" };
+      // engine check of every computable answer
+      const checks = sv.parts.filter((p) => p.engine && typeof p.engine === "object");
+      if (checks.length) {
+        GW.note = gwL("Engine đang kiểm " + checks.length + " đáp số…", "The engine is checking " + checks.length + " answer(s)…"); gwRender();
+        const out = await ALG.run({ mode: "solve", tasks: checks.map((p, i) => Object.assign({ id: "s" + i }, p.engine, claimFor(p.engine, p.answer) ? { claim: claimFor(p.engine, p.answer) } : {})), seconds: Math.min(45, 6 + 4 * checks.length) }, 100000);
+        checks.forEach((p, i) => {
+          const r = out && out.results && out.results[i]; const cc = r && r.claim_check;
+          const bad = r && ((r.status === "false" && p.engine.kind === "prove") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false)));
+          p.check = !r ? "unchecked" : bad ? "wrong" : ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status) ? "checked" : "unchecked";
+          if (bad) p.engineAnswer = r.answer_latex || "";
+        });
+      }
+      T0.solutions = sv.parts;
+      if (needKey && Array.isArray(sv.key) && sv.key.length) { T0.key = sv.key.map((it) => Object.assign(it, { marks: Number(it.marks) || 0 })); T0.keySource = "generated"; }
+      const wrong = sv.parts.filter((p) => p.check === "wrong").length;
+      GW.note = wrong ? gwL(wrong + " đáp số bị engine bác: xem lại trước khi chấm (lời giải tham khảo đã đánh dấu ✗).", wrong + " answer(s) refuted by the engine: review them before grading (marked ✗).") : gwL("Đã giải xong. Các đáp số tính được đều đã được engine kiểm tra.", "Solved. Every computable answer was checked by the engine.");
+    } catch (e) { GW.note = e && e.code === "bad_output" ? gwL("Lời giải trả về không đọc được, bấm lại.", "The solutions came back unreadable; press again.") : (e && e.message) || errorCopy(e); }
+    GW.busy = ""; gwSaveTest(); gwRender();
+  }
+  async function gwExport() {
+    const T0 = GW.test; if (!T0) return;
+    const qs = T0.questions.map((Q) => Q.label || "Q" + Q.q);
+    const esc = (x) => '"' + String(x == null ? "" : x).replace(/"/g, '""') + '"';
+    const rows = [[gwL("Học sinh", "Student")].concat(qs, [gwL("Tổng", "Total"), gwL("Tối đa", "Max")])];
+    (T0.students || []).forEach((st) => { const r = st.result; rows.push([st.name].concat(T0.questions.map((Q) => { const g = r && r.questions.find((x) => String(x.q) === String(Q.q)); return g ? g.score : ""; }), [r ? r.total : "", r ? r.max : ""])); });
+    const csv = "﻿" + rows.map((r) => r.map(esc).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const fname = (T0.title || "grades").replace(/[^\p{L}\p{N} _-]+/gu, "").slice(0, 60) + ".csv";
+    if (downloads) { try { await downloads.save({ filename: fname, data: blob }); return; } catch (e) {} }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click();
+  }
+  // ---------- the page ----------
+  function gwFilePicker(id, label, slot, multi) {
+    const wrap = document.createElement("span");
+    const lb = document.createElement("label"); lb.className = "ghost small filebtn"; lb.htmlFor = id; lb.textContent = label;
+    const fi = document.createElement("input"); fi.type = "file"; fi.id = id; fi.accept = "image/*,application/pdf"; fi.multiple = multi !== false; fi.hidden = true;
+    const nm = document.createElement("span"); nm.className = "footnote"; nm.textContent = (GW.files[slot] || []).length ? " " + GW.files[slot].length + gwL(" trang", " page(s)") : "";
+    fi.addEventListener("change", async () => { const list = [...(fi.files || [])]; fi.value = ""; if (!list.length) return; nm.textContent = gwL(" đang chuẩn bị…", " preparing…"); try { GW.files[slot] = (GW.files[slot] || []).concat(await gwPrepFiles(list)); } catch (e) { GW.note = String(e.message || e); } gwRender(); });
+    wrap.appendChild(lb); wrap.appendChild(fi); wrap.appendChild(nm);
+    return wrap;
+  }
+  function gwBtn(text, cls, fn, disabled) { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = text; b.disabled = !!disabled; b.addEventListener("click", fn); return b; }
+  function gwEl(tagName, cls, text) { const e = document.createElement(tagName); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  async function gwRender() {
+    const root = q("#gwRoot"); if (!root) return;
+    if (!GW.loaded) { root.textContent = gwL("Đang mở…", "Opening…"); await (GW.loading || (GW.loading = gwLoad())); }
+    const T0 = GW.test, P = GW.ws.profile, busy = GW.busy;
+    const focusId = document.activeElement && document.activeElement.id;
+    // keep what the teacher is typing across redraws (grading runs in the background and redraws the page)
+    const keep = {};
+    if (GW.drawnTest === (T0 && T0.id)) root.querySelectorAll("textarea[id], input[type=text][id]").forEach((x) => { keep[x.id] = x.value; });
+    const caret = focusId && q("#" + focusId) && "selectionStart" in q("#" + focusId) ? [q("#" + focusId).selectionStart, q("#" + focusId).selectionEnd] : null;
+    GW.drawnTest = T0 && T0.id;
+    root.innerHTML = "";
+    q("#gwIntro").textContent = gwL(
+      "Chấm cả lớp theo ĐÁP ÁN CHÍNH THỨC và theo cách chấm của cô. (1) Cho máy học cách cô chấm từ các bài cô đã chấm. (2) Tải đề và đáp án; máy tách câu, điểm từng ý và giải nhanh để nắm đề (engine kiểm đáp số). (3) Tải bài làm của từng học sinh; máy đọc bài, engine kiểm từng khẳng định, rồi chấm từng ý. Bài đi theo hướng khác đáp án: máy đi theo cách của học sinh tới đích, chỉ ra lỗi, viết bản sửa theo đúng hướng đó và cho điểm theo cách cô chấm. Góp ý của cô sau mỗi bài được ghi nhớ cho các bài sau.",
+      "Grade a whole class against the OFFICIAL answer key, the way YOU grade. (1) Teach it how you grade from papers you've already marked. (2) Upload the test and the key; it splits the parts and marks and solves the test briefly (answers engine-checked). (3) Upload each student's work: it is read, every claim is engine-checked, and it is graded item by item. Off-track methods are followed to the goal along the student's own route, mistakes named, a corrected version written, and points given by your standards. Your feedback on any paper is remembered for the next ones.");
+    // reading quality switch
+    const top = gwEl("div", "coach-actions");
+    const cl = document.createElement("label"); cl.className = "toggle compact";
+    cl.innerHTML = '<input type="checkbox" id="gwCareful"><span></span>';
+    cl.querySelector("input").checked = GW.careful !== false;
+    cl.querySelector("span").textContent = gwL("Đọc kỹ (soát lại từng trang với ảnh — chính xác hơn, tốn gấp đôi lượt đọc)", "Careful reading (each page proofread against its image — more accurate, twice the reading usage)");
+    cl.querySelector("input").addEventListener("change", (e) => { GW.careful = e.target.checked; });
+    top.appendChild(cl); root.appendChild(top);
+    // 1. learning beforehand
+    const s1 = gwEl("section", "card gw-sec");
+    s1.appendChild(gwEl("h3", "", gwL("1. Máy học cách cô chấm (trước khi chấm)", "1. Learn how you grade (beforehand)")));
+    s1.appendChild(gwEl("p", "footnote", gwL("Tải một bài cô đã chấm (ảnh/PDF, có điểm và lời phê của cô), kèm đề nếu có. Có thể gõ thêm quy tắc chấm của cô, mỗi dòng một quy tắc.", "Upload a paper you've already graded (photos/PDF with your marks and comments), and its test if you have it. You can also type your own grading rules, one per line.")));
+    const r1 = gwEl("div", "coach-actions");
+    r1.appendChild(gwFilePicker("gwGradedFiles", gwL("Bài đã chấm", "Graded paper"), "graded"));
+    r1.appendChild(gwFilePicker("gwTest2Files", gwL("Đề của bài đó (tùy chọn)", "Its test (optional)"), "test2"));
+    s1.appendChild(r1);
+    const notes = gwEl("textarea"); notes.id = "gwNotes"; notes.rows = 3; notes.placeholder = gwL("VD: Thiếu điều kiện xác định trừ 0,25. Sai tính toán sau khi đúng phương pháp: trừ 0,25, giữ điểm phương pháp.", "E.g. Missing domain condition: −0.25. Arithmetic slip after a correct method: −0.25, method marks kept.");
+    s1.appendChild(notes);
+    const r1b = gwEl("div", "coach-actions"); r1b.appendChild(gwEl("span", "grow"));
+    r1b.appendChild(gwBtn(busy === "learn" ? gwL("Đang học…", "Learning…") : gwL("Học từ bài này", "Learn from this"), "primary", gwLearn, !!busy || !sample));
+    s1.appendChild(r1b);
+    const rl = gwEl("details", "fold"); rl.open = P.rules.length > 0 && P.rules.length <= 8;
+    rl.appendChild(gwEl("summary", "", gwL("Cách chấm đã học: ", "What it has learned: ") + P.rules.length + gwL(" quy tắc, ", " rules, ") + P.exemplars.length + gwL(" ví dụ chấm", " graded examples") + (P.calib && P.calib.n ? gwL(" · góp ý đã nhận: ", " · corrections received: ") + P.calib.n : "")));
+    const ul = gwEl("ul", "gw-rules");
+    P.rules.forEach((r, i) => { const li = gwEl("li"); const t = gwEl("span", "md"); setMD(t, r.text, true); li.appendChild(t); li.appendChild(gwEl("span", "footnote", " · " + ({ feedback: gwL("từ góp ý", "from feedback"), "past grading": gwL("từ bài đã chấm", "from past grading"), teacher: gwL("cô gõ", "typed by you"), merged: gwL("đã gộp", "merged") }[r.source] || ""))); li.appendChild(gwBtn("×", "textbtn danger", () => { P.rules.splice(i, 1); gwSaveWs(); gwRender(); })); ul.appendChild(li); });
+    rl.appendChild(ul);
+    if (P.rules.length || P.exemplars.length) rl.appendChild(gwBtn(gwL("Xóa toàn bộ cách chấm đã học", "Forget everything learned"), "textbtn danger", () => { if (confirm(gwL("Xóa toàn bộ quy tắc và ví dụ chấm đã học?", "Forget all learned rules and examples?"))) { GW.ws.profile = { rules: [], exemplars: [], calib: { n: 0, mean: 0 } }; gwSaveWs(); gwRender(); } }));
+    s1.appendChild(rl);
+    root.appendChild(s1);
+    // 2. the test and the key
+    const s2 = gwEl("section", "card gw-sec");
+    s2.appendChild(gwEl("h3", "", gwL("2. Đề và đáp án chính thức", "2. The test and the official answer key")));
+    const pick = gwEl("div", "coach-actions");
+    const sel = document.createElement("select"); sel.id = "gwTestSel";
+    GW.ws.tests.forEach((t) => { const o = document.createElement("option"); o.value = t.id; o.textContent = (t.title || gwL("Bài kiểm tra", "Test")) + " (" + (t.n || 0) + gwL(" HS", " students") + ")"; sel.appendChild(o); });
+    const on = document.createElement("option"); on.value = "__new"; on.textContent = gwL("+ Bài kiểm tra mới", "+ New test"); sel.appendChild(on);
+    sel.value = T0 ? T0.id : "__new";
+    sel.addEventListener("change", async () => { if (sel.value === "__new") gwNewTest(); else GW.test = await Store.getKV("gw-test-" + sel.value, null); GW.note = ""; gwRender(); });
+    pick.appendChild(sel);
+    if (T0) pick.appendChild(gwBtn(gwL("Xóa bài này", "Delete this test"), "textbtn danger", () => { if (!confirm(gwL("Xóa đề này và mọi bài chấm của nó?", "Delete this test and all its graded papers?"))) return; Store.delKV("gw-test-" + T0.id); GW.ws.tests = GW.ws.tests.filter((t) => t.id !== T0.id); gwSaveWs(); GW.test = null; gwRender(); }));
+    s2.appendChild(pick);
+    const r2 = gwEl("div", "coach-actions"); r2.appendChild(gwFilePicker("gwTestFiles", gwL("Ảnh/PDF đề", "Test photos/PDF"), "test"));
+    s2.appendChild(r2);
+    const tt = gwEl("textarea"); tt.id = "gwTestText"; tt.rows = 4; tt.placeholder = gwL("…hoặc gõ / dán đề vào đây", "…or type / paste the test here"); tt.value = T0 && !GW.files.test.length ? T0.text || "" : ""; s2.appendChild(tt);
+    const r2b = gwEl("div", "coach-actions"); r2b.appendChild(gwEl("span", "grow"));
+    r2b.appendChild(gwBtn(busy === "test" ? gwL("Đang đọc đề…", "Reading the test…") : gwL("Đọc đề", "Read the test"), "primary", gwReadTest, !!busy || !sample));
+    s2.appendChild(r2b);
+    if (T0 && T0.questions.length) {
+      const qt = gwEl("table", "grade-items gw-q");
+      T0.questions.forEach((Q) => (Q.parts || []).forEach((Pp) => {
+        const tr = gwEl("tr"); const c1 = gwEl("td", "", (Q.label || Q.q) + (Pp.part ? " " + Pp.part + ")" : ""));
+        const c2 = gwEl("td"); const inp = document.createElement("input"); inp.type = "text"; inp.size = 4; inp.inputMode = "decimal"; inp.value = gwPartMax(T0, Q.q, Pp.part) || ""; inp.addEventListener("change", () => { Pp.marks = Number(String(inp.value).replace(",", ".")) || null; gwSaveTest(); gwRender(); }); c2.appendChild(inp); c2.appendChild(gwEl("span", "footnote", gwL(" điểm", " marks")));
+        const c3 = gwEl("td"); setMD(c3, String(Pp.text || (Pp === Q.parts[0] ? Q.text : "") || "").slice(0, 220), true);
+        const c4 = gwEl("td"); c4.appendChild(gwBtn(gwL("Giải đầy đủ ↗", "Solve fully ↗"), "textbtn", () => { showPage("solve"); queueProblems([{ title: (Q.label || "Q" + Q.q) + (Pp.part ? " " + Pp.part : ""), text: (Q.text || "") + (Pp.text ? "\n" + (Pp.part ? Pp.part + ") " : "") + Pp.text : "") }], { bg: "", stuck: "", lang: gwLang() }); }));
+        tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); tr.appendChild(c4); qt.appendChild(tr);
+      }));
+      s2.appendChild(gwEl("p", "footnote", gwL("Tổng điểm: ", "Total: ") + fmtMark(gwTotalMax(T0), gwVi()) + gwL(". Sửa điểm từng ý nếu máy đọc sai. “Giải đầy đủ” mở câu đó ở trang Giải với mọi engine (AlphaGeometry, bộ giải đại số, kiểm từng bước).", ". Fix any mark it misread. “Solve fully” opens that part on the Solve page with every engine (AlphaGeometry, the algebra solver, the step check).")));
+      s2.appendChild(qt);
+      const r3 = gwEl("div", "coach-actions"); r3.appendChild(gwFilePicker("gwKeyFiles", gwL("Ảnh/PDF đáp án", "Answer key photos/PDF"), "key"));
+      s2.appendChild(r3);
+      const kt = gwEl("textarea"); kt.id = "gwKeyText"; kt.rows = 3; kt.placeholder = gwL("…hoặc gõ / dán đáp án và biểu điểm", "…or type / paste the key and its marks"); kt.value = T0.keyText && !GW.files.key.length ? T0.keyText : ""; s2.appendChild(kt);
+      const r3b = gwEl("div", "coach-actions"); r3b.appendChild(gwEl("span", "grow"));
+      r3b.appendChild(gwBtn(busy === "key" ? gwL("Đang đọc đáp án…", "Reading the key…") : gwL("Đọc đáp án", "Read the key"), "ghost", gwReadKey, !!busy || !sample));
+      r3b.appendChild(gwBtn(busy === "solve" ? gwL("Đang giải…", "Solving…") : (T0.solutions && T0.solutions.length ? gwL("Giải lại", "Solve again") : gwL("Giải nhanh đề", "Solve the test")), "primary", gwSolve, !!busy || !sample));
+      s2.appendChild(r3b);
+      if (T0.key && T0.key.length) {
+        const kd = gwEl("details", "fold");
+        kd.appendChild(gwEl("summary", "", (T0.keySource === "official" ? gwL("Biểu điểm chính thức: ", "Official marking items: ") : gwL("Biểu điểm do máy soạn (không có đáp án chính thức): ", "Generated marking items (no official key): ")) + T0.key.length));
+        const kt2 = gwEl("table", "grade-items");
+        T0.key.forEach((k) => { const tr = gwEl("tr"); tr.appendChild(gwEl("td", "gi-mark", fmtMark(Number(k.marks) || 0, gwVi()))); const c = gwEl("td"); setMD(c, "**" + gwQLabel(T0, k.q) + (k.part ? " " + k.part + ")" : "") + "** " + (k.idea || "") + (k.alternatives ? "  \n_" + gwL("Chấp nhận: ", "Also accepted: ") + k.alternatives + "_" : "")); tr.appendChild(c); kt2.appendChild(tr); });
+        kd.appendChild(kt2); s2.appendChild(kd);
+      }
+      if (T0.solutions && T0.solutions.length) {
+        const sd = gwEl("details", "fold");
+        sd.appendChild(gwEl("summary", "", gwL("Lời giải tham khảo (để nắm đề): ", "Reference solutions (the brief): ") + T0.solutions.length + gwL(" ý", " parts") + " · " + T0.solutions.filter((p) => p.check === "checked").length + gwL(" đáp số engine đã kiểm", " answers engine-checked")));
+        const md = gwEl("div", "md"); setMD(md, gwSolutionsText(T0)); sd.appendChild(md);
+        s2.appendChild(sd);
+      }
+    }
+    if (GW.note) s2.appendChild(gwEl("p", "footnote coach-status", GW.note));
+    root.appendChild(s2);
+    // 3. students
+    if (T0 && T0.questions.length) {
+      const s3 = gwEl("section", "card gw-sec");
+      s3.appendChild(gwEl("h3", "", gwL("3. Bài làm của học sinh", "3. Students' work")));
+      if (!(T0.key && T0.key.length)) s3.appendChild(gwEl("p", "footnote coach-err", gwL("Chưa có biểu điểm: hãy đọc đáp án chính thức, hoặc bấm “Giải nhanh đề” để máy soạn biểu điểm.", "No marking items yet: read the official key, or press “Solve the test” to generate one.")));
+      const add = gwEl("div", "coach-actions");
+      const nm = document.createElement("input"); nm.type = "text"; nm.id = "gwStName"; nm.placeholder = gwL("Tên học sinh", "Student's name");
+      add.appendChild(nm);
+      add.appendChild(gwFilePicker("gwStFiles", gwL("Ảnh/PDF bài làm", "Work photos/PDF"), "student"));
+      s3.appendChild(add);
+      const stt = gwEl("textarea"); stt.id = "gwStText"; stt.rows = 2; stt.placeholder = gwL("…hoặc gõ bài làm", "…or type the work"); s3.appendChild(stt);
+      const r4 = gwEl("div", "coach-actions"); r4.appendChild(gwEl("span", "grow"));
+      r4.appendChild(gwBtn(gwL("Thêm và chấm", "Add and grade"), "primary", () => {
+        const name = (q("#gwStName").value || "").trim() || gwL("Học sinh ", "Student ") + ((T0.students || []).length + 1);
+        const typed = (q("#gwStText").value || "").trim();
+        if (!GW.files.student.length && !typed) { GW.note = gwL("Hãy chọn ảnh bài làm hoặc gõ bài làm.", "Choose the work's photos or type it."); gwRender(); return; }
+        const st = { id: "s" + Date.now().toString(36), name, transcript: typed, blobs: GW.files.student.slice(), result: null, history: [] };
+        T0.students = (T0.students || []).concat([st]); GW.files.student = [];
+        q("#gwStName").value = ""; q("#gwStText").value = "";
+        gwSaveTest(); gwRender(); gwGradeStudent(st);
+      }, !sample || !(T0.key && T0.key.length)));
+      s3.appendChild(r4);
+      // class table
+      const graded = (T0.students || []).filter((x) => x.result);
+      if ((T0.students || []).length) {
+        const tb = gwEl("table", "grade-items gw-class");
+        const hr = gwEl("tr"); [gwL("Học sinh", "Student")].concat(T0.questions.map((Q) => Q.label || "Q" + Q.q), [gwL("Tổng", "Total")]).forEach((h) => hr.appendChild(gwEl("th", "", h))); tb.appendChild(hr);
+        T0.students.forEach((st) => {
+          const tr = gwEl("tr"); const a = gwEl("td"); a.appendChild(gwBtn(st.name, "textbtn", () => { GW.open = GW.open === st.id ? null : st.id; gwRender(); })); tr.appendChild(a);
+          T0.questions.forEach((Q) => { const g = st.result && st.result.questions.find((x) => String(x.q) === String(Q.q)); tr.appendChild(gwEl("td", g ? (g.score >= g.max ? "gi-mark full" : g.score > 0 ? "gi-mark part" : "gi-mark none") : "", g ? fmtMark(g.score, gwVi()) : st.busy ? "…" : "")); });
+          tr.appendChild(gwEl("td", "gi-mark", st.result ? fmtMark(st.result.total, gwVi()) + "/" + fmtMark(st.result.max, gwVi()) : st.busy ? (st.stage || "…") : st.error ? "!" : ""));
+          tb.appendChild(tr);
+        });
+        s3.appendChild(tb);
+        if (graded.length) {
+          const avg = graded.reduce((a, x) => a + x.result.total, 0) / graded.length;
+          const ex = gwEl("div", "coach-actions"); ex.appendChild(gwEl("span", "footnote", gwL("Điểm trung bình: ", "Class average: ") + fmtMark(Math.round(avg * 100) / 100, gwVi()) + " / " + fmtMark(gwTotalMax(T0), gwVi())));
+          ex.appendChild(gwEl("span", "grow")); ex.appendChild(gwBtn(gwL("Tải bảng điểm (CSV)", "Download marks (CSV)"), "ghost small", gwExport)); s3.appendChild(ex);
+        }
+      }
+      // the open student's report
+      const st = (T0.students || []).find((x) => x.id === GW.open) || (T0.students || []).slice(-1)[0];
+      if (st) s3.appendChild(gwStudentCard(T0, st));
+      root.appendChild(s3);
+    }
+    Object.entries(keep).forEach(([id, v]) => { const x = q("#" + id); if (x && !/^gwSt-/.test(id)) x.value = v; });
+    if (focusId && q("#" + focusId)) { const x = q("#" + focusId); x.focus(); if (caret && "setSelectionRange" in x) { try { x.setSelectionRange(caret[0], caret[1]); } catch (e) {} } }
+  }
+  function gwStudentCard(T0, st) {
+    const vi = gwVi();
+    const box = gwEl("div", "card gw-student");
+    const h = gwEl("div", "geo-head"); h.appendChild(gwEl("h3", "", st.name + (st.result ? " — " + fmtMark(st.result.total, vi) + "/" + fmtMark(st.result.max, vi) : "")));
+    const bb = gwEl("span", "badge " + (st.busy ? "" : st.error ? "bad" : st.result ? "ok" : ""), st.busy ? (st.stage || gwL("Đang chấm…", "Grading…")) : st.error ? gwL("Lỗi", "Error") : st.result ? gwL("Đã chấm", "Graded") : "");
+    h.appendChild(bb); box.appendChild(h);
+    if (st.error) box.appendChild(gwEl("p", "footnote coach-err", st.error));
+    // transcript (editable) + regrade
+    const td = gwEl("details", "fold"); td.open = !st.result && !st.busy;
+    td.appendChild(gwEl("summary", "", gwL("Bài làm đã đọc (sửa nếu máy đọc sai)", "The work as read (fix anything misread)") + (st.unclear ? " · " + gwL("chỗ chưa chắc: ", "unsure: ") + st.unclear : "")));
+    const ta = gwEl("textarea"); ta.id = "gwSt-" + st.id; ta.rows = 8; ta.value = st.transcript || ""; ta.addEventListener("input", () => { st.transcript = ta.value; gwSaveTest(); });
+    td.appendChild(ta);
+    const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy));
+    tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { T0.students = T0.students.filter((x) => x.id !== st.id); gwSaveTest(); gwRender(); }));
+    td.appendChild(tr); box.appendChild(td);
+    const r = st.result; if (!r) return box;
+    if (r.overall) { const o = gwEl("div", "md"); setMD(o, r.overall); box.appendChild(o); }
+    const BASIS = vi ? { official: "Theo đáp án", judgement: "Cách khác · máy đánh giá", mixed: "Kết hợp" } : { official: "Official key", judgement: "Other route · judgement", mixed: "Mixed" };
+    const KIND = vi ? { logic: "lập luận", mechanism: "cơ chế", calculation: "tính toán", "missing case": "thiếu trường hợp", notation: "kí hiệu" } : {};
+    r.questions.forEach((Q) => {
+      const qs = gwEl("section", "grade-part gw-qres");
+      qs.appendChild(gwEl("h4", "", gwQLabel(T0, Q.q) + " — " + fmtMark(Q.score, vi) + "/" + fmtMark(Q.max, vi)));
+      (Q.parts || []).forEach((Pp) => {
+        const pd = gwEl("div", "gw-part");
+        const hd = gwEl("div", "coach-actions");
+        hd.appendChild(gwEl("strong", "", (Pp.part ? Pp.part + ") " : "") + fmtMark(Pp.awarded, vi) + "/" + fmtMark(Pp.max, vi)));
+        hd.appendChild(gwEl("span", "badge " + (Pp.basis === "official" ? "ok" : "fixed"), BASIS[Pp.basis] || Pp.basis || ""));
+        if (Pp.basis !== "official") hd.appendChild(gwEl("span", "badge " + (Pp.reaches_goal ? "ok" : "bad"), Pp.reaches_goal ? gwL("Tới đích", "Reaches the goal") : gwL("Chưa tới đích", "Doesn't reach the goal")));
+        pd.appendChild(hd);
+        if (Pp.route) { const ro = gwEl("div", "md"); setMD(ro, "**" + gwL("Hướng làm:", "Route:") + "** " + Pp.route); pd.appendChild(ro); }
+        if ((Pp.items || []).length) {
+          const it = gwEl("table", "grade-items");
+          Pp.items.forEach((x) => { const t2 = gwEl("tr"); t2.appendChild(gwEl("td", "gi-mark " + (x.awarded >= x.max && x.max ? "full" : x.awarded > 0 ? "part" : "none"), fmtMark(x.awarded, vi) + "/" + fmtMark(x.max, vi))); const c = gwEl("td"); setMD(c, (x.idea ? "**" + x.idea + "**" : "") + (x.where ? " _(" + x.where + ")_" : "") + (x.comment ? "  \n" + x.comment : "")); t2.appendChild(c); it.appendChild(t2); });
+          pd.appendChild(it);
+        }
+        if ((Pp.mistakes || []).length) {
+          const ml = gwEl("ul", "geo-claims");
+          Pp.mistakes.forEach((m) => { const li = gwEl("li"); li.appendChild(gwEl("span", "badge bad", KIND[m.kind] || m.kind || gwL("lỗi", "error"))); const d = gwEl("div", "md"); setMD(d, (m.where ? "**" + m.where + ":** " : "") + (m.what || "")); li.appendChild(d); ml.appendChild(li); });
+          pd.appendChild(ml);
+        }
+        if (Pp.corrected) { const cv = gwEl("details", "fold"); cv.appendChild(gwEl("summary", "", gwL("Bản sửa theo đúng hướng của học sinh", "Corrected version along the student's route"))); const d = gwEl("div", "md pr-model"); setMD(d, Pp.corrected); cv.appendChild(d); pd.appendChild(cv); }
+        qs.appendChild(pd);
+      });
+      const c = Q.conclusion || {};
+      const cd = gwEl("div", "md gw-concl");
+      setMD(cd, "**" + gwL("Kết luận:", "Conclusion:") + "** " + (c.correct_throughout ? gwL("Đúng trọn vẹn.", "Correct throughout.") : gwL("Chưa trọn vẹn.", "Not fully correct.")) + (c.missed ? " " + gwL("Còn thiếu: ", "Missed: ") + c.missed : "") + (c.points_note ? "  \n_" + c.points_note + "_" : ""));
+      qs.appendChild(cd);
+      box.appendChild(qs);
+    });
+    if (st.steps && st.steps.some((x) => x.status !== "skip")) {
+      const det = gwEl("details", "fold"); det.appendChild(gwEl("summary", "", gwL("Engine kiểm từng khẳng định trong bài", "Engine check of every claim in the paper")));
+      const W = vi ? { config: "Phụ thuộc cấu hình", proven: "Chứng minh", general: "Đúng tổng quát", numeric: "Đúng (số)", figure: "Đúng trên hình", false: "Sai", unchecked: "Chưa kiểm" } : { config: "Depends on configuration", proven: "Proved", general: "True in general", numeric: "True (numeric)", figure: "True in figure", false: "False", unchecked: "Not checked" };
+      const ul = gwEl("ul", "geo-claims");
+      st.steps.filter((x) => x.status !== "skip").forEach((x) => { const li = gwEl("li"); li.appendChild(gwEl("span", "badge " + ({ proven: "ok", general: "ok", numeric: "fixed", figure: "fixed", config: "fixed", false: "bad" }[x.status] || ""), W[x.status] || x.status)); const d = gwEl("div", "md"); setMD(d, (x.line ? "**L" + x.line + "** " : "") + (x.say || "") + (x.note ? "  \n_" + (vi ? viNote(x.note) : x.note) + "_" : "")); li.appendChild(d); ul.appendChild(li); });
+      det.appendChild(ul); box.appendChild(det);
+    }
+    // in-process learning
+    const fb = gwEl("div", "gw-feedback");
+    fb.appendChild(gwEl("p", "label", gwL("Góp ý của cô cho bài chấm này", "Your feedback on this grading")));
+    const ft = gwEl("textarea"); ft.id = "gwFb-" + st.id; ft.rows = 2; ft.placeholder = gwL("VD: Câu 2b chấm hơi rộng, chỉ cho 0,5 vì chưa xét Δ = 0. Câu 3: cách của em này đúng, cho đủ điểm.", "E.g. 2b is a bit generous: 0.5 only, Δ = 0 wasn't considered. Q3: this student's method is valid, full marks.");
+    fb.appendChild(ft);
+    const fr = gwEl("div", "coach-actions");
+    const rem = document.createElement("label"); rem.className = "toggle compact"; rem.innerHTML = '<input type="checkbox" checked><span></span>'; rem.querySelector("span").textContent = gwL("Ghi nhớ cho các bài sau", "Remember for the next papers");
+    fr.appendChild(rem); fr.appendChild(gwEl("span", "grow"));
+    fr.appendChild(gwBtn(gwL("Chấm lại theo góp ý", "Regrade with my feedback"), "primary", () => gwFeedback(st, ft.value, rem.querySelector("input").checked), st.busy));
+    fb.appendChild(fr);
+    if ((st.history || []).length) fb.appendChild(gwEl("p", "footnote", st.history.map((h) => "“" + h.feedback.slice(0, 80) + "” " + fmtMark(h.before, vi) + " → " + fmtMark(h.after, vi)).join(" · ")));
+    box.appendChild(fb);
+    return box;
+  }
+
