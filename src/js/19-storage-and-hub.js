@@ -1,7 +1,7 @@
   // ---------- storage: the viewer's own private space, or this browser as a fallback ----------
   const Store = {
     mode: "none",       // "db" | "local" | "none"
-    db: null, lib: null, note: "",
+    db: null, lib: null, note: "", uid: null, moved: null,
     chains: new Map(),
     async init() {
       let db = null, user = null, uid = null, canWrite = null;
@@ -11,9 +11,10 @@
       try { uid = user && user.id ? await user.id() : null; } catch (e) { uid = null; }
       try { canWrite = user && user.can ? await user.can("data.write") : null; } catch (e) { canWrite = null; }
       if (db && uid && canWrite !== false) {
-        this.mode = "db"; this.db = db;
+        this.mode = "db"; this.db = db; this.uid = uid;
         this.lib = db.doc("data/users/" + uid + "/lib");
         this.note = "Saved to your Claude account, visible only to you.";
+        await this.moveLocalToAccount();
       } else if (localOk()) { this.mode = "local"; this.note = "Saved in this browser only."; }
       else { this.mode = "none"; this.note = "History can't be saved in this view."; }
     },
@@ -25,15 +26,57 @@
     },
     async fallBack(e) {
       if (this.mode !== "db") return false;
-      if (e && (e.code === "invalid_argument" || e.code === "not_granted" || e.code === "revoked" || e.code === "capability_disabled")) {
-        if (!localOk()) { this.mode = "none"; this.note = "History can't be saved in this view."; renderStoreNote(); return false; }
+      if (storePermissionError(e)) {
+        if (!localOk()) { this.mode = "none"; this.warn("History can't be saved in this view."); return false; }
         this.mode = "local";
-        this.note = "Your Claude account can't save here, so history is saved in this browser only.";
-        renderStoreNote();
+        this.warn("Your Claude account can't save here, so history is saved in this browser only.");
         return true;
       }
-      if (e && e.code === "quota_exceeded") { this.note = "Storage is full. Delete some old problems in History."; renderStoreNote(); }
+      // a refused record (too large, or the account is full) is reported; saving carries on for everything else
+      if (e && e.code === "quota_exceeded") this.warn(STORE_FULL_ACCOUNT);
+      else if (e && e.code === "invalid_argument") this.warn(STORE_TOO_LARGE);
       return false;
+    },
+    warn(msg) { this.note = msg; renderStoreNote(); showStoreAlert(msg); },
+    // Everything this browser saved before saving to the account existed is copied into the account once.
+    // Nothing the account already has is overwritten, and the browser keeps its copy.
+    async moveLocalToAccount() {
+      if (this.mode !== "db" || !localOk()) return;
+      const flag = "mpt-moved-to-account-" + this.uid;
+      let keys = [];
+      try { if (localStorage.getItem(flag)) return; for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) { return; }
+      if (!keys.some((k) => /^mpt:(problems$|run:|mechs$|kv:)/.test(k))) { try { localStorage.setItem(flag, "1"); } catch (e) {} return; }
+      const moved = { problems: 0, tests: 0, other: 0, failed: 0 };
+      const ref = (col, id) => this.lib.collection(col).doc(id);
+      const putNew = async (r, body) => { const d = await r.get(); if (d.exists) return false; await r.set(body); return true; };
+      const step = async (fn) => { try { await fn(); } catch (e) { if (storePermissionError(e)) throw e; moved.failed++; } };
+      try {
+        for (const p of lsGet("mpt:problems", [])) {
+          if (!p || !p.id) continue;
+          const rec = lsGet("mpt:run:" + p.id, null);
+          if (rec) await step(async () => { if (await putNew(ref("runs", p.id), fitRecord(rec))) { await ref("problems", p.id).set(p); moved.problems++; } });
+        }
+        for (const m of Object.values(lsGet("mpt:mechs", {}))) {
+          if (m && m.id) await step(async () => { if (await putNew(ref("mechs", m.id), m)) moved.other++; });
+        }
+        for (const k of keys.filter((x) => x.startsWith("mpt:kv:"))) {
+          const key = k.slice(7), v = lsGet(k, null);
+          if (v == null) continue;
+          await step(async () => {
+            if (key === "gw-ws") {
+              const d = await ref("kv", key).get();
+              await ref("kv", key).set({ v: d.exists ? mergeGradingWs(d.data().v, v) : v });
+              moved.other++;
+            } else if (/^gw-test-/.test(key) && Array.isArray(v.students) && !v.format) {
+              // grading tests saved in a browser carried their students: they are split, as the account needs
+              const { test, students } = gwTestRecords(v);
+              if (await putNew(ref("kv", key), { v: test })) { for (const [sk, rec] of students) await ref("kv", sk).set({ v: rec }); moved.tests++; }
+            } else if (await putNew(ref("kv", key), { v })) moved.other++;
+          });
+        }
+      } catch (e) { await this.fallBack(e); return; }      // the account refused: everything stays in this browser
+      if (!moved.failed) { try { localStorage.setItem(flag, "1"); } catch (e) {} }
+      if (moved.problems || moved.tests || moved.other || moved.failed) this.moved = moved;
     },
     async listProblems() {
       if (this.mode === "db") {
@@ -94,13 +137,16 @@
       return dflt;
     },
     setKV(key, value) {
+      // resolves true when the value was saved
       const body = JSON.parse(JSON.stringify(value));
       return this.queue("kv:" + key, async () => {
         if (this.mode === "db") {
-          try { await this.lib.collection("kv").doc(key).set({ v: body }); return; }
-          catch (e) { if (!(await this.fallBack(e))) return; }
+          if (byteSize({ v: body }) > 250000) { this.warn(STORE_TOO_LARGE); return false; }
+          try { await this.lib.collection("kv").doc(key).set({ v: body }); return true; }
+          catch (e) { if (!(await this.fallBack(e))) return false; }
         }
-        if (this.mode === "local") lsSet("mpt:kv:" + key, body);
+        if (this.mode === "local") return lsSet("mpt:kv:" + key, body);
+        return false;
       });
     },
     delKV(key) {
@@ -131,12 +177,38 @@
   function localOk() { try { const k = "mpt:probe"; localStorage.setItem(k, "1"); localStorage.removeItem(k); return true; } catch (e) { return false; } }
   function lsGet(k, dflt) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : dflt; } catch (e) { return dflt; } }
   function lsSet(k, v) {
-    try { localStorage.setItem(k, JSON.stringify(v)); }
-    catch (e) { Store.note = "This browser's storage is full. Delete some old problems in History."; renderStoreNote(); }
+    try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+    catch (e) { Store.warn(STORE_FULL_BROWSER); return false; }
+  }
+  const STORE_FULL_BROWSER = "This browser's storage is full. Delete old problems in History or old tests in Grading works (back them up first).";
+  const STORE_FULL_ACCOUNT = "Your saved space for this app is full. Delete old problems in History or old tests in Grading works.";
+  const STORE_TOO_LARGE = "One item was too large to save. Everything else is saved.";
+  function storePermissionError(e) { return !!(e && (e.code === "not_granted" || e.code === "revoked" || e.code === "capability_disabled")); }
+  // the size the account counts: UTF-8 bytes (Vietnamese letters take 2–3 bytes each)
+  function byteSize(x) { return new TextEncoder().encode(typeof x === "string" ? x : JSON.stringify(x)).length; }
+  // a browser's grading workspace joined to the one already in the account
+  function mergeGradingWs(acc, loc) {
+    const out = JSON.parse(JSON.stringify(acc || { profile: { rules: [], exemplars: [], calib: { n: 0, mean: 0 } }, tests: [] }));
+    const lp = (loc && loc.profile) || {};
+    const texts = new Set(out.profile.rules.map((r) => r.text));
+    (lp.rules || []).forEach((r) => { if (r && r.text && !texts.has(r.text)) { out.profile.rules.push(r); texts.add(r.text); } });
+    const seen = new Set(out.profile.exemplars.map((e) => JSON.stringify(e)));
+    (lp.exemplars || []).forEach((e) => { if (e && !seen.has(JSON.stringify(e))) { out.profile.exemplars.push(e); seen.add(JSON.stringify(e)); } });
+    out.profile.exemplars = out.profile.exemplars.slice(-60);
+    if (lp.calib && (lp.calib.n || 0) > ((out.profile.calib && out.profile.calib.n) || 0)) out.profile.calib = lp.calib;
+    ((loc && loc.tests) || []).forEach((t) => { if (t && !out.tests.some((x) => x.id === t.id)) out.tests.push(t); });
+    out.tests.sort((a, b) => (b.at || 0) - (a.at || 0));
+    return out;
+  }
+  function showStoreAlert(msg) {
+    const box = q("#storeAlert"); if (!box) return;
+    box.dataset.msg = msg;
+    box.querySelector("span").textContent = storeText(msg);
+    box.hidden = false;
   }
   // A saved document must stay under 256 KB: drop the least useful parts first.
   function fitRecord(rec) {
-    const size = () => JSON.stringify(rec).length;
+    const size = () => byteSize(rec);
     if (size() < 240000) return rec;
     rec.toolLog = []; rec.sources = null;
     if (size() < 240000) return rec;
@@ -144,17 +216,32 @@
     rec.trimmed = true;
     return rec;
   }
-  function renderStoreNote() {
+  function storeText(msg) {
     const VI = {
       "Saved to your Claude account, visible only to you.": "Đã lưu vào tài khoản Claude của bạn, chỉ bạn xem được.",
       "Saved in this browser only.": "Chỉ lưu trong trình duyệt này.",
       "History can't be saved in this view.": "Không lưu được lịch sử ở chế độ xem này.",
       "Your Claude account can't save here, so history is saved in this browser only.": "Tài khoản Claude không lưu được ở đây, nên lịch sử chỉ lưu trong trình duyệt này.",
-      "Storage is full. Delete some old problems in History.": "Bộ nhớ đã đầy. Hãy xóa bớt bài cũ trong Lịch sử.",
-      "This browser's storage is full. Delete some old problems in History.": "Bộ nhớ của trình duyệt đã đầy. Hãy xóa bớt bài cũ trong Lịch sử."
+      [STORE_FULL_BROWSER]: "Bộ nhớ của trình duyệt đã đầy. Hãy xóa bớt bài cũ trong Lịch sử hoặc bài kiểm tra cũ trong Chấm bài (sao lưu trước).",
+      [STORE_FULL_ACCOUNT]: "Chỗ lưu của ứng dụng trong tài khoản đã đầy. Hãy xóa bớt bài cũ trong Lịch sử hoặc bài kiểm tra cũ trong Chấm bài.",
+      [STORE_TOO_LARGE]: "Có một mục quá lớn nên không lưu được. Mọi thứ khác vẫn được lưu."
     };
-    const t = el.lang && el.lang.value === "vi" && VI[Store.note] ? VI[Store.note] : Store.note;
+    return el.lang && el.lang.value === "vi" && VI[msg] ? VI[msg] : msg;
+  }
+  function renderStoreNote() {
+    let t = storeText(Store.note);
+    const m = Store.moved;
+    if (m && Store.mode === "db") {
+      const vi = el.lang && el.lang.value === "vi";
+      const parts = [];
+      if (m.problems) parts.push(m.problems + (vi ? " bài đã giải" : m.problems === 1 ? " solved problem" : " solved problems"));
+      if (m.tests) parts.push(m.tests + (vi ? " bài kiểm tra đã chấm" : m.tests === 1 ? " graded test" : " graded tests"));
+      if (m.other) parts.push(vi ? "kho kiến thức và cách chấm đã học" : "your hub and learned grading");
+      if (parts.length) t += " " + (vi ? "Đã chuyển từ trình duyệt này sang tài khoản: " : "Moved from this browser to your account: ") + parts.join(", ") + (vi ? " (trình duyệt vẫn giữ một bản)." : " (the browser keeps a copy).");
+      if (m.failed) t += " " + (vi ? m.failed + " mục chưa chuyển được, sẽ thử lại lần sau." : m.failed + " item(s) couldn't be moved yet; they'll be tried again next time.");
+    }
     document.querySelectorAll(".store-note").forEach((n) => { n.textContent = t; });
+    const box = q("#storeAlert"); if (box && !box.hidden) box.querySelector("span").textContent = storeText(box.dataset.msg || Store.note);
   }
 
   // ---------- the hub: every mechanic used across problems ----------
