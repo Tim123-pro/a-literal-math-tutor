@@ -64,6 +64,97 @@
     svg.replaceWith(img);
     return new Promise((res) => { if (img.complete) res(); else { img.onload = res; img.onerror = res; } });
   }
+  // ---------- turning a laid-out sheet into PDF pages (shared by the solution PDF and the grading reports) ----------
+  // The sheet is an off-screen .pdfsheet in the page. Its formulas are typeset and every SVG becomes an image,
+  // so html2canvas draws them exactly.
+  async function pdfPrepareSheet(sheet) {
+    if (window.__mjReady && window.MathJax && MathJax.typesetPromise) await MathJax.typesetPromise([sheet]);
+    // the same size of math on every device (no phone shrinking or scrolling boxes)
+    sheet.querySelectorAll("mjx-container").forEach((c) => { c.style.fontSize = ""; c.classList.remove("mjx-wide", "scrolls"); });
+    // the hidden copy of each formula for screen readers must not be drawn, nor the figure controls
+    sheet.querySelectorAll("mjx-assistive-mml, .fig-ctl, .fig-how, .geo-halo, .geo-lens, .geo-lens-src, .geo-lens-ring, .geo-lens-tag").forEach((n) => n.remove());
+    sheet.querySelectorAll("figcaption").forEach((fc) => { fc.textContent = fc.textContent.replace(/\s*·\s*$/, ""); });
+    // lines separated by <br> become separate blocks, so pages break between lines
+    sheet.querySelectorAll(".md p").forEach((pEl) => {
+      if (!pEl.querySelector("br")) return;
+      const frag = document.createDocumentFragment();
+      let cur = document.createElement("div"); cur.className = "pdf-ln";
+      [...pEl.childNodes].forEach((n) => {
+        if (n.nodeName === "BR") { frag.appendChild(cur); cur = document.createElement("div"); cur.className = "pdf-ln"; }
+        else cur.appendChild(n);
+      });
+      frag.appendChild(cur);
+      pEl.replaceWith(frag);
+    });
+    sheet.querySelectorAll(".pdf-ln").forEach((d) => { if (!d.textContent.trim() && !d.querySelector("mjx-container, img, svg")) d.remove(); });
+    await Promise.all([...sheet.querySelectorAll("svg")].filter((g) => !g.closest("defs") && !(g.parentElement && g.parentElement.closest("svg"))).map((g) => svgToImg(g)));
+  }
+  const PDF_PAGE = { PW: 210, PH: 297, M: 16 };
+  function pdfNew() { const { jsPDF } = window.jspdf; const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" }); pdf.__used = 0; return pdf; }
+  // Pages are filled with whole blocks (top-level items and the children of each Markdown box), then each page
+  // is captured on its own, so no line is ever cut. The sheet starts on a fresh page. Returns pages and blocks.
+  async function pdfAddSheet(pdf, sheet) {
+    const { PW, PH, M } = PDF_PAGE, CW = PW - 2 * M, k = CW / 720, SC = 2;
+    const blocks = [];
+    [...sheet.children].forEach((c) => { if (c.classList.contains("md")) blocks.push(...c.children); else blocks.push(c); });
+    // a block inside a Markdown box keeps that box's classes when the box is split across pages
+    const info = blocks.map((b) => ({ el: b, inMd: !!(b.parentElement && b.parentElement.classList.contains("md")), box: b.parentElement, r: b.getBoundingClientRect() })).filter((x) => x.r.height);
+    const pagePx = (PH - 2 * M) / k;
+    const pages = [];
+    let cur = [], top = null;
+    info.forEach((x) => {
+      if (top === null) top = x.r.top;
+      if (cur.length && x.r.bottom - top > pagePx) { pages.push(cur); cur = []; top = x.r.top; }
+      cur.push(x);
+    });
+    if (cur.length) pages.push(cur);
+    const ignore = (n) => n.tagName !== "STYLE" && n.tagName !== "HEAD" && n.tagName !== "LINK" && !n.classList?.contains("pdfpage") && !n.closest?.(".pdfpage") && !n.querySelector?.(".pdfpage");
+    for (let i = 0; i < pages.length; i++) {
+      const page = document.createElement("div");
+      page.className = sheet.className + " pdfpage";
+      let wrapMd = null;
+      pages[i].forEach((x) => {
+        if (x.inMd) { if (!wrapMd || wrapMd.__box !== x.box) { wrapMd = document.createElement("div"); wrapMd.className = x.box.className; wrapMd.__box = x.box; page.appendChild(wrapMd); } wrapMd.appendChild(x.el); }
+        else { wrapMd = null; page.appendChild(x.el); }
+      });
+      document.body.appendChild(page);
+      const canvas = await html2canvas(page, { scale: SC, backgroundColor: "#ffffff", logging: false, useCORS: true, ignoreElements: ignore,
+        onclone: (doc) => { [doc.documentElement, doc.body].forEach((n) => { n.style.background = "#fff"; n.style.backgroundImage = "none"; }); } });
+      const hmm = page.getBoundingClientRect().height * k;
+      page.remove();
+      if (pdf.__used) pdf.addPage();
+      pdf.__used++;
+      const f = Math.min(1, (PH - 2 * M) / Math.max(hmm, 1));
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.9), "JPEG", M, M, CW * f, hmm * f);
+    }
+    return { pages: pages.length, blocks: blocks.length };
+  }
+  // Page numbers: "3 / 5" for one document; for several documents in one file (a class of reports), each
+  // part is numbered on its own after its label: "Nguyễn An · 1 / 2".
+  function pdfNumberPages(pdf, parts) {
+    const { PW, PH } = PDF_PAGE;
+    const all = parts && parts.length ? parts : [{ from: 1, count: pdf.getNumberOfPages(), label: "" }];
+    all.forEach((p) => {
+      for (let i = 0; i < p.count; i++) {
+        pdf.setPage(p.from + i); pdf.setFontSize(9); pdf.setTextColor(120);
+        pdf.text((p.label ? pdfAscii(p.label) + "  ·  " : "") + (i + 1) + " / " + p.count, PW / 2, PH - 8, { align: "center" });
+      }
+    });
+  }
+  // jsPDF's built-in font has no Vietnamese letters: labels drawn as PDF text lose their accents
+  function pdfAscii(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^\x20-\x7e]/g, ""); }
+  function pdfSlug(s, dflt) { return pdfAscii(s).replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || dflt; }
+  async function pdfSave(pdf, fname, vi) {
+    if (downloads) {
+      try { await downloads.save({ filename: fname, data: pdf.output("blob") }); }
+      catch (e) {
+        const code = e && e.code;
+        if (code !== "declined") throw new Error(code === "rate_limited" ? (vi ? "Đang có một hộp thoại tải khác, thử lại sau giây lát." : "Another save prompt is open; try again in a moment.") : (e && e.message) || String(code));
+      }
+    } else {
+      pdf.save(fname); // outside claude.ai the browser downloads it directly
+    }
+  }
   async function downloadPdf(R) {
     if (!R || !R.ctx.solution) return;
     const vi = isVi(R), exam = !!R.ctx.examStyle;
@@ -75,7 +166,6 @@
       await Promise.all(PDF_LIBS.map(loadScript));
       const sec = solutionSections(R.ctx.solution);
       const strip = (t) => String(t || "").split("\n").filter((l) => !/^\s*>/.test(l)).join("\n");
-      const blocks = [];
       const addEl = (cls, text) => { const d = document.createElement("div"); d.className = cls; d.textContent = text; sheet.appendChild(d); return d; };
       const addMd = (md, opts) => { const d = document.createElement("div"); d.className = "md"; d.innerHTML = mdToHtml(md, false, opts); hydrateFigures(d, opts.caption); sheet.appendChild(d); return d; };
       const title = String(R.title || "").replace(/\$[^$]*\$/g, (m) => m);
@@ -87,74 +177,14 @@
       addEl("pdf-h", vi ? (exam ? "BÀI LÀM" : "LỜI GIẢI") : "SOLUTION");
       addMd(exam ? strip(sec.solution.body) : sec.solution.body, { breaks: exam, noBreak: true, caption: vi ? "Hình vẽ" : "Figure" });
       document.body.appendChild(sheet);
-      if (window.__mjReady && window.MathJax && MathJax.typesetPromise) await MathJax.typesetPromise([sheet]);
-      // the same size of math on every device (no phone shrinking or scrolling boxes)
-      sheet.querySelectorAll("mjx-container").forEach((c) => { c.style.fontSize = ""; c.classList.remove("mjx-wide", "scrolls"); });
-      // the hidden copy of each formula for screen readers must not be drawn, nor the figure controls
-      sheet.querySelectorAll("mjx-assistive-mml, .fig-ctl, .fig-how, .geo-halo, .geo-lens, .geo-lens-src, .geo-lens-ring, .geo-lens-tag").forEach((n) => n.remove());
-      sheet.querySelectorAll("figcaption").forEach((fc) => { fc.textContent = fc.textContent.replace(/\s*·\s*$/, ""); });
-      // lines separated by <br> become separate blocks, so pages break between lines
-      sheet.querySelectorAll(".md p").forEach((pEl) => {
-        if (!pEl.querySelector("br")) return;
-        const frag = document.createDocumentFragment();
-        let cur = document.createElement("div"); cur.className = "pdf-ln";
-        [...pEl.childNodes].forEach((n) => {
-          if (n.nodeName === "BR") { frag.appendChild(cur); cur = document.createElement("div"); cur.className = "pdf-ln"; }
-          else cur.appendChild(n);
-        });
-        frag.appendChild(cur);
-        pEl.replaceWith(frag);
-      });
-      sheet.querySelectorAll(".pdf-ln").forEach((d) => { if (!d.textContent.trim() && !d.querySelector("mjx-container, img, svg")) d.remove(); });
-      await Promise.all([...sheet.querySelectorAll("svg")].filter((g) => !g.closest("defs") && !(g.parentElement && g.parentElement.closest("svg"))).map((g) => svgToImg(g)));
-      // blocks: top-level items, and the children of each Markdown box
-      [...sheet.children].forEach((c) => { if (c.classList.contains("md")) blocks.push(...c.children); else blocks.push(c); });
-      const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-      const PW = 210, PH = 297, M = 16, CW = PW - 2 * M, k = CW / 720;
-      // pages are filled with whole blocks, then each page is captured on its own (no line is ever cut)
-      const SC = 2;
-      const info = blocks.map((b) => ({ el: b, inMd: !!(b.parentElement && b.parentElement.classList.contains("md")), r: b.getBoundingClientRect() })).filter((x) => x.r.height);
-      const pagePx = (PH - 2 * M) / k;
-      const pages = [];
-      let cur = [], top = null;
-      info.forEach((x) => {
-        if (top === null) top = x.r.top;
-        if (cur.length && x.r.bottom - top > pagePx) { pages.push(cur); cur = []; top = x.r.top; }
-        cur.push(x);
-      });
-      if (cur.length) pages.push(cur);
-      const ignore = (n) => n.tagName !== "STYLE" && n.tagName !== "HEAD" && n.tagName !== "LINK" && !n.classList?.contains("pdfpage") && !n.closest?.(".pdfpage") && !n.querySelector?.(".pdfpage");
-      for (let i = 0; i < pages.length; i++) {
-        const page = document.createElement("div");
-        page.className = "pdfsheet pdfpage";
-        let wrapMd = null;
-        pages[i].forEach((x) => {
-          if (x.inMd) { if (!wrapMd) { wrapMd = document.createElement("div"); wrapMd.className = "md"; page.appendChild(wrapMd); } wrapMd.appendChild(x.el); }
-          else { wrapMd = null; page.appendChild(x.el); }
-        });
-        document.body.appendChild(page);
-        const canvas = await html2canvas(page, { scale: SC, backgroundColor: "#ffffff", logging: false, useCORS: true, ignoreElements: ignore,
-          onclone: (doc) => { [doc.documentElement, doc.body].forEach((n) => { n.style.background = "#fff"; n.style.backgroundImage = "none"; }); } });
-        const hmm = page.getBoundingClientRect().height * k;
-        page.remove();
-        if (i) pdf.addPage();
-        const f = Math.min(1, (PH - 2 * M) / Math.max(hmm, 1));
-        pdf.addImage(canvas.toDataURL("image/jpeg", 0.9), "JPEG", M, M, CW * f, hmm * f);
-      }
+      await pdfPrepareSheet(sheet);
+      const pdf = pdfNew();
+      const done = await pdfAddSheet(pdf, sheet);
       const n = pdf.getNumberOfPages();
-      for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFontSize(9); pdf.setTextColor(120); pdf.text(i + " / " + n, PW / 2, PH - 8, { align: "center" }); }
-      const fname = (vi ? "bai-lam-" : "solution-") + (String(R.title || "math").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "math") + ".pdf";
-      window.__lastPdf = { pages: n, blocks: blocks.length, name: fname };
-      if (downloads) {
-        try { await downloads.save({ filename: fname, data: pdf.output("blob") }); }
-        catch (e) {
-          const code = e && e.code;
-          if (code !== "declined") throw new Error(code === "rate_limited" ? (vi ? "Đang có một hộp thoại tải khác, thử lại sau giây lát." : "Another save prompt is open; try again in a moment.") : (e && e.message) || String(code));
-        }
-      } else {
-        pdf.save(fname); // outside claude.ai the browser downloads it directly
-      }
+      pdfNumberPages(pdf);
+      const fname = (vi ? "bai-lam-" : "solution-") + pdfSlug(R.title, "math") + ".pdf";
+      window.__lastPdf = { pages: n, blocks: done.blocks, name: fname };
+      await pdfSave(pdf, fname, vi);
     } catch (e) {
       window.__lastPdfError = String(e && e.message || e);
       btn.textContent = vi ? "Không tạo được PDF. Thử lại?" : "Couldn't make the PDF. Try again?";
@@ -165,4 +195,3 @@
     sheet.remove();
     btn.disabled = false; btn.textContent = label;
   }
-

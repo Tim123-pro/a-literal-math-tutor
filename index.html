@@ -127,7 +127,7 @@ label.ghost.filebtn:hover { border-color: var(--accent); color: var(--accent); }
 .veiled { display: none !important; }
 .gw-sec { margin-top: 12px; display: grid; gap: 10px; }
 .gw-sec h3 { margin: 0; }
-.gw-sec textarea, .gw-student textarea, .gw-feedback textarea { width: 100%; }
+.gw-sec textarea, .gw-student textarea, .gw-feedback textarea, .gw-note textarea { width: 100%; }
 .gw-rules { margin: 6px 0; padding-left: 1.2em; display: grid; gap: 4px; }
 .gw-rules li { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
 .gw-q td:nth-child(2) input { width: 4em; text-align: center; }
@@ -137,7 +137,7 @@ label.ghost.filebtn:hover { border-color: var(--accent); color: var(--accent); }
 .gw-qres h4 { margin: 0; }
 .gw-part { display: grid; gap: 6px; border-left: 3px solid var(--line); padding-left: 10px; }
 .gw-concl { background: var(--mark-soft); border-radius: 8px; padding: 8px 10px; }
-.gw-feedback { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; }
+.gw-feedback, .gw-note { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; }
 @media (max-width: 720px) { .gw-q td:nth-child(3) { display: none; } }
 .guide { margin: 10px 0; }
 .guide summary { cursor: pointer; font-weight: 600; }
@@ -648,6 +648,36 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 .store-alert[hidden] { display: none; }
 .gw-flag { border: 1px solid var(--bad); background: var(--bad-soft); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
 .gw-class td .badge { margin-left: 6px; }
+.gw-report-grid { display: grid; gap: 4px; margin: 6px 0; }
+.gw-report-grid .check { display: flex; gap: 6px; align-items: baseline; font-size: 0.92rem; }
+/* the report to hand back (drawn off-screen, then captured page by page) */
+.gw-report { font-size: 14px; }
+.gw-report .rp-head { display: flex; gap: 16px; align-items: stretch; justify-content: space-between; border: 1.5px solid #111; border-radius: 6px; padding: 10px 12px; margin: 4px 0 8px; }
+.gw-report .rp-name { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+.gw-report .rp-qscores { display: flex; flex-wrap: wrap; gap: 4px 14px; color: #333; font-size: 13px; font-variant-numeric: tabular-nums; }
+.gw-report .rp-score { min-width: 104px; border-left: 1.5px solid #111; padding-left: 12px; display: grid; align-content: center; justify-items: center; }
+.gw-report .rp-score-label { font-size: 11px; letter-spacing: 0.12em; font-weight: 700; color: #444; }
+.gw-report .rp-score-val { font-size: 30px; font-weight: 700; color: #b3261e; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.gw-report .rp-score-max { font-size: 13px; color: #444; }
+.gw-report .rp-comment { border: 1px solid #999; border-radius: 6px; padding: 8px 12px; min-height: 64px; margin-bottom: 6px; }
+.gw-report .rp-comment-label { font-size: 12px; font-weight: 700; color: #444; margin-bottom: 4px; }
+.gw-report .rp-comment-text { color: #b3261e; font-style: italic; white-space: pre-wrap; line-height: 1.6; }
+.gw-report .rp-q { border-bottom: 1px solid #ccc; padding-bottom: 3px; }
+.gw-report .rp-part { margin: 10px 0 4px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.gw-report .rp-tag { font-size: 11.5px; border: 1px solid #999; border-radius: 10px; padding: 0 7px; color: #444; }
+.gw-report .rp-flag { border-color: #b3261e; color: #b3261e; }
+.gw-report .rp-item { display: flex; gap: 10px; align-items: baseline; margin: 3px 0 3px 10px; line-height: 1.6; }
+.gw-report .rp-mark { flex: none; min-width: 84px; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gw-report .rp-mark.full { color: #1e7a3c; } .gw-report .rp-mark.part { color: #9a6700; } .gw-report .rp-mark.none { color: #b3261e; }
+.gw-report .rp-line, .gw-report .rp-mistake { margin: 3px 0 3px 10px; line-height: 1.6; }
+.gw-report .rp-kind { font-size: 12px; font-weight: 700; color: #b3261e; margin-right: 6px; }
+.gw-report .rp-sub { margin: 8px 0 2px 10px; font-weight: 700; font-size: 13px; }
+.gw-report .rp-corrected { margin-left: 10px; padding-left: 10px; border-left: 3px solid #1e7a3c; }
+.gw-report .rp-concl { margin: 8px 0 4px; padding: 6px 10px; border-radius: 6px; background: #f3f5f8 !important; line-height: 1.6; }
+.gw-report .rp-tline { display: flex; gap: 10px; margin: 1px 0; line-height: 1.6; }
+.gw-report .rp-ln { flex: none; min-width: 34px; color: #666; font-size: 12px; font-variant-numeric: tabular-nums; }
+.gw-report .rp-sign { margin-top: 26px; display: flex; justify-content: flex-end; }
+.gw-report .rp-sign div { min-width: 200px; text-align: center; font-weight: 700; padding-bottom: 54px; }
 </style>
 <script>
   window.__mjReady = false;
@@ -9443,6 +9473,97 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     svg.replaceWith(img);
     return new Promise((res) => { if (img.complete) res(); else { img.onload = res; img.onerror = res; } });
   }
+  // ---------- turning a laid-out sheet into PDF pages (shared by the solution PDF and the grading reports) ----------
+  // The sheet is an off-screen .pdfsheet in the page. Its formulas are typeset and every SVG becomes an image,
+  // so html2canvas draws them exactly.
+  async function pdfPrepareSheet(sheet) {
+    if (window.__mjReady && window.MathJax && MathJax.typesetPromise) await MathJax.typesetPromise([sheet]);
+    // the same size of math on every device (no phone shrinking or scrolling boxes)
+    sheet.querySelectorAll("mjx-container").forEach((c) => { c.style.fontSize = ""; c.classList.remove("mjx-wide", "scrolls"); });
+    // the hidden copy of each formula for screen readers must not be drawn, nor the figure controls
+    sheet.querySelectorAll("mjx-assistive-mml, .fig-ctl, .fig-how, .geo-halo, .geo-lens, .geo-lens-src, .geo-lens-ring, .geo-lens-tag").forEach((n) => n.remove());
+    sheet.querySelectorAll("figcaption").forEach((fc) => { fc.textContent = fc.textContent.replace(/\s*·\s*$/, ""); });
+    // lines separated by <br> become separate blocks, so pages break between lines
+    sheet.querySelectorAll(".md p").forEach((pEl) => {
+      if (!pEl.querySelector("br")) return;
+      const frag = document.createDocumentFragment();
+      let cur = document.createElement("div"); cur.className = "pdf-ln";
+      [...pEl.childNodes].forEach((n) => {
+        if (n.nodeName === "BR") { frag.appendChild(cur); cur = document.createElement("div"); cur.className = "pdf-ln"; }
+        else cur.appendChild(n);
+      });
+      frag.appendChild(cur);
+      pEl.replaceWith(frag);
+    });
+    sheet.querySelectorAll(".pdf-ln").forEach((d) => { if (!d.textContent.trim() && !d.querySelector("mjx-container, img, svg")) d.remove(); });
+    await Promise.all([...sheet.querySelectorAll("svg")].filter((g) => !g.closest("defs") && !(g.parentElement && g.parentElement.closest("svg"))).map((g) => svgToImg(g)));
+  }
+  const PDF_PAGE = { PW: 210, PH: 297, M: 16 };
+  function pdfNew() { const { jsPDF } = window.jspdf; const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" }); pdf.__used = 0; return pdf; }
+  // Pages are filled with whole blocks (top-level items and the children of each Markdown box), then each page
+  // is captured on its own, so no line is ever cut. The sheet starts on a fresh page. Returns pages and blocks.
+  async function pdfAddSheet(pdf, sheet) {
+    const { PW, PH, M } = PDF_PAGE, CW = PW - 2 * M, k = CW / 720, SC = 2;
+    const blocks = [];
+    [...sheet.children].forEach((c) => { if (c.classList.contains("md")) blocks.push(...c.children); else blocks.push(c); });
+    // a block inside a Markdown box keeps that box's classes when the box is split across pages
+    const info = blocks.map((b) => ({ el: b, inMd: !!(b.parentElement && b.parentElement.classList.contains("md")), box: b.parentElement, r: b.getBoundingClientRect() })).filter((x) => x.r.height);
+    const pagePx = (PH - 2 * M) / k;
+    const pages = [];
+    let cur = [], top = null;
+    info.forEach((x) => {
+      if (top === null) top = x.r.top;
+      if (cur.length && x.r.bottom - top > pagePx) { pages.push(cur); cur = []; top = x.r.top; }
+      cur.push(x);
+    });
+    if (cur.length) pages.push(cur);
+    const ignore = (n) => n.tagName !== "STYLE" && n.tagName !== "HEAD" && n.tagName !== "LINK" && !n.classList?.contains("pdfpage") && !n.closest?.(".pdfpage") && !n.querySelector?.(".pdfpage");
+    for (let i = 0; i < pages.length; i++) {
+      const page = document.createElement("div");
+      page.className = sheet.className + " pdfpage";
+      let wrapMd = null;
+      pages[i].forEach((x) => {
+        if (x.inMd) { if (!wrapMd || wrapMd.__box !== x.box) { wrapMd = document.createElement("div"); wrapMd.className = x.box.className; wrapMd.__box = x.box; page.appendChild(wrapMd); } wrapMd.appendChild(x.el); }
+        else { wrapMd = null; page.appendChild(x.el); }
+      });
+      document.body.appendChild(page);
+      const canvas = await html2canvas(page, { scale: SC, backgroundColor: "#ffffff", logging: false, useCORS: true, ignoreElements: ignore,
+        onclone: (doc) => { [doc.documentElement, doc.body].forEach((n) => { n.style.background = "#fff"; n.style.backgroundImage = "none"; }); } });
+      const hmm = page.getBoundingClientRect().height * k;
+      page.remove();
+      if (pdf.__used) pdf.addPage();
+      pdf.__used++;
+      const f = Math.min(1, (PH - 2 * M) / Math.max(hmm, 1));
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.9), "JPEG", M, M, CW * f, hmm * f);
+    }
+    return { pages: pages.length, blocks: blocks.length };
+  }
+  // Page numbers: "3 / 5" for one document; for several documents in one file (a class of reports), each
+  // part is numbered on its own after its label: "Nguyễn An · 1 / 2".
+  function pdfNumberPages(pdf, parts) {
+    const { PW, PH } = PDF_PAGE;
+    const all = parts && parts.length ? parts : [{ from: 1, count: pdf.getNumberOfPages(), label: "" }];
+    all.forEach((p) => {
+      for (let i = 0; i < p.count; i++) {
+        pdf.setPage(p.from + i); pdf.setFontSize(9); pdf.setTextColor(120);
+        pdf.text((p.label ? pdfAscii(p.label) + "  ·  " : "") + (i + 1) + " / " + p.count, PW / 2, PH - 8, { align: "center" });
+      }
+    });
+  }
+  // jsPDF's built-in font has no Vietnamese letters: labels drawn as PDF text lose their accents
+  function pdfAscii(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^\x20-\x7e]/g, ""); }
+  function pdfSlug(s, dflt) { return pdfAscii(s).replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || dflt; }
+  async function pdfSave(pdf, fname, vi) {
+    if (downloads) {
+      try { await downloads.save({ filename: fname, data: pdf.output("blob") }); }
+      catch (e) {
+        const code = e && e.code;
+        if (code !== "declined") throw new Error(code === "rate_limited" ? (vi ? "Đang có một hộp thoại tải khác, thử lại sau giây lát." : "Another save prompt is open; try again in a moment.") : (e && e.message) || String(code));
+      }
+    } else {
+      pdf.save(fname); // outside claude.ai the browser downloads it directly
+    }
+  }
   async function downloadPdf(R) {
     if (!R || !R.ctx.solution) return;
     const vi = isVi(R), exam = !!R.ctx.examStyle;
@@ -9454,7 +9575,6 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       await Promise.all(PDF_LIBS.map(loadScript));
       const sec = solutionSections(R.ctx.solution);
       const strip = (t) => String(t || "").split("\n").filter((l) => !/^\s*>/.test(l)).join("\n");
-      const blocks = [];
       const addEl = (cls, text) => { const d = document.createElement("div"); d.className = cls; d.textContent = text; sheet.appendChild(d); return d; };
       const addMd = (md, opts) => { const d = document.createElement("div"); d.className = "md"; d.innerHTML = mdToHtml(md, false, opts); hydrateFigures(d, opts.caption); sheet.appendChild(d); return d; };
       const title = String(R.title || "").replace(/\$[^$]*\$/g, (m) => m);
@@ -9466,74 +9586,14 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       addEl("pdf-h", vi ? (exam ? "BÀI LÀM" : "LỜI GIẢI") : "SOLUTION");
       addMd(exam ? strip(sec.solution.body) : sec.solution.body, { breaks: exam, noBreak: true, caption: vi ? "Hình vẽ" : "Figure" });
       document.body.appendChild(sheet);
-      if (window.__mjReady && window.MathJax && MathJax.typesetPromise) await MathJax.typesetPromise([sheet]);
-      // the same size of math on every device (no phone shrinking or scrolling boxes)
-      sheet.querySelectorAll("mjx-container").forEach((c) => { c.style.fontSize = ""; c.classList.remove("mjx-wide", "scrolls"); });
-      // the hidden copy of each formula for screen readers must not be drawn, nor the figure controls
-      sheet.querySelectorAll("mjx-assistive-mml, .fig-ctl, .fig-how, .geo-halo, .geo-lens, .geo-lens-src, .geo-lens-ring, .geo-lens-tag").forEach((n) => n.remove());
-      sheet.querySelectorAll("figcaption").forEach((fc) => { fc.textContent = fc.textContent.replace(/\s*·\s*$/, ""); });
-      // lines separated by <br> become separate blocks, so pages break between lines
-      sheet.querySelectorAll(".md p").forEach((pEl) => {
-        if (!pEl.querySelector("br")) return;
-        const frag = document.createDocumentFragment();
-        let cur = document.createElement("div"); cur.className = "pdf-ln";
-        [...pEl.childNodes].forEach((n) => {
-          if (n.nodeName === "BR") { frag.appendChild(cur); cur = document.createElement("div"); cur.className = "pdf-ln"; }
-          else cur.appendChild(n);
-        });
-        frag.appendChild(cur);
-        pEl.replaceWith(frag);
-      });
-      sheet.querySelectorAll(".pdf-ln").forEach((d) => { if (!d.textContent.trim() && !d.querySelector("mjx-container, img, svg")) d.remove(); });
-      await Promise.all([...sheet.querySelectorAll("svg")].filter((g) => !g.closest("defs") && !(g.parentElement && g.parentElement.closest("svg"))).map((g) => svgToImg(g)));
-      // blocks: top-level items, and the children of each Markdown box
-      [...sheet.children].forEach((c) => { if (c.classList.contains("md")) blocks.push(...c.children); else blocks.push(c); });
-      const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-      const PW = 210, PH = 297, M = 16, CW = PW - 2 * M, k = CW / 720;
-      // pages are filled with whole blocks, then each page is captured on its own (no line is ever cut)
-      const SC = 2;
-      const info = blocks.map((b) => ({ el: b, inMd: !!(b.parentElement && b.parentElement.classList.contains("md")), r: b.getBoundingClientRect() })).filter((x) => x.r.height);
-      const pagePx = (PH - 2 * M) / k;
-      const pages = [];
-      let cur = [], top = null;
-      info.forEach((x) => {
-        if (top === null) top = x.r.top;
-        if (cur.length && x.r.bottom - top > pagePx) { pages.push(cur); cur = []; top = x.r.top; }
-        cur.push(x);
-      });
-      if (cur.length) pages.push(cur);
-      const ignore = (n) => n.tagName !== "STYLE" && n.tagName !== "HEAD" && n.tagName !== "LINK" && !n.classList?.contains("pdfpage") && !n.closest?.(".pdfpage") && !n.querySelector?.(".pdfpage");
-      for (let i = 0; i < pages.length; i++) {
-        const page = document.createElement("div");
-        page.className = "pdfsheet pdfpage";
-        let wrapMd = null;
-        pages[i].forEach((x) => {
-          if (x.inMd) { if (!wrapMd) { wrapMd = document.createElement("div"); wrapMd.className = "md"; page.appendChild(wrapMd); } wrapMd.appendChild(x.el); }
-          else { wrapMd = null; page.appendChild(x.el); }
-        });
-        document.body.appendChild(page);
-        const canvas = await html2canvas(page, { scale: SC, backgroundColor: "#ffffff", logging: false, useCORS: true, ignoreElements: ignore,
-          onclone: (doc) => { [doc.documentElement, doc.body].forEach((n) => { n.style.background = "#fff"; n.style.backgroundImage = "none"; }); } });
-        const hmm = page.getBoundingClientRect().height * k;
-        page.remove();
-        if (i) pdf.addPage();
-        const f = Math.min(1, (PH - 2 * M) / Math.max(hmm, 1));
-        pdf.addImage(canvas.toDataURL("image/jpeg", 0.9), "JPEG", M, M, CW * f, hmm * f);
-      }
+      await pdfPrepareSheet(sheet);
+      const pdf = pdfNew();
+      const done = await pdfAddSheet(pdf, sheet);
       const n = pdf.getNumberOfPages();
-      for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFontSize(9); pdf.setTextColor(120); pdf.text(i + " / " + n, PW / 2, PH - 8, { align: "center" }); }
-      const fname = (vi ? "bai-lam-" : "solution-") + (String(R.title || "math").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "math") + ".pdf";
-      window.__lastPdf = { pages: n, blocks: blocks.length, name: fname };
-      if (downloads) {
-        try { await downloads.save({ filename: fname, data: pdf.output("blob") }); }
-        catch (e) {
-          const code = e && e.code;
-          if (code !== "declined") throw new Error(code === "rate_limited" ? (vi ? "Đang có một hộp thoại tải khác, thử lại sau giây lát." : "Another save prompt is open; try again in a moment.") : (e && e.message) || String(code));
-        }
-      } else {
-        pdf.save(fname); // outside claude.ai the browser downloads it directly
-      }
+      pdfNumberPages(pdf);
+      const fname = (vi ? "bai-lam-" : "solution-") + pdfSlug(R.title, "math") + ".pdf";
+      window.__lastPdf = { pages: n, blocks: done.blocks, name: fname };
+      await pdfSave(pdf, fname, vi);
     } catch (e) {
       window.__lastPdfError = String(e && e.message || e);
       btn.textContent = vi ? "Không tạo được PDF. Thử lại?" : "Couldn't make the PDF. Try again?";
@@ -9544,7 +9604,6 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     sheet.remove();
     btn.disabled = false; btn.textContent = label;
   }
-
   // ---------- explanation engine: a guided walkthrough of the verified solution ----------
   // Built on research on learning from worked examples: one step at a time with a subgoal label,
   // the figure highlighted where the step happens, a question about the principle behind each step,
@@ -10270,6 +10329,176 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (downloads) { try { await downloads.save({ filename: fname, data: blob }); return; } catch (e) {} }
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click();
   }
+  // ---------- reports to hand back: one student, or the whole class in one PDF ----------
+  function gwLabels(vi) {
+    return {
+      BASIS: vi ? { official: "Theo đáp án", judgement: "Cách khác · máy đánh giá", mixed: "Kết hợp" } : { official: "Official key", judgement: "Other route · judgement", mixed: "Mixed" },
+      KIND: vi ? { logic: "lập luận", mechanism: "cơ chế", calculation: "tính toán", "missing case": "thiếu trường hợp", notation: "kí hiệu" } : { logic: "logic", mechanism: "mechanism", calculation: "calculation", "missing case": "missing case", notation: "notation" },
+      STEP: vi ? { config: "Phụ thuộc cấu hình", proven: "Chứng minh", general: "Đúng tổng quát", numeric: "Đúng (số)", figure: "Đúng trên hình", false: "Sai", unchecked: "Chưa kiểm" } : { config: "Depends on configuration", proven: "Proved", general: "True in general", numeric: "True (numeric)", figure: "True in figure", false: "False", unchecked: "Not checked" }
+    };
+  }
+  // What goes into a report. Engine details, teacher-only notes and the transcript are off by default:
+  // the report is written for the student and the family.
+  const GW_REPORT_PARTS = [
+    ["items", "Từng ý chấm và nhận xét", "Each marking item and its comment", true],
+    ["mistakes", "Lỗi sai", "Mistakes", true],
+    ["corrected", "Bản sửa theo hướng làm của học sinh", "Corrected version along the student's route", true],
+    ["conclusion", "Kết luận từng câu", "Conclusion for each question", true],
+    ["transcript", "Bài làm (máy đọc, đánh số dòng)", "The work as read, with line numbers", false],
+    ["engine", "Kiểm tra bằng engine", "Engine check of each claim", false],
+    ["teacher", "Ghi chú cho giáo viên (cách chấm, chấm hai lần, góp ý, chỗ đọc chưa chắc, mức dùng)", "Notes for the teacher (basis, double grading, feedback, unsure readings, usage)", false]
+  ];
+  function gwReportOpts() {
+    const saved = (GW.ws.settings && GW.ws.settings.report) || {};
+    return Object.fromEntries(GW_REPORT_PARTS.map(([k, , , d]) => [k, k in saved ? !!saved[k] : d]));
+  }
+  function gwReportSheet(T0, st, o) {
+    const vi = gwVi(), r = st.result, { BASIS, KIND, STEP } = gwLabels(vi);
+    const sheet = document.createElement("div"); sheet.className = "pdfsheet gw-report";
+    const add = (cls, text, tagName) => { const d = document.createElement(tagName || "div"); if (cls) d.className = cls; if (text != null) d.textContent = text; sheet.appendChild(d); return d; };
+    const md = (src, cls) => { const d = document.createElement("div"); d.className = "md" + (cls ? " " + cls : ""); d.innerHTML = mdToHtml(String(src || ""), false, { noBreak: true }); hydrateFigures(d, vi ? "Hình vẽ" : "Figure"); sheet.appendChild(d); return d; };
+    const inl = (node, src) => { const sp = document.createElement("span"); sp.innerHTML = mdToHtml(String(src || ""), true); node.appendChild(sp); return sp; };
+    const where = (w) => (o.transcript && w ? " (" + w + ")" : "");
+    const mark = (a, m) => fmtMark(a, vi) + " / " + fmtMark(m, vi);
+    add("pdf-title", vi ? "PHIẾU NHẬN XÉT BÀI LÀM" : "GRADED PAPER");
+    add("pdf-sub", (T0.title || gwL("Bài kiểm tra", "Test")) + (st.at ? " · " + new Date(st.at).toLocaleDateString(vi ? "vi-VN" : "en-GB") : ""));
+    // the head: name and score, the teacher's own comment
+    const head = add("rp-head");
+    const who = document.createElement("div"); who.className = "rp-who";
+    const nm = document.createElement("div"); nm.className = "rp-name"; nm.textContent = (vi ? "Học sinh: " : "Student: ") + st.name; who.appendChild(nm);
+    const sc = document.createElement("div"); sc.className = "rp-qscores";
+    (r.questions || []).forEach((Q) => { const c = document.createElement("span"); c.textContent = gwQLabel(T0, Q.q) + ": " + mark(Q.score, Q.max); sc.appendChild(c); });
+    who.appendChild(sc); head.appendChild(who);
+    const box = document.createElement("div"); box.className = "rp-score";
+    const bl = document.createElement("div"); bl.className = "rp-score-label"; bl.textContent = vi ? "ĐIỂM" : "SCORE"; box.appendChild(bl);
+    const bv = document.createElement("div"); bv.className = "rp-score-val"; bv.textContent = fmtMark(r.total, vi); box.appendChild(bv);
+    const bm = document.createElement("div"); bm.className = "rp-score-max"; bm.textContent = "/ " + fmtMark(r.max, vi); box.appendChild(bm);
+    head.appendChild(box);
+    const lp = add("rp-comment");
+    const lpl = document.createElement("div"); lpl.className = "rp-comment-label"; lpl.textContent = vi ? "Lời phê của giáo viên" : "Teacher's comment"; lp.appendChild(lpl);
+    const lpt = document.createElement("div"); lpt.className = "rp-comment-text"; lpt.textContent = String(st.teacherNote || "").trim() || " "; lp.appendChild(lpt);
+    if (r.overall) { add("pdf-h", vi ? "NHẬN XÉT CHUNG" : "OVERALL"); md(r.overall); }
+    // every question and part
+    (r.questions || []).forEach((Q) => {
+      add("pdf-h rp-q", gwQLabel(T0, Q.q) + "  —  " + mark(Q.score, Q.max));
+      const lone = (Q.parts || []).length === 1 && !Q.parts[0].part;   // the question's own heading already shows its mark
+      (Q.parts || []).forEach((P) => {
+        const ph = lone && !o.teacher ? document.createElement("div") : add("rp-part");
+        if (!lone) { const pt = document.createElement("strong"); pt.textContent = (P.part ? P.part + ")  " : "") + mark(P.awarded, P.max); ph.appendChild(pt); }
+        if (o.teacher) { const b = document.createElement("span"); b.className = "rp-tag"; b.textContent = (BASIS[P.basis] || P.basis || "") + (P.basis !== "official" ? " · " + (P.reaches_goal ? gwL("tới đích", "reaches the goal") : gwL("chưa tới đích", "doesn't reach the goal")) : ""); ph.appendChild(b); }
+        if (o.teacher && P.flag && P.second) { const f = document.createElement("span"); f.className = "rp-tag rp-flag"; f.textContent = gwL("⚑ lần chấm 2 cho ", "⚑ second grading gave ") + fmtMark(P.second.awarded, vi); ph.appendChild(f); }
+        if (P.route && P.basis !== "official") { const d = add("rp-line"); const b = document.createElement("em"); b.textContent = gwL("Hướng làm: ", "Route: "); d.appendChild(b); inl(d, P.route); }
+        if (o.items) (P.items || []).forEach((it) => {
+          const d = add("rp-item");
+          const m = document.createElement("span"); m.className = "rp-mark " + (it.awarded >= it.max && it.max ? "full" : it.awarded > 0 ? "part" : "none"); m.textContent = mark(it.awarded, it.max); d.appendChild(m);
+          const t = document.createElement("span"); t.className = "rp-item-text"; d.appendChild(t);
+          if (it.idea) { const b = document.createElement("strong"); inl(b, it.idea); t.appendChild(b); }
+          if (where(it.where)) t.appendChild(document.createTextNode(where(it.where)));
+          if (it.comment) { t.appendChild(document.createTextNode(" — ")); inl(t, it.comment); }
+        });
+        if (o.mistakes && (P.mistakes || []).length) {
+          (P.mistakes || []).forEach((mm) => {
+            const d = add("rp-mistake");
+            const k = document.createElement("span"); k.className = "rp-kind"; k.textContent = (gwL("Lỗi ", "Mistake: ") + (KIND[mm.kind] || mm.kind || "")).trim() + where(mm.where); d.appendChild(k);
+            inl(d, mm.what);
+          });
+        }
+        if (o.corrected && P.corrected) { add("rp-sub", gwL("Bản sửa theo đúng hướng làm của em", "Corrected version along your own route")); md(P.corrected, "rp-corrected"); }
+      });
+      const c = Q.conclusion || {};
+      if (o.conclusion && (c.missed || c.points_note || c.correct_throughout != null)) {
+        const d = add("rp-concl");
+        const b = document.createElement("strong"); b.textContent = gwL("Kết luận: ", "Conclusion: "); d.appendChild(b);
+        d.appendChild(document.createTextNode(c.correct_throughout ? gwL("Đúng trọn vẹn. ", "Correct throughout. ") : gwL("Chưa trọn vẹn. ", "Not fully correct. ")));
+        if (c.missed) { d.appendChild(document.createTextNode(gwL("Còn thiếu: ", "Missed: "))); inl(d, c.missed); d.appendChild(document.createTextNode(/[.!?…]\s*$/.test(c.missed) ? " " : ". ")); }
+        if (c.points_note) { const e = document.createElement("em"); inl(e, c.points_note); d.appendChild(e); }
+      }
+    });
+    if (o.engine && Array.isArray(st.steps) && st.steps.some((x) => x.status !== "skip")) {
+      add("pdf-h", vi ? "KIỂM TRA TỪNG KHẲNG ĐỊNH BẰNG ENGINE" : "ENGINE CHECK OF EACH CLAIM");
+      st.steps.filter((x) => x.status !== "skip").forEach((x) => {
+        const d = add("rp-item");
+        const m = document.createElement("span"); m.className = "rp-mark " + ({ proven: "full", general: "full", false: "none" }[x.status] || "part"); m.textContent = STEP[x.status] || x.status; d.appendChild(m);
+        const t = document.createElement("span"); t.className = "rp-item-text"; d.appendChild(t);
+        inl(t, (o.transcript && x.line ? "L" + x.line + " " : "") + (x.say || "") + (x.note ? " — " + (vi ? viNote(x.note) : x.note) : ""));
+      });
+    }
+    if (o.transcript && String(st.transcript || "").trim()) {
+      add("pdf-h", vi ? "BÀI LÀM CỦA EM (MÁY ĐỌC)" : "YOUR WORK, AS READ");
+      gwNumber(st.transcript).split("\n").forEach((line) => {
+        if (!line.trim()) return;
+        const m = line.match(/^L(\d+):\s?(.*)$/);
+        const d = add("rp-tline");
+        const n = document.createElement("span"); n.className = "rp-ln"; n.textContent = m ? "L" + m[1] : ""; d.appendChild(n);
+        inl(d, m ? m[2] : line);
+      });
+    }
+    if (o.teacher) {
+      const notes = [];
+      if (r.double) notes.push(r.double.flagged ? gwL("Chấm hai lần: " + r.double.flagged + " ý lệch nhau quá 0,25" + (gwFlags(st) ? " (" + gwFlags(st) + " ý chưa quyết định; phiếu dùng điểm lần 1)" : " (đã quyết định)") + ".", "Double grading: " + r.double.flagged + " part(s) differed by more than 0.25" + (gwFlags(st) ? " (" + gwFlags(st) + " still undecided; this report uses the first grading)" : " (decided)") + ".") : gwL("Chấm hai lần: hai lần khớp nhau.", "Double grading: both gradings agreed."));
+      (st.history || []).forEach((h) => notes.push(gwL("Góp ý: ", "Feedback: ") + "“" + h.feedback + "” " + fmtMark(h.before, vi) + " → " + fmtMark(h.after, vi)));
+      if (st.unclear) notes.push(gwL("Chỗ máy đọc chưa chắc: ", "Unsure readings: ") + st.unclear);
+      if (st.usage && st.usage.calls) notes.push(gwUsageText(st.usage, gwL("Dùng Claude: ", "Claude usage: ")));
+      if (notes.length) { add("pdf-h", vi ? "GHI CHÚ CHO GIÁO VIÊN" : "NOTES FOR THE TEACHER"); notes.forEach((t) => add("rp-line", t)); }
+    }
+    const sig = add("rp-sign");
+    const sl = document.createElement("div"); sl.textContent = vi ? "Giáo viên chấm" : "Graded by"; sig.appendChild(sl);
+    return sheet;
+  }
+  async function gwReportPdf(list, btn) {
+    const T0 = GW.test, vi = gwVi();
+    if (!T0 || !list.length) return;
+    const flagged = list.filter((st) => gwFlags(st)).length;
+    if (flagged && !confirm(gwL(flagged + " bài còn ý chấm hai lần lệch nhau chưa quyết định (⚑). Phiếu sẽ dùng điểm của lần chấm thứ nhất. Vẫn tạo phiếu?", flagged + " paper(s) still have parts where the two gradings differ (⚑). The report will use the first grading's marks. Make it anyway?"))) return;
+    const label = btn ? btn.textContent : "";
+    const step = (t) => { if (btn) btn.textContent = t; };
+    if (btn) btn.disabled = true;
+    const o = gwReportOpts();
+    let sheet = null;
+    try {
+      step(gwL("Đang chuẩn bị…", "Preparing…"));
+      await Promise.all(PDF_LIBS.map(loadScript));
+      const pdf = pdfNew(), parts = [];
+      for (let i = 0; i < list.length; i++) {
+        step(list.length > 1 ? gwL("Đang tạo phiếu " + (i + 1) + "/" + list.length + "…", "Making report " + (i + 1) + "/" + list.length + "…") : gwL("Đang tạo PDF…", "Making the PDF…"));
+        sheet = gwReportSheet(T0, list[i], o);
+        document.body.appendChild(sheet);
+        await pdfPrepareSheet(sheet);
+        const from = pdf.__used + 1;
+        const done = await pdfAddSheet(pdf, sheet);
+        parts.push({ from, count: done.pages, label: list.length > 1 ? list[i].name : "" });
+        sheet.remove(); sheet = null;
+      }
+      pdfNumberPages(pdf, parts);
+      const fname = list.length > 1
+        ? (vi ? "phieu-nhan-xet-ca-lop-" : "reports-") + pdfSlug(T0.title, vi ? "bai-kiem-tra" : "test") + ".pdf"
+        : (vi ? "phieu-nhan-xet-" : "report-") + pdfSlug(list[0].name, "student") + "-" + pdfSlug(T0.title, vi ? "bai-kiem-tra" : "test") + ".pdf";
+      window.__lastReport = { pages: pdf.getNumberOfPages(), parts, name: fname };
+      await pdfSave(pdf, fname, vi);
+      GW.note = gwL("Đã tạo ", "Made ") + fname + " (" + pdf.getNumberOfPages() + gwL(" trang).", pdf.getNumberOfPages() === 1 ? " page)." : " pages).");
+    } catch (e) {
+      window.__lastPdfError = String((e && e.message) || e);
+      GW.note = gwL("Không tạo được PDF: ", "Couldn't make the PDF: ") + ((e && e.message) || e);
+    }
+    if (sheet) sheet.remove();
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+    gwRender();
+  }
+  function gwReportOptions() {
+    const det = gwEl("details", "fold gw-report-opts");
+    det.appendChild(gwEl("summary", "", gwL("Nội dung phiếu nhận xét", "What the reports include")));
+    const o = gwReportOpts();
+    const grid = gwEl("div", "gw-report-grid");
+    GW_REPORT_PARTS.forEach(([k, v, e]) => {
+      const lb = document.createElement("label"); lb.className = "check";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = o[k];
+      cb.addEventListener("change", () => { GW.ws.settings = Object.assign({}, GW.ws.settings); GW.ws.settings.report = Object.assign({}, gwReportOpts(), { [k]: cb.checked }); gwSaveWs(); });
+      lb.appendChild(cb); lb.appendChild(document.createTextNode(" " + gwL(v, e))); grid.appendChild(lb);
+    });
+    det.appendChild(grid);
+    det.appendChild(gwEl("p", "footnote", gwL("Phiếu luôn có tên, điểm từng câu, lời phê của cô (gõ trong thẻ của từng học sinh) và chỗ ký. Mã dòng như L7 chỉ hiện khi in kèm bài làm.", "Every report has the name, the score of each question, your comment (typed on each student's card) and a place to sign. Line references like L7 appear only when the work is included.")));
+    return det;
+  }
   // ---------- the page ----------
   function gwFilePicker(id, label, slot, multi) {
     const wrap = document.createElement("span");
@@ -10432,7 +10661,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         if (graded.length) {
           const avg = graded.reduce((a, x) => a + x.result.total, 0) / graded.length;
           const ex = gwEl("div", "coach-actions"); ex.appendChild(gwEl("span", "footnote", gwL("Điểm trung bình: ", "Class average: ") + fmtMark(Math.round(avg * 100) / 100, gwVi()) + " / " + fmtMark(gwTotalMax(T0), gwVi())));
-          ex.appendChild(gwEl("span", "grow")); ex.appendChild(gwBtn(gwL("Tải bảng điểm (CSV)", "Download marks (CSV)"), "ghost small", gwExport)); s3.appendChild(ex);
+          ex.appendChild(gwEl("span", "grow")); ex.appendChild(gwBtn(gwL("Tải bảng điểm (CSV)", "Download marks (CSV)"), "ghost small", gwExport));
+          const allBtn = gwBtn(gwL("Phiếu nhận xét cả lớp (PDF)", "All reports (PDF)"), "ghost small", () => gwReportPdf(T0.students.filter((x) => x.result), allBtn), (T0.students || []).some((x) => x.busy));
+          ex.appendChild(allBtn); s3.appendChild(ex);
+          s3.appendChild(gwReportOptions());
         }
         // usage for this test: setup + every paper, and the average per graded paper
         const papers = gwSum((T0.students || []).map((x) => x.usage)), all = gwSum([T0.usage, papers]);
@@ -10467,13 +10699,15 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { T0.students = T0.students.filter((x) => x.id !== st.id); gwSaveTest(); gwRender(); }));
     td.appendChild(tr); box.appendChild(td);
     const r = st.result; if (!r) return box;
+    const rr = gwEl("div", "coach-actions"); rr.appendChild(gwEl("span", "grow"));
+    const rb = gwBtn(gwL("Phiếu nhận xét (PDF)", "Report (PDF)"), "ghost small", () => gwReportPdf([st], rb), st.busy);
+    rr.appendChild(rb); box.appendChild(rr);
     if (r.overall) { const o = gwEl("div", "md"); setMD(o, r.overall); box.appendChild(o); }
     if (r.doubleNote) box.appendChild(gwEl("p", "footnote coach-err", r.doubleNote));
     else if (r.double) box.appendChild(gwEl("p", "footnote", r.double.flagged
       ? gwL("Chấm hai lần: " + r.double.flagged + " ý lệch nhau quá 0,25 (đánh dấu ⚑ bên dưới) — cô chọn điểm nào giữ. Các ý còn lại hai lần chấm khớp nhau.", "Double grading: " + r.double.flagged + " part(s) differ by more than 0.25 (marked ⚑ below) — choose which mark to keep. Every other part agreed.")
       : gwL("Chấm hai lần: hai lần chấm khớp nhau ở mọi ý.", "Double grading: both gradings agree on every part.")));
-    const BASIS = vi ? { official: "Theo đáp án", judgement: "Cách khác · máy đánh giá", mixed: "Kết hợp" } : { official: "Official key", judgement: "Other route · judgement", mixed: "Mixed" };
-    const KIND = vi ? { logic: "lập luận", mechanism: "cơ chế", calculation: "tính toán", "missing case": "thiếu trường hợp", notation: "kí hiệu" } : {};
+    const { BASIS, KIND } = gwLabels(vi);
     r.questions.forEach((Q) => {
       const qs = gwEl("section", "grade-part gw-qres");
       qs.appendChild(gwEl("h4", "", gwQLabel(T0, Q.q) + " — " + fmtMark(Q.score, vi) + "/" + fmtMark(Q.max, vi)));
@@ -10516,11 +10750,18 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     });
     if (st.steps && st.steps.some((x) => x.status !== "skip")) {
       const det = gwEl("details", "fold"); det.appendChild(gwEl("summary", "", gwL("Engine kiểm từng khẳng định trong bài", "Engine check of every claim in the paper")));
-      const W = vi ? { config: "Phụ thuộc cấu hình", proven: "Chứng minh", general: "Đúng tổng quát", numeric: "Đúng (số)", figure: "Đúng trên hình", false: "Sai", unchecked: "Chưa kiểm" } : { config: "Depends on configuration", proven: "Proved", general: "True in general", numeric: "True (numeric)", figure: "True in figure", false: "False", unchecked: "Not checked" };
+      const W = gwLabels(vi).STEP;
       const ul = gwEl("ul", "geo-claims");
       st.steps.filter((x) => x.status !== "skip").forEach((x) => { const li = gwEl("li"); li.appendChild(gwEl("span", "badge " + ({ proven: "ok", general: "ok", numeric: "fixed", figure: "fixed", config: "fixed", false: "bad" }[x.status] || ""), W[x.status] || x.status)); const d = gwEl("div", "md"); setMD(d, (x.line ? "**L" + x.line + "** " : "") + (x.say || "") + (x.note ? "  \n_" + (vi ? viNote(x.note) : x.note) + "_" : "")); li.appendChild(d); ul.appendChild(li); });
       det.appendChild(ul); box.appendChild(det);
     }
+    // the teacher's own comment, printed in the report's "Lời phê" box
+    const nb = gwEl("div", "gw-note");
+    const nl = gwEl("label", "label", gwL("Lời phê của cô (in trên phiếu nhận xét)", "Your comment (printed on the report)")); nl.htmlFor = "gwNote-" + st.id; nb.appendChild(nl);
+    const nt = gwEl("textarea"); nt.id = "gwNote-" + st.id; nt.rows = 2; nt.value = st.teacherNote || "";
+    nt.placeholder = gwL("VD: Em nắm phương pháp tốt, cần cẩn thận điều kiện xác định.", "E.g. Good grasp of the method; take care with the domain conditions.");
+    nt.addEventListener("input", () => { st.teacherNote = nt.value; gwSaveTest(); });
+    nb.appendChild(nt); box.appendChild(nb);
     // in-process learning
     const fb = gwEl("div", "gw-feedback");
     fb.appendChild(gwEl("p", "label", gwL("Góp ý của cô cho bài chấm này", "Your feedback on this grading")));
