@@ -399,6 +399,7 @@
   async function loadSaved() {
     await Store.init();
     gwStoreReady();
+    matsLoad();
     renderStoreNote();
     if (Store.mode === "none") return;
     const [probs, mechs] = await Promise.all([Store.listProblems(), Store.listMechs()]);

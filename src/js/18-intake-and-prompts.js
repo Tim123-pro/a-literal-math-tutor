@@ -247,7 +247,7 @@
     const reused = [];
     const created = problems.map((p, i) => {
       const R = newRun({ title: p.title || shortTitle(p.text), model: MODEL, useWeb: el.useWeb.checked && !el.quickMode.checked, useAG: el.useAG.checked, quick: el.quickMode.checked, saveUsage: el.saveUsage.checked, examStyle: el.examStyle.checked, examPoints: el.examPoints.checked, alt: el.altSolution.checked && !el.quickMode.checked, createdAt: t0 + i });
-      Object.assign(R.ctx, { problem: p.text, problemRaw: p.text, bg, stuck, lang, kind: p.kind || "", level: p.level || "" });
+      Object.assign(R.ctx, { problem: p.text, problemRaw: p.text, bg, stuck, lang, kind: p.kind || "", level: p.level || "", mats: "mats" in opts ? opts.mats : matsSnapshot() });
       // token saver: the same problem with the same settings was already solved and checked → reuse it
       if (!opts.fresh) {
         const key = problemKey(R);

@@ -668,3 +668,14 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 .gw-report .rp-ln { flex: none; min-width: 34px; color: #666; font-size: 12px; font-variant-numeric: tabular-nums; }
 .gw-report .rp-sign { margin-top: 26px; display: flex; justify-content: flex-end; }
 .gw-report .rp-sign div { min-width: 200px; text-align: center; font-weight: 700; padding-bottom: 54px; }
+/* the student's documents, under "What you already know" */
+.mats { margin-top: 8px; display: grid; gap: 6px; }
+.mats-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.mats-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mats-list .mat { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.mats-list .mat.reading { grid-template-columns: 1fr auto auto; align-items: baseline; }
+.mats-list .mat.off { opacity: 0.6; }
+.mats-list .mat input[type=checkbox] { margin-top: 4px; }
+.mats-list summary { cursor: pointer; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.mats-list .mat-name { font-weight: 600; overflow-wrap: anywhere; }
+.mats-list .mat-digest { margin-top: 6px; font-size: 0.92rem; max-height: 320px; overflow: auto; }
