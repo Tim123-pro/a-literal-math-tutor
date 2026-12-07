@@ -1,0 +1,29 @@
+name: index.html is built from src/
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: index.html matches the source files
+        run: python3 tools/build.py --check
+      - name: the assembled script parses
+        run: |
+          python3 - <<'PY'
+          import re
+          page = open("index.html", encoding="utf-8").read()
+          open("/tmp/app.js", "w", encoding="utf-8").write("\n;\n".join(re.findall(r"<script>(.*?)</script>", page, re.S)))
+          PY
+          node --check /tmp/app.js
+      - name: the Python engines compile
+        run: python3 -m py_compile engine-src/*.py

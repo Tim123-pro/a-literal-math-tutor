@@ -8,10 +8,52 @@ Live version (Claude artifact): https://claude.ai/artifact/8kMqhLxt2Zdn2LEhnPxSV
 
 | Path | What it is |
 |---|---|
-| `index.html` | The whole app: page, styles, script, and the Python engine sources embedded as `<script type="text/plain" data-pyfile="…">` blocks |
-| `engine-src/` | Readable copies of the 9 Python engine files, extracted from `index.html` (identical to what runs) |
+| `index.html` | The built app, ready to publish: one self-contained page. **Don't edit it by hand** — it is assembled from `src/` and `engine-src/` by `tools/build.py`. |
+| `src/page.html` | The page template: the HTML of every page, with `{{include:…}}` markers where the styles, scripts, engines and data go |
+| `src/styles.css` | All the styles |
+| `src/head.js` | The small script that runs before the page (MathJax set-up) |
+| `src/js/` | The app's script in 21 numbered pieces, one per area (see below) |
+| `src/data/` | The engine self-test suite, the worked demo shown on first load, and the AlphaGeometry licence text |
+| `engine-src/` | The 9 Python engines — the only copy; the build embeds them into the page |
+| `tools/build.py` | Builds `index.html`; `--check` tells you if it is out of date |
 | `pyodide/` | Python 3.12 in WebAssembly (Pyodide 0.26.4) with numpy 1.26.4 and SymPy 1.12, bundled so the engines load from the page's own files. `.whl.wasm` / `.zip.wasm` files are ordinary wheels/zips renamed so the artifact host accepts them; the page adds the suffix back when it fetches them. mpmath 1.3.0 ships as plain Python source in `mpmath-src.json` and is written into the engine's file system at start-up (`pyodide-lock.json` is edited accordingly). |
-| `dev-tests/` | The development test kit: `build.py` (makes a test page from `index.html` + a mock), `harness.js.html` (mock Claude runtime, fake database, worker bridge), `embed.py` (puts edited engine files back into `index.html`), `server2.py` (runs the engines natively for fast tests) and the end-to-end Playwright scripts `e2e_*.py`. Paths inside them are absolute (`/home/claude/...`); adjust them to your folder. |
+| `dev-tests/` | The development test kit: `build.py` (makes a test page from `index.html` + a mock), `harness.js.html` (mock Claude runtime, fake database, worker bridge), `server2.py` (runs the engines natively for fast tests) and the end-to-end Playwright scripts `e2e_*.py`. Paths inside them are absolute (`/home/claude/...`); adjust them to your folder. |
+
+### The script, piece by piece (`src/js/`)
+
+| File | Area |
+|---|---|
+| `01-core.js` | Start of the app: models, rendering helpers, tagged-output parsing, in-page numeric tools |
+| `02-runs.js` | One run per problem, its display, status, and the main pipeline |
+| `03-algebra-solver.js` | Calling the algebra solver portfolio and reading its results |
+| `04-learning-path.js` | Saving runs, tabs, learning path pages, quiz |
+| `05-prompts.js` | Main prompts and the exam-format pass |
+| `06-pipeline-stages.js` | The stages of a run |
+| `07-engine-loader.js` | Loading Pyodide and the engines in a worker (shared download, cache, time limits) |
+| `08-pdf.js` | PDF of the write-up |
+| `09-explanations.js` | Guided walkthrough of a verified solution |
+| `10-grading-works.js` | The Grading works page (teacher mode) |
+| `11-practice.js` | Practice sets by level and the study guide |
+| `12-grade-my-work.js` | Grading a student's own write-up |
+| `13-study-mode.js` | Study mode: the student's own steps, checked and continued |
+| `14-geometry.js` | Engine self-test and the geometry stage |
+| `15-step-check.js` | Step-by-step verification (Lean-style `have` chain) |
+| `16-figures.js` | Geometry panel and interactive figures |
+| `17-algebra-engine.js` | Coordinates + SymPy for what AlphaGeometry can't express |
+| `18-intake-and-prompts.js` | More prompts, "Practice this ×2", splitting typed problems |
+| `19-storage-and-hub.js` | Saving (Claude account or this browser), the mechanics hub, interface language |
+| `20-pages.js` | Solve · History · Hub pages |
+| `21-ui-wiring.js` | Inputs, settings, chat, highlight-to-ask, demo, start-up |
+
+The pieces are consecutive parts of **one** script that runs inside a single function, so they share its variables. They are not separate modules: keep the number prefixes (they set the order), and a piece on its own won't parse.
+
+## Changing the app
+
+1. Edit the files in `src/` or `engine-src/` — never `index.html`.
+2. Run `python3 tools/build.py` to rebuild `index.html`.
+3. Commit both the source change and the rebuilt `index.html`.
+
+A GitHub check runs on every push and pull request: it fails if `index.html` doesn't match the sources, if the script doesn't parse, or if a Python engine doesn't compile. The published Claude artifact is `index.html` plus `pyodide/`.
 
 ## The pages
 

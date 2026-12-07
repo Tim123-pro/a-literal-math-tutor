@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math Path Tutor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+{{include:src/styles.css}}</style>
+<script>
+{{include:src/head.js}}</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <h1>Math Path Tutor</h1>
+  <p data-i18n="tagline">Solve hard problems, then learn them one step at a time, starting from what you already know.</p>
+  <nav class="pages" aria-label="Pages" data-i18n-aria="navPages">
+    <button type="button" data-page="solve" aria-current="page" data-i18n="navSolve">Solve</button>
+    <button type="button" data-page="history" aria-current="false" data-i18n="navHistory">History</button>
+    <button type="button" data-page="hub" aria-current="false" data-i18n="navHub">Hub</button>
+    <button type="button" data-page="grading" aria-current="false" data-i18n="navGrading">Grading works</button>
+  </nav>
+</header>
+
+<main class="wrap" id="page-solve">
+  <form class="card ask" id="form" novalidate>
+    <div class="field">
+      <div class="label-row">
+        <label for="problem">Problem or problems</label>
+        <button type="button" class="textbtn" id="photoBtn" hidden>Attach a photo</button>
+      </div>
+      <textarea id="problem" rows="3" placeholder="Type or paste one problem or several. Numbered lists, plain text like 1/(x-1) >= 2, or LaTeX all work; they are split and formatted for you."></textarea>
+      <input type="file" id="photo" accept="image/*" hidden>
+      <div class="thumb" id="thumb" hidden>
+        <img id="thumbImg" alt="Attached problem photo">
+        <span>Photo attached</span>
+        <button type="button" class="textbtn" id="removePhoto">Remove</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="background">What you already know</label>
+      <textarea id="background" rows="2" placeholder="Country, grade or course, and what feels solid or shaky. E.g. Lớp 9 ở Việt Nam, vững phương trình bậc hai và Vi-ét, chưa học bảng xét dấu."></textarea>
+      <div class="chips" id="bgChips" aria-label="Add a level">
+        <button type="button" class="chip">Lớp 9 (Việt Nam)</button>
+        <button type="button" class="chip">Lớp 10 (Việt Nam)</button>
+        <button type="button" class="chip">Lớp 11–12 (Việt Nam)</button>
+        <button type="button" class="chip">AP Calculus BC</button>
+        <button type="button" class="chip">Olympiad training</button>
+      </div>
+    </div>
+
+    <div class="field" id="stuckField" hidden>
+      <label for="stuck">Where exactly are you stuck?</label>
+      <textarea id="stuck" rows="2" placeholder="E.g. I don't see why we can't multiply both sides by x − 1. The path will cover only this."></textarea>
+    </div>
+
+    <div class="extras">
+      <button type="button" class="textbtn" id="stuckToggle" aria-expanded="false" aria-controls="stuckField">+ I'm stuck on a specific part</button>
+      <button type="button" class="textbtn" id="settingsToggle" aria-expanded="false" aria-controls="settings">Settings</button>
+    </div>
+
+    <div class="settings" id="settings" hidden>
+      <div class="field inline">
+        <label for="modelSel">Model</label>
+        <select id="modelSel"></select>
+      </div>
+      <p class="hint-text" id="modelHint"></p>
+      <div class="field inline">
+        <label for="lang">Explanations in</label>
+        <select id="lang">
+          <option value="en">English</option>
+          <option value="vi">Tiếng Việt</option>
+        </select>
+      </div>
+      <label class="toggle" for="useAG">
+        <input type="checkbox" id="useAG" checked>
+        <span>Use the proof engines
+          <small>AlphaGeometry 2's symbolic engine tries to prove geometry statements, first searching standard auxiliary points itself, then with Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that can certify inequalities. Both run in your browser; the first use downloads about 10–20 MB.</small>
+        </span>
+      </label>
+      <label class="toggle" for="useWeb">
+        <input type="checkbox" id="useWeb" checked>
+        <span>Web search
+          <small>On: before solving, the app looks up known solutions to the problem and your curriculum. Off (no-web mode): nothing is looked up online, so the solution shows what Claude and the proof engines can do on their own.</small>
+          <small id="webStatus">Checking for a web search connector…</small>
+        </span>
+      </label>
+      <label class="toggle" for="examStyle">
+        <input type="checkbox" id="examStyle" checked>
+        <span>Exam-style write-up for geometry
+          <small>Geometry solutions are written the way a model answer looks on a Vietnamese exam sheet: a figure first, then each part a), b), c) line by line, with the reason in brackets after every statement, brace systems for “Xét … có:”, and numbered results (1), (2) used later. You can download it as a PDF.</small>
+        </span>
+      </label>
+      <label class="toggle" for="altSolution">
+        <input type="checkbox" id="altSolution" checked>
+        <span>A second way to solve it
+          <small>After the shortest solution, a genuinely different method (another key idea, not a rewording), written just as briefly, when one exists. It comes from the same call, so it costs little extra.</small>
+        </span>
+      </label>
+      <label class="toggle" for="examPoints">
+        <input type="checkbox" id="examPoints">
+        <span>Show the mark scheme (biểu điểm)
+          <small>In the exam-style write-up, each part shows its points, e.g. (1,0 điểm), and each key step shows its marks, e.g. (0,25đ), as in the official PTNK and Sở GD-ĐT TP.HCM answer keys.</small>
+        </span>
+      </label>
+      <label class="toggle" for="quickMode">
+        <input type="checkbox" id="quickMode">
+        <span>Quick mode
+          <small>About twice as fast and uses much less of your plan: no web search, one checking pass, lighter writing of the steps, and only the engine's own auxiliary-point search. Best for routine problems.</small>
+        </span>
+      </label>
+      <label class="toggle" for="autoPath">
+        <input type="checkbox" id="autoPath">
+        <span>Build the learning path automatically
+          <small>Off: after solving you get the checked solution, and the learning path (theorems and steps) is written only when you press “Build the learning path”. This saves about half of the usage of a problem.</small>
+        </span>
+      </label>
+      <label class="toggle" for="saveUsage">
+        <input type="checkbox" id="saveUsage" checked>
+        <span>Save usage on small jobs
+          <small>When you pick Opus or Fable, small jobs (reading your background, extra practice, grading your answers, listing proof steps for the engine) go to Sonnet 5.5. Solving and checking always use your chosen model; planning does too, except in Quick mode.</small>
+        </span>
+      </label>
+      <div class="selftest">
+        <button type="button" class="ghost" id="selfTestBtn">Test the engines</button>
+        <span class="hint-text" id="selfTestSum">Runs AlphaGeometry 2 and the algebra engine on 23 known problems in your browser. Uses none of your Claude plan.</span>
+        <ol class="stlist" id="selfTestList" hidden></ol>
+      </div>
+      <p class="hint-text">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
+    </div>
+
+    <div class="preview" id="preview" hidden>
+      <p class="label" id="previewHead"></p>
+      <ol class="pvlist" id="previewList"></ol>
+      <div class="actions">
+        <button type="button" class="primary" id="previewGo">Solve all</button>
+        <button type="button" class="ghost" id="previewCancel">Cancel</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="primary" id="runBtn">Build my path</button>
+      <button type="button" class="textbtn modelchip" id="modelLink"></button>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </div>
+  </form>
+
+  <section class="results" id="results" aria-label="Results">
+    <div class="queue" id="queue" hidden>
+      <div class="label">Your problems this session</div>
+      <div class="qlist" id="qlist"></div>
+    </div>
+    <div class="runbar" id="runBar" hidden>
+      <div class="progress" id="progress">
+        <div class="bar"><span id="progressFill"></span></div>
+        <span class="ptext" id="progressText"></span>
+        <button type="button" class="ghost small" id="stopBtn">Stop</button>
+      </div>
+      <p class="status" id="runStatus" role="status" aria-live="polite"></p>
+    </div>
+    <p class="banner" id="exampleBanner"><strong>Example</strong>A finished sample. Look around, then enter your own problem above.</p>
+
+    <details class="card guide" id="studyGuide" hidden><summary></summary><ol></ol></details>
+    <div class="tabs" role="tablist" aria-label="Results">
+      <button type="button" role="tab" id="tab-solution" aria-controls="sec-solution" aria-selected="true">Solution <span class="badge" id="solBadge" hidden></span></button>
+      <button type="button" role="tab" id="tab-attempt" aria-controls="sec-attempt" aria-selected="false" tabindex="-1"><span class="long">Your steps</span><span class="short">Yours</span></button>
+      <button type="button" role="tab" id="tab-grade" aria-controls="sec-grade" aria-selected="false" tabindex="-1"><span class="long">Grade my work</span><span class="short">Grade</span></button>
+      <button type="button" role="tab" id="tab-practice" aria-controls="sec-practice" aria-selected="false" tabindex="-1">Practice</button>
+      <button type="button" role="tab" id="tab-path" aria-controls="sec-path" aria-selected="false" tabindex="-1"><span class="long">Learn it step by step</span><span class="short">Steps</span> <span class="count" id="pathMeta"></span></button>
+      <button type="button" role="tab" id="tab-quiz" aria-controls="sec-quiz" aria-selected="false" tabindex="-1">Quiz <span class="count" id="score"></span></button>
+    </div>
+
+    <section class="panel-tab" id="sec-solution" role="tabpanel" aria-labelledby="tab-solution">
+      <section class="card geopanel" id="geoPanel" hidden aria-label="AlphaGeometry 2 engine">
+        <div class="geo-head"><h3>AlphaGeometry 2 engine</h3><span class="badge geo-status"></span></div>
+        <div class="geo-body" id="geoBody"></div>
+        <p class="footnote geo-credit">Runs Google DeepMind's open-source AlphaGeometry 2 symbolic engine (DDAR, Apache 2.0) inside your browser. AlphaGeometry 2's language model wasn't released, so Claude translates the problem. Auxiliary points come first from the engine's own search over standard constructions, then from Claude.</p>
+      </section>
+      <section class="card geopanel" id="algPanel" hidden aria-label="Algebra engine">
+        <div class="geo-head"><h3>Algebra engine</h3><span class="badge alg-status"></span></div>
+        <div class="geo-body" id="algBody"></div>
+        <p class="footnote geo-credit">For problems AlphaGeometry 2 can't express (lengths and areas as numbers, trigonometry, inequalities, loci): Claude writes a coordinate model and SymPy checks it exactly in your browser. Equalities and values are certified symbolically; inequalities get a numeric search for the minimum and the equality case, then a certificate (a substitution into positive variables plus the Buffalo Way) that turns the evidence into a proof when it succeeds.</p>
+      </section>
+      <div class="soltools" id="solTools" hidden>
+        <button type="button" class="ghost small" id="walkBtn">Walk me through it</button>
+        <button type="button" class="ghost small" id="pathBtn" hidden>Build the learning path</button>
+        <button type="button" class="ghost small" id="pdfBtn">Download PDF</button>
+      </div>
+      <div class="card md solution" id="solution"></div>
+      <div class="below">
+        <span class="meta" id="solMeta"></span>
+        <button type="button" class="primary" id="toPath">Learn it step by step →</button>
+      </div>
+      <details class="checkpanel" id="checkPanel">
+        <summary>How this was checked<span class="sum-meta" id="checkSummary"></span></summary>
+        <div class="checkbody">
+          <div class="block">
+            <div class="label">Problems the checker found</div>
+            <div class="md issues" id="issuesBox"></div>
+          </div>
+          <div class="block">
+            <div class="label">What the checker verified</div>
+            <div class="md" id="checksBox"></div>
+          </div>
+          <div class="block" id="toolBlock">
+            <div class="label">Numeric tests run in your browser</div>
+            <ul class="toollog" id="toolLog"></ul>
+          </div>
+          <div class="block">
+            <div class="label">Web sources</div>
+            <div id="sourcesBox"><p class="footnote">No search run yet.</p></div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel-tab" id="sec-path" role="tabpanel" aria-labelledby="tab-path" hidden>
+      <div class="focusbox" id="focusBox" hidden><span class="label">Focused on where you're stuck</span><div class="md" id="focusText"></div></div>
+      <details class="profilebox" id="profileBox" hidden>
+        <summary><span class="label">What I assume you already know</span><span class="md psum" id="profileSummary"></span><span class="pmore">Show details</span></summary>
+        <div class="profilebody">
+          <div class="pgrid">
+            <div><div class="label">You know</div><div class="md" id="profileKnows"></div></div>
+            <div><div class="label">Probably new to you</div><div class="md" id="profileGaps"></div></div>
+          </div>
+          <div><div class="label">Words and notation you're used to</div><div class="md" id="profileConv"></div></div>
+          <div class="md footnote" id="profileAssumed"></div>
+          <p class="footnote">Not right? Change "What you already know" above and build again.</p>
+        </div>
+      </details>
+      <div class="startline" id="startBox" hidden><div class="md" id="startText"></div></div>
+      <nav class="overview" id="overview" aria-label="Theorems to learn" hidden></nav>
+      <div class="stepview" id="stepView"></div>
+      <div class="stepnav" id="stepNav">
+        <button type="button" class="ghost" id="prevStep">← Previous</button>
+        <span class="pos" id="stepPos"></span>
+        <button type="button" class="ghost" id="nextStep">Next →</button>
+      </div>
+      <div class="raw" id="rawBox" hidden></div>
+    </section>
+
+    <section class="panel-tab" id="sec-attempt" role="tabpanel" aria-labelledby="tab-attempt" hidden>
+      <div class="coach-intro">
+        <p class="footnote" id="coachIntro">Write what you have done so far, one step per line, or add a photo of your work. Each step is checked, then the tutor leads you on with questions, the way a teacher would. It won't hand you the answer unless you ask for it.</p>
+        <label class="toggle compact" for="studyMode"><input type="checkbox" id="studyMode" checked><span>Study mode: hide the solution while I work</span></label>
+      </div>
+      <textarea id="attemptText" rows="7" spellcheck="false" placeholder="1) …&#10;2) …"></textarea>
+      <div class="coach-actions">
+        <label class="ghost small filebtn" for="attemptPhoto" id="attemptPhotoLbl">Add a photo of my work</label>
+        <input type="file" id="attemptPhoto" accept="image/*" hidden>
+        <span class="footnote" id="attemptPhotoName"></span>
+        <span class="grow"></span>
+        <button type="button" class="primary" id="attemptBtn">Check my steps</button>
+      </div>
+      <p class="footnote coach-status" id="attemptStatus" role="status"></p>
+      <div id="coachBox"></div>
+    </section>
+
+    <section class="panel-tab" id="sec-grade" role="tabpanel" aria-labelledby="tab-grade" hidden>
+      <p class="footnote" id="gradeIntro"></p>
+      <div class="coach-actions">
+        <label class="ghost small filebtn" for="gradeFiles" id="gradeFilesLbl">Choose photos / PDF</label>
+        <input type="file" id="gradeFiles" accept="image/*,application/pdf" multiple hidden>
+        <span class="footnote" id="gradeFilesName"></span>
+        <span class="grow"></span>
+        <label class="footnote grade-max"><span id="gradeMaxLbl">Out of</span> <input type="text" id="gradeMax" inputmode="decimal" size="4"></label>
+        <button type="button" class="ghost" id="gradeReadBtn">Read my work</button>
+      </div>
+      <textarea id="gradeText" rows="9" spellcheck="false"></textarea>
+      <div class="coach-actions"><span class="grow"></span><button type="button" class="primary" id="gradeRunBtn">Grade</button></div>
+      <p class="footnote coach-status" id="gradeStatus" role="status"></p>
+      <div id="gradeBox"></div>
+    </section>
+
+    <section class="panel-tab" id="sec-practice" role="tabpanel" aria-labelledby="tab-practice" hidden>
+      <p class="footnote" id="practiceIntro"></p>
+      <div class="coach-actions"><button type="button" class="primary" id="practiceBtn">Create the practice set</button></div>
+      <p class="footnote coach-status" id="practiceStatus" role="status"></p>
+      <div id="practiceBox"></div>
+    </section>
+
+    <section class="panel-tab" id="sec-quiz" role="tabpanel" aria-labelledby="tab-quiz" hidden>
+      <p class="footnote">A quick check: do you know the theorems this solution uses?</p>
+      <div class="quiz" id="quiz"></div>
+      <div class="card quizsum" id="quizSum" hidden></div>
+    </section>
+  </section>
+</main>
+
+<main class="wrap" id="page-history" hidden>
+  <section class="card pagehead">
+    <h2 data-i18n="histTitle">History</h2>
+    <p class="footnote" data-i18n="histIntro">Every problem you've solved here. Open one to see its solution, steps and quiz again.</p>
+    <label class="label" for="histSearch" data-i18n="search">Search</label>
+    <input type="search" id="histSearch" class="search" placeholder="Search by problem or mechanic" data-i18n-ph="histSearchPh">
+    <p class="footnote store-note"></p>
+    <p class="footnote" id="histStatus" role="status" aria-live="polite"></p>
+  </section>
+  <p class="footnote" id="histEmpty"></p>
+  <ol class="hlist" id="histList"></ol>
+</main>
+
+<main class="wrap" id="page-grading" hidden>
+  <section class="card pagehead">
+    <h2 data-i18n="gradingTitle">Grading works</h2>
+    <p class="footnote" id="gwIntro"></p>
+  </section>
+  <div id="gwRoot"></div>
+</main>
+
+<main class="wrap" id="page-hub" hidden>
+  <section class="card pagehead">
+    <h2><span data-i18n="hubTitle">Mechanics hub</span> <span class="count" id="hubCount"></span></h2>
+    <p class="footnote" data-i18n="hubIntro">Every theorem and technique your problems have used, with how it is built, where you met it, your quiz record and extra practice.</p>
+    <div class="hubctl">
+      <div class="field"><label for="hubSearch" data-i18n="search">Search</label><input type="search" id="hubSearch" class="search" placeholder="Search mechanics" data-i18n-ph="hubSearchPh"></div>
+      <div class="field"><label for="hubSort" data-i18n="sort">Sort</label>
+        <select id="hubSort">
+          <option value="used" data-i18n="sortUsed">Most used</option>
+          <option value="recent" data-i18n="sortRecent">Recently seen</option>
+          <option value="weak" data-i18n="sortWeak">Needs practice</option>
+          <option value="az">A–Z</option>
+        </select>
+      </div>
+    </div>
+    <p class="footnote store-note"></p>
+  </section>
+  <p class="footnote" id="hubEmpty"></p>
+  <ol class="mlist" id="hubList"></ol>
+</main>
+
+<div class="seltool" id="selTool" role="toolbar" aria-label="Selected text" hidden>
+  <button type="button" id="selExplain">Explain this</button>
+  <button type="button" id="selAsk">Ask about this…</button>
+</div>
+
+<button type="button" class="chat-launch" id="chatLaunch" aria-controls="chat" aria-expanded="false" aria-label="Ask Claude"><span class="q" aria-hidden="true">?</span><span class="lbl">Ask Claude</span></button>
+
+<aside class="chat" id="chat" aria-label="Chat about this problem" hidden>
+  <div class="chat-head">
+    <h2 class="grow">Ask about this problem</h2>
+    <button type="button" class="ghost" id="chatClear">Clear</button>
+    <button type="button" class="ghost" id="chatClose" aria-label="Close chat">Close</button>
+  </div>
+  <div class="chat-ctx" id="chatCtx">Claude can see the problem, the solution and the learning path on this page. Select any text on the page to ask about it.</div>
+  <div class="chat-log" id="chatLog" aria-live="polite">
+    <div class="chat-empty" id="chatEmpty">
+      <p style="margin:0">Ask anything: a step you don't follow, a "why", a simpler explanation, or one more practice problem.</p>
+      <div class="chips" id="chatSuggest">
+        <button type="button" class="chip">Explain the whole solution more simply</button>
+        <button type="button" class="chip">Why can't we just cross-multiply here?</button>
+        <button type="button" class="chip">Where do students usually go wrong on this?</button>
+        <button type="button" class="chip">Give me one more practice problem like this</button>
+      </div>
+    </div>
+  </div>
+  <form class="chat-foot" id="chatForm" novalidate>
+    <div class="quotechip" id="quoteChip" hidden>
+      <div class="qt"><span class="qwhere" id="quoteWhere"></span><span id="quoteText"></span></div>
+      <button type="button" id="quoteRemove" aria-label="Remove quoted text">×</button>
+    </div>
+    <label for="chatInput" class="label">Your message</label>
+    <textarea id="chatInput" rows="2" placeholder="Type your question. LaTeX like $x^2$ is fine."></textarea>
+    <div class="row">
+      <span class="tip">Enter sends · Shift+Enter adds a line</span>
+      <button type="button" class="ghost" id="chatStop" hidden>Stop</button>
+      <button type="submit" class="primary small" id="chatSend">Send</button>
+    </div>
+  </form>
+</aside>
+
+
+<!-- AlphaGeometry 2 symbolic engine (Google DeepMind, Apache License 2.0) and the bridge that runs it -->
+<script type="application/json" id="selftest-suite">{{include:src/data/selftest-suite.json}}</script>
+<script type="text/plain" data-pyfile="parse.py">{{include:engine-src/parse.py}}</script>
+<script type="text/plain" data-pyfile="numericals.py">{{include:engine-src/numericals.py}}</script>
+<script type="text/plain" data-pyfile="elimination.py">{{include:engine-src/elimination.py}}</script>
+<script type="text/plain" data-pyfile="ddar.py">{{include:engine-src/ddar.py}}</script>
+<script type="text/plain" data-pyfile="ag_runner.py">
+{{include:engine-src/ag_runner.py}}</script>
+<script type="text/plain" data-pyfile="bash_engine.py">
+{{include:engine-src/bash_engine.py}}</script>
+<script type="text/plain" data-pyfile="guard.py">
+{{include:engine-src/guard.py}}</script>
+<script type="text/plain" data-pyfile="solver.py">
+{{include:engine-src/solver.py}}</script>
+<script type="text/plain" data-pyfile="alg_runner.py">
+{{include:engine-src/alg_runner.py}}</script>
+<script type="text/plain" id="ag2-license">{{include:src/data/ag2-license.txt}}</script>
+
+<!-- Example content, in the same formats Claude returns -->
+<script type="text/plain" id="demo-problem">{{include:src/data/demo-problem.md}}</script>
+<script type="text/plain" id="demo-background">{{include:src/data/demo-background.md}}</script>
+<script type="text/plain" id="demo-solution">{{include:src/data/demo-solution.md}}</script>
+<script type="text/plain" id="demo-verify">{{include:src/data/demo-verify.md}}</script>
+<script type="text/plain" id="demo-toollog">{{include:src/data/demo-toollog.md}}</script>
+<script type="text/plain" id="demo-profile">{{include:src/data/demo-profile.md}}</script>
+<script type="text/plain" id="demo-plan">{{include:src/data/demo-plan.md}}</script>
+<script type="text/plain" id="demo-track-1">{{include:src/data/demo-track-1.md}}</script>
+<script type="text/plain" id="demo-track-2">{{include:src/data/demo-track-2.md}}</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mathjs@11.8.0/lib/browser/math.js"></script>
+<script>
+{{include-all:src/js/}}</script>
+</body>
+</html>

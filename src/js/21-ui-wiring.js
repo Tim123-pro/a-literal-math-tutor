@@ -1,0 +1,455 @@
+  // ---------- image input ----------
+  function setImage(file) {
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageFile = file || null;
+    if (imageFile) {
+      imageUrl = URL.createObjectURL(imageFile);
+      el.thumbImg.src = imageUrl;
+      el.thumb.hidden = false;
+    } else {
+      imageUrl = null; el.thumb.hidden = true; el.photo.value = "";
+    }
+  }
+  el.photo.addEventListener("change", () => setImage(el.photo.files && el.photo.files[0]));
+  el.photoBtn.addEventListener("click", () => el.photo.click());
+
+  // ---------- folded form options ----------
+  function toggleSection(btn, section, openLabel, closedLabel) {
+    const open = section.hidden;
+    section.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    if (openLabel) btn.textContent = open ? openLabel : closedLabel;
+    return open;
+  }
+  el.stuckToggle.addEventListener("click", () => {
+    if (toggleSection(el.stuckToggle, el.stuckField, "− Not stuck on a specific part", "+ I'm stuck on a specific part")) el.stuck.focus();
+  });
+  el.settingsToggle.addEventListener("click", () => toggleSection(el.settingsToggle, el.settings, "Hide settings", "Settings"));
+  el.toPath.addEventListener("click", () => { selectTab("path"); showNode(view.pos); scrollToTabs(); });
+
+  // ---------- model picker ----------
+  function renderModelChoice() {
+    const m = modelInfo();
+    el.modelSel.value = m.id;
+    el.modelHint.textContent = m.note;
+    el.modelLink.textContent = "Model: " + m.name.replace(/^Claude /, "") + (el.useWeb.checked ? "" : " · no web") + " · change";
+  }
+  function fillModels(allowInherit) {
+    el.modelSel.innerHTML = "";
+    MODELS.filter((m) => m.id !== "inherit" || allowInherit).forEach((m) => {
+      const o = document.createElement("option");
+      o.value = m.id; o.textContent = m.name;
+      el.modelSel.appendChild(o);
+    });
+    if (!allowInherit && MODEL === "inherit") MODEL = MODELS[0].id;
+    renderModelChoice();
+  }
+  try { const saved = localStorage.getItem("mpt-model"); if (saved && MODELS.some((m) => m.id === saved)) MODEL = saved; } catch (e) {}
+  fillModels(false);
+  el.modelSel.addEventListener("change", () => {
+    MODEL = el.modelSel.value;
+    try { localStorage.setItem("mpt-model", MODEL); } catch (e) {}
+    renderModelChoice();
+  });
+  el.modelLink.addEventListener("click", () => {
+    if (el.settings.hidden) toggleSection(el.settingsToggle, el.settings, "Hide settings", "Settings");
+    el.modelSel.focus();
+  });
+  el.removePhoto.addEventListener("click", () => setImage(null));
+  el.problem.addEventListener("paste", (e) => {
+    if (!canImages || !e.clipboardData) return;
+    for (const item of e.clipboardData.items) {
+      if (item.type && item.type.startsWith("image/")) {
+        const f = item.getAsFile();
+        if (f) { e.preventDefault(); setImage(f); setStatus("Photo attached from the clipboard."); }
+        break;
+      }
+    }
+  });
+
+  // ---------- misc wiring ----------
+  q("#bgChips").addEventListener("click", (e) => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    const v = el.background.value.trim();
+    el.background.value = v ? v + (/[.;,]$/.test(v) ? " " : "; ") + b.textContent : b.textContent;
+    el.background.focus();
+  });
+  try {
+    const saved = localStorage.getItem("mpt-lang");
+    el.lang.value = saved && LANGS[saved] ? saved : ((navigator.language || "").toLowerCase().startsWith("vi") ? "vi" : "en");
+  } catch (e) {}
+  applyUiLang();
+  el.lang.addEventListener("change", () => {
+    try { localStorage.setItem("mpt-lang", el.lang.value); } catch (e) {}
+    applyUiLang();
+    if (!el.pageHistory.hidden) renderHistory();
+    if (!el.pageHub.hidden) renderHub();
+    if (!q("#page-grading").hidden) gwRender();
+  });
+  // Quick mode and Save usage are remembered on this device.
+  [["useWeb", "mpt-use-web"], ["quickMode", "mpt-quick"], ["saveUsage", "mpt-save-usage"], ["autoPath", "mpt-auto-path"], ["altSolution", "mpt-alt-solution"], ["examStyle", "mpt-exam-style"], ["examPoints", "mpt-exam-points-2"]].forEach(([k, key]) => {
+    try { const v = localStorage.getItem(key); if (v === "1" || v === "0") el[k].checked = v === "1"; } catch (e) {}
+    el[k].addEventListener("change", () => { try { localStorage.setItem(key, el[k].checked ? "1" : "0"); } catch (e) {} });
+  });
+  el.selfTestBtn.addEventListener("click", runSelfTest);
+  el.attemptBtn.addEventListener("click", () => { if (selRun) checkAttempt(selRun); });
+  el.attemptText.addEventListener("input", () => { if (selRun) { coachOf(selRun).text = el.attemptText.value; saveRunSoon(selRun); } });
+  q("#gradeFiles").addEventListener("change", async () => {
+    const R = selRun; if (!R) return;
+    const list = [...(q("#gradeFiles").files || [])];
+    q("#gradeFiles").value = "";
+    if (!list.length) return;
+    const G = gradeOf(R);
+    G.error = ""; q("#gradeFilesName").textContent = isVi(R) ? "Đang chuẩn bị trang…" : "Preparing pages…";
+    const pages = [];
+    try {
+      for (const f of list) {
+        if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) pages.push(...(await pdfPages(f, 10)));
+        else pages.push(await shrinkImage(f, 1800));
+        if (pages.length >= 10) break;
+      }
+    } catch (e) { G.error = (isVi(R) ? "Không mở được tệp: " : "Couldn't open the file: ") + (e.message || e); }
+    gradeFiles.set(R, pages.slice(0, 10));
+    renderGrade(R);
+    if (pages.length && !G.error) gradeRead(R);
+  });
+  q("#gradeReadBtn").addEventListener("click", () => { if (selRun) gradeRead(selRun); });
+  q("#practiceBtn").addEventListener("click", () => { if (selRun) buildPractice(selRun); });
+  q("#gradeRunBtn").addEventListener("click", () => { if (selRun) gradeRun(selRun); });
+  q("#gradeText").addEventListener("input", () => { if (selRun) { gradeOf(selRun).transcript = q("#gradeText").value; saveRunSoon(selRun); } });
+  q("#gradeMax").addEventListener("change", () => { if (selRun) { const v = Number(String(q("#gradeMax").value).replace(",", ".")); if (v > 0) gradeOf(selRun).max = v; saveRunSoon(selRun); } });
+  el.attemptPhoto.addEventListener("change", () => {
+    attemptImage = el.attemptPhoto.files && el.attemptPhoto.files[0] || null;
+    el.attemptPhotoName.textContent = attemptImage ? attemptImage.name : "";
+  });
+  el.studyMode.addEventListener("change", () => { if (selRun) { coachOf(selRun).study = el.studyMode.checked; saveRunSoon(selRun); applyStudyVeil(selRun); } });
+  el.useWeb.addEventListener("change", renderModelChoice);
+  try { renderModelChoice(); } catch (e) {}
+  el.pdfBtn.addEventListener("click", () => { if (selRun) downloadPdf(selRun); });
+  el.walkBtn.addEventListener("click", () => { if (selRun) openWalk(selRun); });
+  el.pathBtn.addEventListener("click", () => { if (selRun) buildPathNow(selRun); });
+  el.form.addEventListener("submit", (e) => { e.preventDefault(); onBuild(); });
+  el.stopBtn.addEventListener("click", () => stopRun(selRun));
+
+  // ---------- focus box ----------
+  function showFocus(stuck) {
+    el.focusBox.hidden = !stuck;
+    if (stuck) setMD(el.focusText, stuck);
+  }
+
+  // ---------- chat ----------
+  let chatTurns = [];
+  let chatCtl = null, chatBusy = false;
+  let quote = null;
+
+  function chatContext() {
+    const lang = LANGS[el.lang.value] || "English";
+    let path = "";
+    if (view.plan && view.plan.theorems.length) {
+      path = view.plan.theorems.map((th, t) => {
+        const tr = view.tracks[t];
+        const steps = tr && tr.steps.length
+          ? tr.steps.map((s, i) => "  " + (i === tr.steps.length - 1 ? "★ " : letter(i) + ". ") + s.title + (s.idea ? " — " + s.idea : "") +
+              (s.statement ? "\n    Statement: " + s.statement : "") +
+              (s.practice || []).map((p, k) => "\n    Practice " + (k + 1) + ": " + p.q).join("")).join("\n")
+          : "  (chain: " + th.chain.join(" → ") + " → the theorem)";
+        return "Theorem " + (t + 1) + ": " + th.name + "\n  Statement: " + th.statement + "\n" + steps;
+      }).join("\n\n");
+    }
+    return [
+      "You are a patient, rigorous math tutor chatting with one student about the problem below. The student sees the same solution and learning path on their screen.",
+      "", RULES, "", EXPLAIN, "",
+      "STUDENT BACKGROUND (their words):", current.bg || "Not given.",
+      "", current.profileText ? "STUDENT PROFILE:\n" + current.profileText.slice(0, 4000) + "\n" : "",
+      stuckBlock(current.stuck),
+      "PROBLEM:", current.problem || "(none yet)",
+      "", "SOLUTION SHOWN TO THE STUDENT:", current.solution ? current.solution.slice(0, 30000) : "(not ready yet)",
+      "", "LEARNING PATH SHOWN TO THE STUDENT (each founding theorem is built from their background in steps A, B, C, … then ★ the theorem):", path ? path.slice(0, 40000) : "(not ready yet)",
+      "",
+      selRun && selRun.coach && selRun.coach.study ? "STUDY MODE IS ON: the student is working the problem out by themselves and the solution is hidden from them. Never give the solution or the result of a step; guide with questions that reason backwards from the goal. Give a full step only if they say they truly don't know.\n" : "",
+      "HOW TO REPLY:",
+      "- Answer what the student asks, nothing more. Keep it short (usually under 180 words) unless they ask for a full explanation.",
+      "- Build on what the profile says they know. End with one quick question to check understanding when that is useful.",
+      "- When the student quotes a passage, explain exactly that passage: what it says, why it is true, and how it follows from what comes before it.",
+      "- If they ask for the answer to a practice problem, give a hint first unless they insist.",
+      "- If the student says something on the page is wrong, check it honestly. If the page is wrong, say so plainly and give the correction.",
+      "- Follow the rigor rules in every computation you show.",
+      "- Markdown with LaTeX ($...$ inline, $$...$$ display; never \\( \\) or \\[ \\]).",
+      "- Reply in " + lang + ", unless the student writes in another language; then reply in theirs."
+    ].join("\n");
+  }
+  function stickBottom() { el.chatLog.scrollTop = el.chatLog.scrollHeight; }
+  function addMsg(role, src) {
+    el.chatEmpty.hidden = true;
+    const d = document.createElement("div");
+    d.className = "chatmsg " + (role === "user" ? "user" : "bot");
+    if (src) setMD(d, src);
+    el.chatLog.appendChild(d);
+    stickBottom();
+    return d;
+  }
+  function quoteMd(qt) {
+    return (qt.where ? "*From " + qt.where + ":*\n\n" : "") + qt.text.split("\n").map((l) => "> " + l).join("\n");
+  }
+  function setQuote(qt) {
+    quote = qt;
+    el.quoteChip.hidden = !qt;
+    if (qt) {
+      el.quoteWhere.textContent = qt.where ? "From " + qt.where : "Quoted";
+      el.quoteText.textContent = qt.text;
+    }
+  }
+  function chatErrorCopy(e) {
+    const known = ["not_granted", "sampling_disabled", "capability_disabled", "not_declared", "capability_removed", "rate_limited", "session_expired", "refused", "prompt_too_large", "empty_completion"];
+    return e && known.includes(e.code) ? errorCopy(e) : "Couldn't reach Claude. Send your message again.";
+  }
+  function openChat(focus) {
+    el.chat.hidden = false;
+    document.body.classList.add("chat-open");
+    el.chatLaunch.setAttribute("aria-expanded", "true");
+    if (focus) el.chatInput.focus();
+  }
+  function closeChat() {
+    el.chat.hidden = true;
+    document.body.classList.remove("chat-open");
+    el.chatLaunch.setAttribute("aria-expanded", "false");
+    el.chatLaunch.focus();
+  }
+  function resetChat() {
+    if (chatCtl) chatCtl.abort();
+    chatTurns.length = 0;
+    el.chatLog.querySelectorAll(".chatmsg").forEach((n) => n.remove());
+    el.chatEmpty.hidden = false;
+    setQuote(null);
+  }
+  async function sendChat(text) {
+    text = (text || "").trim();
+    if ((!text && !quote) || chatBusy) return;
+    if (!sample) {
+      const m = addMsg("bot", ""); m.classList.add("err");
+      m.textContent = "Chat needs Claude, which isn't available in this view. Open this page on claude.ai.";
+      return;
+    }
+    let content = text;
+    if (quote) content = quoteMd(quote) + "\n\n" + (text || "I don't understand this part. Please explain it step by step.");
+    setQuote(null);
+    el.chatInput.value = "";
+    addMsg("user", content);
+    chatTurns.push({ role: "user", content });
+    const myTurns = chatTurns;
+    const bot = addMsg("bot", "");
+    bot.innerHTML = '<p class="footnote">Thinking…</p>';
+    chatBusy = true; el.chatSend.disabled = true; el.chatStop.hidden = false;
+    chatCtl = new AbortController();
+    const draw = throttle((t) => { setMD(bot, t); stickBottom(); }, 500);
+    try {
+      const turns = myTurns.slice(-16);
+      while (turns.length && turns[0].role !== "user") turns.shift();
+      const { text: reply } = await sample([{ role: "user", content: chatContext() }, ...turns], {
+        ...modelOpts(), effort: "medium", cache: false, signal: chatCtl.signal,
+        onText: ({ text }) => draw(text)
+      });
+      draw.cancel();
+      setMD(bot, reply);
+      myTurns.push({ role: "assistant", content: reply });
+    } catch (e) {
+      draw.cancel();
+      if (e && e.text) { setMD(bot, e.text); myTurns.push({ role: "assistant", content: e.text }); }
+      else bot.remove();
+      if (!(e && e.code === "cancelled")) { const m = addMsg("bot", ""); m.classList.add("err"); m.textContent = chatErrorCopy(e); }
+    } finally {
+      chatBusy = false; el.chatSend.disabled = false; el.chatStop.hidden = true;
+      stickBottom();
+    }
+  }
+
+  el.chatLaunch.addEventListener("click", () => openChat(true));
+  el.chatClose.addEventListener("click", closeChat);
+  el.chatClear.addEventListener("click", () => { resetChat(); el.chatInput.focus(); });
+  el.chatStop.addEventListener("click", () => { if (chatCtl) chatCtl.abort(); });
+  el.quoteRemove.addEventListener("click", () => { setQuote(null); el.chatInput.focus(); });
+  el.chatForm.addEventListener("submit", (e) => { e.preventDefault(); sendChat(el.chatInput.value); });
+  el.chatInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendChat(el.chatInput.value); }
+  });
+  el.chatSuggest.addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) sendChat(b.textContent); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!el.selTool.hidden) hideSel();
+    else if (!el.chat.hidden) closeChat();
+  });
+
+  function rebuildChatLog() {
+    if (chatCtl) chatCtl.abort();
+    el.chatLog.querySelectorAll(".chatmsg").forEach((n) => n.remove());
+    setQuote(null);
+    el.chatEmpty.hidden = chatTurns.length > 0;
+    chatTurns.forEach((t) => addMsg(t.role === "user" ? "user" : "bot", t.content));
+  }
+
+  // ---------- highlight to ask ----------
+  let selPending = null, selTimer = null;
+  function flatTex(t) { return String(t).replace(/\s*\n\s*/g, " ").trim(); }
+  function selectionToText(range) {
+    const anc = range.commonAncestorContainer;
+    const ancEl = anc.nodeType === 1 ? anc : anc.parentElement;
+    const inside = ancEl && ancEl.closest("mjx-container");
+    if (inside) { const t = inside.getAttribute("data-tex"); return t ? "$" + flatTex(t) + "$" : inside.textContent; }
+    const frag = range.cloneContents();
+    frag.querySelectorAll("mjx-container").forEach((c) => {
+      const t = c.getAttribute("data-tex");
+      const disp = c.getAttribute("data-display") === "1";
+      c.replaceWith(document.createTextNode(t ? (disp ? " $$" + flatTex(t) + "$$ " : "$" + flatTex(t) + "$") : c.textContent));
+    });
+    frag.querySelectorAll("mjx-assistive-mml, .spinner, .sect-btn, .sect-practice").forEach((n) => n.remove());
+    const div = document.createElement("div");
+    div.appendChild(frag);
+    div.querySelectorAll("p, li, h2, h3, tr, blockquote").forEach((n) => n.append("\n"));
+    div.querySelectorAll("td, th").forEach((n) => n.append(" "));
+    return div.textContent.replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+  }
+  function whereLabel(node) {
+    const step = node.closest(".step[data-key]");
+    if (step) {
+      const [t, s] = step.dataset.key.split("-").map(Number);
+      return "Theorem " + (t + 1) + ", " + (isTheoremNode(t, s) ? "the theorem" : "step " + letter(s)) + " (" + flatTex(nodeTitle(t, s)) + ")";
+    }
+    if (node.closest(".step")) return "the “putting it together” page";
+    if (node.closest("#solution")) return "the solution";
+    const mcq = node.closest(".mcq");
+    if (mcq) return "the theorem check, " + mcq.querySelector(".theorem").textContent;
+    if (node.closest(".chatmsg")) return "an earlier chat reply";
+    if (node.closest("#checkPanel")) return "the checker's report";
+    if (node.closest("#profileBox")) return "what you assume I know";
+    if (node.closest("#startBox")) return "the start of the path";
+    if (node.closest("#overview")) return "the list of theorems";
+    if (node.closest("#focusBox")) return "my sticking point";
+    return "the page";
+  }
+  function hideSel() { el.selTool.hidden = true; selPending = null; }
+  function updateSelTool() {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return hideSel();
+    const r = sel.getRangeAt(0);
+    const anc = r.commonAncestorContainer;
+    const node = anc.nodeType === 1 ? anc : anc.parentElement;
+    if (!node || !node.closest("#results, #chatLog") || node.closest("textarea, input, select")) return hideSel();
+    const text = selectionToText(r);
+    if (text.replace(/\s/g, "").length < 2) return hideSel();
+    const rect = r.getBoundingClientRect();
+    if (!rect || (!rect.width && !rect.height)) return hideSel();
+    selPending = { text: text.slice(0, 2000), where: whereLabel(node) };
+    el.selTool.hidden = false;
+    const w = el.selTool.offsetWidth, h = el.selTool.offsetHeight;
+    let top = rect.top - h - 8;
+    if (top < 8) top = rect.bottom + 8;
+    const left = Math.max(8, Math.min(rect.left + rect.width / 2 - w / 2, window.innerWidth - w - 8));
+    el.selTool.style.top = top + "px";
+    el.selTool.style.left = left + "px";
+  }
+  document.addEventListener("selectionchange", () => { clearTimeout(selTimer); selTimer = setTimeout(updateSelTool, 150); });
+  window.addEventListener("scroll", () => { if (!el.selTool.hidden) updateSelTool(); }, { passive: true });
+  el.chatLog.addEventListener("scroll", () => { if (!el.selTool.hidden) updateSelTool(); }, { passive: true });
+  el.selTool.addEventListener("mousedown", (e) => e.preventDefault());
+  el.selExplain.addEventListener("click", () => {
+    const p = selPending; if (!p) return;
+    hideSel(); window.getSelection().removeAllRanges();
+    setQuote(p); openChat(false); sendChat("");
+  });
+  el.selAsk.addEventListener("click", () => {
+    const p = selPending; if (!p) return;
+    hideSel(); window.getSelection().removeAllRanges();
+    setQuote(p); openChat(true);
+  });
+
+  // ---------- example on load (never saved) ----------
+  let demoRun = null;
+  function loadDemo() {
+    el.problem.value = q("#demo-problem").textContent.trim();
+    el.background.value = q("#demo-background").textContent.trim();
+    const R = newRun({ demo: true, title: "Example", status: "done" });
+    const profile = parseProfile(q("#demo-profile").textContent);
+    Object.assign(R.ctx, { problem: el.problem.value, problemRaw: el.problem.value, bg: el.background.value, stuck: "", lang: "English", solution: q("#demo-solution").textContent, profile, profileText: profileToText(profile) });
+    R.solutionFinal = true;
+    R.view.profile = profile;
+    R.solMeta = "Example";
+    const dv = q("#demo-verify").textContent;
+    R.checks = tag(dv, "checks"); R.issues = tag(dv, "issues");
+    R.badge = { kind: "ok", text: "Verified" };
+    R.checkSummary = "Passed the independent check.";
+    R.sources = [{ title: "Web sources.", note: " Web search isn't run for the example.", results: [] }];
+    R.toolLog = q("#demo-toollog").textContent.trim().split("\n").map((line) => { const i = line.indexOf(" · "); return [line.slice(0, i), line.slice(i + 3)]; });
+    applyPlan(R, q("#demo-plan").textContent, true);
+    R.ctx.plan = R.view.plan;
+    R.view.tracks = R.view.plan.theorems.map(() => ({ status: "pending", steps: [] }));
+    ["#demo-track-1", "#demo-track-2"].forEach((id, t) => { if (R.view.tracks[t]) applyTrack(R, t, q(id).textContent, true); });
+    demoRun = R;
+    runs.push(R);
+    selectRun(R, "solution");
+  }
+  loadDemo();
+  showPage((location.hash || "").slice(1) || "solve", true);
+
+  // ---------- connect to Claude, the search connector and storage ----------
+  function normalizeMech(m) {
+    return Object.assign({ summary: "", statement: "", chain: [], uses: [], quiz: { right: 0, wrong: 0 }, practiced: 0, extra: [], firstSeen: Date.now(), lastSeen: Date.now() }, m, {
+      quiz: Object.assign({ right: 0, wrong: 0 }, m.quiz || {}), uses: m.uses || [], extra: m.extra || [], chain: m.chain || []
+    });
+  }
+  async function loadSaved() {
+    await Store.init();
+    gwStoreReady();
+    renderStoreNote();
+    if (Store.mode === "none") return;
+    const [probs, mechs] = await Promise.all([Store.listProblems(), Store.listMechs()]);
+    const seen = new Set(History.list.map((p) => p.id));
+    History.list = History.list.concat(probs.filter((p) => p && p.id && !seen.has(p.id)));
+    mechs.forEach((m) => { if (m && m.id) Hub.mechs.set(m.id, normalizeMech(m)); });
+    if (!el.pageHistory.hidden) renderHistory();
+    if (!el.pageHub.hidden) renderHub();
+  }
+  (async () => {
+    el.runBtn.disabled = true;
+    const hasClaude = !!(window.claude && window.claude.use);
+    const saved = loadSaved().catch(() => {});
+    try { sample = hasClaude ? withRetry(await window.claude.use("sample")) : null; } catch (e) { sample = null; }
+    try { mcp = hasClaude ? await window.claude.use("mcp") : null; } catch (e) { mcp = null; }
+    try { downloads = hasClaude ? await window.claude.use("downloads") : null; } catch (e) { downloads = null; }
+    if (!sample) {
+      el.runBtn.disabled = true;
+      el.webStatus.textContent = "Needs Claude.";
+      setStatus("Open this page on claude.ai to solve problems with Claude. The example below still works.");
+      document.querySelectorAll('[data-act="check"], [data-act="more"], .sect-btn, [data-act="gen"]').forEach((b) => (b.hidden = true));
+      await saved;
+      return;
+    }
+    try {
+      const lim = await sample.limits();
+      canImages = !!(lim && lim.images);
+      canTools = !!(lim && lim.tools) && !!window.math;
+      fillModels(!!(lim && Array.isArray(lim.modelTiers) && lim.modelTiers.includes("inherit")));
+      if (canImages && lim.images.mediaTypes) el.photo.accept = lim.images.mediaTypes.join(",");
+    } catch (e) { canImages = false; canTools = false; }
+    el.photoBtn.hidden = !canImages;
+    document.querySelectorAll('[data-act="check"], [data-act="more"], [data-act="gen"]').forEach((b) => (b.hidden = false));
+    el.runBtn.disabled = false;
+
+    if (!mcp) {
+      webReady = false;
+      el.webStatus.textContent = "Web search isn't available in this view. Solutions are still checked twice.";
+      el.webStatus.className = "warn";
+    } else {
+      try {
+        const lt = await mcp.listTools(SEARCH_SERVER);
+        const srv = (lt.servers || []).find((s) => s.server === SEARCH_SERVER);
+        if (!srv) { webReady = false; el.webStatus.textContent = "Add Parallel Search in claude.ai Settings → Connectors to turn this on."; el.webStatus.className = "warn"; }
+        else if (srv.authStatus === "needs_reauth") { webReady = false; el.webStatus.textContent = "Reconnect Parallel Search in claude.ai Settings → Connectors."; el.webStatus.className = "warn"; }
+        else { webReady = true; el.webStatus.textContent = "Uses your Parallel Search connector. The first search asks your permission."; el.webStatus.className = ""; }
+      } catch (e) {
+        webReady = true;
+        el.webStatus.textContent = "Uses your Parallel Search connector if it's connected.";
+      }
+    }
+    await saved;
+  })();
+})();

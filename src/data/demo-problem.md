@@ -1,0 +1,1 @@
+Solve the inequality $$\frac{1}{x-1}+\frac{1}{x+1}\ge\frac{2}{x}.$$

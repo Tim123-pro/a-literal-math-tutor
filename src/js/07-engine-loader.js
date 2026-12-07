@@ -1,0 +1,231 @@
+  // ---------- AlphaGeometry 2 engine (DDAR), run in a background worker with Pyodide ----------
+  // The engine is Google DeepMind's released symbolic core of AlphaGeometry 2 (Apache 2.0).
+  // AlphaGeometry 2's own language model was not released, so Claude plays that part:
+  // it translates the problem into the AG2 language and proposes auxiliary points.
+  const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+  // Pyodide is shipped with this page (its own files, same address), with the CDN as a fallback:
+  // the page may not fetch from other hosts, which Pyodide needs for its core and packages.
+  function pyodideBases() {
+    if (window.__PYODIDE_BASES) return window.__PYODIDE_BASES;
+    const out = [];
+    try { if (/^https?:$/.test(location.protocol)) out.push(new URL("pyodide/", location.href).href); } catch (e) {}
+    out.push(PYODIDE);
+    return out;
+  }
+  // ---------- the math engines: ONE shared Python (Pyodide) download for geometry and algebra ----------
+  // A worker loads Python + numpy first (geometry is ready then), then adds SymPy (algebra). Downloads are
+  // counted and shown; a download only "times out" when NO data has arrived for a while (slow connections
+  // keep going), a stalled file is retried, and finished files are kept in the browser's Cache Storage so
+  // later visits load from disk. A second worker is opened only when files come from that cache.
+  const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "ag_runner.py"];
+  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "solver.py"];
+  const ENGINE_MB = { geo: 26, alg: 43 };       // approximate download for each stage (first visit only)
+  const STALL_MS = 90000;                        // no bytes and no step for this long → give up and report it
+  const ENGINE_WORKER_SRC = [
+    "let py = null, OWN = null, CACHE = null, geoP = null, algP = null, total = 0, fromCache = 0;",
+    "const realFetch = self.fetch.bind(self);",
+    "const note = (m) => self.postMessage(Object.assign({ note: true, bytes: total, cached: fromCache }, m));",
+    "async function openCache() { try { CACHE = await caches.open('mpt-engine-pyodide-0.26.4'); } catch (e) { CACHE = null; } }",
+    "async function fetchOwn(url, o) {",
+    "  if (CACHE && !/pyodide-lock\\.json$/.test(url)) { try { const hit = await CACHE.match(url); if (hit) { const n = Number(hit.headers.get('content-length') || 0); total += n; fromCache += n; note({}); return hit; } } catch (e) {} }",
+    "  let lastErr = null;",
+    "  for (let attempt = 0; attempt < 3; attempt++) {",
+    "    const ac = new AbortController(); let last = Date.now(), got = 0;",
+    "    const watch = setInterval(() => { if (Date.now() - last > 30000) ac.abort(); }, 2000);",
+    "    try {",
+    "      const r = await realFetch(url, Object.assign({}, o || {}, { signal: ac.signal }));",
+    "      if (!r.ok || !r.body) { clearInterval(watch); return r; }",
+    "      const reader = r.body.getReader(); const chunks = [];",
+    "      for (;;) { const x = await reader.read(); if (x.done) break; chunks.push(x.value); got += x.value.length; total += x.value.length; last = Date.now(); if (chunks.length % 16 === 0) note({}); }",
+    "      clearInterval(watch); note({});",
+    "      const type = /\\.(whl|zip)\\.wasm$/.test(url) ? 'application/octet-stream' : /\\.wasm$/.test(url) ? 'application/wasm' : /\\.json$/.test(url) ? 'application/json' : (r.headers.get('content-type') || 'application/octet-stream');",
+    "      const blob = new Blob(chunks, { type });",
+    "      const resp = new Response(blob, { status: 200, headers: { 'Content-Type': type, 'Content-Length': String(blob.size) } });",
+    "      if (CACHE) { try { await CACHE.put(url, resp.clone()); } catch (e) {} }",
+    "      return resp;",
+    "    } catch (err) { clearInterval(watch); total -= got; lastErr = err; note({ retry: url.split('/').pop() }); }",
+    "  }",
+    "  throw new Error('download stalled: ' + url.split('/').pop() + ' (' + String((lastErr && lastErr.message) || lastErr) + ')');",
+    "}",
+    "self.fetch = (u, o) => { let s = typeof u === 'string' ? u : (u && u.url) || String(u); if (OWN && s.startsWith(OWN)) { if (/\\.(whl|zip)$/.test(s)) s += '.wasm'; return fetchOwn(s, o); } return realFetch(u, o); };",
+    "async function initGeo(files, bases) {",
+    "  await openCache();",
+    "  const errs = [];",
+    "  for (const base of bases) {",
+    "    OWN = base.indexOf('cdn.jsdelivr') >= 0 ? null : base;",
+    "    try {",
+    "      note({ step: 'python' });",
+    "      importScripts(base + 'pyodide.js');",
+    "      py = await loadPyodide({ indexURL: base });",
+    "      note({ step: 'numpy' });",
+    "      const nerr = []; await py.loadPackage(['numpy'], { errorCallback: (m) => nerr.push(String(m)) });",
+    "      if (!py.loadedPackages.numpy) throw new Error('numpy did not download — ' + (nerr.find((x) => /stalled|fetch|network|404|403/i.test(x)) || nerr[0] || 'unknown reason').slice(0, 200));",
+    "      self.postMessage({ id: 0, info: base });",
+    "      break;",
+    "    } catch (err) { py = null; errs.push((base.indexOf('cdn.jsdelivr') >= 0 ? 'CDN' : 'page copy') + ': ' + String((err && err.message) || err).slice(0, 200)); }",
+    "  }",
+    "  if (!py) throw new Error(errs.join(' | '));",
+    "  for (const [name, text] of Object.entries(files)) py.FS.writeFile('/home/pyodide/' + name, text);",
+    "  note({ step: 'geometry' });",
+    "  py.runPython(\"import sys\\nsys.path.insert(0, '/home/pyodide')\\nimport ag_runner\");",
+    "}",
+    "async function initAlg() {",
+    "  note({ step: 'sympy' });",
+    "  if (OWN && !py.runPython('import importlib.util as u; u.find_spec(\\'mpmath\\') is not None')) {",
+    "    const r = await fetchOwn(OWN + 'mpmath-src.json');",
+    "    if (!r.ok) throw new Error('mpmath did not download (' + r.status + ')');",
+    "    const src = await r.json();",
+    "    for (const [path, text] of Object.entries(src)) { const dir = '/home/pyodide/' + path.split('/').slice(0, -1).join('/'); py.FS.mkdirTree(dir); py.FS.writeFile('/home/pyodide/' + path, text); }",
+    "  }",
+    "  const perr = []; await py.loadPackage(['sympy'], { errorCallback: (m) => perr.push(String(m)) });",
+    "  if (!py.loadedPackages.sympy) { const m = perr.find((x) => /stalled|fetch|network|404|403/i.test(x)) || perr[0] || 'unknown reason'; throw new Error('SymPy did not download — ' + m.slice(0, 200)); }",
+    "  note({ step: 'algebra' });",
+    "  py.runPython('import alg_runner');",
+    "}",
+    "self.onmessage = async (e) => {",
+    "  const { id, type, stage, files, bases, module, job } = e.data;",
+    "  try {",
+    "    if (type === 'init') {",
+    "      geoP = geoP || initGeo(files, bases); await geoP;",
+    "      if (stage === 'alg') { algP = algP || initAlg().catch((er) => { algP = null; throw er; }); await algP; }",
+    "      self.postMessage({ id, ok: true, cached: fromCache, bytes: total }); return;",
+    "    }",
+    "    await geoP; if (module === 'alg_runner') { algP = algP || initAlg(); await algP; }",
+    "    self.postMessage({ id, started: true });",
+    "    py.globals.set('job_json', JSON.stringify(job));",
+    "    const out = py.runPython(module + '.run_json(job_json)');",
+    "    self.postMessage({ id, ok: true, result: JSON.parse(out) });",
+    "  } catch (err) { const L = String((err && err.message) || err).trim().split('\\n').map((l) => l.trim()).filter((l) => l && !/^See https/.test(l) && !/^File |^\\^|^Traceback/.test(l)); const m = L.find((l) => /stalled|Failed to fetch|NetworkError|404|403/i.test(l)) || L.pop() || 'unknown error'; self.postMessage({ id, ok: false, error: m.slice(0, 300) }); }",
+    "};"
+  ].join("\n");
+  const engineLoad = { bytes: 0, step: "", cached: 0, active: false };
+  function showEngineLoad() {
+    let pill = q("#engineLoad");
+    if (!pill) { pill = document.createElement("div"); pill.id = "engineLoad"; pill.setAttribute("role", "status"); document.body.appendChild(pill); }
+    const W = ENGINES[0];
+    const loading = W && ["loading"].includes(W.stageState.geo) || W && W.stageState.alg === "loading";
+    pill.hidden = !loading;
+    if (!loading) return;
+    const mb = (engineLoad.bytes / 1048576).toFixed(1);
+    const goal = W.stageState.alg === "loading" ? ENGINE_MB.alg : ENGINE_MB.geo;
+    const steps = { python: "Python", numpy: "numpy", geometry: "geometry engine", sympy: "SymPy", algebra: "algebra engine" };
+    pill.textContent = (engineLoad.cached > 1048576 && engineLoad.cached >= engineLoad.bytes * 0.9
+      ? "Loading the math engines from this device… "
+      : "Downloading the math engines (first time only): " + mb + " of ~" + goal + " MB · ") + (steps[engineLoad.step] || "starting");
+  }
+  function makeWorker(n) {
+    const W = {
+      worker: null, seq: 0, waiting: new Map(), stages: { geo: null, alg: null }, stageState: { geo: "idle", alg: "idle" },
+      error: "", source: "", cached: 0, n,
+      boot() {
+        if (this.worker) return true;
+        try { this.worker = new Worker(URL.createObjectURL(new Blob([ENGINE_WORKER_SRC], { type: "text/javascript" }))); }
+        catch (e) { this.error = "This browser couldn't start the math engines."; return false; }
+        this.worker.onmessage = (e) => {
+          const d = e.data || {};
+          if (d.info) { this.source = d.info; return; }
+          if (d.note) {
+            // any sign of life restarts the "nothing happened" clock of the loading calls
+            if (this.n === 0) { engineLoad.bytes = d.bytes; engineLoad.cached = d.cached; if (d.step) engineLoad.step = d.step; showEngineLoad(); }
+            this.waiting.forEach((w, id) => { if (w.init) { clearTimeout(w.timer); w.timer = setTimeout(() => this.stalled(id), STALL_MS); } });
+            return;
+          }
+          const w = this.waiting.get(d.id);
+          if (!w) return;
+          if (d.started) {
+            clearTimeout(w.timer);
+            w.timer = setTimeout(() => { this.waiting.delete(d.id); this.fail("A math engine took too long and was restarted."); w.reject(new Error("timeout")); }, w.ms);
+            return;
+          }
+          this.waiting.delete(d.id);
+          clearTimeout(w.timer);
+          if (d.cached != null) this.cached = d.cached;
+          if (d.ok) w.resolve(d.result); else w.reject(new Error(d.error));
+        };
+        this.worker.onerror = (e) => { this.fail("The math engines stopped: " + (e.message || "unknown error")); };
+        return true;
+      },
+      stalled(id) {
+        const w = this.waiting.get(id);
+        if (!w) return;
+        this.waiting.delete(id);
+        const mb = (engineLoad.bytes / 1048576).toFixed(1);
+        const msg = "No data arrived for " + Math.round(STALL_MS / 1000) + " s while loading (" + mb + " MB had arrived). The connection may be slow or blocked; press Test the engines to try again — what arrived is kept.";
+        if (w.stage === "alg" && this.stageState.geo === "ready") { this.softFail(msg); w.reject(new Error("stalled")); return; }
+        this.fail(msg);
+        w.reject(new Error("stalled"));
+      },
+      load(stage) {
+        if (stage === "alg") this.load("geo");
+        if (this.stages[stage]) return this.stages[stage];
+        if (!this.boot()) { const p = Promise.reject(new Error(this.error)); p.catch(() => {}); return p; }
+        this.stageState[stage] = "loading"; showEngineLoad();
+        const payload = {};
+        GEO_FILES.concat(ALG_FILES).forEach((f) => { payload[f] = q('script[data-pyfile="' + f + '"]').textContent; });
+        const p = this.call({ type: "init", stage, files: payload, bases: pyodideBases() }, STALL_MS, stage)
+          .then(() => { this.stageState[stage] = "ready"; showEngineLoad(); })
+          .catch((e) => {
+            if (this.stageState[stage] !== "failed") {
+              const msg = "The " + (stage === "alg" ? "algebra" : "geometry") + " engine couldn't load: " + e.message;
+              // algebra failing to load leaves geometry running in the same worker
+              if (stage === "alg" && this.stageState.geo === "ready") this.softFail(msg); else this.fail(this.error || msg);
+            }
+            throw e;
+          });
+        p.catch(() => {});
+        this.stages[stage] = p;
+        return p;
+      },
+      call(msg, timeoutMs, init) {
+        const id = ++this.seq;
+        return new Promise((resolve, reject) => {
+          // a job's own limit starts when it starts ("started"), not while it waits behind another job
+          const wait = init ? timeoutMs : timeoutMs + 600000;
+          const timer = setTimeout(() => { if (init) return this.stalled(id); this.waiting.delete(id); this.fail("A math engine took too long and was restarted."); reject(new Error("timeout")); }, wait);
+          this.waiting.set(id, { resolve, reject, timer, ms: timeoutMs, init: !!init, stage: init || "" });
+          this.worker.postMessage(Object.assign({ id }, msg));
+        });
+      },
+      softFail(msg) {
+        this.error = msg; this.stageState.alg = "failed"; this.stages.alg = null; showEngineLoad();
+      },
+      fail(msg) {
+        this.error = msg;
+        ["geo", "alg"].forEach((s) => { if (this.stageState[s] !== "idle") this.stageState[s] = "failed"; this.stages[s] = null; });
+        try { if (this.worker) this.worker.terminate(); } catch (e) {}
+        this.worker = null;
+        this.waiting.forEach((w) => { clearTimeout(w.timer); w.reject(new Error(msg)); });
+        this.waiting.clear();
+        showEngineLoad();
+      },
+      async run(stage, module, job, timeoutMs) {
+        try { await this.load(stage); }
+        catch (e) { return { status: "engine_unavailable", message: this.error || String(e.message || e) }; }
+        try { return await this.call({ type: "run", module, job }, timeoutMs || 180000); }
+        catch (e) { return { status: e.message === "timeout" ? "timeout" : "engine_unavailable", message: this.error || String(e.message || e) }; }
+      }
+    };
+    return W;
+  }
+  const ENGINES = [];
+  function engineFor(stage) {
+    if (!ENGINES.length) ENGINES.push(makeWorker(0));
+    const W0 = ENGINES[0];
+    // a second worker only when the first is busy AND its files came from this device's cache (no second download)
+    let w = ENGINES.find((x) => x.stageState[stage] === "ready" && !x.waiting.size);
+    if (!w && ENGINES.length < 2 && W0.stageState[stage] === "ready" && W0.cached > 5 * 1048576) { w = makeWorker(1); ENGINES.push(w); }
+    if (!w) w = ENGINES.filter((x) => x.stageState[stage] !== "failed").sort((a, b) => a.waiting.size - b.waiting.size)[0] || W0;
+    return w;
+  }
+  function engineFacade(stage, module) {
+    return {
+      get state() { const W = ENGINES[0]; return W ? W.stageState[stage] : "idle"; },
+      get error() { const W = ENGINES[0]; return W ? W.error : ""; },
+      get source() { const W = ENGINES[0]; return W && W.source; },
+      start() { if (!ENGINES.length) ENGINES.push(makeWorker(0)); const W = ENGINES[0]; if (W.stageState[stage] === "failed") { W.stageState[stage] = "idle"; if (stage === "alg" && W.stageState.geo === "failed") W.stageState.geo = "idle"; } return W.load(stage); },
+      run(job, timeoutMs) { return engineFor(stage).run(stage, module, job, timeoutMs); }
+    };
+  }
+  const AG = engineFacade("geo", "ag_runner");
+  const ALG = engineFacade("alg", "alg_runner");
+
