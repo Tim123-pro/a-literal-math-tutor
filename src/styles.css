@@ -705,3 +705,5 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 .mats-list summary { cursor: pointer; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
 .mats-list .mat-name { font-weight: 600; overflow-wrap: anywhere; }
 .mats-list .mat-digest { margin-top: 6px; font-size: 0.92rem; max-height: 320px; overflow: auto; }
+.gw-addressed ul { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.gw-addressed p { margin: 0; }
