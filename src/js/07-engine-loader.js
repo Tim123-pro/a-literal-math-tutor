@@ -2,7 +2,7 @@
   // The engine is Google DeepMind's released symbolic core of AlphaGeometry 2 (Apache 2.0).
   // AlphaGeometry 2's own language model was not released, so Claude plays that part:
   // it translates the problem into the AG2 language and proposes auxiliary points.
-  const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+  const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/";
   // Pyodide is shipped with this page (its own files, same address), with the CDN as a fallback:
   // the page may not fetch from other hosts, which Pyodide needs for its core and packages.
   // The page's copy holds no archives (the artifact review refuses them): see rebuildArchive in the worker.
@@ -20,13 +20,15 @@
   // later visits load from disk. A second worker is opened only when files come from that cache.
   const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "ag_runner.py"];
   const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "solver.py"];
-  const ENGINE_MB = { geo: 33, alg: 18 };       // approximate download for each stage (first visit only, uncompressed)
+  const ENGINE_MB = { geo: 28, alg: 18 };       // approximate download for each stage (first visit only, uncompressed)
   const STALL_MS = 90000;                        // no bytes and no step for this long → give up and report it
   const ENGINE_WORKER_SRC = [
     "let py = null, OWN = null, CACHE = null, geoP = null, algP = null, total = 0, fromCache = 0;",
     "const realFetch = self.fetch.bind(self);",
     "const note = (m) => self.postMessage(Object.assign({ note: true, bytes: total, cached: fromCache }, m));",
-    "async function openCache() { try { CACHE = await caches.open('mpt-engine-pyodide-0.26.4'); } catch (e) { CACHE = null; } }",
+    "const CACHE_NAME = 'mpt-engine-pyodide-0.29.5';",
+    "// files of an older Pyodide are never used again: free the space they take",
+    "async function openCache() { try { CACHE = await caches.open(CACHE_NAME); (await caches.keys()).forEach((k) => { if (k.startsWith('mpt-engine-pyodide-') && k !== CACHE_NAME) caches.delete(k); }); } catch (e) { CACHE = null; } }",
     "async function fetchOwn(url, o) {",
     "  if (CACHE && !/pyodide-lock\\.json$/.test(url)) { try { const hit = await CACHE.match(url); if (hit) { const n = Number(hit.headers.get('content-length') || 0); total += n; fromCache += n; note({}); return hit; } } catch (e) {} }",
     "  let lastErr = null;",
@@ -112,12 +114,6 @@
     "}",
     "async function initAlg() {",
     "  note({ step: 'sympy' });",
-    "  if (OWN && !py.runPython('import importlib.util as u; u.find_spec(\\'mpmath\\') is not None')) {",
-    "    const r = await fetchOwn(OWN + 'mpmath-src.json');",
-    "    if (!r.ok) throw new Error('mpmath did not download (' + r.status + ')');",
-    "    const src = await r.json();",
-    "    for (const [path, text] of Object.entries(src)) { const dir = '/home/pyodide/' + path.split('/').slice(0, -1).join('/'); py.FS.mkdirTree(dir); py.FS.writeFile('/home/pyodide/' + path, text); }",
-    "  }",
     "  const perr = []; await py.loadPackage(['sympy'], { errorCallback: (m) => perr.push(String(m)) });",
     "  if (!py.loadedPackages.sympy) { const m = perr.find((x) => /stalled|fetch|network|404|403/i.test(x)) || perr[0] || 'unknown reason'; throw new Error('SymPy did not download — ' + m.slice(0, 200)); }",
     "  note({ step: 'algebra' });",

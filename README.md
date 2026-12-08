@@ -18,7 +18,7 @@ Live version (Claude artifact): https://claude.ai/artifact/8kMqhLxt2Zdn2LEhnPxSV
 | `tools/unpack_pyodide.py` | Turns the official Pyodide archives into the archive-free files in `pyodide/unpacked/` (run it again when upgrading Pyodide) |
 | `tools/build.py` | Builds `index.html`; `--check` tells you if it is out of date |
 | `tools/check_removed.py` | Run on every pull request: fails if functions were removed but are still used, or if 5 or more were removed (usually a file replaced by an older copy). Add the `large-removal-ok` label to allow an intended removal. |
-| `pyodide/` | Python 3.12 in WebAssembly (Pyodide 0.26.4) with numpy 1.26.4, SymPy 1.12 and mpmath 1.3.0, shipped with the page so the engines load from its own files. It holds **no archives**: the artifact review refuses content that embeds one, which would block the app for everyone outside the owner's organization. `unpacked/` has each archive Pyodide needs (the standard library zip, the numpy and SymPy wheels) as one JSON bundle of its text files plus its compiled modules as real `.wasm` files; the engine worker rebuilds the archive in memory when Pyodide asks for it. mpmath ships as source in `mpmath-src.json`. |
+| `pyodide/` | Python 3.13 in WebAssembly (Pyodide 0.29.5) with numpy 2.2.5, SymPy 1.13.3 and mpmath 1.3.0, shipped with the page so the engines load from its own files. It holds **no archives**: the artifact review refuses content that embeds one, which would block the app for everyone outside the owner's organization. `unpacked/` has each archive Pyodide needs (the standard library zip and the numpy, SymPy and mpmath wheels) as one JSON bundle of its text files plus its compiled modules as real `.wasm` files; the engine worker rebuilds the archive in memory when Pyodide asks for it. To upgrade: download `pyodide-<version>.tar.bz2` from Pyodide's GitHub release, copy `pyodide.js`, `pyodide.asm.js`, `pyodide.asm.wasm` and `pyodide-lock.json` here, put `python_stdlib.zip` and the four wheels in a folder, run `tools/unpack_pyodide.py` on it, and change the version in `src/js/07-engine-loader.js`. python-flint and gmpy2 are left out on purpose: flint unpacks to 208 MB, and gmpy2 made SymPy slower in WebAssembly. |
 | `dev-tests/` | The development test kit: `build.py` (makes a test page from `index.html` + a mock), `harness.js.html` (mock Claude runtime, fake database, worker bridge), `server2.py` (runs the engines natively for fast tests) and the end-to-end Playwright scripts `e2e_*.py`. Paths inside them are absolute (`/home/claude/...`); adjust them to your folder. |
 
 ### The script, piece by piece (`src/js/`)
@@ -91,5 +91,5 @@ Every file of a published artifact is reviewed before people outside the owner's
 ## Credits and licences
 
 - AlphaGeometry DDAR code adapted from Google DeepMind's AlphaGeometry (Apache License 2.0).
-- Pyodide (MPL 2.0), numpy (BSD), SymPy (BSD), mpmath (BSD) bundled unchanged (mpmath repackaged as source).
+- Pyodide (MPL 2.0), numpy (BSD), SymPy (BSD), mpmath (BSD) bundled unchanged (their archives unpacked, see `pyodide/`).
 - MathJax, marked, DOMPurify, math.js, pdf.js, jsPDF and html2canvas load from public CDNs.
