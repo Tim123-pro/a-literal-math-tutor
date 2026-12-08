@@ -1,0 +1,1 @@
+Tóm tắt: Định lý Vi-ét. Nếu phương trình ax^2+bx+c=0 có hai nghiệm x1, x2 thì x1 + x2 = -b/a và x1x2 = c/a.
