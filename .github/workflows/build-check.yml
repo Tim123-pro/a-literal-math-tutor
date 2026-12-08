@@ -27,3 +27,17 @@ jobs:
           node --check /tmp/app.js
       - name: the Python engines compile
         run: python3 -m py_compile engine-src/*.py
+      - name: no archives in pyodide/ (the artifact review refuses them; see tools/unpack_pyodide.py)
+        run: |
+          python3 - <<'PY'
+          import os, sys
+          bad = []
+          for root, _, files in os.walk("pyodide"):
+              for f in files:
+                  with open(os.path.join(root, f), "rb") as h:
+                      if h.read(2) == b"PK":
+                          bad.append(os.path.join(root, f))
+          if bad:
+              sys.exit("archives in pyodide/: " + ", ".join(bad))
+          print("no archives in pyodide/")
+          PY
