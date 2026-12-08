@@ -188,15 +188,10 @@
   function byteSize(x) { return new TextEncoder().encode(typeof x === "string" ? x : JSON.stringify(x)).length; }
   // a browser's grading workspace joined to the one already in the account
   function mergeGradingWs(acc, loc) {
-    const out = JSON.parse(JSON.stringify(acc || { profile: { rules: [], exemplars: [], calib: { n: 0, mean: 0 } }, tests: [] }));
-    const lp = (loc && loc.profile) || {};
-    const texts = new Set(out.profile.rules.map((r) => r.text));
-    (lp.rules || []).forEach((r) => { if (r && r.text && !texts.has(r.text)) { out.profile.rules.push(r); texts.add(r.text); } });
-    const seen = new Set(out.profile.exemplars.map((e) => JSON.stringify(e)));
-    (lp.exemplars || []).forEach((e) => { if (e && !seen.has(JSON.stringify(e))) { out.profile.exemplars.push(e); seen.add(JSON.stringify(e)); } });
-    out.profile.exemplars = out.profile.exemplars.slice(-60);
-    if (lp.calib && (lp.calib.n || 0) > ((out.profile.calib && out.profile.calib.n) || 0)) out.profile.calib = lp.calib;
-    ((loc && loc.tests) || []).forEach((t) => { if (t && !out.tests.some((x) => x.id === t.id)) out.tests.push(t); });
+    const out = gwNormWs(JSON.parse(JSON.stringify(acc || gwEmptyWs())));
+    const lw = gwNormWs(JSON.parse(JSON.stringify(loc || gwEmptyWs())));
+    lw.profiles.forEach((B) => { const P = out.profiles.find((x) => x.id === B.id); if (P) gwMergeProfile(P, B); else out.profiles.push(B); });
+    lw.tests.forEach((t) => { if (t && !out.tests.some((x) => x.id === t.id)) out.tests.push(t); });
     out.tests.sort((a, b) => (b.at || 0) - (a.at || 0));
     return out;
   }

@@ -707,3 +707,15 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 .mats-list .mat-digest { margin-top: 6px; font-size: 0.92rem; max-height: 320px; overflow: auto; }
 .gw-addressed ul { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .gw-addressed p { margin: 0; }
+/* grading profiles, editable rules, the marking-items editor */
+.gw-profbar { flex-wrap: wrap; }
+.gw-profbar input[type=text] { flex: 1 1 220px; min-width: 0; }
+.gw-rules .gw-rule-edit { flex: 1 1 100%; width: 100%; }
+.gw-key .gw-kgroup { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.gw-key .gw-khead { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.gw-key .gw-krow { display: grid; grid-template-columns: 4.5em minmax(0, 2fr) minmax(0, 1.2fr) auto; gap: 6px; align-items: start; }
+.gw-key .gw-krow:has(input[size]) { grid-template-columns: 3em 2.5em 4.5em minmax(0, 2fr) minmax(0, 1.2fr) auto; }
+.gw-key .gw-kmark { text-align: center; font-variant-numeric: tabular-nums; }
+.gw-key .gw-kmark.invalid { border-color: var(--bad); background: var(--bad-soft); }
+.gw-key textarea.gw-kidea { min-height: 2.2em; resize: vertical; }
+@media (max-width: 620px) { .gw-key .gw-krow { grid-template-columns: 4em minmax(0, 1fr) auto; } .gw-key .gw-krow .gw-kalt { grid-column: 2 / 3; } }
