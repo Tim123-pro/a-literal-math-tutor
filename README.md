@@ -17,6 +17,7 @@ Live version (Claude artifact): https://claude.ai/artifact/8kMqhLxt2Zdn2LEhnPxSV
 | `engine-src/` | The 9 Python engines — the only copy; the build embeds them into the page |
 | `tools/unpack_pyodide.py` | Turns the official Pyodide archives into the archive-free files in `pyodide/unpacked/` (run it again when upgrading Pyodide) |
 | `tools/build.py` | Builds `index.html`; `--check` tells you if it is out of date |
+| `tools/check_removed.py` | Run on every pull request: fails if functions were removed but are still used, or if 5 or more were removed (usually a file replaced by an older copy). Add the `large-removal-ok` label to allow an intended removal. |
 | `pyodide/` | Python 3.12 in WebAssembly (Pyodide 0.26.4) with numpy 1.26.4, SymPy 1.12 and mpmath 1.3.0, shipped with the page so the engines load from its own files. It holds **no archives**: the artifact review refuses content that embeds one, which would block the app for everyone outside the owner's organization. `unpacked/` has each archive Pyodide needs (the standard library zip, the numpy and SymPy wheels) as one JSON bundle of its text files plus its compiled modules as real `.wasm` files; the engine worker rebuilds the archive in memory when Pyodide asks for it. mpmath ships as source in `mpmath-src.json`. |
 | `dev-tests/` | The development test kit: `build.py` (makes a test page from `index.html` + a mock), `harness.js.html` (mock Claude runtime, fake database, worker bridge), `server2.py` (runs the engines natively for fast tests) and the end-to-end Playwright scripts `e2e_*.py`. Paths inside them are absolute (`/home/claude/...`); adjust them to your folder. |
 
@@ -51,11 +52,12 @@ The pieces are consecutive parts of **one** script that runs inside a single fun
 
 ## Changing the app
 
-1. Edit the files in `src/` or `engine-src/` — never `index.html`.
-2. Run `python3 tools/build.py` to rebuild `index.html`.
-3. Commit both the source change and the rebuilt `index.html`.
+1. Start from the **latest `main`** (`git pull`, or a fresh branch on GitHub). Change the lines you need inside the current file; never paste in a whole file from an older copy, because that undoes everything merged since.
+2. Edit the files in `src/` or `engine-src/` — never `index.html`.
+3. Run `python3 tools/build.py` to rebuild `index.html`.
+4. Commit both the source change and the rebuilt `index.html`.
 
-A GitHub check runs on every push and pull request: it fails if `index.html` doesn't match the sources, if the script doesn't parse, or if a Python engine doesn't compile. The published Claude artifact is `index.html` plus `pyodide/`.
+A GitHub check runs on every push and pull request: it fails if `index.html` doesn't match the sources, if the script doesn't parse, or if a Python engine doesn't compile. On pull requests a second check (`tools/check_removed.py`) fails if functions were removed by accident. The published Claude artifact is `index.html` plus `pyodide/`.
 
 ## The pages
 
