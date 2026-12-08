@@ -247,8 +247,11 @@
   async function readBackground(R, signal) {
     const ctx = R.ctx;
     const web = R.useWeb && mcp && webReady;
-    const key = profileKey(ctx.bg, ctx.lang, web);
-    const cached = profileCacheGet(ctx.bg, ctx.lang, web) || null;
+    // the student's documents (if any) decide what they know: their summaries replace the curriculum search
+    await matsPrepare(ctx);
+    const bgK = ctx.bg + (ctx.matsDigest && ctx.mats ? "|mats:" + ctx.mats.key : "");
+    const key = profileKey(bgK, ctx.lang, web);
+    const cached = profileCacheGet(bgK, ctx.lang, web) || null;
     runStage(R, "background");
     runStatus(R, web ? "Reading your background and searching the web…" : "Reading your background…");
     let problemSearch = null, curriculumSearch = null;
@@ -259,7 +262,7 @@
       const clean = (a) => (Array.isArray(a) ? a : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 4);
       let pq = clean(plan && plan.problem_queries);
       if (!pq.length && ctx.problemRaw) pq = [ctx.problemRaw.replace(/[$\\{}]/g, " ").replace(/\s+/g, " ").trim().slice(0, 90)];
-      const cq = ctx.bg && !cached && !profileInflight.has(key) ? clean(plan && plan.curriculum_queries) : [];
+      const cq = ctx.bg && !ctx.matsDigest && !cached && !profileInflight.has(key) ? clean(plan && plan.curriculum_queries) : [];
       const pObj = (plan && plan.problem_objective) ? String(plan.problem_objective).slice(0, 400) : "Find a worked solution and the final answer to: " + ctx.problemRaw.slice(0, 300);
       const cObj = (plan && plan.curriculum_objective) ? String(plan.curriculum_objective).slice(0, 400) : "Mathematics topics covered by this curriculum: " + ctx.bg.slice(0, 200);
       [problemSearch, curriculumSearch] = await Promise.all([
@@ -283,22 +286,22 @@
     }
     if (!profile) {
       const job = (async () => {
-        const res = await sample(profilePrompt(ctx.problemRaw, ctx.bg, ctx.lang, curriculumSearch && curriculumSearch.text), lightOptsFor(R, { effort: "medium", signal }));
+        const res = await sample(profilePrompt(ctx.problemRaw, ctx.bg, ctx.lang, curriculumSearch && curriculumSearch.text, ctx.matsDigest), lightOptsFor(R, { effort: "medium", signal }));
         return parseProfile(res.text);
       })();
-      if (ctx.bg) profileInflight.set(key, job);
+      if (bgK) profileInflight.set(key, job);
       try {
         profile = await job;
-        if (profile && profile.knows) profileCachePut(ctx.bg, ctx.lang, profile, web);
+        if (profile && profile.knows) profileCachePut(bgK, ctx.lang, profile, web);
       } catch (e) {
         if (e && (e.code === "cancelled" || isPermanent(e.code) || e.code === "rate_limited")) throw e;
       } finally { profileInflight.delete(key); }
     }
     if (!profile || !profile.knows) profile = { summary: ctx.bg ? "Based on what you wrote: " + ctx.bg.slice(0, 160) : "No background given, so I assume a strong high-school student.", knows: ctx.bg ? "- " + ctx.bg : "", gaps: "", conventions: "", assumed: "" };
-    R.view.profile = profile;
+    R.view.profile = ctx.matsDigest && ctx.mats ? Object.assign({}, profile, { summary: (profile.summary || "") + " " + uiL("(Theo tài liệu của bạn: ", "(From your documents: ") + ctx.mats.names.join(", ") + ")" }) : profile;
     ctx.profile = profile;
     ctx.profileText = profileToText(profile);
-    if (isSel(R)) renderProfile(profile);
+    if (isSel(R)) renderProfile(R.view.profile);
     return problemSearch && problemSearch.text ? problemSearch.text : null;
   }
 

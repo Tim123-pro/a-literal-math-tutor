@@ -325,7 +325,10 @@
     hubTitle: "Kho định lý và kỹ thuật",
     hubIntro: "Mọi định lý và kỹ thuật mà các bài của bạn đã dùng: cách xây dựng, gặp ở bài nào, kết quả kiểm tra nhanh và bài luyện thêm.",
     hubSearchPh: "Tìm định lý, kỹ thuật",
-    sort: "Sắp xếp", sortUsed: "Dùng nhiều nhất", sortRecent: "Gặp gần đây", sortWeak: "Cần luyện thêm"
+    sort: "Sắp xếp", sortUsed: "Dùng nhiều nhất", sortRecent: "Gặp gần đây", sortWeak: "Cần luyện thêm",
+    bgLabel: "Những gì bạn đã học",
+    matsAdd: "Thêm tài liệu của bạn",
+    matsHint: "Sách giáo khoa, đề cương hay vở ghi (PDF, Word, ảnh, văn bản). Bài sẽ được giải bằng chính những gì tài liệu dạy. PDF đánh máy và tệp Word được đọc miễn phí; ảnh và trang quét do Claude đọc."
   };
   function uiSet(node, attr, key) {
     // the English original is read from the page the first time and kept on the node

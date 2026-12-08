@@ -41,7 +41,7 @@
     return {
       id: R.id, title: R.title, createdAt: R.createdAt, updatedAt: Date.now(), status: R.status,
       model: R.model, useWeb: R.useWeb, quick: !!R.quick, saveUsage: R.saveUsage !== false, examStyle: R.examStyle !== false, examPoints: R.examPoints !== false, alt: !!R.alt,
-      ctx: { problem: R.ctx.problem, problemRaw: R.ctx.problemRaw, bg: R.ctx.bg, stuck: R.ctx.stuck, lang: R.ctx.lang, solution: R.ctx.solution, profile: R.ctx.profile, profileText: R.ctx.profileText, kind: R.ctx.kind || "", agText: R.ctx.agText || "", algText: R.ctx.algText || "", solverText: R.ctx.solverText || "", stepsText: R.ctx.stepsText || "", claimsText: R.ctx.claimsText || "", examStyle: !!R.ctx.examStyle, examPoints: !!R.ctx.examPoints },
+      ctx: { problem: R.ctx.problem, problemRaw: R.ctx.problemRaw, bg: R.ctx.bg, mats: R.ctx.mats || null, stuck: R.ctx.stuck, lang: R.ctx.lang, solution: R.ctx.solution, profile: R.ctx.profile, profileText: R.ctx.profileText, kind: R.ctx.kind || "", agText: R.ctx.agText || "", algText: R.ctx.algText || "", solverText: R.ctx.solverText || "", stepsText: R.ctx.stepsText || "", claimsText: R.ctx.claimsText || "", examStyle: !!R.ctx.examStyle, examPoints: !!R.ctx.examPoints },
       solutionFinal: !!R.solutionFinal,
       badge: R.badge, solMeta: R.solMeta, checks: R.checks, issues: R.issues, issuesLabel: R.issuesLabel, checkSummary: R.checkSummary,
       sources: R.sources, toolLog: R.toolLog.slice(-60), statusText: R.statusText, statusError: R.statusError,
@@ -60,7 +60,7 @@
   function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
   function problemKey(R) {
     const norm = String(R.ctx.problem || "").toLowerCase().replace(/\s+/g, " ").replace(/\s*([=+\-*/(),.;:$\\{}^_])\s*/g, "$1").trim();
-    return hashStr([norm, R.ctx.lang, R.model, R.useWeb ? 1 : 0, R.examStyle === false ? 0 : 1, R.quick ? 1 : 0, R.alt ? 1 : 0, String(R.ctx.bg || "").toLowerCase().trim(), String(R.ctx.stuck || "").trim()].join("|"));
+    return hashStr([norm, R.ctx.lang, R.model, R.useWeb ? 1 : 0, R.examStyle === false ? 0 : 1, R.quick ? 1 : 0, R.alt ? 1 : 0, String(R.ctx.bg || "").toLowerCase().trim(), String(R.ctx.stuck || "").trim(), (R.ctx.mats && R.ctx.mats.key) || ""].join("|"));
   }
   function summaryOf(R) {
     return {

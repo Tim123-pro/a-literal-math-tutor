@@ -12,7 +12,7 @@ Live version (Claude artifact): https://claude.ai/artifact/8kMqhLxt2Zdn2LEhnPxSV
 | `src/page.html` | The page template: the HTML of every page, with `{{include:…}}` markers where the styles, scripts, engines and data go |
 | `src/styles.css` | All the styles |
 | `src/head.js` | The small script that runs before the page (MathJax set-up) |
-| `src/js/` | The app's script in 21 numbered pieces, one per area (see below) |
+| `src/js/` | The app's script in numbered pieces, one per area (see below) |
 | `src/data/` | The engine self-test suite, the worked demo shown on first load, and the AlphaGeometry licence text |
 | `engine-src/` | The 9 Python engines — the only copy; the build embeds them into the page |
 | `tools/build.py` | Builds `index.html`; `--check` tells you if it is out of date |
@@ -41,6 +41,7 @@ Live version (Claude artifact): https://claude.ai/artifact/8kMqhLxt2Zdn2LEhnPxSV
 | `16-figures.js` | Geometry panel and interactive figures |
 | `17-algebra-engine.js` | Coordinates + SymPy for what AlphaGeometry can't express |
 | `18-intake-and-prompts.js` | More prompts, "Practice this ×2", splitting typed problems |
+| `18b-materials.js` | The student's own documents (PDF, Word, photos, text): reading them, summing up what they teach, and the passages used when solving |
 | `19-storage-and-hub.js` | Saving (Claude account or this browser), the mechanics hub, interface language |
 | `20-pages.js` | Solve · History · Hub pages |
 | `21-ui-wiring.js` | Inputs, settings, chat, highlight-to-ask, demo, start-up |

@@ -25,12 +25,13 @@
   function stuckBlock(stuck) {
     return stuck ? "WHERE THE STUDENT SAYS THEY ARE STUCK (in their own words):\n" + stuck + "\n" : "";
   }
-  function profileBlock(ctx) {
+  function profileBlock(ctx, withExcerpts) {
     return [
       "STUDENT BACKGROUND (their own words):", ctx.bg || "Not given.",
       "",
       "STUDENT PROFILE (worked out from the background and their curriculum):", ctx.profileText || "Not available; assume a strong high-school student.",
-      ""
+      "",
+      materialsBlock(ctx, withExcerpts)
     ].join("\n");
   }
 
@@ -48,7 +49,7 @@
     ].join("\n");
   }
 
-  function profilePrompt(problem, bg, lang, curriculum) {
+  function profilePrompt(problem, bg, lang, curriculum, materials) {
     return [
       "You are an experienced mathematics teacher who knows school curricula around the world (for example Vietnam's national programme, US Common Core and AP, the UK, IB, Singapore). The same grade number covers different topics in different countries, so be specific to this student's system.",
       "",
@@ -57,6 +58,7 @@
       "They want to learn how to solve this problem (context only; do not solve it):", problem || "(given as a photo)",
       "",
       curriculum ? "CURRICULUM RESEARCH (web excerpts about their curriculum; may be incomplete):\n" + curriculum + "\n" : "",
+      materials ? "THE STUDENT'S OWN MATERIALS (summaries of the documents they uploaded: their textbook, handouts, notes). These decide what they know: <knows> lists what the materials teach, in the materials' own names and notation, and <conventions> follows the materials.\n" + materials + "\n" : "",
       "TASK: Work out exactly what this student already knows and how they are used to seeing it. Name the actual topics, theorems, formulas and methods taught up to their level in their system, and what is not taught yet. If the background is vague, infer the most likely system from their wording and language, and say what you assumed.",
       "",
       "OUTPUT only these tags:",
@@ -218,7 +220,7 @@
     return [
       "You are an outstanding, careful mathematics teacher. Correctness matters more than speed.",
       "",
-      profileBlock(ctx),
+      profileBlock(ctx, true),
       stuckBlock(ctx.stuck),
       "PROBLEM:",
       ctx.problemRaw || "(see the attached image)",
@@ -233,6 +235,7 @@
       RULES,
       "",
       "TASK: Solve the problem completely and rigorously, following the rigor rules. Build the solution from what the student knows (profile) and use their curriculum's methods, names and notation. If the problem truly needs a tool they have not learned, use it anyway and name it in bold; a learning path will build it from their background afterwards. Re-check every step before writing the final answer.",
+      ctx.matsDigest ? "The student's own materials come first: follow MATERIALS FIRST above (cite them; mark anything beyond them)." : "",
       research ? "Compare your final answer with any answer in the web research. If they disagree, find out which is right." : "",
       "",
       "FORMAT: Markdown. Math in LaTeX with $...$ inline and $$...$$ for display. Never use \\( \\) or \\[ \\]. Sign charts as Markdown tables.",
@@ -272,6 +275,7 @@
       ctx.algText ? ctx.algText + "\n" : "",
       ctx.solverText ? ctx.solverText + "\nIf the solution's final answer disagrees with an EXACT solver result above, the solution is wrong unless you find a mistake in the solver's task.\n" : "",
       ctx.claimsText ? ctx.claimsText + "\n" : "",
+      ctx.matsDigest ? "THE STUDENT'S OWN MATERIALS (what the solution should build on):\n" + ctx.matsDigest + "\nAlso check: each step uses what these materials teach, cited in brackets; a step using something not in them must start with 'Ngoài tài liệu:' / 'Beyond your materials:' and be truly needed. An unmarked or unneeded one goes under issues as 'outside the materials'; that alone does not make the solution WRONG.\n" : "",
       ctx.stepsText ? ctx.stepsText + "\nA FALSE step above is a real error: the solution must not pass while it contains one.\n" : "",
       ctx.profileText ? "STUDENT PROFILE (keep any correction within this student's toolkit where possible):\n" + ctx.profileText.slice(0, 3000) + "\n" : "",
       RULES,
