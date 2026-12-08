@@ -3,6 +3,7 @@ name: index.html is built from src/
 on:
   push:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 jobs:
   check:
@@ -41,3 +42,21 @@ jobs:
               sys.exit("archives in pyodide/: " + ", ".join(bad))
           print("no archives in pyodide/")
           PY
+
+  removed-code:
+    # A file replaced by an older copy silently undoes work merged since (this happened in #39).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: no functions removed by accident
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          ALLOW: ${{ contains(github.event.pull_request.labels.*.name, 'large-removal-ok') && '--allow-many' || '' }}
+        run: python3 tools/check_removed.py "$(git merge-base "$BASE" "$HEAD")" "$HEAD" $ALLOW
