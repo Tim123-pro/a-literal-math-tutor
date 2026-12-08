@@ -15,8 +15,9 @@ Live version (Claude artifact): https://claude.ai/artifact/8kMqhLxt2Zdn2LEhnPxSV
 | `src/js/` | The app's script in numbered pieces, one per area (see below) |
 | `src/data/` | The engine self-test suite, the worked demo shown on first load, and the AlphaGeometry licence text |
 | `engine-src/` | The 9 Python engines — the only copy; the build embeds them into the page |
+| `tools/unpack_pyodide.py` | Turns the official Pyodide archives into the archive-free files in `pyodide/unpacked/` (run it again when upgrading Pyodide) |
 | `tools/build.py` | Builds `index.html`; `--check` tells you if it is out of date |
-| `pyodide/` | Python 3.12 in WebAssembly (Pyodide 0.26.4) with numpy 1.26.4 and SymPy 1.12, bundled so the engines load from the page's own files. `.whl.wasm` / `.zip.wasm` files are ordinary wheels/zips renamed so the artifact host accepts them; the page adds the suffix back when it fetches them. mpmath 1.3.0 ships as plain Python source in `mpmath-src.json` and is written into the engine's file system at start-up (`pyodide-lock.json` is edited accordingly). |
+| `pyodide/` | Python 3.12 in WebAssembly (Pyodide 0.26.4) with numpy 1.26.4, SymPy 1.12 and mpmath 1.3.0, shipped with the page so the engines load from its own files. It holds **no archives**: the artifact review refuses content that embeds one, which would block the app for everyone outside the owner's organization. `unpacked/` has each archive Pyodide needs (the standard library zip, the numpy and SymPy wheels) as one JSON bundle of its text files plus its compiled modules as real `.wasm` files; the engine worker rebuilds the archive in memory when Pyodide asks for it. mpmath ships as source in `mpmath-src.json`. |
 | `dev-tests/` | The development test kit: `build.py` (makes a test page from `index.html` + a mock), `harness.js.html` (mock Claude runtime, fake database, worker bridge), `server2.py` (runs the engines natively for fast tests) and the end-to-end Playwright scripts `e2e_*.py`. Paths inside them are absolute (`/home/claude/...`); adjust them to your folder. |
 
 ### The script, piece by piece (`src/js/`)
@@ -81,9 +82,9 @@ python3 -m http.server 8000
 # open http://localhost:8000/
 ```
 
-## Known limit
+## Sharing outside your organization
 
-Claude's file review for public sharing currently rejects the bundled binary engine files (`numpy…whl.wasm`, possibly others), so people outside the owner's organization can't open the artifact. A public copy would need to download Pyodide/numpy/SymPy from the public Pyodide CDN instead of bundling them.
+Every file of a published artifact is reviewed before people outside the owner's organization can open it, and content that embeds an archive is refused. Pyodide's archives were the blocker (issue #2), so the page now ships none (see `pyodide/` above); a GitHub check keeps archives out of `pyodide/`. Whether outside people can open the app then depends on the review accepting real WebAssembly files (`pyodide.asm.wasm` and numpy's compiled modules), which is only known once it is published.
 
 ## Credits and licences
 

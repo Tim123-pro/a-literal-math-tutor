@@ -5,6 +5,7 @@
   const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
   // Pyodide is shipped with this page (its own files, same address), with the CDN as a fallback:
   // the page may not fetch from other hosts, which Pyodide needs for its core and packages.
+  // The page's copy holds no archives (the artifact review refuses them): see rebuildArchive in the worker.
   function pyodideBases() {
     if (window.__PYODIDE_BASES) return window.__PYODIDE_BASES;
     const out = [];
@@ -19,7 +20,7 @@
   // later visits load from disk. A second worker is opened only when files come from that cache.
   const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "ag_runner.py"];
   const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "solver.py"];
-  const ENGINE_MB = { geo: 26, alg: 43 };       // approximate download for each stage (first visit only)
+  const ENGINE_MB = { geo: 33, alg: 18 };       // approximate download for each stage (first visit only, uncompressed)
   const STALL_MS = 90000;                        // no bytes and no step for this long → give up and report it
   const ENGINE_WORKER_SRC = [
     "let py = null, OWN = null, CACHE = null, geoP = null, algP = null, total = 0, fromCache = 0;",
@@ -47,7 +48,47 @@
     "  }",
     "  throw new Error('download stalled: ' + url.split('/').pop() + ' (' + String((lastErr && lastErr.message) || lastErr) + ')');",
     "}",
-    "self.fetch = (u, o) => { let s = typeof u === 'string' ? u : (u && u.url) || String(u); if (OWN && s.startsWith(OWN)) { if (/\\.(whl|zip)$/.test(s)) s += '.wasm'; return fetchOwn(s, o); } return realFetch(u, o); };",
+    "// The artifact review refuses archives, so the page ships none: each archive Pyodide asks for (the standard",
+    "// library zip, the numpy and SymPy wheels) is rebuilt here from its text files (one JSON bundle) and its",
+    "// compiled modules (real WebAssembly), as an uncompressed zip. tools/unpack_pyodide.py makes those files.",
+    "const ENC = new TextEncoder();",
+    "const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();",
+    "function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }",
+    "function zipStore(entries) {",
+    "  const out = [], central = []; let offset = 0;",
+    "  for (const [path, data] of entries) {",
+    "    const name = ENC.encode(path), crc = crc32(data);",
+    "    const h = new DataView(new ArrayBuffer(30));",
+    "    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(12, 0x21, true);",
+    "    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);",
+    "    out.push(h.buffer, name, data);",
+    "    const c = new DataView(new ArrayBuffer(46));",
+    "    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(14, 0x21, true);",
+    "    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true);",
+    "    central.push(c.buffer, name);",
+    "    offset += 30 + name.length + data.length;",
+    "  }",
+    "  const size = central.reduce((a, x) => a + x.byteLength, 0);",
+    "  const e = new DataView(new ArrayBuffer(22));",
+    "  e.setUint32(0, 0x06054b50, true); e.setUint16(8, entries.length, true); e.setUint16(10, entries.length, true); e.setUint32(12, size, true); e.setUint32(16, offset, true);",
+    "  return new Blob(out.concat(central, [e.buffer]), { type: 'application/zip' });",
+    "}",
+    "async function rebuildArchive(url, o) {",
+    "  const name = url.split('/').pop(), dir = OWN + 'unpacked/';",
+    "  const r = await fetchOwn(dir + name + '.json');",
+    "  if (r.status === 404) return fetchOwn(url + '.wasm', o);   // an older copy of the page that still bundles the archive",
+    "  if (!r.ok) throw new Error(name + ' did not download (' + r.status + ')');",
+    "  const m = await r.json();",
+    "  const mods = await Promise.all((m.wasm || []).map(async (path, i) => {",
+    "    const w = await fetchOwn(dir + name + '/' + i + '.wasm');",
+    "    if (!w.ok) throw new Error(path.split('/').pop() + ' did not download (' + w.status + ')');",
+    "    return [path, new Uint8Array(await w.arrayBuffer())];",
+    "  }));",
+    "  const entries = Object.entries(m.files || {}).map(([path, text]) => [path, ENC.encode(text)]).concat(mods);",
+    "  const blob = zipStore(entries);",
+    "  return new Response(blob, { status: 200, headers: { 'Content-Type': 'application/zip', 'Content-Length': String(blob.size) } });",
+    "}",
+    "self.fetch = (u, o) => { const s = typeof u === 'string' ? u : (u && u.url) || String(u); if (OWN && s.startsWith(OWN)) return /\\.(whl|zip)$/.test(s) ? rebuildArchive(s, o) : fetchOwn(s, o); return realFetch(u, o); };",
     "async function initGeo(files, bases) {",
     "  await openCache();",
     "  const errs = [];",
