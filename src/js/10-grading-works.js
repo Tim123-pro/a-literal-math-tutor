@@ -8,7 +8,7 @@
   //  · in-process learning: her feedback regrades the paper and becomes a rule for the next ones
   // =====================================================================================================
   let gwStoreReady; const gwStoreP = new Promise((r) => { gwStoreReady = r; });
-  const GW = { ws: null, test: null, loaded: false, busy: "", note: "", files: { test: [], key: [], graded: [], student: [] }, txOpen: new Set(), scroll: {}, hit: null };
+  const GW = { ws: null, test: null, loaded: false, busy: "", note: "", files: { test: [], key: [], graded: [], student: [] } };
   const gwVi = () => el.lang && el.lang.value === "vi";
   const gwL = (vi, en) => (gwVi() ? vi : en);
   const gwLang = () => LANGS[el.lang.value] || "English";
@@ -56,7 +56,7 @@
     return Store.setKV(key, obj).then((ok) => { if (!ok && gwWritten.get(key) === json) gwWritten.delete(key); });
   }
   function gwStudentRecord(st) {
-    const rec = JSON.parse(JSON.stringify(st, (k, v) => (k === "blobs" || k === "busy" || k === "stage" || k === "pagesSaving" ? undefined : v)));
+    const rec = JSON.parse(JSON.stringify(st, (k, v) => (k === "blobs" || k === "busy" || k === "stage" ? undefined : v)));
     if (byteSize(rec) > 230000) rec.steps = null;                  // the engine notes go first
     if (byteSize(rec) > 230000) rec.transcript = String(rec.transcript || "").slice(0, 60000);
     return rec;
@@ -83,7 +83,7 @@
       t.students = sts.filter(Boolean);
       delete t.studentIds; delete t.format;
     }
-    (t.students || []).forEach((st) => { st.busy = false; st.stage = ""; st.pagesSaving = false; });   // a paper half-graded when the page closed
+    (t.students || []).forEach((st) => { st.busy = false; st.stage = ""; });   // a paper half-graded when the page closed
     Object.defineProperty(t, "_savedIds", { value: (t.students || []).map((st) => st.id), writable: true, configurable: true, enumerable: false });
     return t;
   }
@@ -111,7 +111,6 @@
     gwPending.delete(id);
     Store.delKV("gw-test-" + id); gwWritten.delete("gw-test-" + id);
     ((T0 && T0._savedIds) || []).forEach((sid) => { Store.delKV(gwStKey(id, sid)); gwWritten.delete(gwStKey(id, sid)); });
-    ((T0 && T0.students) || []).forEach((st) => gwDropPages(id, st));
     GW.ws.tests = GW.ws.tests.filter((t) => t.id !== id); gwSaveWs();
   }
   // ---------- backup: everything on this page in one file, and back ----------
@@ -223,181 +222,6 @@
   function gwNumber(text) {
     let n = 0;
     return String(text || "").split("\n").map((l) => (/^\[(Trang|Page) \d+\]$/.test(l.trim()) || !l.trim() ? l : "L" + (++n) + ": " + l.replace(/^L\d+:\s*/, ""))).join("\n");
-  }
-  // ---------- page images: a compressed copy of every page of a student's work ----------
-  // Photos are read at full size and then dropped from memory. A smaller copy of each page (about 1200 px, a JPEG
-  // of ~125 KB) is kept so doubtful lines can be checked against the paper later, also after a reload. Each page is
-  // its own record (a record must stay under 256 KB): in the account when it saves there, otherwise in this browser's
-  // IndexedDB — never in localStorage, which a single class would fill.
-  const GW_IMG_MAX = 170000;                 // characters of the data URL (base64), about 125 KB of JPEG
-  const gwImgKey = (tid, sid, n) => "gw-img-" + tid + "-" + sid + "-" + n;
-  const gwImgCache = new Map();              // record key → data URL (null: known to be missing)
-  async function gwPageImage(blob) {
-    const bmp = await createImageBitmap(blob);
-    let side = 1200;
-    for (let round = 0; round < 4; round++) {
-      const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
-      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
-      for (const quality of [0.72, 0.6, 0.5, 0.4]) { const url = c.toDataURL("image/jpeg", quality); if (url.length <= GW_IMG_MAX) return url; }
-      side = Math.round(side * 0.8);
-    }
-    return null;
-  }
-  const gwIdb = {
-    p: null,
-    open() {
-      return this.p || (this.p = new Promise((res) => {
-        try { const r = indexedDB.open("mpt-gw-images", 1); r.onupgradeneeded = () => r.result.createObjectStore("img"); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }
-        catch (e) { res(null); }
-      }));
-    },
-    async run(mode, fn) {
-      const db = await this.open(); if (!db) return null;
-      return new Promise((res) => {
-        try { const tx = db.transaction("img", mode); const req = fn(tx.objectStore("img")); tx.oncomplete = () => res(req.result === undefined ? null : req.result); tx.onerror = tx.onabort = () => res(null); }
-        catch (e) { res(null); }
-      });
-    }
-  };
-  const GwImg = {
-    where() { return Store.mode === "db" ? "account" : "browser"; },
-    async put(key, url) {
-      gwImgCache.set(key, url);
-      if (Store.mode === "db") return Store.setKV(key, url);
-      return (await gwIdb.run("readwrite", (s) => s.put(url, key))) != null;
-    },
-    async get(key) {
-      if (gwImgCache.has(key)) return gwImgCache.get(key);
-      let url = Store.mode === "db" ? await Store.getKV(key, null) : null;
-      if (!url) url = await gwIdb.run("readonly", (s) => s.get(key));   // saved in this browser before the account was used
-      gwImgCache.set(key, url || null);
-      return url || null;
-    },
-    del(key) {
-      gwImgCache.delete(key);
-      if (Store.mode === "db") Store.delKV(key);
-      gwIdb.run("readwrite", (s) => s.delete(key));
-    }
-  };
-  const gwKeepImages = () => !(GW.ws && GW.ws.settings && GW.ws.settings.keepImages === false);
-  // compress and save the pages of one student's work; st.pages is how many pages it has
-  async function gwKeepPages(T0, st, blobs) {
-    if (!blobs || !blobs.length || !gwKeepImages()) return;
-    st.pages = blobs.length; st.pagesLost = 0; st.pagesSaving = true;
-    let lost = 0;
-    for (let i = 0; i < blobs.length; i++) {
-      const key = gwImgKey(T0.id, st.id, i);
-      let url = null;
-      try { url = await gwPageImage(blobs[i]); } catch (e) { url = null; }
-      if (!url) { gwImgCache.set(key, null); lost++; continue; }
-      gwImgCache.set(key, url);
-      if (GW.test === T0) gwRender();
-      if (!(await GwImg.put(key, url))) lost++;
-    }
-    st.pagesSaving = false; st.pagesLost = lost;
-    gwPending.set(T0.id, T0); clearTimeout(GW.saveTimer); GW.saveTimer = setTimeout(gwFlush, 700);
-    if (GW.test === T0) gwRender();
-  }
-  function gwDropPages(tid, st) { for (let i = 0; i < (st.pages || 0); i++) GwImg.del(gwImgKey(tid, st.id, i)); }
-  // the transcript line by line, as gwNumber numbers it: L-number (0 for page markers and blank lines) and page
-  function gwLineMap(text) {
-    let n = 0, page = 1;
-    return String(text || "").split("\n").map((l) => {
-      const m = l.trim().match(/^\[(?:Trang|Page) (\d+)\]$/);
-      if (m) { page = Number(m[1]); return { n: 0, page, marker: true, text: l }; }
-      return { n: l.trim() ? ++n : 0, page, text: l };
-    });
-  }
-  const GW_UNSURE = /\[\?\]|\[[^\[\]|\n]+\|[^\[\]\n]+\]/;       // [?] or [a|b] from the reader
-  // "L3–L5", "Câu 2, L7": the text with each line reference as a button that shows the line
-  function gwRefs(st, where) {
-    const span = gwEl("span", "gw-where"), s = String(where || "");
-    let last = 0;
-    s.replace(/\bL(\d{1,4})\b/g, (m, n, off) => {
-      if (off > last) span.appendChild(document.createTextNode(s.slice(last, off)));
-      const b = gwBtn(m, "textbtn gw-lref", () => gwJump(st, Number(n)));
-      b.title = gwL("Xem dòng này trong bài làm và trên ảnh trang", "Show this line in the transcript and on the page");
-      span.appendChild(b); last = off + m.length; return m;
-    });
-    if (last < s.length) span.appendChild(document.createTextNode(s.slice(last)));
-    return span;
-  }
-  const gwHasRef = (where) => /\bL\d{1,4}\b/.test(String(where || ""));
-  // show line n of a student's transcript: open it, scroll to the line, highlight it, and scroll the pages to it
-  function gwJump(st, n) {
-    GW.txOpen.add(st.id); GW.hit = { sid: st.id, n };
-    const det = q("#gwTx-" + st.id); if (!det) return;
-    det.open = true;
-    det.querySelectorAll(".gw-tl.hit, .gw-page.hit").forEach((x) => x.classList.remove("hit"));
-    const ln = det.querySelector('.gw-tl[data-n="' + n + '"]');
-    if (!ln) { GW.note = gwL("Bài làm không có dòng L", "The transcript has no line L") + n + "."; return; }
-    ln.classList.add("hit");
-    const sc = ln.closest(".gw-tx-scroll");
-    if (sc) sc.scrollTop = Math.max(0, ln.offsetTop - sc.clientHeight / 3);
-    const map = gwLineMap(st.transcript), L = map.find((x) => x.n === n);
-    const pc = det.querySelector(".gw-pages");
-    const fig = pc && L && (pc.querySelector('.gw-page[data-page="' + L.page + '"]') || (st.pages === 1 ? pc.querySelector(".gw-page") : null));
-    if (fig) {
-      // where the line sits among that page's lines: a rough position on the image
-      const onPage = map.filter((x) => x.n && x.page === L.page), at = onPage.indexOf(L);
-      const frac = onPage.length > 1 ? at / (onPage.length - 1) : 0;
-      pc.scrollTop = Math.max(0, fig.offsetTop + frac * fig.offsetHeight - pc.clientHeight / 2);
-      fig.classList.add("hit");
-    }
-    det.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }
-  // the pages beside the editable transcript; lines with [?] or [a|b] are highlighted, every line shows its L-number
-  function gwTranscriptView(T0, st) {
-    const box = gwEl("div", "gw-compare" + (st.pages ? "" : " no-pages"));
-    if (st.pages) {
-      const pc = gwEl("div", "gw-pages"); pc.id = "gwPages-" + st.id;
-      for (let i = 0; i < st.pages; i++) {
-        const fig = gwEl("figure", "gw-page"); fig.dataset.page = String(i + 1);
-        fig.appendChild(gwEl("figcaption", "footnote", gwL("Trang ", "Page ") + (i + 1) + (st.pages > 1 ? "/" + st.pages : "")));
-        const img = document.createElement("img"); img.alt = gwL("Trang ", "Page ") + (i + 1) + gwL(" của bài làm", " of the work");
-        img.title = gwL("Bấm để phóng to / thu nhỏ", "Click to zoom in / out");
-        img.addEventListener("click", () => fig.classList.toggle("zoom"));
-        const key = gwImgKey(T0.id, st.id, i);
-        const show = (url) => {
-          if (url) { img.src = url; return; }
-          if (st.pagesSaving && !gwImgCache.has(key)) return;
-          img.replaceWith(gwEl("p", "footnote", gwL("Ảnh trang này không lưu được.", "This page's image couldn't be saved.")));
-        };
-        fig.appendChild(img);
-        if (gwImgCache.has(key)) show(gwImgCache.get(key));
-        else if (!st.pagesSaving) GwImg.get(key).then(show);
-        pc.appendChild(fig);
-      }
-      pc.addEventListener("scroll", () => { GW.scroll["p" + st.id] = pc.scrollTop; });
-      box.appendChild(pc);
-    }
-    const sc = gwEl("div", "gw-tx-scroll");
-    const inner = gwEl("div", "gw-tx-inner");
-    const mirror = gwEl("div", "gw-tx-mirror"); mirror.setAttribute("aria-hidden", "true");
-    const ta = gwEl("textarea"); ta.id = "gwSt-" + st.id; ta.value = st.transcript || ""; ta.spellcheck = false;
-    ta.setAttribute("aria-label", gwL("Bài làm đã đọc", "The work as read"));
-    const draw = () => {
-      mirror.textContent = "";
-      gwLineMap(ta.value).forEach((L) => {
-        const hit = GW.hit && GW.hit.sid === st.id && GW.hit.n === L.n && L.n;
-        const d = gwEl("div", "gw-tl" + (GW_UNSURE.test(L.text) ? " unsure" : "") + (hit ? " hit" : ""));
-        if (L.n) { d.dataset.n = String(L.n); d.appendChild(gwEl("span", "gw-ln", "L" + L.n)); }
-        d.appendChild(document.createTextNode(L.text || " "));
-        mirror.appendChild(d);
-      });
-    };
-    draw();
-    ta.addEventListener("input", () => { st.transcript = ta.value; gwSaveTest(); draw(); });
-    sc.addEventListener("scroll", () => { GW.scroll["t" + st.id] = sc.scrollTop; });
-    inner.appendChild(mirror); inner.appendChild(ta); sc.appendChild(inner); box.appendChild(sc);
-    // keep the scroll positions across redraws (grading in the background redraws the page)
-    requestAnimationFrame(() => {
-      if (GW.scroll["t" + st.id]) sc.scrollTop = GW.scroll["t" + st.id];
-      const pc = box.querySelector(".gw-pages"); if (pc && GW.scroll["p" + st.id]) pc.scrollTop = GW.scroll["p" + st.id];
-    });
-    return box;
   }
   // ---------- the test, the official key, brief solutions ----------
   function gwTestPrompt(text) {
@@ -977,12 +801,6 @@
     dl.querySelector("span").textContent = gwL("Chấm hai lần (hai lần chấm độc lập, đánh dấu ý lệch nhau quá 0,25 để cô quyết định — tốn gấp đôi lượt chấm)", "Double grading (two independent gradings; parts that differ by more than 0.25 are flagged for you to decide — twice the grading usage)");
     dl.querySelector("input").addEventListener("change", (e) => { GW.ws.settings = Object.assign({}, GW.ws.settings, { double: e.target.checked }); gwSaveWs(); });
     top.appendChild(dl);
-    const il = document.createElement("label"); il.className = "toggle compact";
-    il.innerHTML = '<input type="checkbox" id="gwKeepImg"><span></span>';
-    il.querySelector("input").checked = gwKeepImages();
-    il.querySelector("span").textContent = gwL("Giữ ảnh trang bài làm (bản nén ~120 KB/trang, để đối chiếu dòng chưa chắc)", "Keep page images (compressed, ~120 KB a page, to check doubtful lines)");
-    il.querySelector("input").addEventListener("change", (e) => { GW.ws.settings = Object.assign({}, GW.ws.settings, { keepImages: e.target.checked }); gwSaveWs(); });
-    top.appendChild(il);
     top.appendChild(gwEl("span", "grow"));
     top.appendChild(gwBtn(gwL("Sao lưu (JSON)", "Back up (JSON)"), "ghost small", gwBackup, !GW.ws.tests.length && !P.rules.length && !P.exemplars.length));
     const rl0 = document.createElement("label"); rl0.className = "ghost small filebtn"; rl0.htmlFor = "gwRestoreFile"; rl0.textContent = gwL("Khôi phục…", "Restore…");
@@ -1085,7 +903,7 @@
         const st = { id: "s" + Date.now().toString(36), name, transcript: typed, blobs: GW.files.student.slice(), result: null, history: [] };
         T0.students = (T0.students || []).concat([st]); GW.files.student = [];
         q("#gwStName").value = ""; q("#gwStText").value = "";
-        gwSaveTest(); gwKeepPages(T0, st, st.blobs); gwRender(); gwGradeStudent(st);
+        gwSaveTest(); gwRender(); gwGradeStudent(st);
       }, !sample || !(T0.key && T0.key.length)));
       s3.appendChild(r4);
       // class table
@@ -1143,23 +961,12 @@
     }
     if (st.error) box.appendChild(gwEl("p", "footnote coach-err", st.error));
     // transcript (editable) + regrade
-    const td = gwEl("details", "fold"); td.id = "gwTx-" + st.id; td.open = GW.txOpen.has(st.id) || (!st.result && !st.busy);
-    const nUnsure = gwLineMap(st.transcript).filter((L) => GW_UNSURE.test(L.text)).length;
-    const sm = gwEl("summary", "", (st.pages ? gwL("Bài làm đã đọc, cạnh ảnh trang (sửa nếu máy đọc sai)", "The work as read, beside the pages (fix anything misread)") : gwL("Bài làm đã đọc (sửa nếu máy đọc sai)", "The work as read (fix anything misread)")) +
-      (nUnsure ? " · " + nUnsure + gwL(" dòng chưa chắc", nUnsure === 1 ? " doubtful line" : " doubtful lines") : "") + (st.unclear ? " · " + gwL("chỗ chưa chắc: ", "unsure: ") + st.unclear : ""));
-    sm.addEventListener("click", () => setTimeout(() => { if (td.open) GW.txOpen.add(st.id); else GW.txOpen.delete(st.id); }));
-    td.appendChild(sm);
-    td.appendChild(gwTranscriptView(T0, st));
-    if (st.pages) td.appendChild(gwEl("p", "footnote", st.pagesSaving ? gwL("Đang lưu ảnh trang…", "Saving the page images…")
-      : (st.pagesLost ? st.pagesLost + gwL(" ảnh trang không lưu được. ", " page image(s) couldn't be saved. ") : "") +
-        gwL("Dòng tô màu có chỗ máy đọc chưa chắc ([?] hoặc [a|b]). Bấm L7… ở phần lỗi để tới dòng đó. Ảnh lưu ", "Highlighted lines have a doubtful reading ([?] or [a|b]). Click L7… in the mistakes to go to that line. Images are kept ") +
-        (GwImg.where() === "account" ? gwL("trong tài khoản Claude của cô.", "in your Claude account.") : gwL("trong trình duyệt này.", "in this browser."))));
     const td = gwEl("details", "fold"); td.open = !st.result && !st.busy;
     td.appendChild(gwEl("summary", "", gwL("Bài làm đã đọc (sửa nếu máy đọc sai)", "The work as read (fix anything misread)") + (st.unclear ? " · " + gwL("chỗ chưa chắc: ", "unsure: ") + st.unclear : "")));
     const ta = gwEl("textarea"); ta.id = "gwSt-" + st.id; ta.rows = 8; ta.value = st.transcript || ""; ta.addEventListener("input", () => { st.transcript = ta.value; if (st.addressed) st.addressed = gwAddressed(st, [{ addressed_to_grader: st.addressed.filter((x) => x.text && st.transcript.includes(x.text.slice(0, 40))) }]); gwSaveTest(); });
     td.appendChild(ta);
     const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy));
-    tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { T0.students = T0.students.filter((x) => x.id !== st.id); gwDropPages(T0.id, st); gwSaveTest(); gwRender(); }));
+    tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { T0.students = T0.students.filter((x) => x.id !== st.id); gwSaveTest(); gwRender(); }));
     td.appendChild(tr); box.appendChild(td);
     const r = st.result; if (!r) return box;
     const rr = gwEl("div", "coach-actions"); rr.appendChild(gwEl("span", "grow"));
@@ -1194,28 +1001,12 @@
         if (Pp.route) { const ro = gwEl("div", "md"); setMD(ro, "**" + gwL("Hướng làm:", "Route:") + "** " + Pp.route); pd.appendChild(ro); }
         if ((Pp.items || []).length) {
           const it = gwEl("table", "grade-items");
-          Pp.items.forEach((x) => {
-            const t2 = gwEl("tr"); t2.appendChild(gwEl("td", "gi-mark " + (x.awarded >= x.max && x.max ? "full" : x.awarded > 0 ? "part" : "none"), fmtMark(x.awarded, vi) + "/" + fmtMark(x.max, vi)));
-            const c = gwEl("td");
-            if (gwHasRef(x.where)) {
-              const top = gwEl("div"); const id = gwEl("span", "md"); setMD(id, x.idea ? "**" + x.idea + "**" : "", true); top.appendChild(id);
-              const w = gwEl("em"); w.append(" ("); w.appendChild(gwRefs(st, x.where)); w.append(")"); top.appendChild(w); c.appendChild(top);
-              if (x.comment) { const cm = gwEl("div", "md"); setMD(cm, x.comment); c.appendChild(cm); }
-            } else setMD(c, (x.idea ? "**" + x.idea + "**" : "") + (x.where ? " _(" + x.where + ")_" : "") + (x.comment ? "  \n" + x.comment : ""));
-            t2.appendChild(c); it.appendChild(t2);
-          });
+          Pp.items.forEach((x) => { const t2 = gwEl("tr"); t2.appendChild(gwEl("td", "gi-mark " + (x.awarded >= x.max && x.max ? "full" : x.awarded > 0 ? "part" : "none"), fmtMark(x.awarded, vi) + "/" + fmtMark(x.max, vi))); const c = gwEl("td"); setMD(c, (x.idea ? "**" + x.idea + "**" : "") + (x.where ? " _(" + x.where + ")_" : "") + (x.comment ? "  \n" + x.comment : "")); t2.appendChild(c); it.appendChild(t2); });
           pd.appendChild(it);
         }
         if ((Pp.mistakes || []).length) {
           const ml = gwEl("ul", "geo-claims");
-          Pp.mistakes.forEach((m) => {
-            const li = gwEl("li"); li.appendChild(gwEl("span", "badge bad", KIND[m.kind] || m.kind || gwL("lỗi", "error")));
-            if (gwHasRef(m.where)) {
-              const d = gwEl("div"); const h = gwEl("strong"); h.appendChild(gwRefs(st, m.where)); h.append(": "); d.appendChild(h);
-              const w = gwEl("span", "md"); setMD(w, m.what || "", true); d.appendChild(w); li.appendChild(d);
-            } else { const d = gwEl("div", "md"); setMD(d, (m.where ? "**" + m.where + ":** " : "") + (m.what || "")); li.appendChild(d); }
-            ml.appendChild(li);
-          });
+          Pp.mistakes.forEach((m) => { const li = gwEl("li"); li.appendChild(gwEl("span", "badge bad", KIND[m.kind] || m.kind || gwL("lỗi", "error"))); const d = gwEl("div", "md"); setMD(d, (m.where ? "**" + m.where + ":** " : "") + (m.what || "")); li.appendChild(d); ml.appendChild(li); });
           pd.appendChild(ml);
         }
         if (Pp.corrected) { const cv = gwEl("details", "fold"); cv.appendChild(gwEl("summary", "", gwL("Bản sửa theo đúng hướng của học sinh", "Corrected version along the student's route"))); const d = gwEl("div", "md pr-model"); setMD(d, Pp.corrected); cv.appendChild(d); pd.appendChild(cv); }
@@ -1231,7 +1022,7 @@
       const det = gwEl("details", "fold"); det.appendChild(gwEl("summary", "", gwL("Engine kiểm từng khẳng định trong bài", "Engine check of every claim in the paper")));
       const W = gwLabels(vi).STEP;
       const ul = gwEl("ul", "geo-claims");
-      st.steps.filter((x) => x.status !== "skip").forEach((x) => { const li = gwEl("li"); li.appendChild(gwEl("span", "badge " + ({ proven: "ok", general: "ok", numeric: "fixed", figure: "fixed", config: "fixed", false: "bad" }[x.status] || ""), W[x.status] || x.status)); const d = gwEl("div"); if (x.line) { const h = gwEl("strong"); h.appendChild(gwRefs(st, "L" + x.line)); h.append(" "); d.appendChild(h); } const w = gwEl("span", "md"); setMD(w, (x.say || "") + (x.note ? "  \n_" + (vi ? viNote(x.note) : x.note) + "_" : ""), true); d.appendChild(w); li.appendChild(d); ul.appendChild(li); });
+      st.steps.filter((x) => x.status !== "skip").forEach((x) => { const li = gwEl("li"); li.appendChild(gwEl("span", "badge " + ({ proven: "ok", general: "ok", numeric: "fixed", figure: "fixed", config: "fixed", false: "bad" }[x.status] || ""), W[x.status] || x.status)); const d = gwEl("div", "md"); setMD(d, (x.line ? "**L" + x.line + "** " : "") + (x.say || "") + (x.note ? "  \n_" + (vi ? viNote(x.note) : x.note) + "_" : "")); li.appendChild(d); ul.appendChild(li); });
       det.appendChild(ul); box.appendChild(det);
     }
     // the teacher's own comment, printed in the report's "Lời phê" box
