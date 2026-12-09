@@ -136,6 +136,16 @@
       if (this.mode === "local") return lsGet("mpt:kv:" + key, dflt);
       return dflt;
     },
+    // Like getKV, but tells "nothing saved yet" ({ ok: true, v: undefined }) apart from "could not read" ({ ok: false }),
+    // for data that must never be replaced by an empty copy because a read failed.
+    async readKV(key) {
+      if (this.mode === "db") {
+        try { const d = await this.lib.collection("kv").doc(key).get(); return { ok: true, v: d.exists ? d.data().v : undefined }; }
+        catch (e) { if (!(await this.fallBack(e))) return { ok: false }; }
+      }
+      if (this.mode === "local") return { ok: true, v: lsGet("mpt:kv:" + key, undefined) };
+      return { ok: true, v: undefined };
+    },
     setKV(key, value) {
       // resolves true when the value was saved
       const body = JSON.parse(JSON.stringify(value));
