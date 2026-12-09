@@ -284,7 +284,7 @@
     else if (profileInflight.has(key)) {
       try { profile = await profileInflight.get(key); if (profile) profile = Object.assign({}, profile, { gaps: "", cached: true }); } catch (e) { profile = null; }
     }
-    if (!profile) {
+    if (!profile && !noBackground(ctx)) {
       const job = (async () => {
         const res = await sample(profilePrompt(ctx.problemRaw, ctx.bg, ctx.lang, curriculumSearch && curriculumSearch.text, ctx.matsDigest), lightOptsFor(R, { effort: "medium", signal }));
         return parseProfile(res.text);
@@ -297,6 +297,7 @@
         if (e && (e.code === "cancelled" || isPermanent(e.code) || e.code === "rate_limited")) throw e;
       } finally { profileInflight.delete(key); }
     }
+    if (!profile && noBackground(ctx)) profile = { summary: uiL("Phần “Những gì bạn đã học” đang trống, nên bài được giải bằng cách hiệu quả và phù hợp nhất, không giới hạn kiến thức.", "“What you already know” is empty, so the problem is solved the most effective and suitable way, with no limit on methods."), knows: "- Any mathematics, at any level (no limits set)", gaps: "", conventions: "", assumed: "Nothing" };
     if (!profile || !profile.knows) profile = { summary: ctx.bg ? "Based on what you wrote: " + ctx.bg.slice(0, 160) : "No background given, so I assume a strong high-school student.", knows: ctx.bg ? "- " + ctx.bg : "", gaps: "", conventions: "", assumed: "" };
     R.view.profile = ctx.matsDigest && ctx.mats ? Object.assign({}, profile, { summary: (profile.summary || "") + " " + uiL("(Theo tài liệu của bạn: ", "(From your documents: ") + ctx.mats.names.join(", ") + ")" }) : profile;
     ctx.profile = profile;

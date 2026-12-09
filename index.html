@@ -8182,7 +8182,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     else if (profileInflight.has(key)) {
       try { profile = await profileInflight.get(key); if (profile) profile = Object.assign({}, profile, { gaps: "", cached: true }); } catch (e) { profile = null; }
     }
-    if (!profile) {
+    if (!profile && !noBackground(ctx)) {
       const job = (async () => {
         const res = await sample(profilePrompt(ctx.problemRaw, ctx.bg, ctx.lang, curriculumSearch && curriculumSearch.text, ctx.matsDigest), lightOptsFor(R, { effort: "medium", signal }));
         return parseProfile(res.text);
@@ -8195,6 +8195,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         if (e && (e.code === "cancelled" || isPermanent(e.code) || e.code === "rate_limited")) throw e;
       } finally { profileInflight.delete(key); }
     }
+    if (!profile && noBackground(ctx)) profile = { summary: uiL("Phần “Những gì bạn đã học” đang trống, nên bài được giải bằng cách hiệu quả và phù hợp nhất, không giới hạn kiến thức.", "“What you already know” is empty, so the problem is solved the most effective and suitable way, with no limit on methods."), knows: "- Any mathematics, at any level (no limits set)", gaps: "", conventions: "", assumed: "Nothing" };
     if (!profile || !profile.knows) profile = { summary: ctx.bg ? "Based on what you wrote: " + ctx.bg.slice(0, 160) : "No background given, so I assume a strong high-school student.", knows: ctx.bg ? "- " + ctx.bg : "", gaps: "", conventions: "", assumed: "" };
     R.view.profile = ctx.matsDigest && ctx.mats ? Object.assign({}, profile, { summary: (profile.summary || "") + " " + uiL("(Theo tài liệu của bạn: ", "(From your documents: ") + ctx.mats.names.join(", ") + ")" }) : profile;
     ctx.profile = profile;
@@ -8746,7 +8747,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
   function problemKey(R) {
     const norm = String(R.ctx.problem || "").toLowerCase().replace(/\s+/g, " ").replace(/\s*([=+\-*/(),.;:$\\{}^_])\s*/g, "$1").trim();
-    return hashStr([norm, R.ctx.lang, R.model, R.useWeb ? 1 : 0, R.examStyle === false ? 0 : 1, R.quick ? 1 : 0, R.alt ? 1 : 0, String(R.ctx.bg || "").toLowerCase().trim(), String(R.ctx.stuck || "").trim(), (R.ctx.mats && R.ctx.mats.key) || ""].join("|"));
+    return hashStr([norm, R.ctx.lang, R.model, R.useWeb ? 1 : 0, R.examStyle === false ? 0 : 1, R.quick ? 1 : 0, R.alt ? 1 : 0, String(R.ctx.bg || "").toLowerCase().trim(), String(R.ctx.stuck || "").trim(), (R.ctx.mats && R.ctx.mats.key) || "", noBackground(R.ctx) ? "nolimit" : ""].join("|"));
   }
   function summaryOf(R) {
     return {
@@ -9415,7 +9416,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function stuckBlock(stuck) {
     return stuck ? "WHERE THE STUDENT SAYS THEY ARE STUCK (in their own words):\n" + stuck + "\n" : "";
   }
+  // Nothing in "What you already know" and no documents selected: the student set no limits, so the solution
+  // may use whatever method is most effective and suitable, at any level.
+  function noBackground(ctx) { return !String((ctx && ctx.bg) || "").trim() && !(ctx && ctx.matsDigest && ctx.mats); }
+  const NO_LIMITS = "NO LIMITS: the student gave no background and no documents, so nothing is off limits. Use the most effective and suitable method for this problem, at any level (the clearest correct method, and the shortest when it is just as clear), and explain each idea it needs so the student can follow.";
+
   function profileBlock(ctx, withExcerpts) {
+    if (noBackground(ctx)) return ["STUDENT BACKGROUND: Not given.", "", NO_LIMITS].join("\n");
     return [
       "STUDENT BACKGROUND (their own words):", ctx.bg || "Not given.",
       "",
@@ -9624,7 +9631,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       ctx.solverText ? ctx.solverText + "\n" : "",
       RULES,
       "",
-      "TASK: Solve the problem completely and rigorously, following the rigor rules. Build the solution from what the student knows (profile) and use their curriculum's methods, names and notation. If the problem truly needs a tool they have not learned, use it anyway and name it in bold; a learning path will build it from their background afterwards. Re-check every step before writing the final answer.",
+      noBackground(ctx)
+        ? "TASK: Solve the problem completely and rigorously, following the rigor rules. Use the most effective and suitable method for this problem, with no limit on level (see NO LIMITS). Re-check every step before writing the final answer."
+        : "TASK: Solve the problem completely and rigorously, following the rigor rules. Build the solution from what the student knows (profile) and use their curriculum's methods, names and notation. If the problem truly needs a tool they have not learned, use it anyway and name it in bold; a learning path will build it from their background afterwards. Re-check every step before writing the final answer.",
       ctx.matsDigest ? "The student's own materials come first: follow MATERIALS FIRST above (cite them; mark anything beyond them)." : "",
       research ? "Compare your final answer with any answer in the web research. If they disagree, find out which is right." : "",
       "",
@@ -14696,7 +14705,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     return [
       "Write 2 new practice problems on one mechanic for a student.",
       "",
-      "STUDENT BACKGROUND:", bg || "Not given; assume a strong high-school student.",
+      "STUDENT BACKGROUND:", bg || "Not given; no limit on level: use whatever level suits the mechanic.",
       "",
       "MECHANIC: " + m.name,
       m.statement ? "Statement: " + m.statement : "",

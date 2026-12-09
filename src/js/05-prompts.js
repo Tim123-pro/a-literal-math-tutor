@@ -25,7 +25,13 @@
   function stuckBlock(stuck) {
     return stuck ? "WHERE THE STUDENT SAYS THEY ARE STUCK (in their own words):\n" + stuck + "\n" : "";
   }
+  // Nothing in "What you already know" and no documents selected: the student set no limits, so the solution
+  // may use whatever method is most effective and suitable, at any level.
+  function noBackground(ctx) { return !String((ctx && ctx.bg) || "").trim() && !(ctx && ctx.matsDigest && ctx.mats); }
+  const NO_LIMITS = "NO LIMITS: the student gave no background and no documents, so nothing is off limits. Use the most effective and suitable method for this problem, at any level (the clearest correct method, and the shortest when it is just as clear), and explain each idea it needs so the student can follow.";
+
   function profileBlock(ctx, withExcerpts) {
+    if (noBackground(ctx)) return ["STUDENT BACKGROUND: Not given.", "", NO_LIMITS].join("\n");
     return [
       "STUDENT BACKGROUND (their own words):", ctx.bg || "Not given.",
       "",
@@ -234,7 +240,9 @@
       ctx.solverText ? ctx.solverText + "\n" : "",
       RULES,
       "",
-      "TASK: Solve the problem completely and rigorously, following the rigor rules. Build the solution from what the student knows (profile) and use their curriculum's methods, names and notation. If the problem truly needs a tool they have not learned, use it anyway and name it in bold; a learning path will build it from their background afterwards. Re-check every step before writing the final answer.",
+      noBackground(ctx)
+        ? "TASK: Solve the problem completely and rigorously, following the rigor rules. Use the most effective and suitable method for this problem, with no limit on level (see NO LIMITS). Re-check every step before writing the final answer."
+        : "TASK: Solve the problem completely and rigorously, following the rigor rules. Build the solution from what the student knows (profile) and use their curriculum's methods, names and notation. If the problem truly needs a tool they have not learned, use it anyway and name it in bold; a learning path will build it from their background afterwards. Re-check every step before writing the final answer.",
       ctx.matsDigest ? "The student's own materials come first: follow MATERIALS FIRST above (cite them; mark anything beyond them)." : "",
       research ? "Compare your final answer with any answer in the web research. If they disagree, find out which is right." : "",
       "",
