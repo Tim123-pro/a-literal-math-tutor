@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Geometry engines bench</title></head>
+<body>
+<pre id="log">starting…</pre>
+<script>
+// Two copies of the app's own engine worker (real Pyodide in this browser), like the app with its files cached:
+// worker 0 runs DDAR and the auxiliary-point search, worker 1 the coordinate prover at the same time.
+// run_browser.py drives the app's sequence (pipeline.py) through window.call / window.start / window.join.
+// Query: ?engine=DIR (engine .py files, relative to the server root) &worker=URL (worker source from 07-engine-loader.js)
+const qs = new URLSearchParams(location.search);
+const ENGINE = qs.get("engine");
+const FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "ag_runner.py", "guard.py", "alg_runner.py", "bash_engine.py", "solver.py"];
+const log = (m) => { document.getElementById("log").textContent += "\n" + m; };
+window.__ready = false; window.__load = null;
+let files = null, src = null;
+const W = [null, null], waiting = new Map(); let seq = 0;
+function call(k, msg, ms) {
+  const id = ++seq;
+  return new Promise((res, rej) => {
+    const timer = setTimeout(() => { waiting.delete(id); rej(new Error("js-timeout")); }, ms);
+    waiting.set(id, { res: (v) => { clearTimeout(timer); res(v); }, rej: (e) => { clearTimeout(timer); rej(e); } });
+    W[k].postMessage(Object.assign({ id }, msg));
+  });
+}
+async function boot(k) {
+  W[k] = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+  W[k].onmessage = (e) => { const d = e.data || {}; if (d.note || d.info || d.started) return; const w = waiting.get(d.id); if (!w) return; waiting.delete(d.id); d.ok ? w.res(d.result) : w.rej(new Error(d.error)); };
+  await call(k, { type: "init", stage: "alg", files, bases: [location.origin + "/pyodide/"] }, 300000);
+}
+window.run = async (k, module, job) => {
+  const t0 = performance.now();
+  let out;
+  try { out = await call(k, { type: "run", module, job }, 300000); }
+  catch (e) { out = { status: e.message === "js-timeout" ? "timeout" : "error", message: e.message }; if (e.message === "js-timeout") { W[k].terminate(); await boot(k); } }
+  return [out, Math.round(performance.now() - t0) / 1000];
+};
+window.start = (module, job) => { window.__bgres = null; window.__bg = window.run(1, module, job); window.__bg.then((r) => { window.__bgres = r; }); return true; };
+window.join = () => window.__bg;
+(async () => {
+  files = {};
+  for (const f of FILES) files[f] = await (await fetch(ENGINE + "/" + f)).text();
+  src = await (await fetch(qs.get("worker"))).text();
+  const t0 = performance.now();
+  await boot(0);
+  window.__load = (performance.now() - t0) / 1000;
+  await boot(1);
+  log("engines loaded in " + window.__load.toFixed(1) + " s");
+  window.__ready = true;
+})();
+</script>
+</body></html>
