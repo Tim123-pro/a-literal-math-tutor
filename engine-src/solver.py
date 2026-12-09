@@ -1361,23 +1361,67 @@ def sequence(task, R, budget_s):
     t0 = time.perf_counter()
     target = None
     gl = str(task.get("goal") or "")
-    if gl.startswith("a(") and gl[2:-1].strip().lstrip("-").isdigit():
-        target = int(gl[2:-1])
+    if gl.startswith("a(") and gl.endswith(")"):
+        try:
+            tv = sp.sympify(gl[2:-1], locals={"n": n})      # a(2024), also a(10**6) or a(2*1012)
+            if tv.is_Integer: target = int(tv)
+        except Exception:
+            pass
     limit_n = min(max(60, (target or 0) + 1), 20000)
+    # the recurrence as a function of n and the previous terms a(n-1)…a(n-K): one call per term instead of
+    # substituting into the expression (≈50× faster); falls back to substitution for anything else
+    fast, offs, cycle = None, [], None
+    try:
+        AU = sp.core.function.AppliedUndef
+        ks = set()
+        for q in rhs.atoms(AU):
+            if q.func != a: raise ValueError
+            d = sp.expand(n - q.args[0])
+            if not (d.is_Integer and d > 0): raise ValueError
+            ks.add(int(d))
+        offs = sorted(ks)
+        U = {j: sp.Symbol("u%d_" % j) for j in offs}
+        body = rhs.replace(lambda q: isinstance(q, AU) and q.func == a, lambda q: U[int(sp.expand(n - q.args[0]))])
+        fast = sp.lambdify([n] + [U[j] for j in offs], body, modules="sympy")
+        autonomous = bool(offs) and not body.has(n)
+    except Exception:
+        fast, autonomous = None, False
+    K = max(offs) if offs else 0
+    seen = {}
     def compute():
+        nonlocal cycle
         for k in range(start, limit_n):
             if not (k & 63) and time.perf_counter() > t_end - budget_s * 0.4: break
-            val = rhs.subs(n, k)
-            val = val.replace(lambda q: isinstance(q, sp.core.function.AppliedUndef) and q.func == a, lambda q: terms[int(q.args[0])])
+            if fast is not None:
+                val = sp.sympify(fast(sp.Integer(k), *[terms[k - j] for j in offs]))
+            else:
+                val = rhs.subs(n, k)
+                val = val.replace(lambda q: isinstance(q, sp.core.function.AppliedUndef) and q.func == a, lambda q: terms[int(q.args[0])])
             terms[k] = sp.nsimplify(val) if not val.is_Rational else val
+            # a(n) depends only on the previous K terms: once K consecutive terms repeat, the sequence repeats from
+            # there on (a proof, not a guess), so a far-away term is read off the cycle
+            if autonomous and target is not None and target > k and k - K + 1 >= min(terms):
+                state = tuple(terms[k - i] for i in range(K))
+                if state in seen:
+                    cycle = (seen[state], k - seen[state], k)
+                    break
+                seen[state] = k
         return len(terms)
     timed(compute, budget_s * 0.5)
-    R.method("exact terms", "ok", t0, "%d terms" % len(terms))
+    R.method("exact terms", "ok", t0, "%d terms" % len(terms) + (", the last %d repeat from n = %d" % (K, cycle[0]) if cycle else ""))
+    far = None
+    if cycle and target is not None and target not in terms:
+        j0, p, k_end = cycle
+        # terms j0-K+1 … j0 equal terms k_end-K+1 … k_end, so a(m) = a(m - p) for every m > j0
+        idx = target - ((target - k_end + p - 1) // p) * p
+        far = terms[idx]
+        R.set(period=p, cycle_evidence="a(%d) = a(%d) because a(n) = a(n - %d) for n > %d" % (target, idx, p, j0))
+        R.note("the sequence is periodic with period %d from n = %d on: %d consecutive terms repeat and a(n) depends only on the previous %d" % (p, j0 - K + 1, K, K))
     seq = [terms[i] for i in sorted(terms)]
     first = sorted(terms)[0]
     R.set(first_terms=[_latex(x) for x in seq[:12]], first_index=first)
     # period
-    for p in range(1, min(60, len(seq) // 3)):
+    for p in range(1, min(60, len(seq) // 3) if far is None else 0):
         if all(seq[i] == seq[i + p] for i in range(len(seq) - p)):
             R.set(period=p); R.note("the sequence is periodic with period %d" % p); break
     # linear recurrence with constant coefficients (guessing)
@@ -1397,6 +1441,8 @@ def sequence(task, R, budget_s):
     if target is not None:
         if target in terms:
             R.set(status="value_exact", answer_latex=_latex(terms[target]), value=str(terms[target])[:400])
+        elif far is not None:
+            R.set(status="value_exact", answer_latex=_latex(far), value=str(far)[:400], evidence=R.out["cycle_evidence"])
         elif R.out.get("period"):
             p = R.out["period"]; idx = first + ((target - first) % p)
             R.set(status="value_exact", answer_latex=_latex(terms[idx]), evidence="period %d" % p)
