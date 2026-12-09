@@ -4269,7 +4269,13 @@ class Result:
         self.out["notes"].append(s)
 
 def _latex(x):
-    try: return sp.latex(x)
+    try:
+        if isinstance(x, sp.CRootOf):
+            # SymPy prints \operatorname{CRootOf}{(…, 2)}: say what it is instead
+            v = complex(sp.N(x, 15))
+            num = ("%.10g" % v.real) if abs(v.imag) < 1e-12 else sp.latex(sp.N(x, 10))
+            return "%s \\ \\left(\\text{root of } %s = 0\\right)" % (num, sp.latex(x.expr))
+        return sp.latex(x)
     except Exception: return str(x)
 
 # ================================================================ EQUATIONS
@@ -4456,6 +4462,12 @@ def solve_equation(task, R, budget_s):
             return out
         v, st = timed(exact2, min(6.0, max(1.0, t_end - time.perf_counter())))
         R.method("SymPy solve (checked in the original equations)", "ok" if v is not None else st, t0, "" if v is None else str(len(v)) + " solution(s)")
+        if v is not None and dom != "complex" and any(val.has(sp.I) for d in v for val in d.values()):
+            # real roots in Cardano form (with i): rewrite them as real expressions
+            t0 = time.perf_counter()
+            v2 = attempt(_realify, min(4.0, max(0.5, t_end - time.perf_counter())), None, v, eqs, cons, syms)
+            R.method("real form of roots written with i (eliminant, then Viète/trig or root isolation)", "ok" if v2 is not None else "not finished", t0)
+            if v2 is not None: v = v2
         if v is not None:
             exact_sols = v
             # complete only if it agrees with the numeric search
@@ -4495,11 +4507,11 @@ def solve_equation(task, R, budget_s):
         R.method("exact recognition of numeric roots (checked to 50 digits)", "ok", t0, "%d of %d recognised" % (len(recog), len(numeric)))
 
     def fmt(d):
-        return {str(s): {"latex": _latex(d[s]), "approx": float(sp.N(sp.re(d[s]) if dom != "complex" else d[s], 15)) if dom != "complex" else str(sp.N(d[s], 12))} for s in syms if s in d}
+        return {str(s): {"latex": _latex(d[s]), "approx": _real_part(d[s], 15) if dom != "complex" else str(sp.N(d[s], 12))} for s in syms if s in d}
 
     if exact_sols is not None:
         # cross-check: numeric solutions not covered by the exact list mean the exact list is incomplete
-        missing = [d for d in numeric if not any(all(abs(float(sp.N(sp.re(e[s]), 20)) - float(d[s])) < 1e-6 * (1 + abs(float(d[s]))) for s in syms if s in e) for e in exact_sols)]
+        missing = [d for d in numeric if not any(all(abs(_real_part(e[s]) - float(d[s])) < 1e-6 * (1 + abs(float(d[s]))) for s in syms if s in e) for e in exact_sols)]
         if missing:
             exact_complete = False
             R.note("the numeric search found %d solution(s) the exact method missed" % len(missing))
@@ -4517,6 +4529,45 @@ def solve_equation(task, R, budget_s):
         R.set(status="no_real_solution_found", solutions=[], complete=False,
               evidence="no solution found numerically on " + ", ".join("%s∈[%g,%g]" % (s, *rngs[s]) for s in syms))
     _check_claim(task, R, syms, eqs, cons, loc)
+
+def _real_part(v, dps=20):
+    """Float value of a real number SymPy may write with i (Cardano form): float(re(v)) can't, as re(...) stays
+    unevaluated and N leaves a tiny imaginary part."""
+    return complex(sp.N(v, dps)).real
+
+def _realify(sols, eqs, cons, syms):
+    """Solutions of a real polynomial problem whose values SymPy wrote with i (casus irreducibilis) rewritten as
+    real numbers: eliminate down to one variable (lex Gröbner basis), factor, and take each root in the nicest
+    exact real form (radicals up to degree 2, Viète's cosine form for a cubic with three real roots, otherwise an
+    isolated root). Each value is matched to its root numerically and the rewritten solution is checked again in
+    the original equations; anything that doesn't match is left as it was."""
+    nums = [sp.fraction(sp.together(e))[0] for e in eqs]
+    cand = {}
+    for s in syms:
+        if not any(s in d and d[s].has(sp.I) for d in sols): continue
+        others = [q for q in syms if q != s]
+        G = sp.groebner(nums, *(others + [s]), order="lex") if others else [nums[0]]
+        uni = [g for g in (G.exprs if hasattr(G, "exprs") else G) if g.free_symbols <= {s} and g.has(s)]
+        if not uni: continue
+        vals = []
+        for fac, _m in sp.factor_list(uni[-1], s)[1]:
+            fp = sp.Poly(fac, s)
+            if fp.degree() < 1: continue
+            if fp.degree() <= 2: rts = sp.roots(fp, filter="R", multiple=True)
+            elif fp.degree() == 3 and len(fp.real_roots()) == 3: rts = _cubic_trig(fp, s) or fp.real_roots()
+            else: rts = fp.real_roots()
+            vals += [(r, _real_part(r, 30)) for r in rts]
+        cand[s] = vals
+    out = []
+    for d in sols:
+        d2 = dict(d)
+        for s, vals in cand.items():
+            if s in d and d[s].has(sp.I):
+                x0 = _real_part(d[s], 30)
+                hit = [r for r, rv in vals if abs(rv - x0) < 1e-15 * (1 + abs(x0))]
+                if hit: d2[s] = hit[0]
+        out.append(d2 if d2 != d and _valid_solution(eqs, cons, d2, 40, 1e-20) else d)
+    return out
 
 def _cubic_trig(fp, s):
     """Three real roots of a rational cubic in the trigonometric (Viète) form, checked numerically."""
