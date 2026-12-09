@@ -180,6 +180,9 @@
     runStage(R, "geometry");
     runStatus(R, "Translating the problem for AlphaGeometry 2 and loading its engine in your browser…");
     AG.start();
+    // the coordinate prover (algebra engine) loads now too, while Claude translates: on a first visit both share one
+    // worker, and loading it later, between slices of the auxiliary-point search, would take far longer
+    ALG.start();
     if (isSel(R)) renderGeometryPanel(R);
     let form = null, check = null, feedback = "";
     const attempts = 2;
@@ -262,19 +265,42 @@
         else if (x.status === "verified") g.verified = true;
       });
     };
-    // 2b) the engine's own search over standard auxiliary points, goal by goal (no Claude usage)
+    // The coordinate check's results are used as soon as they arrive, so the search below stops for goals it settles.
+    let bashDone = !bashP;
+    if (bashP) bashP.then((b) => { bashDone = true; if (signal.aborted) return; applyBash(b); refresh(); });
+    // 2b) the engine's own search over standard auxiliary points, goal by goal (no Claude usage), in short slices:
+    //     between slices it stops once the coordinate check has proved the goal (no 45 s wait for a settled goal)
     const budget = R.quick ? 25 : 45;
+    // On a first visit the algebra engine loads in the same worker as the search, and installing it needs the worker
+    // between jobs: searching first would hold it back until the search ends. Let it finish loading (at most 20 s).
+    if (!bashDone && ALG.state === "loading") {
+      runStatus(R, "Loading the coordinate prover in your browser (first time only)…");
+      await Promise.race([ALG.start().catch(() => {}), new Promise((res) => setTimeout(res, 20000))]);
+      if (signal.aborted) throw { code: "cancelled" };
+    }
     for (const g of openGoals()) {
       if (g.status === "proven") continue;
       runStatus(R, "Part " + (g.part || "?") + " isn't proved from the givens alone. The engine is trying standard auxiliary points…");
-      const r = await AG.run(Object.assign(base(), { goal: g.pred, mode: "auto", aux: R.ag.aux, seconds: Math.max(15, Math.round(budget / Math.max(1, openGoals().length))) }), 200000);
-      if (signal.aborted) throw { code: "cancelled" };
-      g.auto = { tried: r.tried || 0, status: r.status };
-      R.ag.auto = { tried: ((R.ag.auto && R.ag.auto.tried) || 0) + (r.tried || 0) };
-      if (r.status === "proven") { addAux(r.aux, g, r); await recheck(); }
+      const end = Date.now() + 1000 * Math.max(15, Math.round(budget / Math.max(1, openGoals().length)));
+      let start = 0, tried = 0, slice = 1.5, r = null;
+      while (g.status !== "proven") {
+        const left = (end - Date.now()) / 1000;
+        if (left < 1) break;
+        r = await AG.run(Object.assign(base(), { goal: g.pred, mode: "auto", aux: R.ag.aux, start, seconds: Math.min(slice, left), limit: left }), 200000);
+        if (signal.aborted) throw { code: "cancelled" };
+        tried += r.tried || 0;
+        if (r.status === "proven") { if (g.status !== "proven") { addAux(r.aux, g, r); await recheck(); } break; }
+        if (r.status !== "not_proven" || r.next == null || r.next >= (r.candidates || 0)) break;
+        // short slices while the coordinate check is pending (on a first visit it shares this worker, and may still be
+        // loading between slices), longer ones after it has answered
+        start = r.next; slice = bashDone ? Math.min(6, slice * 2) : 1.5;
+      }
+      g.auto = { tried, status: r ? r.status : "not_proven" };
+      R.ag.auto = { tried: ((R.ag.auto && R.ag.auto.tried) || 0) + tried };
       refresh();
     }
-    if (bashP) { runStatus(R, "Finishing the exact coordinate check…"); applyBash(await bashP); refresh(); }
+    // wait for the coordinate check only while it can still settle something
+    if (!bashDone && openGoals().length) { runStatus(R, "Finishing the exact coordinate check…"); await bashP; refresh(); }
     // 3) Claude proposes auxiliary points only for goals nothing has settled yet (saves tokens)
     let rounds = R.quick ? 0 : 1;
     const tried = [];
