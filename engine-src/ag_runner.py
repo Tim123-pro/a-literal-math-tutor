@@ -464,21 +464,36 @@ def _draw_for(c):
     if k == "refl": return "seg %s %s" % (args[0], h)
     return ""
 
+_AUTO_CACHE = {}
+
 def run_auto(job):
-    """Try standard auxiliary points one at a time until DDAR proves the goal."""
+    """Try standard auxiliary points one at a time until DDAR proves the goal.
+    The search can run in slices: `start` is the first candidate to try, and the result's `next` says where to go on,
+    so the app can stop between slices once another engine has settled the goal. `seconds` is when to stop starting
+    candidates; `limit` (default `seconds`) is how long a candidate's deduction may run, from the start of the call,
+    so short slices don't cut a long closure short. The ranked candidates of the last figure are kept, so later
+    slices don't rank them again."""
     t0 = time.time()
     budget = float(job.get("seconds", 40))
+    limit = max(budget, float(job.get("limit", budget)))
     ctx, err = _prepare(job)
     if err: return err
     P = ctx["P"]
-    cands = candidates(job, P, ctx["preds"])
-    goal_pts = [str(x) for x in AGPredicate.parse(job["goal"]).points]
-    cands = _rank(cands[:2500], P, goal_pts)
+    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or []], sort_keys=True)
+    cands = _AUTO_CACHE.get(key)
+    if cands is None:
+        cands = candidates(job, P, ctx["preds"])
+        goal_pts = [str(x) for x in AGPredicate.parse(job["goal"]).points]
+        cands = _rank(cands[:2500], P, goal_pts)[: int(job.get("max_candidates", 400))]
+        _AUTO_CACHE.clear(); _AUTO_CACHE[key] = cands
     tried = 0
-    for c in cands[: int(job.get("max_candidates", 400))]:
+    start = max(0, int(job.get("start", 0)))
+    nxt = start
+    for c in cands[start:]:
         if time.time() - t0 > budget: break
+        nxt += 1
         sub = dict(job); sub["aux"] = list(job.get("aux") or []) + [{"construction": c["construction"], "points": c["points"], "facts": c["facts"]}]
-        sub["closure_seconds"] = max(2.0, min(15.0, budget - (time.time() - t0)))
+        sub["closure_seconds"] = max(2.0, min(15.0, limit - (time.time() - t0)))
         r = run(sub)
         if r.get("status") in ("bad_construction", "facts_false", "bad_input"): continue
         tried += 1
@@ -488,8 +503,8 @@ def run_auto(job):
             ren = lambda t: re.sub(r"\b%s\b" % c["name"], nice, t)
             coords = {(nice if k == c["name"] else k): v for k, v in r["coords"].items()}
             return {"status": "proven", "aux": [{"construction": ren(c["construction"]), "points": [nice], "facts": ren(c["facts"]), "why": c["why"], "auto": True, "draw": ren(_draw_for(c))}],
-                    "coords": coords, "value_deg": r.get("value_deg"), "tried": tried, "candidates": len(cands), "seconds": round(time.time() - t0, 2)}
-    return {"status": "not_proven", "tried": tried, "candidates": len(cands), "seconds": round(time.time() - t0, 2)}
+                    "coords": coords, "value_deg": r.get("value_deg"), "tried": tried, "candidates": len(cands), "next": nxt, "seconds": round(time.time() - t0, 2)}
+    return {"status": "not_proven", "tried": tried, "candidates": len(cands), "next": nxt, "seconds": round(time.time() - t0, 2)}
 
 # ---------- checking the key claims of a written proof ----------
 def run_claims(job):
