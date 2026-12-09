@@ -35,6 +35,7 @@
       await page.render({ canvasContext: g, viewport: vp }).promise;
       out.push(await new Promise((res) => c.toBlob((b) => res(b), "image/jpeg", 0.9)));
     }
+    out.total = pdf.numPages;                         // pages in the file, also those past maxPages
     return out;
   }
   function problemMarks(text) {

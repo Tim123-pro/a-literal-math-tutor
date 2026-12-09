@@ -255,14 +255,21 @@
     }
     return { text: pages.join("\n\n"), unclear: unclear.join(" · ") };
   }
-  async function gwPrepFiles(list) {
-    const out = [];
+  // Each page is read in its own request, so the only limit is how much one upload should hold: up to 40 pages
+  // (it was 12 per PDF and 16 in all, and the rest were dropped without a word: #23). When more are chosen, the
+  // first ones are kept and the picker says how many were left out.
+  const GW_MAX_PAGES = 40;
+  async function gwPrepFiles(list, room) {
+    room = room == null ? GW_MAX_PAGES : Math.max(0, room);
+    const out = []; let chosen = 0;
     for (const f of list) {
-      if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) out.push(...(await pdfPages(f, 12)));
-      else out.push(await shrinkImage(f, 2000));
-      if (out.length >= 16) break;
+      if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+        const pg = await pdfPages(f, room - out.length);
+        chosen += pg.total || pg.length; out.push(...pg);
+      } else { chosen++; if (out.length < room) out.push(await shrinkImage(f, 2000)); }
     }
-    return out.slice(0, 16);
+    out.chosen = chosen;
+    return out;
   }
   function gwNumber(text) {
     let n = 0;
@@ -1168,7 +1175,15 @@
     const lb = document.createElement("label"); lb.className = "ghost small filebtn"; lb.htmlFor = id; lb.textContent = label;
     const fi = document.createElement("input"); fi.type = "file"; fi.id = id; fi.accept = "image/*,application/pdf"; fi.multiple = multi !== false; fi.hidden = true;
     const nm = document.createElement("span"); nm.className = "footnote"; nm.textContent = (GW.files[slot] || []).length ? " " + GW.files[slot].length + gwL(" trang", " page(s)") : "";
-    fi.addEventListener("change", async () => { const list = [...(fi.files || [])]; fi.value = ""; if (!list.length) return; nm.textContent = gwL(" đang chuẩn bị…", " preparing…"); try { GW.files[slot] = (GW.files[slot] || []).concat(await gwPrepFiles(list)); } catch (e) { GW.note = String(e.message || e); } gwRender(); });
+    GW.fileNotes = GW.fileNotes || {};
+    if ((GW.files[slot] || []).length && GW.fileNotes[slot]) { const w = gwEl("span", "footnote gw-pages-left", " ⚠ " + GW.fileNotes[slot]); w.setAttribute("role", "alert"); w.style.color = "var(--danger, #b42318)"; nm.appendChild(w); }
+    fi.addEventListener("change", async () => { const list = [...(fi.files || [])]; fi.value = ""; if (!list.length) return; nm.textContent = gwL(" đang chuẩn bị…", " preparing…"); try {
+        const had = (GW.files[slot] || []).length, got = await gwPrepFiles(list, GW_MAX_PAGES - had);
+        GW.files[slot] = (GW.files[slot] || []).concat(got);
+        const left = got.chosen - got.length;
+        GW.fileNotes[slot] = left > 0 ? gwL("Đã chọn " + (had + got.chosen) + " trang, chỉ giữ " + GW_MAX_PAGES + " trang đầu; " + left + " trang sau bị bỏ. Hãy tải phần còn lại thành một lần riêng.",
+          (had + got.chosen) + " pages chosen; only the first " + GW_MAX_PAGES + " are kept and " + left + " left out. Upload the rest separately.") : "";
+      } catch (e) { GW.note = String(e.message || e); } gwRender(); });
     wrap.appendChild(lb); wrap.appendChild(fi); wrap.appendChild(nm);
     return wrap;
   }
