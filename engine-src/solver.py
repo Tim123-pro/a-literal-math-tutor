@@ -740,6 +740,78 @@ def solve_inequality_set(task, R, budget_s):
         if start is not None: ivs.append((start, xs[-1]))
         R.set(status="solved_numeric", intervals=[[round(a, 6), round(b, 6)] for a, b in ivs][:20],
               answer_latex=" \\cup ".join("[%.6g, %.6g]" % iv for iv in ivs[:20]))
+        # SymPy couldn't solve it (2^x > x + 1, mixed exponentials and polynomials …): refine every boundary of
+        # the sign chart, recognise it exactly, prove it's a root (or the edge of the domain), and decide whether
+        # it belongs to the set by evaluating the inequality AT it
+        t0 = time.perf_counter()
+        out = attempt(_ineq_boundaries, min(5.0, max(0.5, budget_s * 0.4)), None, e, s, op, cons, xs, good, F)
+        R.method("exact boundaries (bisection, recognised, checked exactly)", "ok" if out else "not finished", t0,
+                 "" if not out else ", ".join(_latex(b) for b in out[2]))
+        if out:
+            S, all_exact, _bs = out
+            ends = [w for w, g in (("−∞", good[0]), ("+∞", good[-1])) if g]
+            R.set(status="solved_recognised" if all_exact else "solved_numeric", answer_latex=_latex(S), set=str(S),
+                  evidence=("every boundary is an exact root (or end of the domain) found by bisection and checked exactly; " if all_exact else "")
+                  + "the sign chart on [-60, 60] decides the pieces" + ("; the set continues to " + " and ".join(ends) + " (assumed from the chart's ends)" if ends else ""))
+
+def _ineq_boundaries(e, s, op, cons, xs, good, F):
+    """Exact solution set of e op 0 from a sign chart (xs, good): (set, all boundaries exact, boundaries) or None."""
+    cons_f = [(_lam(ce, [s]), cop) for ce, cop in cons]
+    def sat(y, cop):
+        # no tolerance: tiny values far out (2^x + 3^x - 5^x near x = -40) are not zeros; true zeros are decided
+        # exactly at the boundaries below
+        return math.isfinite(y) and ((cop == "<" and y < 0) or (cop == ">" and y > 0) or (cop == "<=" and y <= 0) or (cop == ">=" and y >= 0) or (cop == "==" and abs(y) < 1e-9) or (cop == "!=" and abs(y) > 1e-9))
+    def holds(x):
+        return sat(F(x), op) and all(sat(fc(x), cop) for fc, cop in cons_f)
+    good = [holds(x) for x in xs]
+    flips = [i for i in range(len(xs) - 1) if good[i] != good[i + 1]]
+    if len(flips) > 24: return None
+    bounds, all_exact = [], True
+    for i in flips:
+        a, b, ga = xs[i], xs[i + 1], good[i]
+        for _ in range(64):
+            mid = (a + b) / 2
+            if holds(mid) == ga: a = mid
+            else: b = mid
+        x0 = (a + b) / 2
+        exact = False
+        # a double root (log x = x - 1 at 1) is found only to ~1e-8 in floats, so a looser recognition is tried too;
+        # it is safe because every candidate is then checked exactly
+        for tol, near in ((1e-9, 1e-7), (1e-6, 1e-5)):
+            r = recognise(mpmath.mpf(x0), tol=tol)
+            if r is None or abs(float(sp.N(r)) - x0) >= near * (1 + abs(x0)): continue
+            if _is_zero_exact(e.subs(s, r), 1.5):
+                exact = True                                   # a root of e
+            elif sum(1 for d in (-1e-7, 1e-7) if math.isfinite(F(float(sp.N(r)) + d))) == 1:
+                exact = True                                   # the edge of e's domain (sqrt(x + 2) at -2, log x at 0)
+            elif cons and any(_is_zero_exact(ce.subs(s, r), 1.0) for ce, _cop in cons):
+                exact = True                                   # the edge of a given condition
+            if exact: break
+        if not exact:
+            all_exact = False
+            r = sp.Float(x0, 12)
+        bounds.append(r)
+    def at(b):
+        """does the boundary point itself satisfy everything? (exactly when b is exact)"""
+        if isinstance(b, sp.Float): return False
+        for ex_, cop in [(e, op)] + list(cons):
+            v = ex_.subs(s, b)
+            if _is_zero_exact(v, 1.0):
+                if cop in ("<", ">", "!="): return False
+                continue
+            fv = _evalf(ex_, {s: b}, 30)
+            if fv is None or not sat(fv, cop): return False
+        return True
+    edges = [-sp.oo] + bounds + [sp.oo]
+    pieces = [good[0]] + [good[i + 1] for i in flips]          # truth on each open piece, left to right
+    S = sp.EmptySet
+    for k, g in enumerate(pieces):
+        if not g: continue
+        L, Rr = edges[k], edges[k + 1]
+        S = S.union(sp.Interval(L, Rr, not (L.is_finite and at(L)), not (Rr.is_finite and at(Rr))))
+    for k, b in enumerate(bounds):                          # an isolated point where the set touches (x = 1 in (x-1)^2 <= 0)
+        if not pieces[k] and not pieces[k + 1] and at(b): S = S.union(sp.FiniteSet(b))
+    return S, all_exact, bounds
 
 # ================================================================ PROVE: inequality / identity for all values
 def _eliminate_equalities(goal, cons, syms):
