@@ -15,18 +15,22 @@
 
 """Numerical implementation of euclidean geometry."""
 
+import math
+
 import numpy as np
 
 ATOM = 1e-12
 NumPoint = np.ndarray
 
 
+# Points are numpy arrays of length 2. The functions below use plain arithmetic on the two coordinates instead of
+# numpy.linalg (norm, det, solve), which is several times slower on such small inputs, above all in WebAssembly.
 def distance(a: NumPoint, b: NumPoint) -> float:
-  return np.linalg.norm(a - b)
+  return math.hypot(float(a[0]) - float(b[0]), float(a[1]) - float(b[1]))
 
 
 def normalize(v: NumPoint) -> NumPoint:
-  return v / np.linalg.norm(v)
+  return v / math.hypot(float(v[0]), float(v[1]))
 
 
 def perp_rot(v: NumPoint) -> NumPoint:
@@ -35,8 +39,7 @@ def perp_rot(v: NumPoint) -> NumPoint:
 
 
 def direction(v: NumPoint) -> float:
-  [x, y] = v
-  return np.arctan2(y, x) / np.pi
+  return math.atan2(float(v[1]), float(v[0])) / math.pi
 
 
 def midpoint(a: NumPoint, b: NumPoint) -> NumPoint:
@@ -44,8 +47,8 @@ def midpoint(a: NumPoint, b: NumPoint) -> NumPoint:
 
 
 def orientation(a: NumPoint, b: NumPoint, c: NumPoint) -> int:
-  matrix = np.stack((b - a, c - a))
-  det = np.linalg.det(matrix)
+  ax, ay = float(a[0]), float(a[1])
+  det = (float(b[0]) - ax) * (float(c[1]) - ay) - (float(b[1]) - ay) * (float(c[0]) - ax)
   if det > ATOM:
     return 1
   elif det < -ATOM:
@@ -62,14 +65,14 @@ class NumLine:
   """A point x is in the line if x*n = c where n is a vector of unit length."""
 
   def __init__(self, n: NumPoint, c: float):
-    assert np.isclose(np.linalg.norm(n), 1), n
+    assert abs(math.hypot(float(n[0]), float(n[1])) - 1) <= 1e-8, n
     self.n: NumPoint = n
     self.c: float = c
 
   @classmethod
   def through1(cls, n: NumPoint, a: NumPoint) -> "NumLine":
     """A line passing through `a` with a normal vector `n`."""
-    return cls(n, np.dot(a, n))
+    return cls(n, float(a[0]) * float(n[0]) + float(a[1]) * float(n[1]))
 
   @classmethod
   def through(cls, a: NumPoint, b: NumPoint) -> "NumLine":
@@ -79,19 +82,19 @@ class NumLine:
     return (direction(self.n) + 0.5) % 1
 
   def distance(self, a: NumPoint) -> float:
-    return abs(self.c - np.dot(a, self.n))
+    return abs(self.c - (float(a[0]) * float(self.n[0]) + float(a[1]) * float(self.n[1])))
 
   def position(self, a: NumPoint) -> float:
     """Position of a on the line as a single number."""
-    return -np.dot(perp_rot(self.n), a)
+    return -(float(self.n[1]) * float(a[0]) - float(self.n[0]) * float(a[1]))
 
 
 def intersect_ll(line1: NumLine, line2: NumLine):
-  matrix = np.stack((line1.n, line2.n))
-  b = np.array((line1.c, line2.c))
-  if abs(np.linalg.det(matrix)) < ATOM:
+  a11, a12, a21, a22 = float(line1.n[0]), float(line1.n[1]), float(line2.n[0]), float(line2.n[1])
+  det = a11 * a22 - a12 * a21
+  if abs(det) < ATOM:
     return None
-  return np.linalg.solve(matrix, b)
+  return np.array(((line1.c * a22 - a12 * line2.c) / det, (a11 * line2.c - line1.c * a21) / det))
 
 
 def perp_bisector(a: NumPoint, b: NumPoint) -> NumLine:
