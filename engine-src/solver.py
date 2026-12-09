@@ -1,4 +1,4 @@
-"""Portfolio solver for high-school and olympiad algebra, run in the browser (Pyodide, SymPy 1.12, mpmath, numpy).
+"""Portfolio solver for high-school and olympiad algebra, run in the browser (Pyodide, SymPy 1.13, mpmath, numpy).
 
 Claude translates each part of a problem into a small task (kind, variables, domain, givens, goal). For every
 task several methods run in order, cheapest first, each with its own hard time limit (guard.py), so a slow
@@ -98,25 +98,52 @@ def _evalf(expr, subs, dps=30):
     except Exception:
         return None
 
+import cmath
+_CMATH = {k: getattr(cmath, k) for k in ("sqrt", "log", "log10", "exp", "sin", "cos", "tan", "asin", "acos", "atan",
+                                          "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "pi", "e")}
+_CMATH.update({"Abs": abs, "sign": lambda x: (complex(x).real > 0) - (complex(x).real < 0)})
+
 def _lam(expr, syms):
-    """Fast float function (numpy/math) returning nan on failure."""
+    """Fast float function (math) returning nan where expr isn't real. Outside the real domain (sqrt or log of a
+    negative, acos(2)…) math raises; the same expression in complex arithmetic (cmath) then decides in microseconds
+    whether the value is real, instead of a SymPy evaluation per point (≈1000× slower, seconds per sign chart)."""
     try:
         f = sp.lambdify(syms, expr, modules=["math", {"Abs": abs, "sign": lambda x: (x > 0) - (x < 0)}])
     except Exception:
         f = None
+    fcs = []                      # the complex version, compiled on first need (most expressions never need it)
+    def fc_get():
+        if not fcs:
+            try:
+                fcs.append(sp.lambdify(syms, expr, modules=[_CMATH, "math"]))
+            except Exception:
+                fcs.append(None)
+        return fcs[0]
+    def real_or_nan(v):
+        v = complex(v)
+        if abs(v.imag) > 1e-9 * max(1.0, abs(v.real)) or not math.isfinite(v.real): return float("nan")
+        return v.real
     def F(*a):
         try:
             if f is None: raise ValueError
-            v = f(*a)
-            v = complex(v)
-            if abs(v.imag) > 1e-9 * max(1.0, abs(v.real)): return float("nan")
-            return v.real
+            return real_or_nan(f(*a))
+        except ZeroDivisionError:
+            return float("nan")
         except Exception:
+            pass
+        fc = fc_get()
+        if fc is not None:
             try:
-                c = complex(sp.N(expr.subs(dict(zip(syms, a))), 15))
-                return c.real if abs(c.imag) < 1e-9 * max(1.0, abs(c.real)) else float("nan")
-            except Exception:
+                return real_or_nan(fc(*a))
+            except ZeroDivisionError:
                 return float("nan")
+            except Exception:
+                pass
+        try:
+            c = complex(sp.N(expr.subs(dict(zip(syms, a))), 15))
+            return c.real if abs(c.imag) < 1e-9 * max(1.0, abs(c.real)) else float("nan")
+        except Exception:
+            return float("nan")
     return F
 
 def _ranges(task, syms):
