@@ -3,9 +3,11 @@
 
     python3 tools/unpack_pyodide.py FOLDER
 
-FOLDER holds the official Pyodide 0.26.4 archives (as published, or with the ".wasm" suffix this
-repository used to add): python_stdlib.zip and the numpy and SymPy wheels. Their contents are
-written to pyodide/unpacked/:
+FOLDER holds the official Pyodide archives the app uses, taken from the full release
+(pyodide-<version>.tar.bz2 on GitHub): python_stdlib.zip and the wheels of the packages the
+engines load (numpy, sympy, mpmath). Every .zip and .whl in FOLDER is unpacked (a ".wasm"
+suffix this repository used to add is also accepted). Their contents are written to
+pyodide/unpacked/, which is emptied first:
 
     <archive name>.json         {"files": {path: text, ...}, "wasm": [path, ...]}
     <archive name>/<n>.wasm     each compiled module (real WebAssembly), in the order of "wasm"
@@ -16,14 +18,12 @@ not archives. In the browser, the engine worker rebuilds each archive from these
 Pyodide asks for it (see "rebuildArchive" in src/js/07-engine-loader.js), so Pyodide itself is
 unchanged.
 
-Files that are neither text nor WebAssembly are left out; in these archives that is only numpy's
-two static libraries (libnpymath.a, libnpyrandom.a), which are used to build other packages
-against numpy and never at run time.
+Files that are neither text nor WebAssembly are left out and listed; in numpy that is its static
+libraries (*.a), which are used to build other packages against numpy and never at run time.
 """
-import json, os, sys, zipfile
+import json, os, shutil, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ARCHIVES = ["python_stdlib.zip", "numpy-1.26.4-cp312-cp312-pyodide_2024_0_wasm32.whl", "sympy-1.12-py3-none-any.whl"]
 
 
 def find(folder, name):
@@ -62,9 +62,14 @@ def unpack(folder, name, out_dir):
 def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
+    names = sorted({f[:-5] if f.endswith(".wasm") else f for f in os.listdir(sys.argv[1])
+                    if f.endswith((".zip", ".whl", ".zip.wasm", ".whl.wasm"))})
+    if not names:
+        raise SystemExit("no .zip or .whl files in " + sys.argv[1])
     out_dir = os.path.join(ROOT, "pyodide", "unpacked")
-    os.makedirs(out_dir, exist_ok=True)
-    for name in ARCHIVES:
+    shutil.rmtree(out_dir, ignore_errors=True)
+    os.makedirs(out_dir)
+    for name in names:
         unpack(sys.argv[1], name, out_dir)
 
 
