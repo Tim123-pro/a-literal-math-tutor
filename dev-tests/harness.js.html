@@ -32,7 +32,7 @@ try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH
           rec.failed = "empty_completion";
           throw { code: "empty_completion" };
         }
-        return stream(typeof reply === "function" ? reply(p) : reply, opts);
+        return stream(await (typeof reply === "function" ? reply(p) : reply), opts);   // a route may answer later (a promise)
       }
     }
     if (p.includes("experienced mathematics teacher who knows school curricula")) { rec.route = "profile"; return stream(get("demo-profile"), opts); }

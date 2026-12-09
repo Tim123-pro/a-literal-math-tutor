@@ -119,7 +119,16 @@
     before.filter((sid) => !test.studentIds.includes(sid)).forEach((sid) => { gwWritten.delete(gwStKey(T0.id, sid)); Store.delKV(gwStKey(T0.id, sid)); });
     Object.defineProperty(T0, "_savedIds", { value: test.studentIds.slice(), writable: true, configurable: true, enumerable: false });
   }
+  // Tests stay in memory once opened, so a test reopened while its papers are still being graded (or its key read)
+  // shows the copy that work is updating, not an older one from storage (#20).
+  const gwOpenTests = new Map();
   async function gwLoadTest(id) {
+    if (gwOpenTests.has(id)) return gwOpenTests.get(id);
+    const t = await gwFetchTest(id);
+    if (t) gwOpenTests.set(id, gwOpenTests.get(id) || t);
+    return t && gwOpenTests.get(id);
+  }
+  async function gwFetchTest(id) {
     const t = await Store.getKV("gw-test-" + id, null);
     if (!t) return null;
     if (t.format === 2) {
@@ -143,8 +152,9 @@
     if (tests.length) gwSaveWs();
     return Promise.all(tests.map(gwWriteTest));
   }
-  function gwSaveTest() {
-    const T0 = GW.test; if (!T0) return;
+  // Saves the test the work belongs to (work that finishes later passes its own test: the one on screen may be another).
+  function gwSaveTest(test) {
+    const T0 = test || GW.test; if (!T0) return;
     gwPending.set(T0.id, T0);
     clearTimeout(GW.saveTimer); GW.saveTimer = setTimeout(gwFlush, 700);
   }
@@ -152,7 +162,7 @@
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && gwPending.size) gwFlush(); });
   async function gwDeleteTest(id) {
     const T0 = GW.test && GW.test.id === id ? GW.test : await gwLoadTest(id);
-    gwPending.delete(id);
+    gwPending.delete(id); gwOpenTests.delete(id);
     Store.delKV("gw-test-" + id); gwWritten.delete("gw-test-" + id);
     ((T0 && T0._savedIds) || []).forEach((sid) => { Store.delKV(gwStKey(id, sid)); gwWritten.delete(gwStKey(id, sid)); });
     ((T0 && T0.students) || []).forEach((st) => gwDropPages(id, st));
@@ -195,12 +205,14 @@
       gwPending.set(T0.id, T0);
     }
     await gwFlush();
+    gwOpenTests.clear();   // the restored copies replace what was open
     if (data.tests[0]) GW.test = await gwLoadTest(data.tests[0].id);
     GW.note = gwL("Đã khôi phục " + data.tests.length + " bài kiểm tra.", "Restored " + data.tests.length + " test(s).");
     gwRender();
   }
   function gwNewTest() {
     GW.test = { id: "t" + Date.now().toString(36), title: "", text: "", questions: [], key: [], keySource: "", keyText: "", solutions: [], students: [], geometry: false, profileId: GW.ws.profileId };
+    gwOpenTests.set(GW.test.id, GW.test);
     gwSaveTest();
   }
   // ---------- the reader (OCR): one page at a time, then a proofreading pass against the same image ----------
@@ -650,7 +662,7 @@
     } catch (e) {
       st.error = e && e.code === "bad_output" ? gwL("Kết quả chấm không đọc được, bấm Chấm lại.", "The grading came back unreadable; press Grade again.") : (e && e.message) || errorCopy(e);
     }
-    st.busy = false; st.stage = ""; gwSaveTest(); gwRender();
+    st.busy = false; st.stage = ""; gwSaveTest(test); gwRender();
   }
   // ---------- in-process learning: the teacher's feedback ----------
   function gwFeedbackPrompt(test, st, fb) {
@@ -700,7 +712,7 @@
     } catch (e) {
       st.error = e && e.code === "bad_output" ? gwL("Chưa chấm lại được, thử lại nhé.", "Couldn't regrade; try again.") : (e && e.message) || errorCopy(e);
     }
-    st.busy = false; st.stage = ""; gwSaveTest();
+    st.busy = false; st.stage = ""; gwSaveTest(test);
     const fbx = q("#gwFb-" + st.id); if (fbx && !st.error) fbx.value = "";
     gwRender();
   }
@@ -781,7 +793,7 @@
       Object.assign(T0, { text, title: t.title || T0.title, geometry: !!t.geometry, questions: t.questions.map((Q) => Object.assign(Q, { parts: (Q.parts && Q.parts.length ? Q.parts : [{ part: "", text: "", marks: null }]) })) });
       GW.files.test = [];
     } catch (e) { GW.note = e && e.code === "bad_output" ? gwL("Không tách được câu hỏi, kiểm tra lại đề.", "Couldn't split the test into questions.") : (e && e.message) || errorCopy(e); }
-    GW.busy = ""; gwSaveTest(); gwRender();
+    GW.busy = ""; gwSaveTest(T0); gwRender();
   }
   async function gwReadKey() {
     const T0 = GW.test; if (!T0 || !T0.questions.length) return;
@@ -799,7 +811,7 @@
       T0.keySolutions = k.solutions || [];
       GW.files.key = [];
     } catch (e) { GW.note = e && e.code === "bad_output" ? gwL("Không đọc được biểu điểm.", "Couldn't read the marking scheme.") : (e && e.message) || errorCopy(e); }
-    GW.busy = ""; gwSaveTest(); gwRender();
+    GW.busy = ""; gwSaveTest(T0); gwRender();
   }
   async function gwSolve() {
     const T0 = GW.test; if (!T0 || !T0.questions.length) return;
@@ -827,7 +839,7 @@
       const wrong = sv.parts.filter((p) => p.check === "wrong").length;
       GW.note = wrong ? gwL(wrong + " đáp số bị engine bác: xem lại trước khi chấm (lời giải tham khảo đã đánh dấu ✗).", wrong + " answer(s) refuted by the engine: review them before grading (marked ✗).") : gwL("Đã giải xong. Các đáp số tính được đều đã được engine kiểm tra.", "Solved. Every computable answer was checked by the engine.");
     } catch (e) { GW.note = e && e.code === "bad_output" ? gwL("Lời giải trả về không đọc được, bấm lại.", "The solutions came back unreadable; press again.") : (e && e.message) || errorCopy(e); }
-    GW.busy = ""; gwSaveTest(); gwRender();
+    GW.busy = ""; gwSaveTest(T0); gwRender();
   }
   // Excel reads a CSV with the computer's own list separator and decimal mark. Set to Vietnamese it expects
   // "0,75" and ";" between columns, so the English form lands in one column or turns marks into text or dates.
