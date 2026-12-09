@@ -1591,15 +1591,22 @@ def parameter(task, R, budget_s):
             if (cop == ">=" and v < -1e-9) or (cop == ">" and v <= 0) or (cop == "<=" and v > 1e-9) or (cop == "<" and v >= 0) or (cop == "!=" and abs(v) < 1e-9):
                 return False
         return True
-    # the whole x-grid at once with numpy (one call per value of m); the scalar loop below is the fallback
-    import numpy as np
-    gx = np.array([t for t in grid_x if in_dom(t)], dtype=float)
-    try:
-        Fv = sp.lambdify([x, m], e, "numpy")
-        cons_v = [(sp.lambdify([x, m], ce, "numpy"), cop) for ce, cop in cons if cop != "=="]
-    except Exception:
-        Fv = None
+    # the whole x-grid at once with numpy (one call per value of m); the scalar loop below is the fallback.
+    # Built on first use: equation problems never need it, and the first numpy lambdify costs ~0.5 s in the browser
+    NPV = {}
+    def np_setup():
+        if not NPV:
+            import numpy as np
+            NPV["np"] = np
+            NPV["gx"] = np.array([t for t in grid_x if in_dom(t)], dtype=float)
+            try:
+                NPV["Fv"] = sp.lambdify([x, m], e, "numpy")
+                NPV["cons_v"] = [(sp.lambdify([x, m], ce, "numpy"), cop) for ce, cop in cons if cop != "=="]
+            except Exception:
+                NPV["Fv"] = None
+        return NPV["Fv"] is not None and NPV["gx"].size > 0
     def ineq_vals_np(mvf):
+        np, gx, Fv, cons_v = NPV["np"], NPV["gx"], NPV["Fv"], NPV["cons_v"]
         with np.errstate(all="ignore"):
             v = np.broadcast_to(np.asarray(Fv(gx, mvf), dtype=float), gx.shape)
             keep = np.isfinite(v)
@@ -1610,7 +1617,7 @@ def parameter(task, R, budget_s):
         return v[keep]
     def ineq_holds(mv, mode):
         mvf = float(mv)
-        if Fv is not None and gx.size:
+        if np_setup():
             try:
                 arr = ineq_vals_np(mvf)
                 if not arr.size: return False
