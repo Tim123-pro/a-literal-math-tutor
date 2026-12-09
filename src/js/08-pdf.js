@@ -131,13 +131,30 @@
   }
   // Page numbers: "3 / 5" for one document; for several documents in one file (a class of reports), each
   // part is numbered on its own after its label: "Nguyễn An · 1 / 2".
+  // jsPDF's built-in font has no Vietnamese letters, so a footer with a label is drawn by the browser onto a
+  // small picture and placed as an image, like the rest of the page; plain numbers stay PDF text.
+  function pdfFooterImage(text) {
+    const S = 12, fontMm = 3.175, padMm = 1; // 12 px per mm; 9 pt = 3.175 mm
+    const font = "400 " + Math.round(fontMm * S) + "px " + (getComputedStyle(document.body).fontFamily || "sans-serif");
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    g.font = font;
+    const wMm = g.measureText(text).width / S + 2 * padMm, hMm = fontMm * 1.5;
+    c.width = Math.ceil(wMm * S); c.height = Math.ceil(hMm * S);
+    g.font = font; g.fillStyle = "rgb(120,120,120)"; g.textAlign = "center"; g.textBaseline = "alphabetic";
+    g.fillText(text, c.width / 2, Math.round(fontMm * 1.1 * S));
+    return { data: c.toDataURL("image/png"), wMm, hMm, baseMm: fontMm * 1.1 };
+  }
   function pdfNumberPages(pdf, parts) {
     const { PW, PH } = PDF_PAGE;
     const all = parts && parts.length ? parts : [{ from: 1, count: pdf.getNumberOfPages(), label: "" }];
     all.forEach((p) => {
       for (let i = 0; i < p.count; i++) {
-        pdf.setPage(p.from + i); pdf.setFontSize(9); pdf.setTextColor(120);
-        pdf.text((p.label ? pdfAscii(p.label) + "  ·  " : "") + (i + 1) + " / " + p.count, PW / 2, PH - 8, { align: "center" });
+        pdf.setPage(p.from + i);
+        const num = (i + 1) + " / " + p.count;
+        if (p.label) {
+          const im = pdfFooterImage(p.label + "  ·  " + num);
+          pdf.addImage(im.data, "PNG", PW / 2 - im.wMm / 2, PH - 8 - im.baseMm, im.wMm, im.hMm);
+        } else { pdf.setFontSize(9); pdf.setTextColor(120); pdf.text(num, PW / 2, PH - 8, { align: "center" }); }
       }
     });
   }
