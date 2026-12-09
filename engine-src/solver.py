@@ -111,10 +111,14 @@ def _lam(expr, syms):
         f = sp.lambdify(syms, expr, modules=["math", {"Abs": abs, "sign": lambda x: (x > 0) - (x < 0)}])
     except Exception:
         f = None
-    try:
-        fc = sp.lambdify(syms, expr, modules=[_CMATH, "math"])
-    except Exception:
-        fc = None
+    fcs = []                      # the complex version, compiled on first need (most expressions never need it)
+    def fc_get():
+        if not fcs:
+            try:
+                fcs.append(sp.lambdify(syms, expr, modules=[_CMATH, "math"]))
+            except Exception:
+                fcs.append(None)
+        return fcs[0]
     def real_or_nan(v):
         v = complex(v)
         if abs(v.imag) > 1e-9 * max(1.0, abs(v.real)) or not math.isfinite(v.real): return float("nan")
@@ -127,6 +131,7 @@ def _lam(expr, syms):
             return float("nan")
         except Exception:
             pass
+        fc = fc_get()
         if fc is not None:
             try:
                 return real_or_nan(fc(*a))
