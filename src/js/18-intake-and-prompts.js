@@ -75,7 +75,7 @@
     return [
       "Write 2 new practice problems on one mechanic for a student.",
       "",
-      "STUDENT BACKGROUND:", bg || "Not given; assume a strong high-school student.",
+      "STUDENT BACKGROUND:", bg || "Not given; no limit on level: use whatever level suits the mechanic.",
       "",
       "MECHANIC: " + m.name,
       m.statement ? "Statement: " + m.statement : "",
