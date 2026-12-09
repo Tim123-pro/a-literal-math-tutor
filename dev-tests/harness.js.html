@@ -53,7 +53,13 @@ try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH
   const segs = (p) => p.split("/").length;
   function docRef(path) {
     return { path, id: path.split("/").pop(),
-      get: async () => ({ id: path.split("/").pop(), exists: path in mem, data: () => mem[path] }),
+      get: async () => {
+        // test hooks: mockdb-delay-ms slows every read; mockdb-fail makes reads of paths containing it fail
+        const ms = Number(localStorage.getItem("mockdb-delay-ms") || 0), bad = localStorage.getItem("mockdb-fail");
+        if (ms) await new Promise((r) => setTimeout(r, ms));
+        if (bad && path.includes(bad)) throw { code: "unavailable", message: "test: read failed" };
+        return { id: path.split("/").pop(), exists: path in mem, data: () => mem[path] };
+      },
       set: async (d) => { if (JSON.stringify(d).length > 256 * 1024) throw { code: "invalid_argument" }; mem[path] = JSON.parse(JSON.stringify(d)); persist(); },
       delete: async () => { delete mem[path]; persist(); },
       collection: (c) => colRef(path + "/" + c) };
