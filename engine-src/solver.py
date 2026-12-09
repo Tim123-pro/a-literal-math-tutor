@@ -1750,9 +1750,54 @@ def parameter(task, R, budget_s):
         return sum(1 for r in rts if in_dom(sp.Float(r, 30)) and _constraints_ok(cons, {x: sp.Float(r, 30), m: mv}))
     F = _lam(e, [x, m])
     grid_x = [XL + (XH - XL) * i / 800 for i in range(801)]
+    # the conditions on x, as fast float tests (a SymPy evaluation per grid point made one value of m cost
+    # ~0.1 s, so the scan ran out of time half-way)
+    cons_fast = [(_lam(ce, [x, m]), cop) for ce, cop in cons if cop != "=="]
+    def cons_hold(t, mvf):
+        for fc, cop in cons_fast:
+            v = fc(t, mvf)
+            if not math.isfinite(v): return False
+            if (cop == ">=" and v < -1e-9) or (cop == ">" and v <= 0) or (cop == "<=" and v > 1e-9) or (cop == "<" and v >= 0) or (cop == "!=" and abs(v) < 1e-9):
+                return False
+        return True
+    # the whole x-grid at once with numpy (one call per value of m); the scalar loop below is the fallback.
+    # Built on first use: equation problems never need it, and the first numpy lambdify costs ~0.5 s in the browser
+    NPV = {}
+    def np_setup():
+        if not NPV:
+            import numpy as np
+            NPV["np"] = np
+            NPV["gx"] = np.array([t for t in grid_x if in_dom(t)], dtype=float)
+            try:
+                NPV["Fv"] = sp.lambdify([x, m], e, "numpy")
+                NPV["cons_v"] = [(sp.lambdify([x, m], ce, "numpy"), cop) for ce, cop in cons if cop != "=="]
+            except Exception:
+                NPV["Fv"] = None
+        return NPV["Fv"] is not None and NPV["gx"].size > 0
+    def ineq_vals_np(mvf):
+        np, gx, Fv, cons_v = NPV["np"], NPV["gx"], NPV["Fv"], NPV["cons_v"]
+        with np.errstate(all="ignore"):
+            v = np.broadcast_to(np.asarray(Fv(gx, mvf), dtype=float), gx.shape)
+            keep = np.isfinite(v)
+            for fc, cop in cons_v:
+                c = np.broadcast_to(np.asarray(fc(gx, mvf), dtype=float), gx.shape)
+                ok = np.isfinite(c) & ((c >= -1e-9) if cop == ">=" else (c > 0) if cop == ">" else (c <= 1e-9) if cop == "<=" else (c < 0) if cop == "<" else (np.abs(c) >= 1e-9))
+                keep &= ok
+        return v[keep]
     def ineq_holds(mv, mode):
         mvf = float(mv)
-        vals = [F(t, mvf) for t in grid_x if in_dom(t) and _constraints_ok([c for c in cons if c[1] != "=="], {x: t, m: mvf})]
+        if np_setup():
+            try:
+                arr = ineq_vals_np(mvf)
+                if not arr.size: return False
+                if op == ">=": sat = arr >= -1e-10
+                elif op == ">": sat = arr > 1e-10
+                elif op == "<=": sat = arr <= 1e-10
+                else: sat = arr < -1e-10
+                return bool(sat.all()) if mode == "all_x" else bool(sat.any())
+            except Exception:
+                pass
+        vals = [F(t, mvf) for t in grid_x if in_dom(t) and cons_hold(t, mvf)]
         vals = [v for v in vals if math.isfinite(v)]
         if not vals: return False
         sat = (lambda v: v >= -1e-10) if op == ">=" else (lambda v: v > 1e-10) if op == ">" else (lambda v: v <= 1e-10) if op == "<=" else (lambda v: v < -1e-10)
@@ -1807,9 +1852,15 @@ def parameter(task, R, budget_s):
     for mv in ms:
         if time.perf_counter() > t_end - budget_s * 0.25: break
         vals.append((mv, prop(mv)))
-    R.method("scan of %s on [%s, %s]" % (pname, mlo, mhi), "ok", t0, "%d values" % len(vals))
+    R.method("scan of %s on [%s, %s]" % (pname, mlo, mhi), "ok" if len(vals) == len(ms) else "stopped early", t0, "%d of %d values" % (len(vals), len(ms)))
     if len(vals) < 10:
         R.set(status="unknown", message="the scan ran out of time"); return
+    # a scan cut short by the time limit says nothing beyond the last value it reached: shrink the window to the
+    # part actually scanned, never extend the answer past it, and don't call the result exact
+    scan_complete = len(vals) == len(ms)
+    if not scan_complete:
+        mhi = vals[-1][0]
+        R.note("the scan of %s stopped at %s (time limit): the answer covers only [%s, %s]" % (pname, sp.latex(mhi), sp.latex(mlo), sp.latex(mhi)))
     # change points between neighbours (refined), boundaries snapped to exact critical values
     bounds = []
     for (a, pa), (b, pb) in zip(vals, vals[1:]):
@@ -1842,17 +1893,17 @@ def parameter(task, R, budget_s):
     lat = sp.latex(S)
     reaches = []
     if vals and vals[0][1]: reaches.append("−∞")
-    if vals and vals[-1][1]: reaches.append("+∞")
+    if vals and vals[-1][1] and scan_complete: reaches.append("+∞")
     if reaches:
         S2 = S
         try:
             if vals[0][1]: S2 = S2.union(sp.Interval(-sp.oo, mlo, True, False))
-            if vals[-1][1]: S2 = S2.union(sp.Interval(mhi, sp.oo, False, True))
+            if vals[-1][1] and scan_complete: S2 = S2.union(sp.Interval(mhi, sp.oo, False, True))
             lat = sp.latex(S2)
         except Exception:
             pass
     exact_cuts = all(not isinstance(c, sp.Float) for c in cuts)
-    R.set(status="solved_exact" if exact_cuts and poly_ok else "solved_recognised" if exact_cuts else "solved_numeric",
+    R.set(status="partial" if not scan_complete else "solved_exact" if exact_cuts and poly_ok else "solved_recognised" if exact_cuts else "solved_numeric",
           answer_latex=pname + " \\in " + lat, set=str(S), boundaries=[sp.latex(c) for c in cuts],
           evidence=("boundaries are exact critical values; " if exact_cuts and poly_ok else "") + "the property was evaluated on %d values of %s in [%s, %s] and at every boundary%s" % (len(vals), pname, mlo, mhi, "" if not reaches else "; it still holds at the window's edge, so the set continues to " + " and ".join(reaches) + " (assumed)"))
     if task.get("claim"):
