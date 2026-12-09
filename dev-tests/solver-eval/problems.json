@@ -1,0 +1,1599 @@
+[
+ {
+  "id": "eq01",
+  "level": "easy",
+  "topic": "equation",
+  "problem": "Solve 2x + 3 = 7.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "2*x + 3 = 7"
+  },
+  "expect": {
+   "sols": [
+    [
+     "2"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq02",
+  "level": "easy",
+  "topic": "equation",
+  "problem": "Solve x^4 - 5x^2 + 4 = 0.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**4 - 5*x**2 + 4 = 0"
+  },
+  "expect": {
+   "sols": [
+    [
+     "-2"
+    ],
+    [
+     "-1"
+    ],
+    [
+     "1"
+    ],
+    [
+     "2"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq03",
+  "level": "easy",
+  "topic": "equation-radical",
+  "problem": "Solve sqrt(x + 3) = x - 3.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "sqrt(x + 3) = x - 3"
+  },
+  "expect": {
+   "sols": [
+    [
+     "6"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq04",
+  "level": "easy",
+  "topic": "equation-abs",
+  "problem": "Solve |2x - 1| = x + 2.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "Abs(2*x - 1) = x + 2"
+  },
+  "expect": {
+   "sols": [
+    [
+     "-1/3"
+    ],
+    [
+     "3"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq05",
+  "level": "easy",
+  "topic": "equation-rational",
+  "problem": "Solve (x^2 - 1)/(x - 1) = 3.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "(x**2 - 1)/(x - 1) = 3"
+  },
+  "expect": {
+   "sols": [
+    [
+     "2"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq06",
+  "level": "medium",
+  "topic": "equation-radical",
+  "problem": "Solve sqrt(x + 5) + sqrt(x) = 5.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "sqrt(x + 5) + sqrt(x) = 5"
+  },
+  "expect": {
+   "sols": [
+    [
+     "4"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq07",
+  "level": "medium",
+  "topic": "equation-radical",
+  "problem": "Solve sqrt(3x - 2) + sqrt(x - 1) = 3.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "sqrt(3*x - 2) + sqrt(x - 1) = 3"
+  },
+  "expect": {
+   "sols": [
+    [
+     "2"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq08",
+  "level": "medium",
+  "topic": "equation-abs",
+  "problem": "Solve |x - 1| + |x + 2| = 5.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "Abs(x - 1) + Abs(x + 2) = 5"
+  },
+  "expect": {
+   "sols": [
+    [
+     "-3"
+    ],
+    [
+     "2"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq09",
+  "level": "medium",
+  "topic": "equation-exp",
+  "problem": "Solve 2^x + 2^(x+1) = 24.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "2**x + 2**(x + 1) = 24"
+  },
+  "expect": {
+   "sols": [
+    [
+     "3"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq10",
+  "level": "medium",
+  "topic": "equation-log",
+  "problem": "Solve log2(x) + log2(x - 2) = 3.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "log(x, 2) + log(x - 2, 2) = 3"
+  },
+  "expect": {
+   "sols": [
+    [
+     "4"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq11",
+  "level": "medium",
+  "topic": "equation",
+  "problem": "Solve (x^2 + x)^2 - 8(x^2 + x) + 12 = 0.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "(x**2 + x)**2 - 8*(x**2 + x) + 12 = 0"
+  },
+  "expect": {
+   "sols": [
+    [
+     "-3"
+    ],
+    [
+     "-2"
+    ],
+    [
+     "1"
+    ],
+    [
+     "2"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq12",
+  "level": "hard",
+  "topic": "equation",
+  "problem": "Solve x^3 - 3x + 1 = 0.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**3 - 3*x + 1 = 0"
+  },
+  "expect": {
+   "sols": [
+    [
+     "2*cos(8*pi/9)"
+    ],
+    [
+     "2*cos(4*pi/9)"
+    ],
+    [
+     "2*cos(2*pi/9)"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq13",
+  "level": "hard",
+  "topic": "equation-rational",
+  "problem": "Solve x^2 + 1/x^2 + x + 1/x = 4.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**2 + 1/x**2 + x + 1/x = 4"
+  },
+  "expect": {
+   "sols": [
+    [
+     "(-3 - sqrt(5))/2"
+    ],
+    [
+     "(-3 + sqrt(5))/2"
+    ],
+    [
+     "1"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq14",
+  "level": "hard",
+  "topic": "equation-radical",
+  "problem": "Solve cbrt(x + 1) + cbrt(7 - x) = 2.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "cbrt(x + 1) + cbrt(7 - x) = 2"
+  },
+  "expect": {
+   "sols": [
+    [
+     "-1"
+    ],
+    [
+     "7"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq15",
+  "level": "hard",
+  "topic": "equation-radical",
+  "problem": "Solve sqrt(x^2 - 3x + 3) + sqrt(x^2 - 3x + 6) = 3.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "sqrt(x**2 - 3*x + 3) + sqrt(x**2 - 3*x + 6) = 3"
+  },
+  "expect": {
+   "sols": [
+    [
+     "1"
+    ],
+    [
+     "2"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "eq16",
+  "level": "olympiad",
+  "topic": "equation-radical",
+  "problem": "Solve sqrt(x) + sqrt(x + 7) + 2 sqrt(x^2 + 7x) = 35 - 2x.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "sqrt(x) + sqrt(x + 7) + 2*sqrt(x**2 + 7*x) = 35 - 2*x"
+  },
+  "expect": {
+   "sols": [
+    [
+     "841/144"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "sy01",
+  "level": "easy",
+  "topic": "system",
+  "problem": "Solve x + y = 5, xy = 6.",
+  "task": {
+   "kind": "system",
+   "vars": [
+    "x",
+    "y"
+   ],
+   "equations": [
+    "x + y = 5",
+    "x*y = 6"
+   ]
+  },
+  "expect": {
+   "sols": [
+    [
+     "2",
+     "3"
+    ],
+    [
+     "3",
+     "2"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "sy02",
+  "level": "easy",
+  "topic": "system",
+  "problem": "Solve x^2 + y^2 = 25, x + y = 7.",
+  "task": {
+   "kind": "system",
+   "vars": [
+    "x",
+    "y"
+   ],
+   "equations": [
+    "x**2 + y**2 = 25",
+    "x + y = 7"
+   ]
+  },
+  "expect": {
+   "sols": [
+    [
+     "3",
+     "4"
+    ],
+    [
+     "4",
+     "3"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "sy03",
+  "level": "medium",
+  "topic": "system",
+  "problem": "Solve x^2 - y^2 = 3, xy = 2.",
+  "task": {
+   "kind": "system",
+   "vars": [
+    "x",
+    "y"
+   ],
+   "equations": [
+    "x**2 - y**2 = 3",
+    "x*y = 2"
+   ]
+  },
+  "expect": {
+   "sols": [
+    [
+     "-2",
+     "-1"
+    ],
+    [
+     "2",
+     "1"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "sy04",
+  "level": "medium",
+  "topic": "system",
+  "problem": "Solve x^3 + y^3 = 9, x + y = 3.",
+  "task": {
+   "kind": "system",
+   "vars": [
+    "x",
+    "y"
+   ],
+   "equations": [
+    "x**3 + y**3 = 9",
+    "x + y = 3"
+   ]
+  },
+  "expect": {
+   "sols": [
+    [
+     "1",
+     "2"
+    ],
+    [
+     "2",
+     "1"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "sy05",
+  "level": "hard",
+  "topic": "system",
+  "problem": "Solve x + y + z = 6, xy + yz + zx = 11, xyz = 6.",
+  "task": {
+   "kind": "system",
+   "vars": [
+    "x",
+    "y",
+    "z"
+   ],
+   "equations": [
+    "x + y + z = 6",
+    "x*y + y*z + z*x = 11",
+    "x*y*z = 6"
+   ]
+  },
+  "expect": {
+   "sols": [
+    [
+     "1",
+     "2",
+     "3"
+    ],
+    [
+     "1",
+     "3",
+     "2"
+    ],
+    [
+     "2",
+     "1",
+     "3"
+    ],
+    [
+     "2",
+     "3",
+     "1"
+    ],
+    [
+     "3",
+     "1",
+     "2"
+    ],
+    [
+     "3",
+     "2",
+     "1"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "sy06",
+  "level": "hard",
+  "topic": "system",
+  "problem": "Solve x^2 + y = 7, x + y^2 = 11 (all real solutions).",
+  "task": {
+   "kind": "system",
+   "vars": [
+    "x",
+    "y"
+   ],
+   "equations": [
+    "x**2 + y = 7",
+    "x + y**2 = 11"
+   ]
+  },
+  "expect": {
+   "sols": [
+    [
+     "2",
+     "3"
+    ],
+    [
+     "3.1313125182505743",
+     "-2.8051180869527528"
+    ],
+    [
+     "-3.2831859912861696",
+     "-3.779310253377748"
+    ],
+    [
+     "-1.8481265269644032",
+     "3.584428340330493"
+    ]
+   ],
+   "approx": true
+  }
+ },
+ {
+  "id": "sy07",
+  "level": "olympiad",
+  "topic": "system",
+  "problem": "Solve the cyclic system x + 1/y = 3, y + 1/z = 3, z + 1/x = 3.",
+  "task": {
+   "kind": "system",
+   "vars": [
+    "x",
+    "y",
+    "z"
+   ],
+   "equations": [
+    "x + 1/y = 3",
+    "y + 1/z = 3",
+    "z + 1/x = 3"
+   ]
+  },
+  "expect": {
+   "sols": [
+    [
+     "(3 - sqrt(5))/2",
+     "(3 - sqrt(5))/2",
+     "(3 - sqrt(5))/2"
+    ],
+    [
+     "(3 + sqrt(5))/2",
+     "(3 + sqrt(5))/2",
+     "(3 + sqrt(5))/2"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "pm01",
+  "level": "easy",
+  "topic": "parameter",
+  "problem": "Find m so that x^2 - 2mx + m + 2 = 0 has a real solution.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**2 - 2*m*x + m + 2 = 0",
+   "want": "has_solution"
+  },
+  "expect": {
+   "set": "Union(Interval(-oo, -1), Interval(2, oo))"
+  }
+ },
+ {
+  "id": "pm02",
+  "level": "medium",
+  "topic": "parameter",
+  "problem": "Find m so that x^2 - 2x + m = 0 has two distinct positive solutions.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**2 - 2*x + m = 0",
+   "given": [
+    "x > 0"
+   ],
+   "want": "count",
+   "count": 2
+  },
+  "expect": {
+   "set": "Interval.open(0, 1)"
+  }
+ },
+ {
+  "id": "pm03",
+  "level": "easy",
+  "topic": "parameter",
+  "problem": "Find m so that x^2 - 2mx + 4 >= 0 for every real x.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**2 - 2*m*x + 4 >= 0",
+   "want": "all_x"
+  },
+  "expect": {
+   "set": "Interval(-2, 2)"
+  }
+ },
+ {
+  "id": "pm04",
+  "level": "medium",
+  "topic": "parameter",
+  "problem": "Find m so that x^3 - 3x - m = 0 has three distinct real solutions.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**3 - 3*x - m = 0",
+   "want": "count",
+   "count": 3
+  },
+  "expect": {
+   "set": "Interval.open(-2, 2)"
+  }
+ },
+ {
+  "id": "pm05",
+  "level": "medium",
+  "topic": "parameter",
+  "problem": "Find m so that m x^2 + 2x + 1 = 0 has exactly one solution.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "m*x**2 + 2*x + 1 = 0",
+   "want": "unique"
+  },
+  "expect": {
+   "set": "FiniteSet(0, 1)"
+  }
+ },
+ {
+  "id": "pm06",
+  "level": "medium",
+  "topic": "parameter",
+  "problem": "Find m so that x^2 - 4x + m = 0 has a solution with 0 <= x <= 3.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**2 - 4*x + m = 0",
+   "given": [
+    "x >= 0",
+    "x <= 3"
+   ],
+   "want": "has_solution"
+  },
+  "expect": {
+   "set": "Interval(0, 4)"
+  }
+ },
+ {
+  "id": "pm07",
+  "level": "hard",
+  "topic": "parameter",
+  "problem": "Find m so that x^2 - m x + 1 >= 0 for every x > 0.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**2 - m*x + 1 >= 0",
+   "given": [
+    "x > 0"
+   ],
+   "want": "all_x"
+  },
+  "expect": {
+   "set": "Interval(-oo, 2)"
+  }
+ },
+ {
+  "id": "pm08",
+  "level": "hard",
+  "topic": "parameter",
+  "problem": "Find m so that x^4 - 2x^2 - m = 0 has four distinct real solutions.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**4 - 2*x**2 - m = 0",
+   "want": "count",
+   "count": 4
+  },
+  "expect": {
+   "set": "Interval.open(-1, 0)"
+  }
+ },
+ {
+  "id": "in01",
+  "level": "easy",
+  "topic": "inequality-solve",
+  "problem": "Solve (x - 1)/(x + 2) >= 0.",
+  "task": {
+   "kind": "inequality_solve",
+   "vars": [
+    "x"
+   ],
+   "goal": "(x - 1)/(x + 2) >= 0"
+  },
+  "expect": {
+   "set": "Union(Interval.open(-oo, -2), Interval(1, oo))"
+  }
+ },
+ {
+  "id": "in02",
+  "level": "easy",
+  "topic": "inequality-solve",
+  "problem": "Solve |x - 2| < 3.",
+  "task": {
+   "kind": "inequality_solve",
+   "vars": [
+    "x"
+   ],
+   "goal": "Abs(x - 2) < 3"
+  },
+  "expect": {
+   "set": "Interval.open(-1, 5)"
+  }
+ },
+ {
+  "id": "in03",
+  "level": "medium",
+  "topic": "inequality-solve",
+  "problem": "Solve sqrt(x + 2) > x.",
+  "task": {
+   "kind": "inequality_solve",
+   "vars": [
+    "x"
+   ],
+   "goal": "sqrt(x + 2) > x"
+  },
+  "expect": {
+   "set": "Interval.Ropen(-2, 2)"
+  }
+ },
+ {
+  "id": "in04",
+  "level": "medium",
+  "topic": "inequality-solve",
+  "problem": "Solve (x^2 - 4)/(x^2 - 1) <= 0.",
+  "task": {
+   "kind": "inequality_solve",
+   "vars": [
+    "x"
+   ],
+   "goal": "(x**2 - 4)/(x**2 - 1) <= 0"
+  },
+  "expect": {
+   "set": "Union(Interval.Ropen(-2, -1), Interval.Lopen(1, 2))"
+  }
+ },
+ {
+  "id": "in05",
+  "level": "hard",
+  "topic": "inequality-solve",
+  "problem": "Solve 2^x > x + 1.",
+  "task": {
+   "kind": "inequality_solve",
+   "vars": [
+    "x"
+   ],
+   "goal": "2**x > x + 1"
+  },
+  "expect": {
+   "set": "Union(Interval.open(-oo, 0), Interval.open(1, oo))"
+  }
+ },
+ {
+  "id": "in06",
+  "level": "hard",
+  "topic": "inequality-solve",
+  "problem": "Solve sqrt(x^2 - 3x + 2) >= x - 3.",
+  "task": {
+   "kind": "inequality_solve",
+   "vars": [
+    "x"
+   ],
+   "goal": "sqrt(x**2 - 3*x + 2) >= x - 3"
+  },
+  "expect": {
+   "set": "Union(Interval(-oo, 1), Interval(2, oo))"
+  }
+ },
+ {
+  "id": "pr01",
+  "level": "easy",
+  "topic": "prove",
+  "problem": "Prove a/b + b/a >= 2 for a, b > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive"
+   ],
+   "goal": "a/b + b/a >= 2"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr02",
+  "level": "easy",
+  "topic": "prove",
+  "problem": "Prove (a + b + c)(1/a + 1/b + 1/c) >= 9 for a, b, c > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "(a + b + c)*(1/a + 1/b + 1/c) >= 9"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr03",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove Nesbitt: a/(b+c) + b/(c+a) + c/(a+b) >= 3/2 for a, b, c > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "a/(b + c) + b/(c + a) + c/(a + b) >= 3/2"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr04",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "If a + b + c = 3, prove a^2 + b^2 + c^2 >= 3.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a",
+    "b",
+    "c"
+   ],
+   "goal": "a**2 + b**2 + c**2 >= 3",
+   "given": [
+    "a + b + c = 3"
+   ]
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr05",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Is a^2 + b^2 >= 3ab for all a, b > 0?",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive"
+   ],
+   "goal": "a**2 + b**2 >= 3*a*b"
+  },
+  "expect": {
+   "truth": false
+  }
+ },
+ {
+  "id": "pr06",
+  "level": "hard",
+  "topic": "prove",
+  "problem": "Prove Schur: a^3 + b^3 + c^3 + 3abc >= ab(a + b) + bc(b + c) + ca(c + a) for a, b, c > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "a**3 + b**3 + c**3 + 3*a*b*c >= a*b*(a + b) + b*c*(b + c) + c*a*(c + a)"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr07",
+  "level": "hard",
+  "topic": "prove",
+  "problem": "Prove a^4 + b^4 + c^4 >= abc(a + b + c) for all real a, b, c.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a",
+    "b",
+    "c"
+   ],
+   "goal": "a**4 + b**4 + c**4 >= a*b*c*(a + b + c)"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr08",
+  "level": "hard",
+  "topic": "prove",
+  "problem": "If x, y, z > 0 and xyz = 1, prove x^2 + y^2 + z^2 >= x + y + z.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "x:positive",
+    "y:positive",
+    "z:positive"
+   ],
+   "goal": "x**2 + y**2 + z**2 >= x + y + z",
+   "given": [
+    "x*y*z = 1"
+   ]
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr09",
+  "level": "olympiad",
+  "topic": "prove",
+  "problem": "If a, b, c >= 0 and a + b + c = 3, prove a^2 b + b^2 c + c^2 a + abc <= 4.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:nonnegative",
+    "b:nonnegative",
+    "c:nonnegative"
+   ],
+   "goal": "a**2*b + b**2*c + c**2*a + a*b*c <= 4",
+   "given": [
+    "a + b + c = 3"
+   ]
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr10",
+  "level": "olympiad",
+  "topic": "prove",
+  "problem": "Prove the identity (a + b)^3 - a^3 - b^3 = 3ab(a + b).",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a",
+    "b"
+   ],
+   "goal": "(a + b)**3 - a**3 - b**3 = 3*a*b*(a + b)"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ex01",
+  "level": "easy",
+  "topic": "extremum",
+  "problem": "Minimum of x^2 - 4x + 7.",
+  "task": {
+   "kind": "extremum",
+   "want": "min",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**2 - 4*x + 7"
+  },
+  "expect": {
+   "value": "3"
+  }
+ },
+ {
+  "id": "ex02",
+  "level": "easy",
+  "topic": "extremum",
+  "problem": "Minimum of x + 1/x for x > 0.",
+  "task": {
+   "kind": "extremum",
+   "want": "min",
+   "vars": [
+    "x:positive"
+   ],
+   "goal": "x + 1/x"
+  },
+  "expect": {
+   "value": "2"
+  }
+ },
+ {
+  "id": "ex03",
+  "level": "medium",
+  "topic": "extremum",
+  "problem": "Minimum of 1/x + 4/y with x, y > 0 and x + y = 1.",
+  "task": {
+   "kind": "extremum",
+   "want": "min",
+   "vars": [
+    "x:positive",
+    "y:positive"
+   ],
+   "goal": "1/x + 4/y",
+   "given": [
+    "x + y = 1"
+   ]
+  },
+  "expect": {
+   "value": "9"
+  }
+ },
+ {
+  "id": "ex04",
+  "level": "medium",
+  "topic": "extremum",
+  "problem": "Maximum of 3 sin x + 4 cos x.",
+  "task": {
+   "kind": "extremum",
+   "want": "max",
+   "vars": [
+    "x"
+   ],
+   "goal": "3*sin(x) + 4*cos(x)"
+  },
+  "expect": {
+   "value": "5"
+  }
+ },
+ {
+  "id": "ex05",
+  "level": "medium",
+  "topic": "extremum",
+  "problem": "Minimum of x^2 + y^2 when x + 2y = 5.",
+  "task": {
+   "kind": "extremum",
+   "want": "min",
+   "vars": [
+    "x",
+    "y"
+   ],
+   "goal": "x**2 + y**2",
+   "given": [
+    "x + 2*y = 5"
+   ]
+  },
+  "expect": {
+   "value": "5"
+  }
+ },
+ {
+  "id": "ex06",
+  "level": "hard",
+  "topic": "extremum",
+  "problem": "Minimum of (x^2 + 3)/sqrt(x^2 + 2).",
+  "task": {
+   "kind": "extremum",
+   "want": "min",
+   "vars": [
+    "x"
+   ],
+   "goal": "(x**2 + 3)/sqrt(x**2 + 2)"
+  },
+  "expect": {
+   "value": "3*sqrt(2)/2"
+  }
+ },
+ {
+  "id": "ex07",
+  "level": "hard",
+  "topic": "extremum",
+  "problem": "Maximum of xyz with x, y, z > 0 and x + y + z = 3.",
+  "task": {
+   "kind": "extremum",
+   "want": "max",
+   "vars": [
+    "x:positive",
+    "y:positive",
+    "z:positive"
+   ],
+   "goal": "x*y*z",
+   "given": [
+    "x + y + z = 3"
+   ]
+  },
+  "expect": {
+   "value": "1"
+  }
+ },
+ {
+  "id": "ex08",
+  "level": "olympiad",
+  "topic": "extremum",
+  "problem": "Minimum of a^2 + b^2 + c^2 + 2abc over a, b, c >= 0 with a + b + c = 3 (attained on the boundary).",
+  "task": {
+   "kind": "extremum",
+   "want": "min",
+   "vars": [
+    "a:nonnegative",
+    "b:nonnegative",
+    "c:nonnegative"
+   ],
+   "goal": "a**2 + b**2 + c**2 + 2*a*b*c",
+   "given": [
+    "a + b + c = 3"
+   ]
+  },
+  "expect": {
+   "value": "9/2"
+  }
+ },
+ {
+  "id": "ev01",
+  "level": "easy",
+  "topic": "sum",
+  "problem": "Compute sum 1/(k(k+1)) for k = 1..2024.",
+  "task": {
+   "kind": "evaluate",
+   "vars": [],
+   "goal": "Sum(1/(k*(k + 1)), (k, 1, 2024))"
+  },
+  "expect": {
+   "value": "2024/2025"
+  }
+ },
+ {
+  "id": "ev02",
+  "level": "easy",
+  "topic": "radicals",
+  "problem": "Simplify sqrt(7 + 4 sqrt 3).",
+  "task": {
+   "kind": "evaluate",
+   "vars": [],
+   "goal": "sqrt(7 + 4*sqrt(3))"
+  },
+  "expect": {
+   "value": "2 + sqrt(3)"
+  }
+ },
+ {
+  "id": "ev03",
+  "level": "medium",
+  "topic": "limit",
+  "problem": "Limit of sqrt(n^2 + n) - n as n -> oo.",
+  "task": {
+   "kind": "evaluate",
+   "vars": [
+    "n"
+   ],
+   "goal": "Limit(sqrt(n**2 + n) - n, n, oo)"
+  },
+  "expect": {
+   "value": "1/2"
+  }
+ },
+ {
+  "id": "ev04",
+  "level": "medium",
+  "topic": "radicals",
+  "problem": "Compute sqrt(3 - 2 sqrt 2) + sqrt(3 + 2 sqrt 2).",
+  "task": {
+   "kind": "evaluate",
+   "vars": [],
+   "goal": "sqrt(3 - 2*sqrt(2)) + sqrt(3 + 2*sqrt(2))"
+  },
+  "expect": {
+   "value": "2*sqrt(2)"
+  }
+ },
+ {
+  "id": "ev05",
+  "level": "medium",
+  "topic": "sum",
+  "problem": "Sum of 1/2^k for k = 0..infinity.",
+  "task": {
+   "kind": "evaluate",
+   "vars": [],
+   "goal": "Sum(1/2**k, (k, 0, oo))"
+  },
+  "expect": {
+   "value": "2"
+  }
+ },
+ {
+  "id": "ev06",
+  "level": "hard",
+  "topic": "radicals",
+  "problem": "Compute cbrt(2 + sqrt 5) + cbrt(2 - sqrt 5).",
+  "task": {
+   "kind": "evaluate",
+   "vars": [],
+   "goal": "cbrt(2 + sqrt(5)) + cbrt(2 - sqrt(5))"
+  },
+  "expect": {
+   "value": "1"
+  }
+ },
+ {
+  "id": "ev07",
+  "level": "hard",
+  "topic": "sum",
+  "problem": "Compute sum k*2^k for k = 1..20.",
+  "task": {
+   "kind": "evaluate",
+   "vars": [],
+   "goal": "Sum(k*2**k, (k, 1, 20))"
+  },
+  "expect": {
+   "value": "39845890"
+  }
+ },
+ {
+  "id": "sq01",
+  "level": "easy",
+  "topic": "sequence",
+  "problem": "Fibonacci a(0) = 0, a(1) = 1: find a(30).",
+  "task": {
+   "kind": "sequence",
+   "recurrence": "a(n) = a(n-1) + a(n-2)",
+   "initial": {
+    "a(0)": 0,
+    "a(1)": 1
+   },
+   "goal": "a(30)"
+  },
+  "expect": {
+   "value": "832040"
+  }
+ },
+ {
+  "id": "sq02",
+  "level": "medium",
+  "topic": "sequence",
+  "problem": "a(0) = 1, a(1) = 3, a(n) = 3a(n-1) - 2a(n-2): find a(10).",
+  "task": {
+   "kind": "sequence",
+   "recurrence": "a(n) = 3*a(n-1) - 2*a(n-2)",
+   "initial": {
+    "a(0)": 1,
+    "a(1)": 3
+   },
+   "goal": "a(10)"
+  },
+  "expect": {
+   "value": "2047"
+  }
+ },
+ {
+  "id": "sq03",
+  "level": "hard",
+  "topic": "sequence",
+  "problem": "a(1) = 2, a(n) = 1/(1 - a(n-1)): find a(2024).",
+  "task": {
+   "kind": "sequence",
+   "recurrence": "a(n) = 1/(1 - a(n-1))",
+   "initial": {
+    "a(1)": 2
+   },
+   "goal": "a(2024)"
+  },
+  "expect": {
+   "value": "-1"
+  }
+ },
+ {
+  "id": "nt01",
+  "level": "easy",
+  "topic": "integer",
+  "problem": "Natural x, y with x^2 - y^2 = 15.",
+  "task": {
+   "kind": "integer",
+   "vars": [
+    "x:natural",
+    "y:natural"
+   ],
+   "goal": "x**2 - y**2 = 15"
+  },
+  "expect": {
+   "sols": [
+    [
+     "4",
+     "1"
+    ],
+    [
+     "8",
+     "7"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "nt02",
+  "level": "medium",
+  "topic": "integer",
+  "problem": "Integers x, y with x^2 + y^2 = 2023.",
+  "task": {
+   "kind": "integer",
+   "vars": [
+    "x:integer",
+    "y:integer"
+   ],
+   "goal": "x**2 + y**2 = 2023"
+  },
+  "expect": {
+   "none": true
+  }
+ },
+ {
+  "id": "nt03",
+  "level": "medium",
+  "topic": "integer",
+  "problem": "Natural x, y with 1/x + 1/y = 1/2.",
+  "task": {
+   "kind": "integer",
+   "vars": [
+    "x:natural",
+    "y:natural"
+   ],
+   "goal": "1/x + 1/y = 1/2"
+  },
+  "expect": {
+   "sols": [
+    [
+     "3",
+     "6"
+    ],
+    [
+     "4",
+     "4"
+    ],
+    [
+     "6",
+     "3"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "nt04",
+  "level": "hard",
+  "topic": "integer",
+  "problem": "Natural x, y with 2^x + 1 = y^2.",
+  "task": {
+   "kind": "integer",
+   "vars": [
+    "x:natural",
+    "y:natural"
+   ],
+   "goal": "2**x + 1 = y**2"
+  },
+  "expect": {
+   "sols": [
+    [
+     "3",
+     "3"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "nt05",
+  "level": "hard",
+  "topic": "integer",
+  "problem": "Natural n such that n + 1 divides n^2 + 1.",
+  "task": {
+   "kind": "integer",
+   "vars": [
+    "n:natural"
+   ],
+   "goal": "Mod(n**2 + 1, n + 1) = 0"
+  },
+  "expect": {
+   "sols": [
+    [
+     "1"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "nt06",
+  "level": "medium",
+  "topic": "number-theory",
+  "problem": "Number of positive divisors of 2024.",
+  "task": {
+   "kind": "code",
+   "code": "answer = len(divisors(2024))"
+  },
+  "expect": {
+   "value": "16"
+  }
+ },
+ {
+  "id": "nt07",
+  "level": "medium",
+  "topic": "number-theory",
+  "problem": "Last two digits of 7^2024.",
+  "task": {
+   "kind": "code",
+   "code": "answer = pow(7, 2024, 100)"
+  },
+  "expect": {
+   "value": "1"
+  }
+ },
+ {
+  "id": "nt08",
+  "level": "olympiad",
+  "topic": "integer",
+  "problem": "Integers x, y with x^2 + xy + y^2 = x^2 y^2.",
+  "task": {
+   "kind": "integer",
+   "vars": [
+    "x:integer",
+    "y:integer"
+   ],
+   "goal": "x**2 + x*y + y**2 = x**2*y**2"
+  },
+  "expect": {
+   "sols": [
+    [
+     "-1",
+     "1"
+    ],
+    [
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "-1"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "ct01",
+  "level": "medium",
+  "topic": "counting",
+  "problem": "Subsets of {1..n} with no two consecutive numbers: find a formula.",
+  "task": {
+   "kind": "pattern",
+   "code": "def f(n):\n    return sum(1 for r in range(n + 1) for s in itertools.combinations(range(n), r) if all(b - a > 1 for a, b in zip(s, s[1:])))",
+   "n_from": 1,
+   "n_to": 12
+  },
+  "expect": {
+   "recurrence": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ {
+  "id": "ct02",
+  "level": "medium",
+  "topic": "counting",
+  "problem": "Ways to choose 3 of 10 seats in a row, no two adjacent.",
+  "task": {
+   "kind": "code",
+   "code": "answer = sum(1 for s in itertools.combinations(range(10), 3) if s[1] - s[0] > 1 and s[2] - s[1] > 1)"
+  },
+  "expect": {
+   "value": "56"
+  }
+ },
+ {
+  "id": "ct03",
+  "level": "hard",
+  "topic": "counting",
+  "problem": "Derangements of n objects: find a formula.",
+  "task": {
+   "kind": "pattern",
+   "code": "def f(n):\n    return sum(1 for p in itertools.permutations(range(n)) if all(p[i] != i for i in range(n)))",
+   "n_from": 1,
+   "n_to": 8
+  },
+  "expect": {
+   "latex_has": "n - 1"
+  }
+ },
+ {
+  "id": "ct04",
+  "level": "hard",
+  "topic": "counting",
+  "problem": "Number of lattice paths from (0,0) to (n,n): check C(2n, n).",
+  "task": {
+   "kind": "pattern",
+   "code": "def f(n):\n    return sum(1 for s in itertools.combinations(range(2*n), n))",
+   "n_from": 1,
+   "n_to": 8,
+   "claim": "binomial(2*n, n)"
+  },
+  "expect": {
+   "verified": true
+  }
+ },
+ {
+  "id": "fn01",
+  "level": "hard",
+  "topic": "functional",
+  "problem": "Find f with f(x) + 2 f(1/x) = 3x for x != 0.",
+  "task": {
+   "kind": "functional",
+   "vars": [
+    "x"
+   ],
+   "goal": "f(x) + 2*f(1/x) = 3*x"
+  },
+  "expect": {
+   "f": "2/x - x"
+  }
+ }
+]
