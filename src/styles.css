@@ -47,6 +47,9 @@ a { color: var(--accent); }
 
 .top { max-width: 820px; margin: 0 auto; padding: 36px 20px 4px; display: grid; gap: 4px; }
 .top h1 { font-size: 1.8rem; }
+.prefs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 14px; font-size: 0.85rem; color: var(--muted); }
+.prefs label { display: flex; align-items: center; gap: 6px; }
+.prefs select { font: inherit; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
 .top p { margin: 0; color: var(--muted); }
 
 .wrap { max-width: 820px; margin: 0 auto; padding: 20px 20px 110px; display: grid; gap: 28px; }

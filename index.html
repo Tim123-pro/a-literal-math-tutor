@@ -57,6 +57,9 @@ a { color: var(--accent); }
 
 .top { max-width: 820px; margin: 0 auto; padding: 36px 20px 4px; display: grid; gap: 4px; }
 .top h1 { font-size: 1.8rem; }
+.prefs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 14px; font-size: 0.85rem; color: var(--muted); }
+.prefs label { display: flex; align-items: center; gap: 6px; }
+.prefs select { font: inherit; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
 .top p { margin: 0; color: var(--muted); }
 
 .wrap { max-width: 820px; margin: 0 auto; padding: 20px 20px 110px; display: grid; gap: 28px; }
@@ -763,6 +766,8 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 .deeppanel .deep-doubts ul { margin: 4px 0 0; padding-left: 1.2em; }
 </style>
 <script>
+// the chosen theme, before the page paints (no flash of the other theme)
+try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
   window.__mjReady = false;
   window.__mjQueue = [];
   window.__mjChain = Promise.resolve();
@@ -868,6 +873,12 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 <body>
 
 <header class="top">
+  <div class="prefs">
+    <label><span data-i18n="prefTheme">Theme</span>
+      <select id="themeSel"><option value="system" data-i18n="themeSystem">Same as device</option><option value="light" data-i18n="themeLight">Light</option><option value="dark" data-i18n="themeDark">Dark</option></select></label>
+    <label><span data-i18n="prefLang">Language</span>
+      <select id="uiLang"><option value="en">English</option><option value="vi">Tiếng Việt</option></select></label>
+  </div>
   <h1>Math Path Tutor</h1>
   <p data-i18n="tagline">Solve hard problems, then learn them one step at a time, starting from what you already know.</p>
   <nav class="pages" aria-label="Pages" data-i18n-aria="navPages">
@@ -884,9 +895,9 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
     <fieldset class="modes" id="modeSel">
       <legend class="label" data-i18n="modeLegend">How hard should it think?</legend>
       <div class="modegrid">
-        <label class="mode"><input type="radio" name="solveMode" value="fast"><span><strong data-i18n="modeFast">⚡ Fast</strong><small data-i18n="modeFastNote">Numbers and algebra in about 20&nbsp;s. The engine checks the answer.</small></span></label>
-        <label class="mode"><input type="radio" name="solveMode" value="normal" checked><span><strong data-i18n="modeNormal">⚖️ Normal</strong><small data-i18n="modeNormalNote">A full solution with every step checked. A few minutes.</small></span></label>
-        <label class="mode"><input type="radio" name="solveMode" value="deep"><span><strong data-i18n="modeDeep">🧠 Deep thinking</strong><small data-i18n="modeDeepNote">The shortest, cleverest solution, checked by 5 reviewers. Slower, and uses much more of your Claude plan.</small></span></label>
+        <label class="mode" data-i18n-title="modeFastNote" title="Numbers and algebra in about 20 s. The engine checks the answer."><input type="radio" name="solveMode" value="fast"><span><strong data-i18n="modeFast">⚡ Fast</strong></span></label>
+        <label class="mode" data-i18n-title="modeNormalNote" title="A full solution with every step checked. A few minutes."><input type="radio" name="solveMode" value="normal" checked><span><strong data-i18n="modeNormal">⚖️ Normal</strong></span></label>
+        <label class="mode" data-i18n-title="modeDeepNote" title="The shortest, cleverest solution, checked by 5 reviewers. Slower, and uses much more of your Claude plan."><input type="radio" name="solveMode" value="deep"><span><strong data-i18n="modeDeep">🧠 Deep thinking</strong></span></label>
       </div>
       <p class="hint-text modehint" id="modeGeoHint" data-i18n="modeGeoHint" hidden>Geometry is usually better in Normal mode.</p>
     </fieldset>
@@ -898,7 +909,6 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
         <option value="detail" data-i18n="presentDetail">Detailed explanation</option>
       </select>
     </div>
-    <p class="hint-text presenthint" id="presentHint"></p>
 
     <div class="field">
       <div class="label-row">
@@ -12424,7 +12434,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   // =====================================================================================================
   let gwStoreReady; const gwStoreP = new Promise((r) => { gwStoreReady = r; });
   const GW = { ws: null, test: null, loaded: false, busy: "", note: "", files: { test: [], key: [], graded: [], student: [] }, txOpen: new Set(), scroll: {}, hit: null };
-  const gwVi = () => el.lang && el.lang.value === "vi";
+  const gwVi = () => uiVi();
   const gwL = (vi, en) => (gwVi() ? vi : en);
   const gwLang = () => LANGS[el.lang.value] || "English";
   // ---------- usage: every Claude call here counts toward a student, a test's setup, or the learning ----------
@@ -17316,13 +17326,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       [STORE_FULL_ACCOUNT]: "Chỗ lưu của ứng dụng trong tài khoản đã đầy. Hãy xóa bớt bài cũ trong Lịch sử hoặc bài kiểm tra cũ trong Chấm bài.",
       [STORE_TOO_LARGE]: "Có một mục quá lớn nên không lưu được. Mọi thứ khác vẫn được lưu."
     };
-    return el.lang && el.lang.value === "vi" && VI[msg] ? VI[msg] : msg;
+    return uiVi() && VI[msg] ? VI[msg] : msg;
   }
   function renderStoreNote() {
     let t = storeText(Store.note);
     const m = Store.moved;
     if (m && Store.mode === "db") {
-      const vi = el.lang && el.lang.value === "vi";
+      const vi = uiVi();
       const parts = [];
       if (m.problems) parts.push(m.problems + (vi ? " bài đã giải" : m.problems === 1 ? " solved problem" : " solved problems"));
       if (m.tests) parts.push(m.tests + (vi ? " bài kiểm tra đã chấm" : m.tests === 1 ? " graded test" : " graded tests"));
@@ -17402,7 +17412,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   };
 
   // ---------- interface language: menu, page heads and page intros follow "Explanations in" ----------
-  const uiVi = () => !!(el.lang && el.lang.value === "vi");
+  // the interface language (top bar); the explanations follow "Explanations in" (el.lang)
+  const uiVi = () => { const u = q("#uiLang"); return u ? u.value === "vi" : !!(el.lang && el.lang.value === "vi"); };
   const uiL = (vi, en) => (uiVi() ? vi : en);
   const UI_VI = {
     tagline: "Giải bài khó, rồi học từng bước một, bắt đầu từ những gì bạn đã biết.",
@@ -17418,6 +17429,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     sort: "Sắp xếp", sortUsed: "Dùng nhiều nhất", sortRecent: "Gặp gần đây", sortWeak: "Cần luyện thêm",
     bgLabel: "Những gì bạn đã học",
     modeLegend: "Mức độ suy nghĩ",
+    prefTheme: "Giao diện", themeSystem: "Theo thiết bị", themeLight: "Sáng", themeDark: "Tối", prefLang: "Ngôn ngữ",
     modeFast: "⚡ Nhanh", modeFastNote: "Bài tính toán, đại số trong khoảng 20 giây. Máy kiểm tra đáp án.",
     modeNormal: "⚖️ Bình thường", modeNormalNote: "Lời giải đầy đủ, kiểm từng bước. Mất vài phút.",
     modeDeep: "🧠 Suy nghĩ sâu", modeDeepNote: "Lời giải ngắn gọn, hay nhất, 5 người kiểm duyệt. Chậm hơn và dùng nhiều lượt Claude hơn hẳn.",
@@ -17437,17 +17449,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   // "Cách trình bày lời giải": the answer key by default in Vietnamese, the detailed explanation in English,
   // until the student picks one (then their choice is remembered)
   function presentChoice() { try { const v = localStorage.getItem("mpt-present"); return v === "key" || v === "detail" ? v : ""; } catch (e) { return ""; } }
-  function presentHint() {
-    const h = q("#presentHint"), sel = el.presentSel;
-    if (!h || !sel) return;
-    h.textContent = sel.value === "key"
-      ? uiL("Viết như đáp án chính thức của PTNK và Sở GD-ĐT TP.HCM: một lời giải, từng dòng có lí do, kiến thức lớp 9 (không đạo hàm) trừ khi “Những gì bạn đã học” nói khác. Máy kiểm tra những gì được ghi ở mục Kiểm chứng.", "Written like the official PTNK and Sở GD-ĐT TP.HCM answer keys: one solution, line by line with reasons, grade-9 mathematics (no derivatives) unless “What you already know” says otherwise. What the engines checked is under “How this was checked”.")
-      : uiL("Từng bước có giải thích, gọi tên định lí và kĩ thuật được dùng. Máy kiểm tra những gì được ghi ở mục Kiểm chứng.", "Step by step with explanations, naming each theorem and technique used. What the engines checked is under “How this was checked”.");
-  }
   function syncPresent() {
     if (!el.presentSel) return;
     el.presentSel.value = presentChoice() || (uiVi() ? "key" : "detail");
-    presentHint();
   }
   function applyUiLang() {
     document.documentElement.lang = uiVi() ? "vi" : "en";
@@ -17455,6 +17459,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     document.querySelectorAll("[data-i18n]").forEach((n) => uiSet(n, "text", n.dataset.i18n));
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));
+    document.querySelectorAll("[data-i18n-title]").forEach((n) => uiSet(n, "title", n.dataset.i18nTitle));   // e.g. the modes' notes (a tooltip, no line)
     renderStoreNote();
   }
 
@@ -17760,13 +17765,33 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const saved = localStorage.getItem("mpt-lang");
     el.lang.value = saved && LANGS[saved] ? saved : ((navigator.language || "").toLowerCase().startsWith("vi") ? "vi" : "en");
   } catch (e) {}
-  applyUiLang();
-  el.lang.addEventListener("change", () => {
-    try { localStorage.setItem("mpt-lang", el.lang.value); } catch (e) {}
+  // Interface language and theme (top bar, every page). Choosing the interface language also sets the
+  // explanations' language; "Explanations in" (Settings) can still choose another one afterwards.
+  const uiLangSel = q("#uiLang"), themeSel = q("#themeSel");
+  try { const s = localStorage.getItem("mpt-ui-lang"); uiLangSel.value = s === "vi" || s === "en" ? s : (el.lang.value === "vi" ? "vi" : "en"); } catch (e) { uiLangSel.value = el.lang.value === "vi" ? "vi" : "en"; }
+  try { const t = localStorage.getItem("mpt-theme"); themeSel.value = t === "light" || t === "dark" ? t : "system"; } catch (e) {}
+  function relang() {
     applyUiLang();
     if (!el.pageHistory.hidden) renderHistory();
     if (!el.pageHub.hidden) renderHub();
     if (!q("#page-grading").hidden) gwRender();
+  }
+  applyUiLang();
+  el.lang.addEventListener("change", () => {
+    try { localStorage.setItem("mpt-lang", el.lang.value); } catch (e) {}
+    let own = null; try { own = localStorage.getItem("mpt-ui-lang"); } catch (e) {}
+    if (!own) uiLangSel.value = el.lang.value === "vi" ? "vi" : "en";   // no interface choice yet: follow, as before
+    relang();
+  });
+  uiLangSel.addEventListener("change", () => {
+    el.lang.value = uiLangSel.value;
+    try { localStorage.setItem("mpt-ui-lang", uiLangSel.value); localStorage.setItem("mpt-lang", uiLangSel.value); } catch (e) {}
+    relang();
+  });
+  themeSel.addEventListener("change", () => {
+    const t = themeSel.value;
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+    try { if (t === "system") localStorage.removeItem("mpt-theme"); else localStorage.setItem("mpt-theme", t); } catch (e) {}
   });
   // Web search and Save usage are remembered on this device.
   [["useWeb", "mpt-use-web"], ["saveUsage", "mpt-save-usage"], ["autoPath", "mpt-auto-path"], ["altSolution", "mpt-alt-solution"], ["examStyle", "mpt-exam-style"], ["examPoints", "mpt-exam-points-2"]].forEach(([k, key]) => {
@@ -17774,7 +17799,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     el[k].addEventListener("change", () => { try { localStorage.setItem(key, el[k].checked ? "1" : "0"); } catch (e) {} });
   });
   // "Cách trình bày lời giải": an explicit choice is remembered; until then it follows the interface language
-  el.presentSel.addEventListener("change", () => { try { localStorage.setItem("mpt-present", el.presentSel.value); } catch (e) {} presentHint(); });
+  el.presentSel.addEventListener("change", () => { try { localStorage.setItem("mpt-present", el.presentSel.value); } catch (e) {} });
   // The solve mode (Fast · Normal · Deep thinking) is remembered too. The old Quick mode checkbox became Fast.
   (function () {
     let m = null;

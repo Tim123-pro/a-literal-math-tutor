@@ -9,7 +9,7 @@
   // =====================================================================================================
   let gwStoreReady; const gwStoreP = new Promise((r) => { gwStoreReady = r; });
   const GW = { ws: null, test: null, loaded: false, busy: "", note: "", files: { test: [], key: [], graded: [], student: [] }, txOpen: new Set(), scroll: {}, hit: null };
-  const gwVi = () => el.lang && el.lang.value === "vi";
+  const gwVi = () => uiVi();
   const gwL = (vi, en) => (gwVi() ? vi : en);
   const gwLang = () => LANGS[el.lang.value] || "English";
   // ---------- usage: every Claude call here counts toward a student, a test's setup, or the learning ----------

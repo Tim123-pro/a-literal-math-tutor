@@ -231,13 +231,13 @@
       [STORE_FULL_ACCOUNT]: "Chỗ lưu của ứng dụng trong tài khoản đã đầy. Hãy xóa bớt bài cũ trong Lịch sử hoặc bài kiểm tra cũ trong Chấm bài.",
       [STORE_TOO_LARGE]: "Có một mục quá lớn nên không lưu được. Mọi thứ khác vẫn được lưu."
     };
-    return el.lang && el.lang.value === "vi" && VI[msg] ? VI[msg] : msg;
+    return uiVi() && VI[msg] ? VI[msg] : msg;
   }
   function renderStoreNote() {
     let t = storeText(Store.note);
     const m = Store.moved;
     if (m && Store.mode === "db") {
-      const vi = el.lang && el.lang.value === "vi";
+      const vi = uiVi();
       const parts = [];
       if (m.problems) parts.push(m.problems + (vi ? " bài đã giải" : m.problems === 1 ? " solved problem" : " solved problems"));
       if (m.tests) parts.push(m.tests + (vi ? " bài kiểm tra đã chấm" : m.tests === 1 ? " graded test" : " graded tests"));
@@ -317,7 +317,8 @@
   };
 
   // ---------- interface language: menu, page heads and page intros follow "Explanations in" ----------
-  const uiVi = () => !!(el.lang && el.lang.value === "vi");
+  // the interface language (top bar); the explanations follow "Explanations in" (el.lang)
+  const uiVi = () => { const u = q("#uiLang"); return u ? u.value === "vi" : !!(el.lang && el.lang.value === "vi"); };
   const uiL = (vi, en) => (uiVi() ? vi : en);
   const UI_VI = {
     tagline: "Giải bài khó, rồi học từng bước một, bắt đầu từ những gì bạn đã biết.",
@@ -333,6 +334,7 @@
     sort: "Sắp xếp", sortUsed: "Dùng nhiều nhất", sortRecent: "Gặp gần đây", sortWeak: "Cần luyện thêm",
     bgLabel: "Những gì bạn đã học",
     modeLegend: "Mức độ suy nghĩ",
+    prefTheme: "Giao diện", themeSystem: "Theo thiết bị", themeLight: "Sáng", themeDark: "Tối", prefLang: "Ngôn ngữ",
     modeFast: "⚡ Nhanh", modeFastNote: "Bài tính toán, đại số trong khoảng 20 giây. Máy kiểm tra đáp án.",
     modeNormal: "⚖️ Bình thường", modeNormalNote: "Lời giải đầy đủ, kiểm từng bước. Mất vài phút.",
     modeDeep: "🧠 Suy nghĩ sâu", modeDeepNote: "Lời giải ngắn gọn, hay nhất, 5 người kiểm duyệt. Chậm hơn và dùng nhiều lượt Claude hơn hẳn.",
@@ -352,17 +354,9 @@
   // "Cách trình bày lời giải": the answer key by default in Vietnamese, the detailed explanation in English,
   // until the student picks one (then their choice is remembered)
   function presentChoice() { try { const v = localStorage.getItem("mpt-present"); return v === "key" || v === "detail" ? v : ""; } catch (e) { return ""; } }
-  function presentHint() {
-    const h = q("#presentHint"), sel = el.presentSel;
-    if (!h || !sel) return;
-    h.textContent = sel.value === "key"
-      ? uiL("Viết như đáp án chính thức của PTNK và Sở GD-ĐT TP.HCM: một lời giải, từng dòng có lí do, kiến thức lớp 9 (không đạo hàm) trừ khi “Những gì bạn đã học” nói khác. Máy kiểm tra những gì được ghi ở mục Kiểm chứng.", "Written like the official PTNK and Sở GD-ĐT TP.HCM answer keys: one solution, line by line with reasons, grade-9 mathematics (no derivatives) unless “What you already know” says otherwise. What the engines checked is under “How this was checked”.")
-      : uiL("Từng bước có giải thích, gọi tên định lí và kĩ thuật được dùng. Máy kiểm tra những gì được ghi ở mục Kiểm chứng.", "Step by step with explanations, naming each theorem and technique used. What the engines checked is under “How this was checked”.");
-  }
   function syncPresent() {
     if (!el.presentSel) return;
     el.presentSel.value = presentChoice() || (uiVi() ? "key" : "detail");
-    presentHint();
   }
   function applyUiLang() {
     document.documentElement.lang = uiVi() ? "vi" : "en";
@@ -370,6 +364,7 @@
     document.querySelectorAll("[data-i18n]").forEach((n) => uiSet(n, "text", n.dataset.i18n));
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));
+    document.querySelectorAll("[data-i18n-title]").forEach((n) => uiSet(n, "title", n.dataset.i18nTitle));   // e.g. the modes' notes (a tooltip, no line)
     renderStoreNote();
   }
 

@@ -1,3 +1,5 @@
+// the chosen theme, before the page paints (no flash of the other theme)
+try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
   window.__mjReady = false;
   window.__mjQueue = [];
   window.__mjChain = Promise.resolve();
