@@ -22,7 +22,7 @@
   // ---------- the selector on the Solve page ----------
   function solveMode() {
     const r = el.modeSel && el.modeSel.querySelector('input[name="solveMode"]:checked');
-    return r && !r.disabled && r.value === "fast" ? "fast" : "normal";
+    return r && !r.disabled && (r.value === "fast" || r.value === "deep") ? r.value : "normal";
   }
   function setSolveMode(m) {
     const r = el.modeSel && el.modeSel.querySelector('input[name="solveMode"][value="' + m + '"]');

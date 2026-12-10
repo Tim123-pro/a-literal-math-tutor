@@ -95,7 +95,7 @@
   (function () {
     let m = null;
     try { m = localStorage.getItem("mpt-solve-mode"); if (!m && localStorage.getItem("mpt-quick") === "1") m = "fast"; } catch (e) {}
-    setSolveMode(m === "fast" ? "fast" : "normal");
+    setSolveMode(m === "fast" || m === "deep" ? m : "normal");
     el.modeSel.addEventListener("change", () => { try { localStorage.setItem("mpt-solve-mode", solveMode()); } catch (e) {} modeHints(); fastWarm(); });
     el.problem.addEventListener("input", () => { modeHints(); fastWarm(); });
     modeHints();

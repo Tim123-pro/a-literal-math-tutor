@@ -737,3 +737,17 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 .modehint { color: var(--mark); }
 .fastnote { border-left: 3px solid var(--mark); background: var(--mark-soft); border-radius: 8px; padding: 10px 14px; display: grid; gap: 8px; justify-items: start; }
 .fastnote p { margin: 0; }
+
+/* Deep thinking mode: progress by stage, the approaches, the 5 reviewers, what is still doubtful */
+.deeppanel { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 14px; display: grid; gap: 6px; background: var(--paper); margin-bottom: 10px; }
+.deeppanel .deep-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; }
+.deeppanel .deep-sub { margin: 4px 0 0; font-weight: 600; font-size: 0.85rem; }
+.deeppanel .deep-stages { margin: 0; padding-left: 1.4em; display: grid; gap: 2px; font-size: 0.85rem; color: var(--muted); }
+.deeppanel .deep-stages li.done { color: var(--ink, inherit); }
+.deeppanel .deep-stages li.done::marker { content: "✓ "; }
+.deeppanel .deep-stages li.now { color: var(--accent); font-weight: 600; }
+.deeppanel .deep-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.88rem; }
+.deeppanel .deep-list .badge { margin-right: 6px; }
+.deeppanel .deep-doubts { border-top: 1px solid var(--line); padding-top: 6px; }
+.deeppanel .deep-doubts p { margin: 0; }
+.deeppanel .deep-doubts ul { margin: 4px 0 0; padding-left: 1.2em; }
