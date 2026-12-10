@@ -216,6 +216,7 @@
 
   async function runPipeline(R) {
     if (R.mode === "fast") return runFast(R);
+    if (R.mode === "deep") return runDeep(R);
     R.status = "running";
     R.ctl = new AbortController();
     const signal = R.ctl.signal;

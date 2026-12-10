@@ -138,13 +138,14 @@
     return R.steps;
   }
   // the engine check itself, for the solution or for a student's own work (figure: the solution's, by name)
-  async function stepCheckCore(R, solution, signal, figSource, student) {
+  // ask: optional stand-in for sample() (Deep thinking mode passes one that counts its calls)
+  async function stepCheckCore(R, solution, signal, figSource, student, ask) {
     const ctx = R.ctx;
     let fig = solutionFigure(figSource || solution);
     const wantFigure = !fig && looksGeometric(ctx);
     let steps;
     try {
-      const res = await sample(stepsPrompt(ctx, solution, fig ? Object.keys(fig.coords) : [], wantFigure, student), lightOptsFor(R, { effort: "medium", signal, cache: false }));
+      const res = await (ask || sample)(stepsPrompt(ctx, solution, fig ? Object.keys(fig.coords) : [], wantFigure, student), lightOptsFor(R, { effort: "medium", signal, cache: false }));
       steps = parseSteps(res.text);
       if (wantFigure) {
         const fx = tag(res.text, "figure");
