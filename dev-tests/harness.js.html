@@ -13,13 +13,14 @@ try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH
         if (opts && opts.signal && opts.signal.aborted) throw { code: "cancelled" };
         if (opts && opts.onText) opts.onText({ text: text.slice(0, Math.round(text.length * i / 6)), delta: "" });
       }
+      if (opts && opts.__rec) opts.__rec.end = Date.now();
       return { text, truncated: false, modelApplied: opts && opts.model };
     } finally { active--; }
   }
   const P2 = "<practice><q>Solve $\\frac{x-1}{x+2}\\ge0$.</q><hint>Sign chart.</hint><sol>$(-\\infty,-2)\\cup[1,+\\infty)$</sol></practice><practice><q>Solve $\\frac{1}{x}<2$.</q><hint>One side.</hint><sol>$(-\\infty,0)\\cup(\\tfrac12,+\\infty)$</sol></practice>";
   async function sample(input, opts) {
     const p = typeof input === "string" ? input : input.map(t => t.content).join("\n");
-    const rec = { kind: p.slice(0, 60), model: opts && opts.model, effort: opts && opts.effort, prompt: p, images: opts && opts.images ? opts.images.map((x) => [x.type, x.size]) : null };
+    const rec = { kind: p.slice(0, 60), model: opts && opts.model, effort: opts && opts.effort, tier: opts && opts.modelTier, at: Date.now(), prompt: p, images: opts && opts.images ? opts.images.map((x) => [x.type, x.size]) : null };
     calls.push(rec);
     const S = window.__SCENARIO || {};
     for (const [needle, reply] of (S.routes || [])) {
@@ -32,7 +33,11 @@ try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH
           rec.failed = "empty_completion";
           throw { code: "empty_completion" };
         }
-        return stream(await (typeof reply === "function" ? reply(p) : reply), opts);   // a route may answer later (a promise)
+        // a route may answer later (a promise); like the real sample(), aborting the signal cancels the wait
+        opts = Object.assign({}, opts, { __rec: rec });
+        const later = Promise.resolve(typeof reply === "function" ? reply(p) : reply);
+        const sig = opts && opts.signal;
+        return stream(await (sig ? Promise.race([later, new Promise((_, rej) => { if (sig.aborted) rej({ code: "cancelled" }); sig.addEventListener("abort", () => rej({ code: "cancelled" })); })]) : later), opts);
       }
     }
     if (p.includes("experienced mathematics teacher who knows school curricula")) { rec.route = "profile"; return stream(get("demo-profile"), opts); }
@@ -83,6 +88,7 @@ try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH
   class FakeWorker {
     constructor() {}
     postMessage(msg) {
+      if (msg.type !== "init") (window.__posted = window.__posted || []).push([msg.job.mode || "", Date.now()]);
       if (msg.type === "init") { window.__workerInit = Object.fromEntries(Object.entries(msg.files).map(([k, v]) => [k, v.length])); setTimeout(() => this.onmessage({ data: { id: msg.id, ok: true } }), 30); return; }
       fetch("http://127.0.0.1:8766/" + (msg.module ? (msg.module === "alg_runner" ? "alg" : "ag") : ("params" in msg.job || "model" in msg.job || msg.job.mode === "bash" || msg.job.mode === "solve") ? "alg" : "ag"), { method: "POST", body: JSON.stringify(msg.job) })
         .then((r) => r.json()).then((res) => { (window.__jobs = window.__jobs || []).push([msg.job.mode || msg.job.kind || "prove", res.status, res]); this.onmessage({ data: { id: msg.id, ok: true, result: res } }); })

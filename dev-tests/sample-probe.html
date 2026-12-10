@@ -1,0 +1,252 @@
+<title>Fast Mode Speed Probe</title>
+<meta name="claude:search" content="A timing tool for Claude's in-page sample() call. Press Start to time several model and effort settings on a real Fast-mode prompt, see time to first text and total time as bars against a 20-second target and a 60-second cap, and copy the results as JSON. Also called a latency benchmark or speed test.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a lab instrument for one decision (which sample() settings Fast mode should use)
+   IDEA a stopwatch race sheet: every setting is a lane on one 0–60 s track
+   PICTURE lanes of bars: thinking time (dark) then writing time (pink), the 20 s target band, the 60 s cap
+   COLOUR ice ground, ink, hot pink accent; night ink ground
+   TYPE Space Grotesk 500 + Inter
+   LAYOUT laptop: title + controls across the top, the track full width beneath, log below; phone: stacked, track first after controls */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--panel:light-dark(#ffffff,#0c3242);--ink:light-dark(#06222e,#e6f4f9);--muted:light-dark(#3b5a66,#9fc2cf);--line:light-dark(#b9dbe6,#1d4b5c);--think:light-dark(#06222e,#cfe9f2);--write:#ff2e7e;--target:light-dark(#bfe6d0,#14503a);--bad:light-dark(#b3261e,#ff8b80);--good:light-dark(#11734a,#63d197)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto;display:grid;gap:18px}
+h1{font:600 clamp(32px,4.4vw,48px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+h2{font:500 22px/1.2 "Space Grotesk",Inter,sans-serif;margin:0}
+p{margin:0}
+.lede{max-width:68ch;color:var(--muted)}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:820px){.top{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+label{font-size:15px}
+select{font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:4px 16px}
+.sets label{display:flex;gap:8px;align-items:flex-start;line-height:1.35;padding:3px 0}
+.sets small{display:block;color:var(--muted);font-size:13px}
+button{font:600 16px/1 Inter,sans-serif;border-radius:10px;padding:12px 18px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;min-height:44px}
+button.ghost{background:transparent;color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.status{font-size:15px;color:var(--muted)}
+.status.err{color:var(--bad)}
+.verdict{font:500 20px/1.3 "Space Grotesk",Inter,sans-serif}
+.track{display:grid;gap:6px}
+.lane{display:grid;grid-template-columns:13em minmax(0,1fr) 7.5em;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.lane .nm{font-weight:600;font-size:15px;line-height:1.25}
+.lane .nm small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.bar{position:relative;height:26px}
+.axisbg{position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(25% - 1px),var(--target) calc(25% - 1px) 33.33%,transparent 33.33%)}
+.cap{position:absolute;top:-4px;bottom:-4px;right:0;border-right:2px dashed var(--bad)}
+.seg{position:absolute;top:5px;height:16px;border-radius:3px}
+.seg.t{background:var(--think)}
+.seg.w{background:var(--write)}
+.tick{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.35}
+.num{font-variant-numeric:tabular-nums;text-align:right;font-size:15px;white-space:nowrap}
+.num b{font:600 18px/1 "Space Grotesk",Inter,sans-serif}
+.num small{display:block;color:var(--muted);font-size:13px}
+.axis{display:grid;grid-template-columns:13em minmax(0,1fr) 7.5em;gap:12px;font-size:13px;color:var(--muted)}
+.axis .scale{position:relative;height:18px}
+.axis .scale span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+@media(max-width:600px){.lane,.axis{grid-template-columns:1fr 6.5em}.lane .bar,.axis .scale{grid-column:1/-1;grid-row:2}.axis>span:first-child{display:none}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.ok{color:var(--good);font-weight:600}.no{color:var(--bad);font-weight:600}
+textarea{width:100%;min-height:140px;font:13px/1.45 ui-monospace,Menlo,monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:12px 28px;color:var(--muted);font-size:15px}
+</style>
+
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div style="display:grid;gap:12px">
+      <h1>How fast does Claude answer here?</h1>
+      <p class="lede">This page times <code>sample()</code>, the call Math Path Tutor uses, on the real Fast-mode prompt (a Lớp 10 student, Vietnamese). Each setting runs on the same problems; the bars show thinking time before the first word and writing time after it. It uses your Claude plan: about one short chat message per call.</p>
+      <p class="verdict" id="verdict">Not run yet. Pick settings and press Start.</p>
+    </div>
+    <form class="panel" id="form">
+      <div class="row">
+        <label for="runs">Calls per setting</label>
+        <select id="runs"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select>
+        <label for="prob">Problem</label>
+        <select id="prob"><option value="rotate" selected>Rotate all three</option><option value="0">Equation</option><option value="1">Minimum</option><option value="2">Inequality</option></select>
+      </div>
+      <div class="sets" id="sets"></div>
+      <div class="row">
+        <button type="submit" id="start">Start</button>
+        <button type="button" class="ghost" id="stop" disabled>Stop</button>
+        <span class="status" id="status" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <h2>Median time per setting</h2>
+      <div class="legend"><span><i style="background:var(--think)"></i>thinking (until the first word)</span><span><i style="background:var(--write)"></i>writing</span><span><i style="background:var(--target)"></i>15–20 s target</span><span><i style="border-right:2px dashed var(--bad);width:0"></i>60 s cap</span></div>
+    </div>
+    <div class="axis"><span></span><div class="scale" id="scale"></div><span></span></div>
+    <div class="track" id="track"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Every call</h2>
+    <div class="scroll"><table><thead><tr><th>#</th><th>Setting</th><th>Problem</th><th class="n">First word</th><th class="n">Total</th><th class="n">Updates</th><th class="n">Chars</th><th>Answered by</th><th>Format</th><th>Answer</th></tr></thead><tbody id="log"><tr><td colspan="10" class="status">No calls yet.</td></tr></tbody></table></div>
+  </div>
+
+  <div class="panel">
+    <h2>Results to paste back</h2>
+    <p class="status">Copy this and paste it to Claude to tune Fast mode (<code>FAST.solve</code> in <code>src/js/06b-fast-mode.js</code>).</p>
+    <textarea id="json" readonly aria-label="Results as JSON">{}</textarea>
+    <div class="row"><button type="button" class="ghost" id="copy">Copy</button><button type="button" class="ghost" id="clear">Clear results</button></div>
+  </div>
+
+  <div class="how">
+    <p><b>Updates</b> counts how often the answer arrived in pieces: more than 1 means streaming works, so Fast mode can start the engine before Claude finishes.</p>
+    <p><b>Format</b> means all seven tags came back; <b>Answer</b> compares the engine claim with the known answer. A fast setting that gets answers wrong costs a repair call (about the same time again).</p>
+    <p><b>2 at once</b> starts two identical calls together; if both finish near the single-call time, the app can run two calls side by side.</p>
+  </div>
+</div></div>
+
+<script>
+{
+const PROMPT = "You are a careful mathematics teacher in FAST MODE: solve quickly and write briefly. An exact algebra engine (SymPy, in the student's browser) checks your answer against your engine task, so write the task carefully.\n\nSTUDENT BACKGROUND (their own words):\nLớp 10 (Việt Nam)\n\nSTUDENT PROFILE (worked out from the background and their curriculum):\nSummary: Based on what you wrote: Lớp 10 (Việt Nam)\n\nKnows:\n- Lớp 10 (Việt Nam)\n\n\n\nPROBLEM:\n__PROBLEM__\n\nRIGOR RULES (mandatory):\n1. Domain first: list every condition (denominators ≠ 0, even roots of quantities ≥ 0, logarithm arguments > 0, logarithm bases > 0 and ≠ 1). Intersect the final answer with the domain.\n2. Inequalities: NEVER multiply or divide both sides by an expression whose sign is not known on the whole domain. No cross-multiplying (in Vietnamese: không được nhân chéo, chia ngang). Instead bring everything to one side, combine into a single fraction P(x)/Q(x), factor, and use a sign chart (bảng xét dấu); or split into explicit cases on which the sign is known.\n3. Multiplying or dividing by a negative quantity reverses the inequality. Applying a decreasing function to both sides (a logarithm or exponential with base between 0 and 1, x ↦ 1/x on a region of fixed sign, etc.) reverses it too. State the monotonicity whenever you apply a function to both sides.\n4. Square both sides only when both sides are known to be ≥ 0; otherwise split into cases. Never cancel a factor that can be 0 or negative without a case split.\n5. Endpoints: zeros of the numerator are included only for ≥ or ≤; zeros of a denominator and points outside the domain are never included.\n6. Equations: substitute every candidate root into the ORIGINAL equation and discard extraneous roots.\n7. Proofs of inequalities (AM–GM, Cauchy–Schwarz, Jensen, …): state the hypotheses each tool needs (e.g. positivity) and find the equality case.\n8. Before finishing, test the final answer numerically. For an inequality, test one point inside each interval of the answer and one point outside it in the ORIGINAL inequality.\n\nBuild the solution only from what the student knows (profile) with their curriculum's methods, names and notation. If the problem truly needs something beyond that, use it anyway and mark it as new in \u003cmethods>.\n\nOUTPUT exactly these tags, in this order, and nothing else:\n\u003cproblem>the problem restated precisely in one or two lines\u003c/problem>\n\u003ctask>the engine task, written from the problem alone BEFORE you solve it: ONE JSON object for the whole question, or a JSON array with one object per part (a), b), …). Kinds:\nequation   one equation in one or more unknowns: \"goal\": \"sqrt(x + 3) = x - 3\"   (all real solutions; complete set when possible)\nsystem     several equations: \"equations\": [\"x + y = 5\", \"x*y = 6\"]\ninteger    Diophantine / integer solutions: vars like \"x:integer\", \"n:natural\"; optional \"range\": {\"x\": [-100, 100]}\ninequality_solve   solution set of ONE-variable inequality: \"goal\": \"(x - 1)/(x + 2) >= 0\"\nprove      inequality or identity for all values in the domain: \"goal\": \"a/(b+c) + b/(c+a) + c/(a+b) >= 3/2\", conditions in \"given\": [\"a + b + c = 3\"]\nextremum   min or max: \"want\": \"min\" | \"max\", \"goal\": \"1/x + 4/y\", \"given\": [\"x + y = 1\"]\nevaluate   a number: expression, Sum(1/(k*(k+1)), (k, 1, 2024)), Limit(…, n, oo), nested radicals\nsequence   \"recurrence\": \"a(n) = a(n-1) + a(n-2)\", \"initial\": {\"a(0)\": 0, \"a(1)\": 1}, \"goal\": \"a(2024)\" or \"closed form\"\nfunctional find f among simple families: \"goal\": \"f(x + y) = f(x) + f(y) + 2*x*y\" (the engine finds candidates; uniqueness stays a proof)\nparameter  'find m such that …': \"param\": \"m\", \"vars\": [\"x\"], \"goal\": \"x**2 - 2*m*x + m + 2 = 0\" (or an inequality), \"given\": domain conditions on x, \"want\": \"has_solution\" | \"count\" (with \"count\": k) | \"unique\" | \"all_x\" (inequality for every x) | \"exists_x\"\npattern    counting / combinatorics in n: \"code\" defines f(n) by brute force (itertools), \"n_from\"/\"n_to\" a small range; the engine checks \"claim\" (a formula in n) on every case, or guesses a formula (polynomial, recurrence, × n!, 2^n, C(2n,n), Catalan)\ncode       anything else that a short exact computation settles (counting, brute force, modular arithmetic): \"code\": Python with sympy, itertools, math; set the variable answer\nEvery task: \"part\" (a, b, … or \"\"), \"kind\", \"vars\" with domains (\"x\" real, \"a:positive\", \"x:nonnegative\", \"n:integer\", \"n:natural\"), \"plain\" (a few words in Vietnamese (Tiếng Việt)). Every condition of the problem goes into \"given\" or the variable domains. SymPy syntax: * for products, ** for powers, sqrt(), Abs(), log(x, 2), pi, E; '=' in equations. No \"claim\" here. Write [] when no kind fits (a proof that is not an inequality or identity).\u003c/task>\n\u003cmethods>one line per method the solution uses: '- name | known' when the student knows it, or '- name | new: why it is needed' when it goes beyond what they know\u003c/methods>\n\u003canswer>the final answer in one line\u003c/answer>\n\u003cclaim>the same answer for the engine, one line per task (start each line with the part letter and ')' when there are several): equation, system, integer → \"x = 2; x = -3\" (\"x = 1, y = 2\" for one solution of a system; the word none if there is no solution); evaluate, sequence, extremum → the value; inequality_solve, parameter → a SymPy set such as Union(Interval.open(-oo, -2), Interval(1, oo)); prove → an empty line\u003c/claim>\n\u003csteps>at most 6 numbered steps '1. …', each one or two short sentences with its key computation; name a theorem or technique in **bold** when a step uses one. The last step states the answer.\u003c/steps>\n\n\u003cchecks>a JSON array (may be []) of at most 4 steps an engine can test: {\"step\": n, \"task\": {…}}: an equality or inequality claimed in step n as kind prove (its conditions in \"given\"), or a value as kind evaluate with \"claim\"\u003c/checks>\n\nWORDING: never use filler or rhetorical phrases such as 'Thật vậy', 'Dễ thấy', 'Rõ ràng', 'Hiển nhiên', 'Ta thấy rằng', 'Điều này có nghĩa là', 'Như vậy thì', 'Ta sẽ chứng minh rằng', 'Chú ý rằng', 'Nhận xét rằng' (or their English equivalents 'Indeed', 'Clearly', 'Obviously', 'It is easy to see', 'Note that'). Every line states mathematics; a fact that needs support gets its reason, never 'dễ thấy'.\nMath in LaTeX with $...$ (never \\( \\)). Write \u003cproblem>, \u003canswer>, \u003csteps> and the method names in Vietnamese (Tiếng Việt).";
+const SHORT = "Reply with the single word OK.";
+const norm = (s) => String(s || "").replace(/\s+/g, "").replace(/\\left|\\right/g, "").toLowerCase();
+const PROBLEMS = [
+  { name: "Equation", text: "Giải phương trình $\\sqrt{x+3} = x - 3$.", right: (c) => /^x=6\.?$/.test(norm(c)) },
+  { name: "Minimum", text: "Cho $x, y > 0$ và $x + y = 1$. Tìm giá trị nhỏ nhất của $P = \\frac{1}{x} + \\frac{4}{y}$.", right: (c) => /(^|=)9\.?$/.test(norm(c)) },
+  { name: "Inequality", text: "Giải bất phương trình $\\frac{x-1}{x+2} \\ge 0$.", right: (c) => norm(c) === "union(interval.open(-oo,-2),interval(1,oo))" }
+];
+const SETTINGS = [
+  { id: "s-low", name: "Sonnet 5.5 · low", note: "Fast mode's setting today", opts: { model: "claude-sonnet-5-5", modelTier: "default", effort: "low" }, on: true },
+  { id: "s-low-std", name: "Sonnet 5.5 · low · normal speed", note: "fast: false (no speed-up)", opts: { model: "claude-sonnet-5-5", modelTier: "default", effort: "low", fast: false }, on: true },
+  { id: "s-med", name: "Sonnet 5.5 · medium", note: "more thinking", opts: { model: "claude-sonnet-5-5", modelTier: "default", effort: "medium" }, on: true },
+  { id: "h-low", name: "Haiku 5.5 · low", note: "smaller model", opts: { model: "claude-haiku-5-5", modelTier: "quick", effort: "low" }, on: true },
+  { id: "h-def", name: "Haiku 5.5 · no effort set", note: "the platform's own setting", opts: { model: "claude-haiku-5-5", modelTier: "quick" }, on: true },
+  { id: "q-tier", name: "Quick tier", note: "no model named, no thinking", opts: { modelTier: "quick" }, on: true },
+  { id: "o-low", name: "Opus 5.5 · low", note: "strongest, costs more", opts: { model: "claude-opus-5-5", modelTier: "complex", effort: "low" }, on: true },
+  { id: "par", name: "2 at once · Sonnet low", note: "two calls in parallel", opts: { model: "claude-sonnet-5-5", modelTier: "default", effort: "low" }, par: true, on: true },
+  { id: "base", name: "Overhead · \"OK\"", note: "a one-word reply, Sonnet low", opts: { model: "claude-sonnet-5-5", modelTier: "default", effort: "low" }, short: true, on: true }
+];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let sample = null, ctl = null, limits = null;
+let results = [];
+try { results = JSON.parse(localStorage.getItem("probe-results") || "[]") || []; } catch (e) { results = []; }
+const save = () => { try { localStorage.setItem("probe-results", JSON.stringify(results)); } catch (e) {} };
+
+$("sets").innerHTML = SETTINGS.map((s) => '<label><input type="checkbox" id="set-' + s.id + '"' + (s.on ? " checked" : "") + '><span>' + esc(s.name) + "<small>" + esc(s.note) + "</small></span></label>").join("");
+$("scale").innerHTML = [0, 10, 20, 30, 40, 50, 60].map((t) => '<span style="left:' + (t / 60 * 100) + '%">' + t + " s</span>").join("");
+
+const med = (a) => { const b = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y); if (!b.length) return null; const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+const s1 = (x) => (x == null ? "–" : x.toFixed(1));
+function tagOf(t, n) { const m = String(t).match(new RegExp("<" + n + ">([\\s\\S]*?)</" + n + ">", "i")); return m ? m[1].trim() : null; }
+
+function render() {
+  const lanes = SETTINGS.map((s) => {
+    const rs = results.filter((r) => r.setting === s.id && !r.error);
+    const errs = results.filter((r) => r.setting === s.id && r.error).length;
+    const f = med(rs.map((r) => r.first)), t = med(rs.map((r) => r.total));
+    const right = rs.filter((r) => r.right).length, judged = rs.filter((r) => r.right != null).length;
+    const bar = t == null ? "" : '<div class="seg t" style="left:0;width:' + Math.min(100, (f || 0) / 60 * 100) + '%"></div><div class="seg w" style="left:' + Math.min(100, (f || 0) / 60 * 100) + "%;width:" + Math.max(0.6, Math.min(100, t / 60 * 100) - Math.min(100, (f || 0) / 60 * 100)) + '%"></div>' +
+      rs.map((r) => '<div class="tick" style="left:' + Math.min(99.5, r.total / 60 * 100) + '%" title="' + s1(r.total) + ' s"></div>').join("");
+    const sub = !rs.length && !errs ? "not run" : (judged ? right + "/" + judged + " right" : rs.length + " call" + (rs.length > 1 ? "s" : "")) + (errs ? " · " + errs + " failed" : "");
+    return '<div class="lane"><div class="nm">' + esc(s.name) + "<small>" + esc(s.note) + '</small></div><div class="bar"><div class="axisbg"></div><div class="cap"></div>' + bar + '</div><div class="num"><b>' + (t == null ? "–" : s1(t) + " s") + "</b><small>" + esc(sub) + "</small></div></div>";
+  });
+  $("track").innerHTML = lanes.join("");
+  $("log").innerHTML = results.length ? results.map((r, i) => {
+    const s = SETTINGS.find((x) => x.id === r.setting) || { name: r.setting };
+    return "<tr><td class=n>" + (i + 1) + "</td><td>" + esc(s.name) + (r.parallel ? " (" + r.parallel + ")" : "") + "</td><td>" + esc(r.problem || "short") + "</td><td class=n>" + (r.error ? "–" : s1(r.first)) + "</td><td class=n>" + s1(r.total) + "</td><td class=n>" + (r.error ? "–" : r.updates) + "</td><td class=n>" + (r.error ? "–" : r.chars) + "</td><td>" + esc(r.error ? "error: " + r.error : (r.model || "tier " + (r.tier || "?"))) + "</td><td>" + (r.format == null ? "" : r.format ? '<span class="ok">ok</span>' : '<span class="no">missing tags</span>') + "</td><td>" + (r.right == null ? esc(r.claim || "") : (r.right ? '<span class="ok">right</span> ' : '<span class="no">wrong</span> ') + esc(r.claim || "")) + "</td></tr>";
+  }).join("") : '<tr><td colspan="10" class="status">No calls yet.</td></tr>';
+  // the verdict: the fastest setting that got every answer right
+  const cands = SETTINGS.filter((s) => !s.par && !s.short).map((s) => {
+    const rs = results.filter((r) => r.setting === s.id);
+    const ok = rs.length && rs.every((r) => !r.error && r.right && r.format);
+    return { s, ok, t: med(rs.filter((r) => !r.error).map((r) => r.total)), n: rs.length };
+  }).filter((c) => c.n);
+  const best = cands.filter((c) => c.ok && c.t != null).sort((a, b) => a.t - b.t)[0];
+  $("verdict").textContent = !cands.length ? "Not run yet. Pick settings and press Start." : best
+    ? "Fastest setting with every answer right: " + best.s.name + ", median " + s1(best.t) + " s" + (best.t <= 20 ? " (inside the 20 s target)." : " (over the 20 s target).")
+    : "No setting got every answer right yet; see the log.";
+  $("json").value = JSON.stringify({ probe: "Math Path Tutor Fast mode: sample() timing", at: new Date().toString(), screen: innerWidth + "px", limits, results }, null, 1);
+}
+
+async function timed(s, pi, parallel) {
+  const P = pi == null ? null : PROBLEMS[pi];
+  const prompt = s.short ? SHORT : PROMPT.replace("__PROBLEM__", P.text);
+  const r = { setting: s.id, problem: s.short ? null : P.name, parallel: parallel || null, at: new Date().toISOString() };
+  const t0 = performance.now(); let first = null, updates = 0;
+  try {
+    const res = await sample(prompt, Object.assign({}, s.opts, { cache: false, signal: ctl.signal, onText: () => { updates++; if (first == null) first = performance.now() - t0; } }));
+    r.total = (performance.now() - t0) / 1000; r.first = first == null ? r.total : first / 1000; r.updates = updates;
+    r.chars = res.text.length; r.model = res.modelApplied || ""; r.tier = res.modelTierApplied || ""; r.truncated = !!res.truncated;
+    if (!s.short) {
+      r.format = ["problem", "task", "methods", "answer", "claim", "steps", "checks"].every((n) => tagOf(res.text, n) != null);
+      r.claim = (tagOf(res.text, "claim") || "").slice(0, 80);
+      r.right = P.right(r.claim);
+    }
+  } catch (e) {
+    r.total = (performance.now() - t0) / 1000;
+    r.error = (e && e.code) || String(e);
+  }
+  return r;
+}
+
+async function start(ev) {
+  ev.preventDefault();
+  if (!sample) return;
+  const chosen = SETTINGS.filter((s) => $("set-" + s.id).checked);
+  const runs = +$("runs").value, pmode = $("prob").value;
+  if (!chosen.length) { $("status").textContent = "Pick at least one setting."; return; }
+  ctl = new AbortController();
+  $("start").disabled = true; $("stop").disabled = false; $("status").className = "status";
+  const total = chosen.reduce((a, s) => a + (s.par ? 2 : 1), 0) * runs;
+  let done = 0;
+  try {
+    $("status").textContent = "Asking for permission to use Claude (not timed)…";
+    await sample(SHORT, { modelTier: "quick", cache: false, signal: ctl.signal });
+    for (let k = 0; k < runs && !ctl.signal.aborted; k++) {
+      const pi = pmode === "rotate" ? k % PROBLEMS.length : +pmode;
+      for (const s of chosen) {
+        if (ctl.signal.aborted) break;
+        $("status").textContent = "Call " + (done + 1) + " of " + total + ": " + s.name + "…";
+        if (s.par) {
+          const out = await Promise.all([timed(s, pi, "A"), timed(s, pi, "B")]);
+          results.push(...out); done += 2;
+        } else { results.push(await timed(s, pi)); done++; }
+        save(); render();
+      }
+    }
+    $("status").textContent = ctl.signal.aborted ? "Stopped." : "Done: " + done + " calls.";
+  } catch (e) {
+    $("status").className = "status err";
+    $("status").textContent = e && e.code === "not_granted" ? "Claude wasn't allowed for this page." : e && e.code === "cancelled" ? "Stopped." : "Couldn't reach Claude: " + ((e && e.code) || e);
+  }
+  $("start").disabled = false; $("stop").disabled = true;
+}
+
+$("form").addEventListener("submit", start);
+$("stop").addEventListener("click", () => ctl && ctl.abort());
+$("clear").addEventListener("click", () => { results = []; save(); render(); });
+$("copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("json").value); $("copy").textContent = "Copied"; } catch (e) { $("json").select(); $("copy").textContent = "Selected: press Ctrl+C"; } setTimeout(() => { $("copy").textContent = "Copy"; }, 2500); });
+render();
+$("start").disabled = true;
+$("status").textContent = "Connecting to Claude…";
+(async () => {
+  try { sample = window.claude ? await window.claude.use("sample") : null; } catch (e) { sample = null; }
+  if (!sample) { $("status").textContent = "Claude isn't available in this view. Open the page on claude.ai."; return; }
+  try { limits = await sample.limits(); } catch (e) { limits = null; }
+  $("start").disabled = false;
+  $("status").textContent = limits && limits.modelTiers ? "Ready. Tiers here: " + limits.modelTiers.join(", ") + "." : "Ready.";
+  render();
+})();
+}
+</script>

@@ -86,11 +86,20 @@
     if (!el.pageHub.hidden) renderHub();
     if (!q("#page-grading").hidden) gwRender();
   });
-  // Quick mode and Save usage are remembered on this device.
-  [["useWeb", "mpt-use-web"], ["quickMode", "mpt-quick"], ["saveUsage", "mpt-save-usage"], ["autoPath", "mpt-auto-path"], ["altSolution", "mpt-alt-solution"], ["examStyle", "mpt-exam-style"], ["examPoints", "mpt-exam-points-2"]].forEach(([k, key]) => {
+  // Web search and Save usage are remembered on this device.
+  [["useWeb", "mpt-use-web"], ["saveUsage", "mpt-save-usage"], ["autoPath", "mpt-auto-path"], ["altSolution", "mpt-alt-solution"], ["examStyle", "mpt-exam-style"], ["examPoints", "mpt-exam-points-2"]].forEach(([k, key]) => {
     try { const v = localStorage.getItem(key); if (v === "1" || v === "0") el[k].checked = v === "1"; } catch (e) {}
     el[k].addEventListener("change", () => { try { localStorage.setItem(key, el[k].checked ? "1" : "0"); } catch (e) {} });
   });
+  // The solve mode (Fast · Normal · Deep thinking) is remembered too. The old Quick mode checkbox became Fast.
+  (function () {
+    let m = null;
+    try { m = localStorage.getItem("mpt-solve-mode"); if (!m && localStorage.getItem("mpt-quick") === "1") m = "fast"; } catch (e) {}
+    setSolveMode(m === "fast" ? "fast" : "normal");
+    el.modeSel.addEventListener("change", () => { try { localStorage.setItem("mpt-solve-mode", solveMode()); } catch (e) {} modeHints(); fastWarm(); });
+    el.problem.addEventListener("input", () => { modeHints(); fastWarm(); });
+    modeHints();
+  })();
   el.selfTestBtn.addEventListener("click", runSelfTest);
   el.attemptBtn.addEventListener("click", () => { if (selRun) checkAttempt(selRun); });
   el.attemptText.addEventListener("input", () => { if (selRun) { coachOf(selRun).text = el.attemptText.value; saveRunSoon(selRun); } });

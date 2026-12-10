@@ -719,3 +719,21 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 .gw-key .gw-kmark.invalid { border-color: var(--bad); background: var(--bad-soft); }
 .gw-key textarea.gw-kidea { min-height: 2.2em; resize: vertical; }
 @media (max-width: 620px) { .gw-key .gw-krow { grid-template-columns: 4em minmax(0, 1fr) auto; } .gw-key .gw-krow .gw-kalt { grid-column: 2 / 3; } }
+
+/* Solve mode selector (Fast · Normal · Deep thinking) and Fast mode's note under the solution */
+.modes { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 6px; }
+.modes legend { padding: 0; margin-bottom: 6px; }
+.modegrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .modegrid { grid-template-columns: 1fr; } }
+.mode { position: relative; display: block; cursor: pointer; }
+.mode input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mode > span { display: grid; gap: 2px; height: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--paper); }
+.mode strong { font-weight: 600; font-size: 0.95rem; }
+.mode small { color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
+.mode input:checked + span { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.mode input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mode.soon { cursor: not-allowed; }
+.mode.soon > span { opacity: 0.6; border-style: dashed; }
+.modehint { color: var(--mark); }
+.fastnote { border-left: 3px solid var(--mark); background: var(--mark-soft); border-radius: 8px; padding: 10px 14px; display: grid; gap: 8px; justify-items: start; }
+.fastnote p { margin: 0; }

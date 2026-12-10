@@ -168,20 +168,21 @@
       runStatus(R, "The algebra solver is checking " + algSteps.length + " algebraic step" + (algSteps.length > 1 ? "s" : "") + "…");
       const out = await ALG.run({ mode: "solve", tasks: algSteps.map((st, i) => Object.assign({ id: "s" + i }, st.task)), seconds: Math.min(40, 6 + 3 * algSteps.length) }, 90000);
       if (signal.aborted) throw { code: "cancelled" };
-      algSteps.forEach((st, i) => {
-        const r = (out && out.results && out.results[i]) || { status: out.status || "error", message: out.message };
-        const lv = solverLevel(r);
-        const cc = r.claim_check;
-        const claimBad = cc && (cc.invalid && cc.invalid.length || cc.matches === false || cc.count_matches === false);
-        st.engine = { status: r.status, answer: r.answer_latex, evidence: r.evidence || "", claim: cc || null };
-        const inv = cc && cc.invalid && cc.invalid.length ? cc.invalid.map((o) => Object.entries(o).map(([k2, v2]) => "$" + k2 + " = " + v2 + "$").join(", ")).join("; ") : "";
-        if (r.status === "false" || claimBad) Object.assign(st, { status: "false", note: r.status === "false" ? (r.evidence || "counterexample found") : "the engine's answer is $" + (r.answer_latex || "?") + "$" + (inv ? "; these claimed values fail: " + inv : "") + (cc && cc.count_matches === false ? "; the number of solutions differs" : "") });
-        else if (lv === "EXACT" || lv.startsWith("EXACT") || lv === "COMPUTED") Object.assign(st, { status: "proven", note: r.evidence || (r.certificate ? "certificate: " + r.certificate : "checked exactly") });
-        else if (lv === "NUMERIC EVIDENCE ONLY" || lv.startsWith("VERIFIED ON SMALL") || lv.startsWith("PATTERN")) Object.assign(st, { status: "numeric", note: r.evidence || "holds in every numeric test" });
-        else Object.assign(st, { status: "unchecked", note: r.message || "the solver couldn't settle it" });
-      });
+      algSteps.forEach((st, i) => applyStepResult(st, (out && out.results && out.results[i]) || { status: out.status || "error", message: out.message }));
     }
     return steps;
+  }
+  // one algebra step's engine result → its status (proven, numeric, false, unchecked) and note
+  function applyStepResult(st, r) {
+    const lv = solverLevel(r);
+    const cc = r.claim_check;
+    const claimBad = cc && (cc.invalid && cc.invalid.length || cc.matches === false || cc.count_matches === false);
+    st.engine = { status: r.status, answer: r.answer_latex, evidence: r.evidence || "", claim: cc || null };
+    const inv = cc && cc.invalid && cc.invalid.length ? cc.invalid.map((o) => Object.entries(o).map(([k2, v2]) => "$" + k2 + " = " + v2 + "$").join(", ")).join("; ") : "";
+    if (r.status === "false" || claimBad) Object.assign(st, { status: "false", note: r.status === "false" ? (r.evidence || "counterexample found") : "the engine's answer is $" + (r.answer_latex || "?") + "$" + (inv ? "; these claimed values fail: " + inv : "") + (cc && cc.count_matches === false ? "; the number of solutions differs" : "") });
+    else if (lv === "EXACT" || lv.startsWith("EXACT") || lv === "COMPUTED") Object.assign(st, { status: "proven", note: r.evidence || (r.certificate ? "certificate: " + r.certificate : "checked exactly") });
+    else if (lv === "NUMERIC EVIDENCE ONLY" || lv.startsWith("VERIFIED ON SMALL") || lv.startsWith("PATTERN")) Object.assign(st, { status: "numeric", note: r.evidence || "holds in every numeric test" });
+    else Object.assign(st, { status: "unchecked", note: r.message || "the solver couldn't settle it" });
   }
   const STEP_WORDS = { config: "DEPENDS ON THE CONFIGURATION (needs a justification or a case split)", proven: "PROVED (exact)", general: "TRUE IN GENERAL (own figure + random figures)", numeric: "NUMERICALLY TRUE", figure: "TRUE IN THE FIGURE", false: "FALSE", unchecked: "NOT CHECKED", skip: "" };
   function stepsSummary(S) {

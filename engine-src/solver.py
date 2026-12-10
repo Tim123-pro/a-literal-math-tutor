@@ -2102,6 +2102,32 @@ KINDS = {"equation": solve_equation, "system": solve_equation, "integer": solve_
          "evaluate": evaluate, "value": evaluate, "compute": evaluate,
          "sequence": sequence, "recurrence": sequence, "functional": functional, "code": run_code, "count": run_code, "pattern": pattern, "combinatorics": pattern, "parameter": parameter, "param": parameter}
 
+def _claim_after(task, R, kind):
+    """Claude's claimed answer (task['claim']) for the kinds whose solver doesn't check one itself (Fast mode):
+    a min/max value against the engine's value, a solution set of an inequality against the engine's set."""
+    claim = task.get("claim")
+    if not claim or "claim_check" in R.out: return
+    try:
+        loc = _locals(_symbols(task))
+        if kind in ("extremum", "min", "max", "optimize"):
+            vf = R.out.get("value_float")
+            cv = _evalf(_expr(str(claim).split("=")[-1], loc), {}, 30)
+            if vf is None or cv is None: return
+            R.set(claim_check={"matches": abs(cv - vf) < 1e-6 * (1 + abs(vf))})
+        elif kind in ("inequality_solve", "solve_inequality"):
+            c = sp.sympify(str(claim).split("\\in")[-1], locals=dict(loc, oo=sp.oo))
+            if not isinstance(c, sp.Set): return
+            if R.out.get("set"):
+                S = sp.sympify(R.out["set"], locals=dict(loc, oo=sp.oo))
+                R.set(claim_check={"matches": sp.simplify(c.symmetric_difference(S)) == sp.EmptySet})
+            elif R.out.get("intervals"):
+                ivs = R.out["intervals"]
+                bad = [x for x in (-59.5 + 0.37 * k for k in range(322))
+                       if bool(c.contains(sp.Float(x))) != any(a + 1e-4 < x < b - 1e-4 for a, b in ivs) and not any(abs(x - a) < 1e-3 or abs(x - b) < 1e-3 for a, b in ivs)]
+                R.set(claim_check={"matches": not bad, "numeric": True})
+    except Exception as e:
+        R.set(claim_check={"error": str(e)[:120]})
+
 def run_solve(job):
     tasks = job.get("tasks") or []
     total = float(job.get("seconds") or 20)
@@ -2128,6 +2154,7 @@ def run_solve(job):
                 R.set(status="bad_input", message=str(e))
             except Exception as e:
                 R.set(status="error", message=(type(e).__name__ + ": " + str(e))[:200])
+            if task.get("claim") and R.out["status"] not in ("bad_input", "error", "unsupported"): _claim_after(task, R, kind)
             R.out["seconds"] = round(time.perf_counter() - t0, 2)
             out.append(R.out)
     return {"status": "done", "results": out, "seconds": round(time.perf_counter() - t_start, 2)}

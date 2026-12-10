@@ -29,6 +29,16 @@
 
 <main class="wrap" id="page-solve">
   <form class="card ask" id="form" novalidate>
+    <fieldset class="modes" id="modeSel">
+      <legend class="label" data-i18n="modeLegend">How hard should it think?</legend>
+      <div class="modegrid">
+        <label class="mode"><input type="radio" name="solveMode" value="fast"><span><strong data-i18n="modeFast">⚡ Fast</strong><small data-i18n="modeFastNote">Numbers and algebra in about 20 s. The engine checks the answer.</small></span></label>
+        <label class="mode"><input type="radio" name="solveMode" value="normal" checked><span><strong data-i18n="modeNormal">⚖️ Normal</strong><small data-i18n="modeNormalNote">A full solution with every step checked. A few minutes.</small></span></label>
+        <label class="mode soon"><input type="radio" name="solveMode" value="deep" disabled><span><strong data-i18n="modeDeep">🧠 Deep thinking</strong><small data-i18n="modeDeepNote">The shortest, cleverest solution. Coming soon.</small></span></label>
+      </div>
+      <p class="hint-text modehint" id="modeGeoHint" data-i18n="modeGeoHint" hidden>Geometry is usually better in Normal mode.</p>
+    </fieldset>
+
     <div class="field">
       <div class="label-row">
         <label for="problem">Problem or problems</label>
@@ -118,12 +128,6 @@
           <small>In the exam-style write-up, each part shows its points, e.g. (1,0 điểm), and each key step shows its marks, e.g. (0,25đ), as in the official PTNK and Sở GD-ĐT TP.HCM answer keys.</small>
         </span>
       </label>
-      <label class="toggle" for="quickMode">
-        <input type="checkbox" id="quickMode">
-        <span>Quick mode
-          <small>About twice as fast and uses much less of your plan: no web search, one checking pass, lighter writing of the steps, and only the engine's own auxiliary-point search. Best for routine problems.</small>
-        </span>
-      </label>
       <label class="toggle" for="autoPath">
         <input type="checkbox" id="autoPath">
         <span>Build the learning path automatically
@@ -133,7 +137,7 @@
       <label class="toggle" for="saveUsage">
         <input type="checkbox" id="saveUsage" checked>
         <span>Save usage on small jobs
-          <small>When you pick Opus or Fable, small jobs (reading your background, extra practice, grading your answers, listing proof steps for the engine) go to Sonnet 5.5. Solving and checking always use your chosen model; planning does too, except in Quick mode.</small>
+          <small>When you pick Opus or Fable, small jobs (reading your background, extra practice, grading your answers, listing proof steps for the engine) go to Sonnet 5.5. Solving and checking always use your chosen model; planning does too, except after a Fast-mode solve. Fast mode itself always uses Sonnet 5.5 with low effort.</small>
         </span>
       </label>
       <div class="selftest">
