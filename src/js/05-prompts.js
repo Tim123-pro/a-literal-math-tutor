@@ -356,50 +356,6 @@
     ].join("\n");
   }
 
-  function verifyPrompt(ctx, solution, research, withTools) {
-    return [
-      "You are a strict examiner checking a worked solution before a student studies it. Assume it may contain errors and look for them.",
-      "",
-      "ORIGINAL PROBLEM (as the student typed it; the solution restates it under ## Problem):",
-      ctx.problemRaw || "(given as a photo; use the restatement in the solution)",
-      "",
-      "SOLUTION TO CHECK:",
-      solution,
-      "",
-      research ? "WEB RESEARCH (may be wrong; use it only to compare final answers):\n" + research.slice(0, 8000) + "\n" : "",
-      ctx.agText ? ctx.agText + "\n" : "",
-      ctx.algText ? ctx.algText + "\n" : "",
-      ctx.solverText ? ctx.solverText + "\nIf the solution's final answer disagrees with an EXACT solver result above, the solution is wrong unless you find a mistake in the solver's task.\n" : "",
-      ctx.claimsText ? ctx.claimsText + "\n" : "",
-      ctx.matsDigest ? "THE STUDENT'S OWN MATERIALS (what the solution should build on):\n" + ctx.matsDigest + "\nAlso check: each step uses what these materials teach, cited in brackets; a step using something not in them must start with 'Ngoài tài liệu:' / 'Beyond your materials:' and be truly needed. An unmarked or unneeded one goes under issues as 'outside the materials'; that alone does not make the solution WRONG.\n" : "",
-      ctx.stepsText ? ctx.stepsText + "\nA FALSE step above is a real error: the solution must not pass while it contains one.\n" : "",
-      ctx.profileText ? "STUDENT PROFILE (keep any correction within this student's toolkit where possible):\n" + ctx.profileText.slice(0, 3000) + "\n" : "",
-      RULES,
-      "",
-      "CHECK EVERY STEP:",
-      ctx.claimsText ? "- Start from the engine's step check above. A step marked FALSE is wrong: the solution must be corrected there. A step marked 'not derived' needs a real justification in the solution; check that one is given." : "",
-      "- Each algebraic transformation is an equivalence (or the lost/gained solutions are handled).",
-      "- Every rigor rule above is followed. A solution that multiplies or divides an inequality by an expression of unknown sign, squares without checking signs, or ignores the domain is WRONG even if its final answer happens to be right.",
-      "- The final answer is complete: no missing intervals or roots, no extra ones, correct endpoints.",
-      ctx.examStyle ? "- The ## Solution is an exam-style write-up: also check that every line's reason in brackets is correct and actually justifies that line, that each brace system really gives its conclusion" + (ctx.examGeo !== false ? " (right criterion: g.g, c.g.c, …)" : "") + ", and that numbered results (1), (2) are quoted correctly." : "",
-      ...(ctx.keyStyle ? ["- ANSWER-KEY STYLE (part of what you check): the ## Solution must be ONE solution written like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM): one statement per line with reasons in brackets, the answer-key phrases, each part ending with 'Vậy …'; no second method, no remarks, no numbered steps or bullets; it never mentions an engine, a tool, a numeric test or a source; and it uses only " + keyKnowledgeShort(ctx) + ". Any breach is an error: verdict WRONG, name it under issues, and fix it in <corrected> (replace a step beyond the allowed knowledge by an argument within it)."].concat(noBackground(ctx) ? [GRADE9] : []) : []),
-      ...(research ? ["- If the web research gives a final answer, compare it with the solution's and say in <checks> whether they agree, citing the sources as [n]."] : []),
-      withTools
-        ? "- Use the tools. For an inequality, call sign_scan on (LHS − RHS) over a wide range that contains every critical point (and a second scan zoomed in near them), and compare the + / − / 0 runs with the claimed answer. Use evaluate at test points in the ORIGINAL problem and to check equation roots. Use integrate to check integral values. Numeric evidence beats algebra: if they disagree, the algebra is wrong."
-        : "- Test points by hand in the ORIGINAL problem: one inside every interval of the answer and one outside.",
-      "",
-      "OUTPUT, as your final message, exactly these tags and nothing after them:",
-      "<verdict>CORRECT or WRONG</verdict>",
-      "<checks>Markdown bullet list: what you verified, including numeric tests and their results</checks>",
-      "<issues>Markdown bullet list of every error, quoting the step; or the single word None</issues>",
-      "<corrected>If WRONG: the complete corrected solution in the same Markdown format, keeping every section the original has (## Problem, ## Answer, ## Solution, ## Your sticking point if present, ## Key ideas used), following every rigor rule" + (ctx.examStyle ? ", and keeping the exam-style write-up of ## Solution (" + (ctx.examGeo !== false ? "figure block, " : "") + "parts a), b), … one statement per line with reasons in brackets, brace systems, \\tag numbers)" : "") + (ctx.keyStyle ? ", as ONE answer-key solution" : "") + ". If CORRECT: leave empty.</corrected>",
-      "",
-      NO_TOOL_TALK + " (This is about the text of the solution and <corrected>; your <checks> do report the numeric tests.)",
-      NO_FILLER,
-      "Math in LaTeX with $...$ and $$...$$. Write the content in " + ctx.lang + "."
-    ].join("\n");
-  }
-
   function planPrompt(ctx) {
     const focused = !!ctx.stuck;
     return [

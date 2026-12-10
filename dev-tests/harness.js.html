@@ -42,6 +42,9 @@ try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH
     }
     if (p.includes("experienced mathematics teacher who knows school curricula")) { rec.route = "profile"; return stream(get("demo-profile"), opts); }
     if (p.includes("You are an outstanding, careful mathematics teacher")) { rec.route = "solve"; return stream(get("demo-solution"), opts); }
+    if (p.includes("You are reviewer B of a mathematics tutor")) { rec.route = "resolve"; return stream("<answer>as in the solution</answer><cases>None</cases><sketch>Same method.</sketch>", opts); }
+    if (p.includes("You are reviewer A of 2")) { rec.route = "reviewA"; return stream("<verdict>PASS</verdict><flags>[]</flags><checks>- every step checked</checks>", opts); }
+    if (p.includes("You are reviewer B of 2")) { rec.route = "reviewB"; return stream("<verdict>PASS</verdict><flags>[]</flags><checks>- same answer, no missing case</checks>", opts); }
     if (p.includes("strict examiner")) { rec.route = "verify"; return stream("<verdict>CORRECT</verdict><checks>- ok</checks><issues>None</issues><corrected></corrected>", opts); }
     if (p.includes("You design learning paths")) { rec.route = "plan"; return stream(get("demo-plan"), opts); }
     if (p.includes("mechanics hub lists theorems")) { rec.route = "map"; return stream("<map><i>1</i><existing></existing><name>x</name><summary>s</summary></map><map><i>2</i><existing></existing><name>y</name><summary>s</summary></map>", opts); }

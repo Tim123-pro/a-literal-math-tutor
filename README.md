@@ -31,6 +31,9 @@ Live version (Claude artifact): https://claude.ai/artifact/8kMqhLxt2Zdn2LEhnPxSV
 | `04-learning-path.js` | Saving runs, tabs, learning path pages, quiz |
 | `05-prompts.js` | Main prompts and the exam-format pass |
 | `06-pipeline-stages.js` | The stages of a run |
+| `06b-fast-mode.js` | Fast mode: one call, checked by the engines |
+| `06c-deep-mode.js` | Deep thinking: several approaches, the most elegant one, 5 reviewers and a final confirmation |
+| `06d-normal-review.js` | Normal mode's check: engines first, then 2 independent reviewers, one repair, "not fully verified" if still blocked |
 | `07-engine-loader.js` | Loading Pyodide and the engines in a worker (shared download, cache, time limits) |
 | `08-pdf.js` | PDF of the write-up |
 | `09-explanations.js` | Guided walkthrough of a verified solution |

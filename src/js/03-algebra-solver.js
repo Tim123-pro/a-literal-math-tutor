@@ -239,6 +239,8 @@
       stage = "solve";
       runStage(R, "solve");
       runStatus(R, "Solving with " + modelNameFor(R) + ". The first words usually appear within a minute or two…");
+      // reviewer B solves the problem on its own at the same time, never seeing the main solution (06d-normal-review.js)
+      const resolveP = normalResolve(R, signal);
       const draw = throttle((t) => { if (isSel(R)) setMD(el.solution, t, false, solOpts(R)); }, 900);
       let solved;
       const easy = ctx.level === "easy" && wantLight(R) && isBig(R.model || MODEL);
@@ -249,62 +251,29 @@
       setRunSolution(R, solution, false);
       R.solMeta = answeredByFor(R, solved) + (R.useWeb ? "" : " · no web search");
       if (isSel(R)) el.solMeta.textContent = R.solMeta;
-      setRunBadge(R, "", "Being checked");
+      setRunBadge(R, "", dl(R, "Đang kiểm", "Being checked"));
       saveRunSoon(R);
 
+      // the engines check first (a failed check overrides any approval), then 2 independent reviewers;
+      // one located repair, then everything again; still blocked → "not fully verified" (06d-normal-review.js)
       stage = "verify";
-      runStage(R, "verify");
-      R.stepRepairs = 0;
-      await checkSteps(R, solution, signal);
-      if (stepsBad(R).length && !R.quick) {
-        const fixed = await repairSteps(R, solution, signal);
-        if (fixed) {
-          solution = fixed;
-          setRunSolution(R, solution, false);
-          await checkSteps(R, solution, signal);
-        }
-      }
-      runStatus(R, "A second, independent check is testing every step" + (canTools ? " and running numeric tests" : "") + "…");
-      let v = await verifyFor(R, solution, research, signal);
-      let outcome = "ok";
-      if (!v.parsed) outcome = "unchecked";
-      else if (!v.ok) {
-        setRunVerdict(R, v, "First check");
-        if (v.corrected && /##/.test(v.corrected)) {
-          solution = v.corrected;
-          setRunSolution(R, solution, false);
-          setRunBadge(R, "fixed", "Corrected, re-checking");
-          const firstIssues = v.issues;
-          if (R.quick) {
-            outcome = "fixed_unchecked";
-          } else {
-            runStatus(R, "The checker found errors and rewrote the solution. Checking the corrected version…");
-            await checkSteps(R, solution, signal);
-            const v2 = await verifyFor(R, solution, research, signal);
-            if (v2.parsed && v2.ok) { outcome = "fixed"; v = v2; v.issues = firstIssues; }
-            else if (v2.parsed && v2.corrected && /##/.test(v2.corrected)) { solution = v2.corrected; outcome = "doubtful"; v = v2; }
-            else { outcome = "doubtful"; v = v2.parsed ? v2 : v; }
-          }
-        } else outcome = "doubtful";
-      }
+      runStage(R, "verify", dl(R, "Máy kiểm, rồi 2 người kiểm duyệt", "Engines, then 2 reviewers"));
+      const checked = await normalReview(R, solution, research, resolveP, signal);
+      solution = checked.solution;
+      const outcome = checked.outcome === "unverified" ? "doubtful" : checked.outcome;
       if (ctx.examStyle) {
         runStatus(R, "Writing the checked solution in the answer-key format…");
         solution = await examFormat(R, solution, signal);
       }
       setRunSolution(R, solution, true);
-      if (outcome === "ok") { setRunBadge(R, "ok", "Verified"); setRunVerdict(R, v); R.checkSummary = "Passed the independent check."; }
-      else if (outcome === "fixed") { setRunBadge(R, "fixed", "Corrected and verified"); setRunVerdict(R, v, "Errors in the first draft, now fixed:"); R.checkSummary = "The first draft had errors; the corrected version passed."; }
-      else if (outcome === "fixed_unchecked") { setRunBadge(R, "fixed", "Corrected (Quick mode: not re-checked)"); setRunVerdict(R, v, "Errors in the first draft, now fixed:"); R.checkSummary = "The first draft had errors and was corrected. Quick mode skips the second check, so read it with care."; }
-      else if (outcome === "doubtful") { setRunBadge(R, "bad", "Check failed"); setRunVerdict(R, v); R.checkSummary = "The checker still found problems. Treat this solution with care."; }
-      else { setRunBadge(R, "", "Not verified"); R.checks = "_The checker's report couldn't be read._"; R.checkSummary = "Couldn't confirm the check."; if (isSel(R)) setMD(el.checksBox, R.checks); }
-      if (isSel(R)) el.checkSummary.textContent = R.checkSummary;
+      normalFinish(R);
       saveRunSoon(R);
 
       if (!(el.autoPath && el.autoPath.checked)) {
         // token saver: the learning path is written only when the student asks for it
         R.pathDeferred = true;
         R.status = "done";
-        runStatus(R, outcome === "doubtful" ? "Done, but the checker wasn't fully satisfied. Read the issues under the solution." : "Done. Press “Build the learning path” when you want the theorems and steps behind this solution.");
+        runStatus(R, outcome === "doubtful" ? dl(R, "Xong, nhưng lời giải chưa được kiểm chứng đầy đủ. Đọc các vấn đề còn mở dưới lời giải.", "Done, but the solution is not fully verified. Read the open problems under the solution.") : "Done. Press “Build the learning path” when you want the theorems and steps behind this solution.");
         if (isSel(R)) { renderOverview(); updateSolTools(R); }
         R.ctl = null; renderQueue(); if (isSel(R)) renderProgress(); saveRunSoon(R, true); pump();
         return;
@@ -315,7 +284,7 @@
       R.status = "done";
       runStatus(R, failed
         ? failed + " theorem" + (failed > 1 ? "s" : "") + " couldn't be written. Open it in “Steps” and press Try again."
-        : outcome === "doubtful" ? "Done, but the checker wasn't fully satisfied. Read the issues under the solution." : "Done. When you're ready, open “Steps”.", !!failed);
+        : outcome === "doubtful" ? dl(R, "Xong, nhưng lời giải chưa được kiểm chứng đầy đủ. Đọc các vấn đề còn mở dưới lời giải.", "Done, but the solution is not fully verified. Read the open problems under the solution.") : "Done. When you're ready, open “Steps”.", !!failed);
     } catch (e) {
       if (e && e.text && stage === "solve") setRunSolution(R, e.text, false);
       if (e && e.text && stage === "plan") applyPlan(R, e.text, true);
