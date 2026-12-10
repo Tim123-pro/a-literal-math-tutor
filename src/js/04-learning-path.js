@@ -40,8 +40,8 @@
     const v = R.view;
     return {
       id: R.id, title: R.title, createdAt: R.createdAt, updatedAt: Date.now(), status: R.status,
-      model: R.model, useWeb: R.useWeb, mode: R.mode || "normal", fast: R.fast ? fastRecord(R.fast) : null, deep: R.mode === "deep" && R.deep ? deepRecord(R.deep) : null, quick: !!R.quick, saveUsage: R.saveUsage !== false, examStyle: R.examStyle !== false, examPoints: R.examPoints !== false, alt: !!R.alt,
-      ctx: { problem: R.ctx.problem, problemRaw: R.ctx.problemRaw, bg: R.ctx.bg, mats: R.ctx.mats || null, stuck: R.ctx.stuck, lang: R.ctx.lang, solution: R.ctx.solution, profile: R.ctx.profile, profileText: R.ctx.profileText, kind: R.ctx.kind || "", agText: R.ctx.agText || "", algText: R.ctx.algText || "", solverText: R.ctx.solverText || "", stepsText: R.ctx.stepsText || "", claimsText: R.ctx.claimsText || "", examStyle: !!R.ctx.examStyle, examPoints: !!R.ctx.examPoints },
+      model: R.model, useWeb: R.useWeb, mode: R.mode || "normal", fast: R.fast ? fastRecord(R.fast) : null, deep: R.mode === "deep" && R.deep ? deepRecord(R.deep) : null, quick: !!R.quick, saveUsage: R.saveUsage !== false, examStyle: R.examStyle !== false, examPoints: R.examPoints !== false, alt: !!R.alt, present: R.present || "detail",
+      ctx: { problem: R.ctx.problem, problemRaw: R.ctx.problemRaw, bg: R.ctx.bg, mats: R.ctx.mats || null, stuck: R.ctx.stuck, lang: R.ctx.lang, solution: R.ctx.solution, profile: R.ctx.profile, profileText: R.ctx.profileText, kind: R.ctx.kind || "", agText: R.ctx.agText || "", algText: R.ctx.algText || "", solverText: R.ctx.solverText || "", stepsText: R.ctx.stepsText || "", claimsText: R.ctx.claimsText || "", examStyle: !!R.ctx.examStyle, examPoints: !!R.ctx.examPoints, keyStyle: !!R.ctx.keyStyle, examGeo: R.ctx.examGeo !== false },
       solutionFinal: !!R.solutionFinal,
       badge: R.badge, solMeta: R.solMeta, checks: R.checks, issues: R.issues, issuesLabel: R.issuesLabel, checkSummary: R.checkSummary,
       sources: R.sources, toolLog: R.toolLog.slice(-60), statusText: R.statusText, statusError: R.statusError,
@@ -60,7 +60,7 @@
   function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
   function problemKey(R) {
     const norm = String(R.ctx.problem || "").toLowerCase().replace(/\s+/g, " ").replace(/\s*([=+\-*/(),.;:$\\{}^_])\s*/g, "$1").trim();
-    return hashStr([norm, R.ctx.lang, R.model, R.useWeb ? 1 : 0, R.examStyle === false ? 0 : 1, R.mode === "fast" ? "fast" : R.mode === "deep" ? "deep" : R.quick ? 1 : 0, R.alt ? 1 : 0, String(R.ctx.bg || "").toLowerCase().trim(), String(R.ctx.stuck || "").trim(), (R.ctx.mats && R.ctx.mats.key) || "", noBackground(R.ctx) ? "nolimit" : ""].join("|"));
+    return hashStr([norm, R.ctx.lang, R.model, R.useWeb ? 1 : 0, R.examStyle === false ? 0 : 1, R.mode === "fast" ? "fast" : R.mode === "deep" ? "deep" : R.quick ? 1 : 0, R.alt ? 1 : 0, String(R.ctx.bg || "").toLowerCase().trim(), String(R.ctx.stuck || "").trim(), (R.ctx.mats && R.ctx.mats.key) || "", noBackground(R.ctx) ? "nolimit" : ""].concat(R.present === "key" ? ["key"] : []).join("|"));
   }
   function summaryOf(R) {
     return {
@@ -98,7 +98,7 @@
     if (R.alg && R.alg.status === "working") R.alg = { status: "model_failed", message: "The engine run was interrupted." };
     R.useAG = rec.useAG !== false;
     R.mode = rec.mode || "normal"; R.fast = rec.fast || null; R.deep = rec.deep || null;
-    R.quick = !!rec.quick; R.saveUsage = rec.saveUsage !== false; R.examStyle = rec.examStyle !== false; R.examPoints = rec.examPoints !== false; R.alt = !!rec.alt;
+    R.quick = !!rec.quick; R.saveUsage = rec.saveUsage !== false; R.examStyle = rec.examStyle !== false; R.examPoints = rec.examPoints !== false; R.alt = !!rec.alt; R.present = rec.present === "key" ? "key" : "detail";
     R.coach = rec.coach || null;
     R.solver = rec.solver || null;
     R.steps = rec.steps || null; R.stepRepairs = rec.stepRepairs || 0; R.pathDeferred = !!rec.pathDeferred;

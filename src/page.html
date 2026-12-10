@@ -39,6 +39,15 @@
       <p class="hint-text modehint" id="modeGeoHint" data-i18n="modeGeoHint" hidden>Geometry is usually better in Normal mode.</p>
     </fieldset>
 
+    <div class="field inline present">
+      <label for="presentSel" data-i18n="presentLabel">How to write the solution</label>
+      <select id="presentSel">
+        <option value="key" data-i18n="presentKey">Grade-10 entrance exam answer key</option>
+        <option value="detail" data-i18n="presentDetail">Detailed explanation</option>
+      </select>
+    </div>
+    <p class="hint-text presenthint" id="presentHint"></p>
+
     <div class="field">
       <div class="label-row">
         <label for="problem">Problem or problems</label>
@@ -113,19 +122,19 @@
       <label class="toggle" for="examStyle">
         <input type="checkbox" id="examStyle" checked>
         <span>Exam-style write-up for geometry
-          <small>Geometry solutions are written the way a model answer looks on a Vietnamese exam sheet: a figure first, then each part a), b), c) line by line, with the reason in brackets after every statement, brace systems for “Xét … có:”, and numbered results (1), (2) used later. You can download it as a PDF.</small>
+          <small>Used with “Detailed explanation” (the answer-key style always writes geometry this way). Geometry solutions are written the way a model answer looks on a Vietnamese exam sheet: a figure first, then each part a), b), c) line by line, with the reason in brackets after every statement, brace systems for “Xét … có:”, and numbered results (1), (2) used later. You can download it as a PDF.</small>
         </span>
       </label>
       <label class="toggle" for="altSolution">
         <input type="checkbox" id="altSolution" checked>
         <span>A second way to solve it
-          <small>After the shortest solution, a genuinely different method (another key idea, not a rewording), written just as briefly, when one exists. It comes from the same call, so it costs little extra.</small>
+          <small>After the shortest solution, a genuinely different method (another key idea, not a rewording), written just as briefly, when one exists. It comes from the same call, so it costs little extra. Not with the answer-key style, which has exactly one solution.</small>
         </span>
       </label>
       <label class="toggle" for="examPoints">
         <input type="checkbox" id="examPoints">
         <span>Show the mark scheme (biểu điểm)
-          <small>In the exam-style write-up, each part shows its points, e.g. (1,0 điểm), and each key step shows its marks, e.g. (0,25đ), as in the official PTNK and Sở GD-ĐT TP.HCM answer keys.</small>
+          <small>In the exam-style and answer-key write-ups, each part shows its points, e.g. (1,0 điểm), and each key step shows its marks, e.g. (0,25đ), as in the official PTNK and Sở GD-ĐT TP.HCM answer keys.</small>
         </span>
       </label>
       <label class="toggle" for="autoPath">
@@ -211,22 +220,22 @@
         <button type="button" class="primary" id="toPath">Learn it step by step →</button>
       </div>
       <details class="checkpanel" id="checkPanel">
-        <summary>How this was checked<span class="sum-meta" id="checkSummary"></span></summary>
+        <summary><span data-i18n="checkTitle">How this was checked</span><span class="sum-meta" id="checkSummary"></span></summary>
         <div class="checkbody">
           <div class="block">
-            <div class="label">Problems the checker found</div>
+            <div class="label" data-i18n="checkIssues">Problems the checker found</div>
             <div class="md issues" id="issuesBox"></div>
           </div>
           <div class="block">
-            <div class="label">What the checker verified</div>
+            <div class="label" data-i18n="checkDone">What the checker verified</div>
             <div class="md" id="checksBox"></div>
           </div>
           <div class="block" id="toolBlock">
-            <div class="label">Numeric tests run in your browser</div>
+            <div class="label" data-i18n="checkTools">Numeric tests run in your browser</div>
             <ul class="toollog" id="toolLog"></ul>
           </div>
           <div class="block">
-            <div class="label">Web sources</div>
+            <div class="label" data-i18n="checkSources">Web sources</div>
             <div id="sourcesBox"><p class="footnote">No search run yet.</p></div>
           </div>
         </div>

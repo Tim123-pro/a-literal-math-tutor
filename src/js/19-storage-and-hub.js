@@ -337,6 +337,8 @@
     modeNormal: "⚖️ Bình thường", modeNormalNote: "Lời giải đầy đủ, kiểm từng bước. Mất vài phút.",
     modeDeep: "🧠 Suy nghĩ sâu", modeDeepNote: "Lời giải ngắn gọn, hay nhất, 5 người kiểm duyệt. Chậm hơn và dùng nhiều lượt Claude hơn hẳn.",
     modeGeoHint: "Bài hình học thường giải tốt hơn ở chế độ Bình thường.",
+    presentLabel: "Cách trình bày lời giải", presentKey: "Đáp án thi vào lớp 10", presentDetail: "Giải thích chi tiết",
+    checkTitle: "Kiểm chứng", checkIssues: "Lỗi người kiểm tra tìm thấy", checkDone: "Những gì đã được kiểm tra", checkTools: "Phép thử bằng số chạy trong trình duyệt", checkSources: "Nguồn trên web",
     matsAdd: "Thêm tài liệu của bạn",
     matsHint: "Sách giáo khoa, đề cương hay vở ghi (PDF, Word, ảnh, văn bản). Bài sẽ được giải bằng chính những gì tài liệu dạy. PDF đánh máy và tệp Word được đọc miễn phí; ảnh và trang quét do Claude đọc."
   };
@@ -347,8 +349,24 @@
     const v = uiVi() && UI_VI[key] ? UI_VI[key] : en[attr];
     if (attr === "text") node.textContent = v; else node.setAttribute(attr, v);
   }
+  // "Cách trình bày lời giải": the answer key by default in Vietnamese, the detailed explanation in English,
+  // until the student picks one (then their choice is remembered)
+  function presentChoice() { try { const v = localStorage.getItem("mpt-present"); return v === "key" || v === "detail" ? v : ""; } catch (e) { return ""; } }
+  function presentHint() {
+    const h = q("#presentHint"), sel = el.presentSel;
+    if (!h || !sel) return;
+    h.textContent = sel.value === "key"
+      ? uiL("Viết như đáp án chính thức của PTNK và Sở GD-ĐT TP.HCM: một lời giải, từng dòng có lí do, kiến thức lớp 9 (không đạo hàm) trừ khi “Những gì bạn đã học” nói khác. Máy kiểm tra những gì được ghi ở mục Kiểm chứng.", "Written like the official PTNK and Sở GD-ĐT TP.HCM answer keys: one solution, line by line with reasons, grade-9 mathematics (no derivatives) unless “What you already know” says otherwise. What the engines checked is under “How this was checked”.")
+      : uiL("Từng bước có giải thích, gọi tên định lí và kĩ thuật được dùng. Máy kiểm tra những gì được ghi ở mục Kiểm chứng.", "Step by step with explanations, naming each theorem and technique used. What the engines checked is under “How this was checked”.");
+  }
+  function syncPresent() {
+    if (!el.presentSel) return;
+    el.presentSel.value = presentChoice() || (uiVi() ? "key" : "detail");
+    presentHint();
+  }
   function applyUiLang() {
     document.documentElement.lang = uiVi() ? "vi" : "en";
+    syncPresent();
     document.querySelectorAll("[data-i18n]").forEach((n) => uiSet(n, "text", n.dataset.i18n));
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));

@@ -48,9 +48,10 @@
       "",
       RULES,
       "",
-      noBackground(ctx)
+      noLimits(ctx)
         ? "Use the most effective and suitable method, at any level (see NO LIMITS); every method counts as known."
-        : "Build the solution only from what the student knows (profile" + (ctx.matsDigest ? " and their materials" : "") + ") with their curriculum's methods, names and notation. If the problem truly needs something beyond that, use it anyway and mark it as new in <methods>.",
+        : "Build the solution only from what the student knows (" + (noBackground(ctx) ? "the grade-9 knowledge limit" : "profile" + (ctx.matsDigest ? " and their materials" : "")) + ") with their curriculum's methods, names and notation. " + (ctx.keyStyle ? "A fact beyond it is proved in the solution from what is allowed; only if that is truly impossible, use it and mark it as new in <methods>." : "If the problem truly needs something beyond that, use it anyway and mark it as new in <methods>."),
+      ctx.keyStyle ? "\n" + examStyleBlock(ctx) + "\n\n" + keyRules(ctx) : "",
       "",
       "OUTPUT exactly these tags, in this order, and nothing else:",
       "<problem>the problem restated precisely in one or two lines</problem>",
@@ -59,10 +60,13 @@
       "<methods>one line per method the solution uses: '- name | known' when the student knows it, or '- name | new: why it is needed' when it goes beyond what they know</methods>",
       "<answer>the final answer in one line</answer>",
       "<claim>the same answer for the engine, one line per task (start each line with the part letter and ')' when there are several): equation, system, integer → \"x = 2; x = -3\" (\"x = 1, y = 2\" for one solution of a system; the word none if there is no solution); evaluate, sequence, extremum → the value; inequality_solve, parameter → a SymPy set such as Union(Interval.open(-oo, -2), Interval(1, oo)); prove → an empty line</claim>",
-      "<steps>at most " + FAST.maxSteps + " numbered steps '1. …', each one or two short sentences with its key computation; name a theorem or technique in **bold** when a step uses one. The last step states the answer.</steps>",
+      ctx.keyStyle
+        ? "<steps>the solution in the answer-key style above" + (ctx.examGeo ? " (figure block first)" : "") + ", at most about " + (FAST.maxSteps + 4) + " lines, one statement per line, no numbering; the last line of each part is 'Vậy …' / 'Therefore …'. Write no numeric check here.</steps>"
+        : "<steps>at most " + FAST.maxSteps + " numbered steps '1. …', each one or two short sentences with its key computation; name a theorem or technique in **bold** when a step uses one. The last step states the answer. Write no numeric check here.</steps>",
       ctx.stuck ? "<stuck>two or three sentences on exactly the difficulty the student described, pointing to the step that resolves it</stuck>" : "",
-      "<checks>a JSON array (may be []) of at most 4 steps an engine can test: {\"step\": n, \"task\": {…}}: an equality or inequality claimed in step n as kind prove (its conditions in \"given\"), or a value as kind evaluate with \"claim\"</checks>",
+      "<checks>a JSON array (may be []) of at most 4 steps an engine can test: {\"step\": n, \"task\": {…}}: an equality or inequality claimed in step n" + (ctx.keyStyle ? " (n = the line number in <steps>, not counting a figure block)" : "") + " as kind prove (its conditions in \"given\"), or a value as kind evaluate with \"claim\"</checks>",
       "",
+      NO_TOOL_TALK,
       NO_FILLER,
       "Math in LaTeX with $...$ (never \\( \\)). Write <problem>, <answer>, <steps>" + (ctx.stuck ? ", <stuck>" : "") + " and the method names in " + ctx.lang + "."
     ].join("\n");
@@ -80,7 +84,8 @@
       "",
       RULES,
       "",
-      "OUTPUT the corrected solution with the same tags in the same order (<problem>, <task>, <methods>, <answer>, <claim>, <steps>" + (ctx.stuck ? ", <stuck>" : "") + ", <checks>) and nothing else, in the same language. Keep <task> unless it mistranslated the problem."
+      "OUTPUT the corrected solution with the same tags in the same order (<problem>, <task>, <methods>, <answer>, <claim>, <steps>" + (ctx.stuck ? ", <stuck>" : "") + ", <checks>) and nothing else, in the same language" + (ctx.keyStyle ? " and the same answer-key style (ONE solution, one statement per line)" : "") + ". Keep <task> unless it mistranslated the problem.",
+      NO_TOOL_TALK
     ].join("\n");
   }
 
@@ -120,7 +125,7 @@
     if (P.answer) out.push("", "## Answer", P.answer);
     if (P.steps) {
       out.push("", "## Solution");
-      const extra = P.methods.filter((m) => m.isNew);
+      const extra = R.ctx.keyStyle ? [] : P.methods.filter((m) => m.isNew);   // the answer key has no remarks: a new idea is marked under Key ideas used
       if (extra.length) out.push("> **" + fastL(R, "Ngoài những gì bạn đã học", "Beyond what you've learnt") + ":** " + extra.map((m) => m.name + (m.why ? " (" + m.why + ")" : "")).join("; "), "");
       out.push(P.steps);
     }
@@ -276,7 +281,7 @@
     const F = R.fast = { t0: Date.now(), outcome: "", note: "", offerNormal: false, seconds: 0, timedOut: false };
     const timer = setTimeout(() => { F.timedOut = true; if (R.ctl) R.ctl.abort(); }, FAST.deadlineMs);
     const geo = looksGeometric(ctx);
-    ctx.examStyle = false; ctx.alt = false; ctx.examPoints = false;
+    setStyle(R, true);
     renderQueue();
     if (isSel(R)) selectRun(R);
     let best = null, geoP = null, outcome = "";
