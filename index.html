@@ -891,6 +891,15 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
       <p class="hint-text modehint" id="modeGeoHint" data-i18n="modeGeoHint" hidden>Geometry is usually better in Normal mode.</p>
     </fieldset>
 
+    <div class="field inline present">
+      <label for="presentSel" data-i18n="presentLabel">How to write the solution</label>
+      <select id="presentSel">
+        <option value="key" data-i18n="presentKey">Grade-10 entrance exam answer key</option>
+        <option value="detail" data-i18n="presentDetail">Detailed explanation</option>
+      </select>
+    </div>
+    <p class="hint-text presenthint" id="presentHint"></p>
+
     <div class="field">
       <div class="label-row">
         <label for="problem">Problem or problems</label>
@@ -965,19 +974,19 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
       <label class="toggle" for="examStyle">
         <input type="checkbox" id="examStyle" checked>
         <span>Exam-style write-up for geometry
-          <small>Geometry solutions are written the way a model answer looks on a Vietnamese exam sheet: a figure first, then each part a), b), c) line by line, with the reason in brackets after every statement, brace systems for “Xét … có:”, and numbered results (1), (2) used later. You can download it as a PDF.</small>
+          <small>Used with “Detailed explanation” (the answer-key style always writes geometry this way). Geometry solutions are written the way a model answer looks on a Vietnamese exam sheet: a figure first, then each part a), b), c) line by line, with the reason in brackets after every statement, brace systems for “Xét … có:”, and numbered results (1), (2) used later. You can download it as a PDF.</small>
         </span>
       </label>
       <label class="toggle" for="altSolution">
         <input type="checkbox" id="altSolution" checked>
         <span>A second way to solve it
-          <small>After the shortest solution, a genuinely different method (another key idea, not a rewording), written just as briefly, when one exists. It comes from the same call, so it costs little extra.</small>
+          <small>After the shortest solution, a genuinely different method (another key idea, not a rewording), written just as briefly, when one exists. It comes from the same call, so it costs little extra. Not with the answer-key style, which has exactly one solution.</small>
         </span>
       </label>
       <label class="toggle" for="examPoints">
         <input type="checkbox" id="examPoints">
         <span>Show the mark scheme (biểu điểm)
-          <small>In the exam-style write-up, each part shows its points, e.g. (1,0 điểm), and each key step shows its marks, e.g. (0,25đ), as in the official PTNK and Sở GD-ĐT TP.HCM answer keys.</small>
+          <small>In the exam-style and answer-key write-ups, each part shows its points, e.g. (1,0 điểm), and each key step shows its marks, e.g. (0,25đ), as in the official PTNK and Sở GD-ĐT TP.HCM answer keys.</small>
         </span>
       </label>
       <label class="toggle" for="autoPath">
@@ -1063,22 +1072,22 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
         <button type="button" class="primary" id="toPath">Learn it step by step →</button>
       </div>
       <details class="checkpanel" id="checkPanel">
-        <summary>How this was checked<span class="sum-meta" id="checkSummary"></span></summary>
+        <summary><span data-i18n="checkTitle">How this was checked</span><span class="sum-meta" id="checkSummary"></span></summary>
         <div class="checkbody">
           <div class="block">
-            <div class="label">Problems the checker found</div>
+            <div class="label" data-i18n="checkIssues">Problems the checker found</div>
             <div class="md issues" id="issuesBox"></div>
           </div>
           <div class="block">
-            <div class="label">What the checker verified</div>
+            <div class="label" data-i18n="checkDone">What the checker verified</div>
             <div class="md" id="checksBox"></div>
           </div>
           <div class="block" id="toolBlock">
-            <div class="label">Numeric tests run in your browser</div>
+            <div class="label" data-i18n="checkTools">Numeric tests run in your browser</div>
             <ul class="toollog" id="toolLog"></ul>
           </div>
           <div class="block">
-            <div class="label">Web sources</div>
+            <div class="label" data-i18n="checkSources">Web sources</div>
             <div id="sourcesBox"><p class="footnote">No search run yet.</p></div>
           </div>
         </div>
@@ -7654,7 +7663,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     issuesBox: q("#issuesBox"), checksBox: q("#checksBox"), toolLog: q("#toolLog"), toolBlock: q("#toolBlock"),
     startBox: q("#startBox"), startText: q("#startText"), rawBox: q("#rawBox"),
     quiz: q("#quiz"), score: q("#score"),
-    geoPanel: q("#geoPanel"), geoBody: q("#geoBody"), useAG: q("#useAG"), examStyle: q("#examStyle"), examPoints: q("#examPoints"),
+    geoPanel: q("#geoPanel"), geoBody: q("#geoBody"), useAG: q("#useAG"), examStyle: q("#examStyle"), examPoints: q("#examPoints"), presentSel: q("#presentSel"),
     attemptText: q("#attemptText"), attemptBtn: q("#attemptBtn"), attemptStatus: q("#attemptStatus"), attemptPhoto: q("#attemptPhoto"), attemptPhotoName: q("#attemptPhotoName"),
     attemptPhotoLbl: q("#attemptPhotoLbl"), coachBox: q("#coachBox"), studyMode: q("#studyMode"), coachIntro: q("#coachIntro"), pdfBtn: q("#pdfBtn"), walkBtn: q("#walkBtn"), pathBtn: q("#pathBtn"), solTools: q("#solTools"), modeSel: q("#modeSel"), saveUsage: q("#saveUsage"), autoPath: q("#autoPath"), altSolution: q("#altSolution"),
     selfTestBtn: q("#selfTestBtn"), selfTestSum: q("#selfTestSum"), selfTestList: q("#selfTestList"), algPanel: q("#algPanel"), algBody: q("#algBody"),
@@ -8271,6 +8280,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 
   // the profile when none was worked out: no limits (empty background, no documents), or the student's own words
   function defaultProfile(ctx) {
+    if (noBackground(ctx) && ctx.keyStyle) return { summary: uiL("Phần “Những gì bạn đã học” đang trống, nên bài được giải bằng kiến thức lớp 9 (THCS), như đáp án thi vào lớp 10.", "“What you already know” is empty, so the problem is solved with grade-9 mathematics (THCS), like the grade-10 entrance exam answer key."), knows: uiL("- Kiến thức Toán lớp 9 (THCS): căn thức, hằng đẳng thức, phương trình bậc hai và định lí Vi-ét, hệ phương trình, hàm số $y = ax + b$ và $y = ax^2$, bất đẳng thức Cô-si, hình học phẳng THCS (tam giác đồng dạng, hệ thức lượng, đường tròn, tứ giác nội tiếp)", "- Grade-9 mathematics (THCS): roots, identities, quadratic equations and Vieta, systems, the functions y = ax + b and y = ax², AM–GM, THCS plane geometry (similar triangles, right-triangle relations, circles, cyclic quadrilaterals)"), gaps: uiL("- Đạo hàm, vectơ, tọa độ, định lí sin và côsin, dấu tam thức bậc hai, mũ và lôgarit (chưa học)", "- Derivatives, vectors, coordinates, the laws of sines and cosines, the sign of a quadratic trinomial, exponentials and logarithms (not learnt yet)"), conventions: "", assumed: uiL("Học sinh lớp 9 ở Việt Nam (mặc định của cách trình bày Đáp án thi vào lớp 10)", "A grade-9 student in Vietnam (the default of the grade-10 answer-key style)") };
     if (noBackground(ctx)) return { summary: uiL("Phần “Những gì bạn đã học” đang trống, nên bài được giải bằng cách hiệu quả và phù hợp nhất, không giới hạn kiến thức.", "“What you already know” is empty, so the problem is solved the most effective and suitable way, with no limit on methods."), knows: "- Any mathematics, at any level (no limits set)", gaps: "", conventions: "", assumed: "Nothing" };
     return { summary: ctx.bg ? "Based on what you wrote: " + ctx.bg.slice(0, 160) : "No background given, so I assume a strong high-school student.", knows: ctx.bg ? "- " + ctx.bg : "", gaps: "", conventions: "", assumed: "" };
   }
@@ -8305,7 +8315,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   function setRunBadge(R, kind, text) { R.badge = { kind, text }; if (isSel(R)) setBadge(kind, text); }
   function setRunSolution(R, text, final) {
-    text = cleanFiller(text);
+    text = stripToolTalk(cleanFiller(text));
     R.ctx.solution = text;
     R.solutionFinal = !!final;
     if (isSel(R)) { updateSolTools(R); setMD(el.solution, text, false, solOpts(R)); if (final) { attachSolutionPractice(R); renderCoach(R); applyStudyVeil(R); renderWalk(R); renderGuide(R); } }
@@ -8581,9 +8591,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     renderQueue();
     if (isSel(R)) selectRun(R);
     let stage = "background";
-    ctx.examStyle = R.examStyle !== false && looksGeometric(ctx);
-    ctx.alt = !!R.alt;
-    ctx.examPoints = ctx.examStyle && R.examPoints !== false;
+    setStyle(R);
     try {
       // The engines don't need the background, so they run while it is being read.
       const bgP = readBackground(R, signal);
@@ -8799,8 +8807,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const v = R.view;
     return {
       id: R.id, title: R.title, createdAt: R.createdAt, updatedAt: Date.now(), status: R.status,
-      model: R.model, useWeb: R.useWeb, mode: R.mode || "normal", fast: R.fast ? fastRecord(R.fast) : null, deep: R.mode === "deep" && R.deep ? deepRecord(R.deep) : null, quick: !!R.quick, saveUsage: R.saveUsage !== false, examStyle: R.examStyle !== false, examPoints: R.examPoints !== false, alt: !!R.alt,
-      ctx: { problem: R.ctx.problem, problemRaw: R.ctx.problemRaw, bg: R.ctx.bg, mats: R.ctx.mats || null, stuck: R.ctx.stuck, lang: R.ctx.lang, solution: R.ctx.solution, profile: R.ctx.profile, profileText: R.ctx.profileText, kind: R.ctx.kind || "", agText: R.ctx.agText || "", algText: R.ctx.algText || "", solverText: R.ctx.solverText || "", stepsText: R.ctx.stepsText || "", claimsText: R.ctx.claimsText || "", examStyle: !!R.ctx.examStyle, examPoints: !!R.ctx.examPoints },
+      model: R.model, useWeb: R.useWeb, mode: R.mode || "normal", fast: R.fast ? fastRecord(R.fast) : null, deep: R.mode === "deep" && R.deep ? deepRecord(R.deep) : null, quick: !!R.quick, saveUsage: R.saveUsage !== false, examStyle: R.examStyle !== false, examPoints: R.examPoints !== false, alt: !!R.alt, present: R.present || "detail",
+      ctx: { problem: R.ctx.problem, problemRaw: R.ctx.problemRaw, bg: R.ctx.bg, mats: R.ctx.mats || null, stuck: R.ctx.stuck, lang: R.ctx.lang, solution: R.ctx.solution, profile: R.ctx.profile, profileText: R.ctx.profileText, kind: R.ctx.kind || "", agText: R.ctx.agText || "", algText: R.ctx.algText || "", solverText: R.ctx.solverText || "", stepsText: R.ctx.stepsText || "", claimsText: R.ctx.claimsText || "", examStyle: !!R.ctx.examStyle, examPoints: !!R.ctx.examPoints, keyStyle: !!R.ctx.keyStyle, examGeo: R.ctx.examGeo !== false },
       solutionFinal: !!R.solutionFinal,
       badge: R.badge, solMeta: R.solMeta, checks: R.checks, issues: R.issues, issuesLabel: R.issuesLabel, checkSummary: R.checkSummary,
       sources: R.sources, toolLog: R.toolLog.slice(-60), statusText: R.statusText, statusError: R.statusError,
@@ -8819,7 +8827,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
   function problemKey(R) {
     const norm = String(R.ctx.problem || "").toLowerCase().replace(/\s+/g, " ").replace(/\s*([=+\-*/(),.;:$\\{}^_])\s*/g, "$1").trim();
-    return hashStr([norm, R.ctx.lang, R.model, R.useWeb ? 1 : 0, R.examStyle === false ? 0 : 1, R.mode === "fast" ? "fast" : R.mode === "deep" ? "deep" : R.quick ? 1 : 0, R.alt ? 1 : 0, String(R.ctx.bg || "").toLowerCase().trim(), String(R.ctx.stuck || "").trim(), (R.ctx.mats && R.ctx.mats.key) || "", noBackground(R.ctx) ? "nolimit" : ""].join("|"));
+    return hashStr([norm, R.ctx.lang, R.model, R.useWeb ? 1 : 0, R.examStyle === false ? 0 : 1, R.mode === "fast" ? "fast" : R.mode === "deep" ? "deep" : R.quick ? 1 : 0, R.alt ? 1 : 0, String(R.ctx.bg || "").toLowerCase().trim(), String(R.ctx.stuck || "").trim(), (R.ctx.mats && R.ctx.mats.key) || "", noBackground(R.ctx) ? "nolimit" : ""].concat(R.present === "key" ? ["key"] : []).join("|"));
   }
   function summaryOf(R) {
     return {
@@ -8857,7 +8865,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (R.alg && R.alg.status === "working") R.alg = { status: "model_failed", message: "The engine run was interrupted." };
     R.useAG = rec.useAG !== false;
     R.mode = rec.mode || "normal"; R.fast = rec.fast || null; R.deep = rec.deep || null;
-    R.quick = !!rec.quick; R.saveUsage = rec.saveUsage !== false; R.examStyle = rec.examStyle !== false; R.examPoints = rec.examPoints !== false; R.alt = !!rec.alt;
+    R.quick = !!rec.quick; R.saveUsage = rec.saveUsage !== false; R.examStyle = rec.examStyle !== false; R.examPoints = rec.examPoints !== false; R.alt = !!rec.alt; R.present = rec.present === "key" ? "key" : "detail";
     R.coach = rec.coach || null;
     R.solver = rec.solver || null;
     R.steps = rec.steps || null; R.stepRepairs = rec.stepRepairs || 0; R.pathDeferred = !!rec.pathDeferred;
@@ -9475,6 +9483,49 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       .replace(/(^|\n|[.:]\s+)(?:Thật vậy|Dễ thấy(?: rằng)?|Rõ ràng(?: là| rằng)?|Hiển nhiên(?: là)?|Ta thấy rằng|Ta dễ thấy(?: rằng)?|Indeed|Clearly|Obviously)\s*[,:]?\s+(\S)(?=(\S?))/g,
         (m, pre, ch, nx) => pre + (/\p{L}/u.test(nx) ? ch.toUpperCase() : ch));
   }
+  // ---------- "Cách trình bày lời giải": the grade-10 entrance-exam answer key, or a detailed explanation ----------
+  // In every mode and both styles the solution is only the mathematics a student writes on the exam paper: what the
+  // engines, the step checker, the numeric tests and the web search found is shown under "Kiểm chứng" (the checking
+  // panel), never in the solution. The safety net below removes such remarks if one slips through.
+  const NO_TOOL_TALK = "NEVER mention in the solution any engine, solver, tool, software, computer, numeric test or numeric check, web search or source (nothing like 'the engine confirms', 'checked numerically', 'đã kiểm tra bằng máy', 'thử bằng số'). How the solution was checked is reported separately; the solution holds only the mathematics a student writes on the exam paper. Substituting candidate roots back into the equation (Thử lại) when the method needs it is mathematics and stays.";
+  const TOOL_TALK = /\bengines?\b|\bSymPy\b|AlphaGeometry|Pyodide|\bnumerically\b|\bnumeric(?:al)? (?:check|test)s?\b|\b(?:checked|verified|confirmed) by (?:the |an? )?(?:engine|solver|computer|software|tool)|\bthe solver\b|bằng máy|\bmáy (?:đã )?(?:kiểm|xác nhận|chứng minh|tính ra)|bộ giải|bộ kiểm|(?:kiểm tra|kiểm|thử(?: lại)?) bằng số|phép thử (?:bằng )?số|công cụ|phần mềm/i;
+  function stripToolTalk(text) {
+    // only inside the solution's own sections (answer, key idea, solution, other ways); a remark in brackets or its own sentence goes, the mathematics stays
+    let inSol = false, fence = false;
+    return String(text || "").split("\n").map((line) => {
+      const h = line.match(/^##(?!#)\s*(.*)$/);
+      if (h) { inSol = /solution|lời giải|bài làm|cách giải|another|other ways|answer|đáp số|đáp án|key idea|ý tưởng/i.test(h[1]); return line; }
+      if (/^\s*```/.test(line)) { fence = !fence; return line; }
+      if (!inSol || fence || !TOOL_TALK.test(line)) return line;
+      let s = line.replace(/\s*\((?:[^()]|\([^()]*\))*\)/g, (m) => (TOOL_TALK.test(m) ? "" : m));
+      if (TOOL_TALK.test(s)) s = s.split(/(?<=[.!?])\s+/).filter((x) => !TOOL_TALK.test(x)).join(" ");
+      return s.trim() && !/^\s*(?:\d+[.)]|[-*•])?\s*$/.test(s) ? s : null;
+    }).filter((l) => l !== null).join("\n");
+  }
+  // The style of this run: ctx.keyStyle (answer key) is set from R.present by setStyle in each pipeline.
+  function setStyle(R, fast) {
+    const ctx = R.ctx;
+    ctx.keyStyle = R.present === "key";
+    ctx.examGeo = looksGeometric(ctx) && (ctx.keyStyle || (!fast && R.examStyle !== false));
+    ctx.examStyle = ctx.keyStyle || ctx.examGeo;
+    ctx.alt = !ctx.keyStyle && !fast && R.mode !== "deep" && !!R.alt;   // the answer key has ONE solution
+    ctx.examPoints = ctx.examStyle && R.examPoints !== false;
+  }
+  // Grade 9 is the default knowledge of the answer-key style, unless "What you already know" (or the documents) say otherwise.
+  const GRADE9 = [
+    "KNOWLEDGE LIMIT: Vietnamese grade-9 mathematics (THCS), the level of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM). Allowed: numbers and divisibility; square and cube roots; algebraic identities and factorisation; linear and quadratic equations (discriminant, Vi-ét) and equations reducible to them (đặt ẩn phụ); systems of two equations; linear inequalities; the functions y = ax + b and y = ax² and their graphs; word problems solved by equations; the elementary inequalities of THCS ((a − b)² ≥ 0, Cô-si / AM-GM, Bu-nhi-a-cốp-xki / Cauchy-Schwarz); plane geometry of THCS (congruent and similar triangles, Ta-lét, Py-ta-go, metric relations and trigonometric ratios in a right triangle, circles, tangents, inscribed angles, cyclic quadrilaterals).",
+    "NOT allowed: derivatives (đạo hàm), limits, integrals, studying a function with a derivative or a variation table, vectors, coordinates or complex numbers for a geometry problem not set in coordinates, the laws of sines and cosines and trigonometric formulas beyond the ratios of an acute angle, the sign theorem of the quadratic trinomial (dấu tam thức bậc hai) quoted as a theorem, exponentials and logarithms, Jensen, Schur, convexity. A fact beyond grade 9 that the solution needs is proved inside the solution from grade-9 facts, as official answer keys do."
+  ].join("\n");
+  const KEY_KNOWLEDGE = "KNOWLEDGE LIMIT (answer-key style): use only what the profile says this student knows (it replaces the grade-9 default). A fact beyond it is proved inside the solution from what they know, as official answer keys do; never quote it as known.";
+  function keyKnowledgeShort(ctx) {
+    return noBackground(ctx) ? "grade 9 (THCS): no derivatives, limits, vectors, coordinates for synthetic geometry, laws of sines/cosines, dấu tam thức bậc hai as a theorem, logarithms, Jensen or convexity" : "what the student profile says they know";
+  }
+  // what every solving call is told in the answer-key style (on top of the write-up rules of examStyleBlock)
+  function keyRules(ctx) {
+    if (!ctx.keyStyle) return "";
+    return "ANSWER-KEY STYLE (Cách trình bày: Đáp án thi vào lớp 10): exactly ONE solution, written like the official answer key (no second method, no 'Cách 2', no remarks or notes); stay within the knowledge limit (" + keyKnowledgeShort(ctx) + ") and never shorten the solution with a tool beyond it; nothing about how the solution was checked.";
+  }
+
   const EXPLAIN = [
     "HOW TO EXPLAIN (this student must be able to follow it alone):",
     "- Use the language, words and notation of the student's own curriculum (see the profile's conventions). Define every new word the first time you use it.",
@@ -9494,15 +9545,19 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function noBackground(ctx) { return !String((ctx && ctx.bg) || "").trim() && !(ctx && ctx.matsDigest && ctx.mats); }
   const NO_LIMITS = "NO LIMITS: the student gave no background and no documents, so nothing is off limits. Use the most effective and suitable method for this problem, at any level (the clearest correct method, and the shortest when it is just as clear), and explain each idea it needs so the student can follow.";
 
+  // no limits: nothing in "What you already know", no documents, and not the answer-key style (whose default is grade 9)
+  function noLimits(ctx) { return noBackground(ctx) && !(ctx && ctx.keyStyle); }
+
   function profileBlock(ctx, withExcerpts) {
-    if (noBackground(ctx)) return ["STUDENT BACKGROUND: Not given.", "", NO_LIMITS].join("\n");
+    if (noLimits(ctx)) return ["STUDENT BACKGROUND: Not given.", "", NO_LIMITS].join("\n");
+    if (noBackground(ctx)) return ["STUDENT BACKGROUND: Not given, so the answer-key style's default applies: a grade-9 student in Vietnam taking the grade-10 entrance exam.", "", GRADE9].join("\n");
     return [
       "STUDENT BACKGROUND (their own words):", ctx.bg || "Not given.",
       "",
       "STUDENT PROFILE (worked out from the background and their curriculum):", ctx.profileText || "Not available; assume a strong high-school student.",
       "",
       materialsBlock(ctx, withExcerpts)
-    ].join("\n");
+    ].concat(ctx.keyStyle ? [KEY_KNOWLEDGE] : []).join("\n");
   }
 
   function queryPrompt(problem, bg, hasImage) {
@@ -9566,10 +9621,31 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "seg A B; seg B C; seg C A; seg B E; seg C F; seg A K; seg E F; circle O A; right E B C; right F C A; right K A C; angle A F E 1; angle A C B 1",
     "```"
   ].join("\n");
+  // the answer-key write-up for everything that isn't geometry (equations, inequalities, Vi-ét, systems, word problems, numbers)
+  function keyStyleBlock(ctx) {
+    const vi = /Vietnamese/.test(ctx.lang);
+    return [
+      "WRITE-UP STYLE FOR ## Solution: write it as the official answer key (đáp án, hướng dẫn chấm) of the Vietnamese grade-10 entrance exams, modelled on PTNK (Toán chung and Toán chuyên) and Sở GD-ĐT TP.HCM: terse, main claims with their reasons, no commentary. Rules:",
+      "1. Exactly ONE solution: no second method, no 'Cách 2', no remarks or notes after it.",
+      "2. One part per question: a heading '### a) <what is asked, briefly>'. A problem with a single question gets no part heading.",
+      "3. Right after each part heading (for a single question: at the start), exactly one line: '> **" + (vi ? "Hướng suy nghĩ" : "Idea") + ":** <the key idea in one sentence>'. It helps the student learn and is left out of the PDF.",
+      "4. Then the answer itself, ONE statement per line (a plain line break between lines; no bullets, no numbered steps, no paragraphs). A statement that isn't immediate ends with its reason in round brackets, e.g. (giả thiết), (hằng đẳng thức), (định lí Vi-ét), (bất đẳng thức Cô-si), (chứng minh trên).",
+      "5. The answer-key phrases: " + (vi
+        ? "'Điều kiện xác định: …', 'Ta có: …', 'Phương trình đã cho tương đương với: …' and $\\Leftrightarrow$ between equivalent forms, 'Đặt $t = …$ ($t \\ge 0$). Phương trình trở thành: …', '$\\Delta = … > 0$ nên phương trình có hai nghiệm phân biệt: …', 'Theo định lí Vi-ét: …' with a brace system, 'Áp dụng bất đẳng thức Cô-si cho hai số dương $a$, $b$: …', 'Dấu \"=\" xảy ra khi và chỉ khi …', 'So với điều kiện, …', 'Thử lại: …' only when the method needs it, 'Gọi $x$ (đơn vị) là … (điều kiện).' for a word problem, 'Theo đề bài ta có phương trình: …', 'Vậy …'."
+        : "the same layout with the standard English exam phrases: 'Condition: …', 'We have: …', 'The equation is equivalent to: …' and $\\Leftrightarrow$, 'Let $t = …$ ($t \\ge 0$); the equation becomes: …', 'By Vieta's formulas: …', 'By AM–GM: …', 'Equality holds if and only if …', 'Let $x$ be … (unit, condition).', 'Therefore …'."),
+      "6. One transformation per line; routine algebra in one line. Systems, Vi-ét and several conditions go in a brace in display math: $$\\left\\{\\begin{aligned}&x_1 + x_2 = 2\\\\&x_1x_2 = m\\end{aligned}\\right.$$",
+      "7. A result used later gets a number with \\tag in display math, $$… \\tag{1}$$, and is quoted later as (1); an earlier part as 'Theo câu a)'.",
+      "8. Each part ends with one line '" + (vi ? "Vậy …" : "Therefore …") + "': the solution set ('" + (vi ? "Vậy tập nghiệm của phương trình là $S = \\{…\\}$." : "Therefore the solution set is $S = \\{…\\}$.") + "'), the value with where it is attained, or what was proved followed by " + (vi ? "(đpcm)" : "(QED)") + ".",
+      ctx.examPoints ? "9. MARK SCHEME (biểu điểm), as in the official keys: each part heading ends with its total, '### a) Giải phương trình … (1,0 điểm)'. Use the points printed in the problem; if none are given, each part is worth 1,0 điểm. Inside a part, the line that completes each graded step ends with its marks in quarter points, after any reason bracket: '… (0,25đ)'. The marks inside a part add up exactly to its total." : "",
+      "10. Every step still needs its justification; never skip a reason or a case just to be brief."
+    ].join("\n");
+  }
   function examStyleBlock(ctx) {
+    if (ctx.examGeo === false) return keyStyleBlock(ctx);
     const vi = /Vietnamese/.test(ctx.lang);
     return [
       "WRITE-UP STYLE FOR ## Solution: this is a geometry problem, so write it as a model answer in the standard Vietnamese style, modelled on the official answer keys (đáp án) of the PTNK entrance exams (Toán chuyên and Toán không chuyên) and the Sở GD-ĐT TP.HCM grade-10 exam: terse, main claims with their reasons, no commentary. Rules:",
+      ctx.keyStyle ? "0. Exactly ONE solution: no second method, no 'Cách 2', no remarks or notes after it." : "",
       "1. Start ## Solution with the figure as a ```figure block (format below).",
       "2. One part per question: a heading '### a) <what is proved or found, briefly>' (for a single question use '### Bài làm' / '### Solution').",
       "3. Right after each part heading, exactly one line: '> **" + (vi ? "Hướng suy nghĩ" : "Idea") + ":** <one or two sentences with the key idea>'. It helps the student learn and is left out of the PDF.",
@@ -9614,14 +9690,31 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "Suy ra $AF \\cdot AB = AE \\cdot AC$",
     "Vậy $AF \\cdot AB = AE \\cdot AC$ (đpcm)."
   ].join("\n");
+  const EXAM_EXAMPLE_ALG_VI = [
+    "### a) Giải phương trình $x^2 - 5x + 6 = 0$",
+    "> **Hướng suy nghĩ:** phương trình bậc hai, dùng biệt thức.",
+    "$\\Delta = (-5)^2 - 4 \\cdot 1 \\cdot 6 = 1 > 0$ nên phương trình có hai nghiệm phân biệt:",
+    "$x_1 = \\dfrac{5 + 1}{2} = 3$; $x_2 = \\dfrac{5 - 1}{2} = 2$",
+    "Vậy tập nghiệm của phương trình là $S = \\{2; 3\\}$.",
+    "",
+    "### b) Tìm $m$ để phương trình $x^2 - 2x + m = 0$ có hai nghiệm $x_1$, $x_2$ thỏa $x_1^2 + x_2^2 = 10$",
+    "> **Hướng suy nghĩ:** điều kiện có nghiệm, rồi đưa về tổng và tích của hai nghiệm.",
+    "Phương trình có hai nghiệm khi $\\Delta' = 1 - m \\ge 0 \\Leftrightarrow m \\le 1$",
+    "Theo định lí Vi-ét: $$\\left\\{\\begin{aligned}&x_1 + x_2 = 2\\\\&x_1x_2 = m\\end{aligned}\\right.$$",
+    "Ta có: $x_1^2 + x_2^2 = (x_1 + x_2)^2 - 2x_1x_2 = 4 - 2m$",
+    "nên: $4 - 2m = 10 \\Leftrightarrow m = -3$ (thỏa $m \\le 1$)",
+    "Vậy $m = -3$."
+  ].join("\n");
   function examFormatPrompt(ctx, body) {
     const vi = /Vietnamese/.test(ctx.lang);
+    const geo = ctx.examGeo !== false;
     return [
-      "Rewrite the solution below into the exact layout of an official Vietnamese answer key (đáp án PTNK Toán chuyên, Sở GD-ĐT TP.HCM): a model exam answer written line by line. Change the LAYOUT and WORDING, and make it concise: keep every essential step, reason and case, but merge routine computations into one line and drop lines that only restate the givens or repeat earlier lines. Add no new mathematics.",
+      "Rewrite the solution below into the exact layout of an official Vietnamese answer key (đáp án PTNK, Sở GD-ĐT TP.HCM): a model exam answer written line by line. Change the LAYOUT and WORDING, and make it concise: keep every essential step, reason and case, but merge routine computations into one line and drop lines that only restate the givens or repeat earlier lines. Add no new mathematics.",
+      ctx.keyStyle ? "Keep exactly ONE solution: if the text has a second method ('Cách 2', 'Another way', …) or remarks after the solution, leave them out." : "",
       "",
       "THE LAYOUT, exactly like this example" + (vi ? "" : " (the example is Vietnamese; write yours in " + ctx.lang + " with the same layout)") + ":",
       "```",
-      EXAM_EXAMPLE_VI,
+      geo ? EXAM_EXAMPLE_VI : EXAM_EXAMPLE_ALG_VI,
       "```",
       "",
       "RULES:",
@@ -9629,10 +9722,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "2. One heading per part: '### a) <what is proved or found>'. A problem with a single question gets no part heading: the lines start right after the figure.",
       "3. After each part heading, keep (or write) exactly one line '> **" + (vi ? "Hướng suy nghĩ" : "Idea") + ":** …' with the key idea in one sentence.",
       "4. Then ONE statement per line, plain line breaks, no blank lines inside a part. A statement that needs support ends with its reason in round brackets.",
-      "5. Lines start with the answer-key connectives: " + (vi ? "Ta có:, Xét … có:, Do … nên …, Vì … nên …, Mà … nên …, nên:, lại có:, Suy ra, Khi đó:, Gọi …, $\\Rightarrow$, Từ (1) và (2) suy ra:, Vậy … (đpcm)." : "We have:, Consider … :, Since … , …, Hence, Moreover, Let … be …, $\\Rightarrow$, From (1) and (2):, Therefore … (QED)."),
+      "5. Lines start with the answer-key connectives: " + (vi ? "Ta có:, Xét … có:, Do … nên …, Vì … nên …, Mà … nên …, nên:, lại có:, Suy ra, Khi đó:, Gọi …, $\\Rightarrow$, Từ (1) và (2) suy ra:, Vậy … (đpcm)." : "We have:, Consider … :, Since … , …, Hence, Moreover, Let … be …, $\\Rightarrow$, From (1) and (2):, Therefore … (QED).") + (geo ? "" : vi ? " For equations and inequalities also: Điều kiện xác định:, Phương trình đã cho tương đương với:, $\\Leftrightarrow$, Đặt … Phương trình trở thành:, Theo định lí Vi-ét:, Áp dụng bất đẳng thức Cô-si …:, Dấu \"=\" xảy ra khi và chỉ khi …, So với điều kiện, …, Vậy tập nghiệm của phương trình là $S = \\{…\\}$." : " For equations and inequalities also: Condition:, The equation is equivalent to:, $\\Leftrightarrow$, Let … ; the equation becomes:, By Vieta's formulas:, By AM–GM:, Equality holds if and only if …, Therefore the solution set is …."),
       "6. Facts that together give one conclusion go in a brace system in display math ($$\\left\\{\\begin{aligned}&…\\\\&…\\end{aligned}\\right.$$), followed by the conclusion line with its criterion: (g.g), (c.g.c), (c.c.c)" + (vi ? "" : " — in English (AA), (SAS), (SSS)") + ".",
       "7. A result quoted later is numbered with \\tag in display math, $$… \\tag{1}$$, and quoted as (1).",
-      "8. FORBIDDEN: headings or run-in labels such as 'Step 1', 'Tool', 'Configuration', 'Setup', 'Claim', 'Lemma', 'Bổ đề', 'Bước 1' (use the connectives instead); bullet or numbered lists; paragraphs of several sentences; commentary about the method; filler such as 'Thật vậy', 'Dễ thấy', 'Rõ ràng', 'Indeed', 'Clearly'.",
+      "8. FORBIDDEN: headings or run-in labels such as 'Step 1', 'Tool', 'Configuration', 'Setup', 'Claim', 'Lemma', 'Bổ đề', 'Bước 1' (use the connectives instead); bullet or numbered lists; paragraphs of several sentences; commentary about the method; filler such as 'Thật vậy', 'Dễ thấy', 'Rõ ràng', 'Indeed', 'Clearly'; any remark about how it was checked (an engine, a tool, a numeric test, a source): drop it.",
       "9. NO lemmas: never write '" + (vi ? "Bổ đề" : "Lemma") + "', '" + (vi ? "Chứng minh:" : "Proof:") + "' or '" + (vi ? "Bổ đề được chứng minh" : "This proves the lemma") + "'. An intermediate result is proved right where it is first needed, as ordinary answer-key lines (" + (vi ? "e.g. 'Ta có: …', 'Xét … có:', 'nên: …'" : "e.g. 'We have: …', 'Consider …', 'Hence …'") + "), and its conclusion is a numbered display $$…\\tag{1}$$ quoted later as (1). If it must be announced, one line '" + (vi ? "Ta chứng minh …" : "We show that …") + "' is enough. A case split is written as lines '*" + (vi ? "Trường hợp 1:" : "Case 1:") + "* condition', each followed by its lines.",
       "10. Each part ends with '" + (vi ? "Vậy … (đpcm)." : "Therefore … (QED).") + "' for a proof, or '" + (vi ? "Vậy …" : "Therefore …") + "' with the value for a computation.",
       "12. Concise: about 4–10 lines per part. No line may restate the givens or repeat an earlier line.",
@@ -9704,8 +9797,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       ctx.solverText ? ctx.solverText + "\n" : "",
       RULES,
       "",
-      noBackground(ctx)
+      noLimits(ctx)
         ? "TASK: Solve the problem completely and rigorously, following the rigor rules. Use the most effective and suitable method for this problem, with no limit on level (see NO LIMITS). Re-check every step before writing the final answer."
+        : ctx.keyStyle
+        ? "TASK: Solve the problem completely and rigorously, following the rigor rules, as the official answer key would: only with what the knowledge limit above allows, in the curriculum's methods, names and notation. A fact beyond it is proved in the solution from what is allowed. Re-check every step before writing the final answer."
         : "TASK: Solve the problem completely and rigorously, following the rigor rules. Build the solution from what the student knows (profile) and use their curriculum's methods, names and notation. If the problem truly needs a tool they have not learned, use it anyway and name it in bold; a learning path will build it from their background afterwards. Re-check every step before writing the final answer.",
       ctx.matsDigest ? "The student's own materials come first: follow MATERIALS FIRST above (cite them; mark anything beyond them)." : "",
       research ? "Compare your final answer with any answer in the web research. If they disagree, find out which is right." : "",
@@ -9717,16 +9812,17 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "The final answer in one or two lines.",
       "## Solution",
       ctx.examStyle
-        ? "The exam-style write-up described below (figure, then parts a), b), … line by line with reasons in brackets). The numeric check from rule 8 is not written here; do it yourself before answering."
-        : "Numbered steps, each one or two short sentences. Whenever a step uses a theorem, identity, definition or technique, name it in **bold**. The last step is the numeric check from rule 8, in one line.",
+        ? "The exam-style write-up described below (" + (ctx.examGeo !== false ? "figure, then parts a), b), … " : "parts a), b), … ") + "line by line with reasons in brackets). The numeric check from rule 8 is not written here; do it yourself before answering."
+        : "Numbered steps, each one or two short sentences. Whenever a step uses a theorem, identity, definition or technique, name it in **bold**. The last step states the final answer. The numeric check from rule 8 is not written here; do it yourself before answering.",
       ctx.alt ? "## Another solution\nA SECOND, genuinely different method (a different key idea — e.g. synthetic vs. transformation vs. trigonometric/algebraic, or substitution vs. SOS vs. a classical inequality — never a rewording of the first). Start with one line naming its idea in bold (" + (/Vietnamese/.test(ctx.lang) ? "'**Cách 2 (…):**'" : "'**Method 2 (…):**'") + "), then write it in the same style and with the same brevity as the Solution, only for the parts where such a method exists and is not much longer. If no worthwhile second method exists, omit this section." : "",
       ctx.stuck ? "## Your sticking point\nAddress exactly the difficulty the student described: name the missing idea or the trap, explain it in small steps, and point to the solution step that resolves it. If their worry rests on a misconception, say so kindly and show why." : "",
       "## Key ideas used",
       "A bulleted list naming every theorem, identity and technique the solution relies on.",
-      research ? "## Note on sources\nOne or two sentences: whether the web sources agree with your answer, citing them as [n]. Omit this section if no source gave an answer." : "",
       "",
       ctx.examStyle ? "\n" + examStyleBlock(ctx) + "\n" : "",
       BREVITY,
+      ...(ctx.keyStyle ? [keyRules(ctx)] : []),
+      NO_TOOL_TALK,
       NO_FILLER,
       "Write in " + ctx.lang + '. Begin directly with "## Problem".'
     ].join("\n");
@@ -9757,7 +9853,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "- Each algebraic transformation is an equivalence (or the lost/gained solutions are handled).",
       "- Every rigor rule above is followed. A solution that multiplies or divides an inequality by an expression of unknown sign, squares without checking signs, or ignores the domain is WRONG even if its final answer happens to be right.",
       "- The final answer is complete: no missing intervals or roots, no extra ones, correct endpoints.",
-      ctx.examStyle ? "- The ## Solution is an exam-style write-up: also check that every line's reason in brackets is correct and actually justifies that line, that each brace system really gives its conclusion (right criterion: g.g, c.g.c, …), and that numbered results (1), (2) are quoted correctly." : "",
+      ctx.examStyle ? "- The ## Solution is an exam-style write-up: also check that every line's reason in brackets is correct and actually justifies that line, that each brace system really gives its conclusion" + (ctx.examGeo !== false ? " (right criterion: g.g, c.g.c, …)" : "") + ", and that numbered results (1), (2) are quoted correctly." : "",
+      ...(ctx.keyStyle ? ["- ANSWER-KEY STYLE (part of what you check): the ## Solution must be ONE solution written like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM): one statement per line with reasons in brackets, the answer-key phrases, each part ending with 'Vậy …'; no second method, no remarks, no numbered steps or bullets; it never mentions an engine, a tool, a numeric test or a source; and it uses only " + keyKnowledgeShort(ctx) + ". Any breach is an error: verdict WRONG, name it under issues, and fix it in <corrected> (replace a step beyond the allowed knowledge by an argument within it)."].concat(noBackground(ctx) ? [GRADE9] : []) : []),
+      ...(research ? ["- If the web research gives a final answer, compare it with the solution's and say in <checks> whether they agree, citing the sources as [n]."] : []),
       withTools
         ? "- Use the tools. For an inequality, call sign_scan on (LHS − RHS) over a wide range that contains every critical point (and a second scan zoomed in near them), and compare the + / − / 0 runs with the claimed answer. Use evaluate at test points in the ORIGINAL problem and to check equation roots. Use integrate to check integral values. Numeric evidence beats algebra: if they disagree, the algebra is wrong."
         : "- Test points by hand in the ORIGINAL problem: one inside every interval of the answer and one outside.",
@@ -9766,8 +9864,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "<verdict>CORRECT or WRONG</verdict>",
       "<checks>Markdown bullet list: what you verified, including numeric tests and their results</checks>",
       "<issues>Markdown bullet list of every error, quoting the step; or the single word None</issues>",
-      "<corrected>If WRONG: the complete corrected solution in the same Markdown format, keeping every section the original has (## Problem, ## Answer, ## Solution, ## Your sticking point if present, ## Key ideas used), following every rigor rule" + (ctx.examStyle ? ", and keeping the exam-style write-up of ## Solution (figure block, parts a), b), … one statement per line with reasons in brackets, brace systems, \\tag numbers)" : "") + ". If CORRECT: leave empty.</corrected>",
+      "<corrected>If WRONG: the complete corrected solution in the same Markdown format, keeping every section the original has (## Problem, ## Answer, ## Solution, ## Your sticking point if present, ## Key ideas used), following every rigor rule" + (ctx.examStyle ? ", and keeping the exam-style write-up of ## Solution (" + (ctx.examGeo !== false ? "figure block, " : "") + "parts a), b), … one statement per line with reasons in brackets, brace systems, \\tag numbers)" : "") + (ctx.keyStyle ? ", as ONE answer-key solution" : "") + ". If CORRECT: leave empty.</corrected>",
       "",
+      NO_TOOL_TALK + " (This is about the text of the solution and <corrected>; your <checks> do report the numeric tests.)",
       NO_FILLER,
       "Math in LaTeX with $...$ and $$...$$. Write the content in " + ctx.lang + "."
     ].join("\n");
@@ -10082,9 +10181,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       RULES,
       "",
-      noBackground(ctx)
+      noLimits(ctx)
         ? "Use the most effective and suitable method, at any level (see NO LIMITS); every method counts as known."
-        : "Build the solution only from what the student knows (profile" + (ctx.matsDigest ? " and their materials" : "") + ") with their curriculum's methods, names and notation. If the problem truly needs something beyond that, use it anyway and mark it as new in <methods>.",
+        : "Build the solution only from what the student knows (" + (noBackground(ctx) ? "the grade-9 knowledge limit" : "profile" + (ctx.matsDigest ? " and their materials" : "")) + ") with their curriculum's methods, names and notation. " + (ctx.keyStyle ? "A fact beyond it is proved in the solution from what is allowed; only if that is truly impossible, use it and mark it as new in <methods>." : "If the problem truly needs something beyond that, use it anyway and mark it as new in <methods>."),
+      ctx.keyStyle ? "\n" + examStyleBlock(ctx) + "\n\n" + keyRules(ctx) : "",
       "",
       "OUTPUT exactly these tags, in this order, and nothing else:",
       "<problem>the problem restated precisely in one or two lines</problem>",
@@ -10093,10 +10193,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "<methods>one line per method the solution uses: '- name | known' when the student knows it, or '- name | new: why it is needed' when it goes beyond what they know</methods>",
       "<answer>the final answer in one line</answer>",
       "<claim>the same answer for the engine, one line per task (start each line with the part letter and ')' when there are several): equation, system, integer → \"x = 2; x = -3\" (\"x = 1, y = 2\" for one solution of a system; the word none if there is no solution); evaluate, sequence, extremum → the value; inequality_solve, parameter → a SymPy set such as Union(Interval.open(-oo, -2), Interval(1, oo)); prove → an empty line</claim>",
-      "<steps>at most " + FAST.maxSteps + " numbered steps '1. …', each one or two short sentences with its key computation; name a theorem or technique in **bold** when a step uses one. The last step states the answer.</steps>",
+      ctx.keyStyle
+        ? "<steps>the solution in the answer-key style above" + (ctx.examGeo ? " (figure block first)" : "") + ", at most about " + (FAST.maxSteps + 4) + " lines, one statement per line, no numbering; the last line of each part is 'Vậy …' / 'Therefore …'. Write no numeric check here.</steps>"
+        : "<steps>at most " + FAST.maxSteps + " numbered steps '1. …', each one or two short sentences with its key computation; name a theorem or technique in **bold** when a step uses one. The last step states the answer. Write no numeric check here.</steps>",
       ctx.stuck ? "<stuck>two or three sentences on exactly the difficulty the student described, pointing to the step that resolves it</stuck>" : "",
-      "<checks>a JSON array (may be []) of at most 4 steps an engine can test: {\"step\": n, \"task\": {…}}: an equality or inequality claimed in step n as kind prove (its conditions in \"given\"), or a value as kind evaluate with \"claim\"</checks>",
+      "<checks>a JSON array (may be []) of at most 4 steps an engine can test: {\"step\": n, \"task\": {…}}: an equality or inequality claimed in step n" + (ctx.keyStyle ? " (n = the line number in <steps>, not counting a figure block)" : "") + " as kind prove (its conditions in \"given\"), or a value as kind evaluate with \"claim\"</checks>",
       "",
+      NO_TOOL_TALK,
       NO_FILLER,
       "Math in LaTeX with $...$ (never \\( \\)). Write <problem>, <answer>, <steps>" + (ctx.stuck ? ", <stuck>" : "") + " and the method names in " + ctx.lang + "."
     ].join("\n");
@@ -10114,7 +10217,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       RULES,
       "",
-      "OUTPUT the corrected solution with the same tags in the same order (<problem>, <task>, <methods>, <answer>, <claim>, <steps>" + (ctx.stuck ? ", <stuck>" : "") + ", <checks>) and nothing else, in the same language. Keep <task> unless it mistranslated the problem."
+      "OUTPUT the corrected solution with the same tags in the same order (<problem>, <task>, <methods>, <answer>, <claim>, <steps>" + (ctx.stuck ? ", <stuck>" : "") + ", <checks>) and nothing else, in the same language" + (ctx.keyStyle ? " and the same answer-key style (ONE solution, one statement per line)" : "") + ". Keep <task> unless it mistranslated the problem.",
+      NO_TOOL_TALK
     ].join("\n");
   }
 
@@ -10154,7 +10258,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (P.answer) out.push("", "## Answer", P.answer);
     if (P.steps) {
       out.push("", "## Solution");
-      const extra = P.methods.filter((m) => m.isNew);
+      const extra = R.ctx.keyStyle ? [] : P.methods.filter((m) => m.isNew);   // the answer key has no remarks: a new idea is marked under Key ideas used
       if (extra.length) out.push("> **" + fastL(R, "Ngoài những gì bạn đã học", "Beyond what you've learnt") + ":** " + extra.map((m) => m.name + (m.why ? " (" + m.why + ")" : "")).join("; "), "");
       out.push(P.steps);
     }
@@ -10310,7 +10414,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const F = R.fast = { t0: Date.now(), outcome: "", note: "", offerNormal: false, seconds: 0, timedOut: false };
     const timer = setTimeout(() => { F.timedOut = true; if (R.ctl) R.ctl.abort(); }, FAST.deadlineMs);
     const geo = looksGeometric(ctx);
-    ctx.examStyle = false; ctx.alt = false; ctx.examPoints = false;
+    setStyle(R, true);
     renderQueue();
     if (isSel(R)) selectRun(R);
     let best = null, geoP = null, outcome = "";
@@ -10546,9 +10650,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     return t ? t + "\n" : "";
   }
   function deepKnown(ctx) {
-    return noBackground(ctx)
+    return noLimits(ctx)
       ? "NO LIMITS: every method counts as known. Use the most effective and suitable one, and explain each idea it needs."
-      : "Build the solution only from what the student knows (profile" + (ctx.matsDigest ? " and their materials" : "") + "), with their curriculum's methods, names and notation.";
+      : "Build the solution only from what the student knows (" + (noBackground(ctx) ? "the grade-9 knowledge limit" : "profile" + (ctx.matsDigest ? " and their materials" : "")) + "), with their curriculum's methods, names and notation." + (ctx.keyStyle ? " A fact beyond it is proved in the solution from what is allowed." : "");
   }
   function deepTaskList(tasks) {
     return tasks.map((t, i) => "- " + (t.part ? t.part + ") " : (tasks.length > 1 ? "task " + (i + 1) + ": " : "")) + "[" + t.kind + "] " + (t.plain || t.goal || "") + (t.goal ? "  (" + t.goal + ")" : "")).join("\n");
@@ -10579,7 +10683,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       deepEngineFacts(ctx),
       research ? "WEB RESEARCH (excerpts found by a web search; incomplete and possibly WRONG; hints only):\n" + research.slice(0, 6000) + "\n" : "",
       "TASK: propose 5 or 6 genuinely different approaches, one after another. Each comes from a different METHOD FAMILY (for example: synthetic or angle chasing, a transformation such as reflection, rotation, homothety or inversion, power of a point, trigonometry, coordinates, vectors or complex numbers; a substitution, a factorisation, a classical inequality, SOS, monotonicity or convexity, Vieta, an invariant or extremal argument, induction, counting in two ways, parity or modular arithmetic) and rests on a key idea different from every approach before it: a different route, not a rewording or a reordering of the same computation. For each, think whether it really works and how short its cleanest write-up would be.",
-      noBackground(ctx)
+      noLimits(ctx)
         ? "NO LIMITS: every method counts as known (fits \"known\"); order the approaches from the shortest and clearest."
         : "Order them: first the approaches built ONLY from what the student knows (fits \"known\"), the most elegant first; then at most two that need an idea beyond it (fits \"new: <the idea, and the grade or chapter that teaches it>\").",
       "Then choose 3 or 4 of them to try: the most promising AND the most different from each other, \"known\" ones first (at most one \"new\" one, and only if it is much shorter).",
@@ -10606,7 +10710,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   // the approaches to solve: the planner's choice, at most one per family, allowed ones first, at most DEEP.newApproaches new ones
   function deepChoose(R, plan, lemmaFalse) {
-    const nl = noBackground(R.ctx);
+    const nl = noLimits(R.ctx);
     const fam = (a) => a.family.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     const byId = new Map(plan.list.map((a) => [String(a.id), a]));
     const order = plan.keep.map((k) => byId.get(k)).filter(Boolean).concat(plan.list);
@@ -10653,7 +10757,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 
   // ---------- 2. solving one approach ----------
   function deepSolvePrompt(ctx, ap, tasks) {
-    const nl = noBackground(ctx);
+    const nl = noLimits(ctx);
     return [
       "You are an outstanding, careful mathematics teacher in DEEP THINKING mode. " + DEEP_SPIRIT,
       "",
@@ -10676,17 +10780,19 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       "WRITE-UP: the shortest complete, rigorous solution along this approach. Every line states a new fact; routine algebra goes in one line; well-known results of the student's curriculum are quoted by name, not re-proved; never restate the givens. Every step that isn't immediate still gets its reason.",
       ctx.examStyle ? "\n" + examStyleBlock(ctx) + "\n" : "",
+      keyRules(ctx),
+      NO_TOOL_TALK,
       "If this approach truly cannot work, write only <dead_end>why, in one or two sentences</dead_end>.",
       tasks.length ? "\nENGINE TASKS (the algebra engine checks your final answer against these):\n" + deepTaskList(tasks) : "",
       "",
       "OUTPUT exactly these tags, in this order, and nothing else:",
       "<idea>the key idea in one sentence</idea>",
       "<answer>the final answer in one or two lines (for a proof: what is proved)</answer>",
-      "<solution>" + (ctx.examStyle ? "the exam-style write-up described above (figure block first, then the parts line by line)" : "numbered steps '1. …', each one or two short sentences; name a theorem or technique in **bold** when a step uses one") + "</solution>",
+      "<solution>" + (ctx.examStyle ? "the exam-style write-up described above (" + (ctx.examGeo ? "figure block first, then " : "") + "the parts line by line)" : "numbered steps '1. …', each one or two short sentences; name a theorem or technique in **bold** when a step uses one") + "</solution>",
       "<methods>one line per method the solution uses: '- name | known' or '- name | new: why it is needed'</methods>",
       tasks.length ? "<claim>the answer for the engine, one line per engine task above (start each line with the part letter and ')' when there are several): equation, system, integer → \"x = 2; x = -3\" (the word none if there is no solution); evaluate, sequence, extremum → the value; inequality_solve, parameter → a SymPy set such as Union(Interval.open(-oo, -2), Interval(1, oo)); prove → an empty line</claim>" : "",
       ctx.stuck ? "<stuck>two or three sentences on exactly the difficulty the student described, pointing to the step that resolves it</stuck>" : "",
-      "<checks>a JSON array (may be []) of at most 5 key steps an engine can test: {\"step\": n, \"task\": {…}} for an equality, inequality or value claimed in step n (kind prove with its conditions in \"given\", or kind evaluate with \"claim\"; vars with domains; SymPy syntax)" + (ctx.examStyle ? ", or {\"step\": n, \"pred\": \"perp A H B C\"} for a fact about the points of your figure block (coll A B C · para A B C D · perp A B C D · cong A B C D · cyclic A B C D · eqangle A B C D E F · eqratio A B C D E F G H · midp M A B · between A B C · oncircle O A B · tangent O A B C)" : "") + "</checks>",
+      "<checks>a JSON array (may be []) of at most 5 key steps an engine can test: {\"step\": n, \"task\": {…}} for an equality, inequality or value claimed in step n" + (ctx.examStyle ? " (n = the line number of the write-up, not counting a figure block)" : "") + " (kind prove with its conditions in \"given\", or kind evaluate with \"claim\"; vars with domains; SymPy syntax)" + (ctx.examGeo ? ", or {\"step\": n, \"pred\": \"perp A H B C\"} for a fact about the points of your figure block (coll A B C · para A B C D · perp A B C D · cong A B C D · cyclic A B C D · eqangle A B C D E F · eqratio A B C D E F G H · midp M A B · between A B C · oncircle O A B · tangent O A B C)" : "") + "</checks>",
       "",
       NO_FILLER,
       "Math in LaTeX with $...$ and $$...$$ (never \\( \\) or \\[ \\]). Write <idea>, <answer>, <solution>" + (ctx.stuck ? ", <stuck>" : "") + " and the method names in " + ctx.lang + "."
@@ -10707,7 +10813,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     };
   }
   const deepLen = (C) => String(C.solution || "").replace(/```\s*(?:figure|hinhve)[\s\S]*?```/gi, "").replace(/\s+/g, " ").trim().length;
-  const deepIsNew = (R, C) => !noBackground(R.ctx) && ((C.methods || []).some((m) => m.isNew) || !!(C.ap && C.ap.isNew && !(C.methods || []).length));
+  const deepIsNew = (R, C) => !noLimits(R.ctx) && ((C.methods || []).some((m) => m.isNew) || !!(C.ap && C.ap.isNew && !(C.methods || []).length));
 
   // the engines check one written solution: its answer (against the engine tasks of stage 0) and the steps it marked
   function deepTasks(R) { return R.solver && R.solver.tasks ? R.solver.tasks.filter((t) => t && t.kind).slice(0, 6) : []; }
@@ -10753,7 +10859,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "You are a strict verifier of a mathematical solution. Check it step by step, assuming it may contain errors. Do NOT fix anything and do NOT write a corrected solution: only list the issues.",
       "Label every issue exactly as one of:",
       "- [Critical Error] a false statement, a wrong computation, a logical fallacy, or a missing case that breaks the argument;",
-      "- [Justification Gap] a claim that may be true but is not adequately justified (a step skipped, a hypothesis of a theorem not checked, a configuration assumed).",
+      "- [Justification Gap] a claim that may be true but is not adequately justified (a step skipped, a hypothesis of a theorem not checked, a configuration assumed)" + (R.ctx.keyStyle ? ";" : "."),
+      R.ctx.keyStyle ? "- [Presentation] a breach of the answer-key style: more than ONE solution, remarks, numbered steps or bullets instead of answer-key lines, a mention of an engine, a tool, a numeric test or a source, or a method beyond " + keyKnowledgeShort(R.ctx) + "." : "",
+      R.ctx.keyStyle && noBackground(R.ctx) ? GRADE9 : "",
       "",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
       "",
@@ -10765,7 +10873,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       "OUTPUT exactly these tags, the verdict first:",
       "<verdict>PASS when there is no issue at all, otherwise FAIL</verdict>",
-      "<issues>one line per issue: '- [Critical Error] step n: \"the quoted text\" — why' or '- [Justification Gap] step n: \"…\" — what is missing'; or the single word None</issues>",
+      "<issues>one line per issue: '- [Critical Error] step n: \"the quoted text\" — why' or '- [Justification Gap] step n: \"…\" — what is missing'" + (R.ctx.keyStyle ? " or '- [Presentation] \"…\" — what breaks the answer-key style'" : "") + "; or the single word None</issues>",
       "",
       "Write the issues in " + ctx.lang + ". Math in LaTeX with $...$."
     ].join("\n");
@@ -10806,7 +10914,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       RULES,
       "",
-      "OUTPUT the corrected solution with the same tags in the same order (<idea>, <answer>, <solution>, <methods>" + (deepTasks(R).length ? ", <claim>" : "") + (ctx.stuck ? ", <stuck>" : "") + ", <checks>) and nothing else. " + NO_FILLER + " Write in " + ctx.lang + "."
+      ctx.examStyle ? "Keep the exam-style layout (" + (ctx.examGeo ? "figure block first, then " : "") + "the parts line by line with reasons in brackets)." : "",
+      keyRules(ctx),
+      "OUTPUT the corrected solution with the same tags in the same order (<idea>, <answer>, <solution>, <methods>" + (deepTasks(R).length ? ", <claim>" : "") + (ctx.stuck ? ", <stuck>" : "") + ", <checks>) and nothing else. " + NO_TOOL_TALK + " " + NO_FILLER + " Write in " + ctx.lang + "."
     ].join("\n");
   }
   function deepAdopt(C, P) {
@@ -10858,9 +10968,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "1. Essential length: how many lines would remain after cutting everything that can be cut WITHOUT changing the argument (repetition, routine expansions written out, restated givens, commentary). Not the raw length as written.",
       "2. One clear key idea versus case bashing or heavy computation.",
       "3. How easy the remaining computations are, and how natural the idea is to find.",
-      noBackground(ctx) ? "" : "4. Both must stay within what the student knows (profile below); a solution that relies on more is worse.",
+      noLimits(ctx) ? "" : "4. Both must stay within what the student knows (profile below); a solution that relies on more is worse.",
       "",
-      noBackground(ctx) ? "" : "STUDENT PROFILE:\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500) + "\n",
+      noLimits(ctx) ? "" : "STUDENT PROFILE:\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500) + "\n",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
       "",
       "SOLUTION A:", deepText(R, A),
@@ -10926,7 +11036,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "1. Remove a case, a step or a computation that is not needed, and merge routine steps into one line.",
       "2. Replace a computation by a short structural argument: a key lemma, a symmetry, a substitution, a known configuration.",
       "3. State the key lemma or observation first, so the rest follows from it in a few lines.",
-      "Each rewrite must stay complete and rigorous (every step keeps its reason), keep the same answer, and " + (noBackground(ctx) ? "explain every idea it needs." : "stay within what the student knows (profile below).") + " Skip an improvement that isn't possible rather than writing a worse version.",
+      "Each rewrite must stay complete and rigorous (every step keeps its reason), keep the same answer, and " + (noLimits(ctx) ? "explain every idea it needs." : "stay within what the student knows (profile below).") + " Skip an improvement that isn't possible rather than writing a worse version.",
       "",
       profileBlock(ctx, false),
       "PROBLEM:", ctx.problemRaw || ctx.problem,
@@ -10936,7 +11046,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       deepEngineReport(R, C),
       "",
       RULES,
-      ctx.examStyle ? "\nKeep the exam-style layout (figure block first, then the parts line by line with reasons in brackets).\n" : "",
+      ctx.examStyle ? "\nKeep the exam-style layout (" + (ctx.examGeo ? "figure block first, then " : "") + "the parts line by line with reasons in brackets).\n" : "",
+      keyRules(ctx),
+      NO_TOOL_TALK,
       "OUTPUT up to 3 blocks, nothing else:",
       "<rewrite><change>what you changed, in one line</change><idea>…</idea><answer>…</answer><solution>…</solution><methods>…</methods>" + (deepTasks(R).length ? "<claim>…</claim>" : "") + "<checks>[…]</checks></rewrite>",
       "(the tags inside a rewrite mean exactly what they mean in the solution above)",
@@ -10998,14 +11110,16 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         "You are reviewer 2 of 5: GAPS AND MISSING CASES. Look for what the solution does not cover: domain conditions, boundary and equality cases, degenerate or other configurations of a figure, signs, both directions of an 'if and only if', every part of the question answered, a claim asserted without a reason, a hidden assumption, a crux waved through in a sentence. Do not re-check routine arithmetic."
       ],
       known: [
-        noBackground(ctx)
+        noLimits(ctx)
           ? "You are reviewer 3 of 5: THE STUDENT'S KNOWLEDGE. The student set NO LIMITS (nothing in \"What you already know\", no documents), so any method is allowed. Check instead that every idea beyond standard school mathematics is named and explained well enough to follow, and that the method is effective and suitable (" + NO_LIMITS + ")"
+          : ctx.keyStyle
+          ? "You are reviewer 3 of 5: THE ANSWER-KEY STYLE AND WHAT THE STUDENT KNOWS. (a) List every theorem, formula, method, term or notation the solution uses beyond " + keyKnowledgeShort(ctx) + ", quoting the line: here nothing beyond it is acceptable unless the solution proves it from what is allowed. (b) Check that it reads like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM): exactly ONE solution, one statement per line with reasons in brackets, the answer-key phrases, each part ending with 'Vậy …'; no second method, no remarks, no numbered steps or bullets, and no mention of an engine, a tool, a numeric test or a source. Flag each breach as [Beyond what they know] or [Presentation]."
           : "You are reviewer 3 of 5: WITHIN WHAT THE STUDENT KNOWS. List every theorem, formula, method, term or notation the solution uses that the student has NOT learnt (according to the profile" + (ctx.matsDigest ? " and their materials" : "") + "), quoting the line. Something beyond it is acceptable ONLY when the solution says so clearly (names the idea as new / beyond what they have learnt) and it is truly needed; flag it when it is used silently or isn't needed.",
         profileBlock(ctx, false)
       ],
       elegance: [
         "You are reviewer 4 of 5: COULD IT BE SHORTER OR MORE ELEGANT? " + DEEP_SPIRIT + " Flag only a CONCRETE, clearly better change: which lines can be cut without changing the argument, or which short idea replaces which steps (and check that it really works). Taste alone is not a flag. If the solution is already as short and clean as it reasonably can be, PASS.",
-        noBackground(ctx) ? "" : "Any change must stay within what the student knows:\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500)
+        noLimits(ctx) ? "" : "Any change must stay within what the student knows:\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500)
       ],
       adversary: [
         "You are reviewer 5 of 5: THE ADVERSARY. Try hard to BREAK the solution: look for a counterexample to the answer or to any step, an edge case (zero, equal values, boundary of the domain, a degenerate figure, large or negative values), a misreading of the problem. Propose concrete numeric tests; an exact engine in the student's browser runs them and its results decide.",
@@ -11025,7 +11139,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       rv.id === "steps" || rv.id === "gaps" || rv.id === "adversary" ? RULES + "\n" : "",
       "OUTPUT exactly these tags, the verdict first:",
       "<verdict>PASS or FLAG</verdict>",
-      "<flags>one line per problem found: '- [Critical Error | Justification Gap | Missing case | Beyond what they know | Shorter way | Counterexample] \"the quoted text\" — why'; or the single word None</flags>",
+      "<flags>one line per problem found: '- [Critical Error | Justification Gap | Missing case | Beyond what they know | " + (ctx.keyStyle ? "Presentation | " : "") + "Shorter way | Counterexample] \"the quoted text\" — why'; or the single word None</flags>",
       rv.id === "adversary" ? "<tests>a JSON array of 1 to 5 engine tasks that would expose an error if there is one: {\"kind\": \"prove\", \"vars\": [\"x\", …], \"goal\": \"…\", \"given\": […], \"plain\": \"what it tests\"} for a claimed equality or inequality, or {\"kind\": \"evaluate\", \"goal\": \"…\", \"claim\": \"…\", \"plain\": \"…\"} for a claimed value, or {\"kind\": \"equation\", \"vars\": [\"x\"], \"goal\": \"…\", \"claim\": \"x = …\", \"plain\": \"…\"} for a claimed solution set. SymPy syntax.</tests>" : "",
       "",
       "Write the flags in " + ctx.lang + ". Math in LaTeX with $...$."
@@ -11081,7 +11195,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       ctx.stepsText ? "\n" + ctx.stepsText : "",
       ctx.solverText ? "\n" + ctx.solverText : "",
       "",
-      noBackground(ctx) ? "" : "STUDENT PROFILE (what they know):\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500) + "\n",
+      noLimits(ctx) ? "" : "STUDENT PROFILE (what they know):\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500) + "\n",
       "THE REVIEWERS' FLAGS:",
       flags.length ? flags.map((f, i) => (i + 1) + ". (reviewer " + (f.k + 1) + ", " + REVIEWERS[f.k].en + ") " + f.text).join("\n") : "None.",
       "",
@@ -11186,9 +11300,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const signal = R.ctl.signal;
     const ctx = R.ctx;
     const D = R.deep = { t0: Date.now(), calls: 0, base: 0, inflight: 0, stage: "", problem: "", approaches: [], cands: [], judge: [], polish: [], reviewers: [], flags: [], doubts: [], outcome: "", seconds: 0, capHit: false };
-    ctx.examStyle = R.examStyle !== false && looksGeometric(ctx);
-    ctx.alt = false;
-    ctx.examPoints = ctx.examStyle && R.examPoints !== false;
+    setStyle(R);
     renderQueue();
     if (isSel(R)) selectRun(R);
     try {
@@ -11286,16 +11398,17 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   function deepMarkdown(R) {
     const D = R.deep, C = D.main, ctx = R.ctx;
-    const disclose = (X) => { const extra = (X.methods || []).filter((m) => m.isNew); return extra.length && !noBackground(ctx) ? "> **" + dl(R, "Ngoài những gì bạn đã học", "Beyond what you've learnt") + ":** " + extra.map((m) => m.name + (m.why ? " (" + m.why + ")" : "")).join("; ") : ""; };
+    const disclose = (X) => { const extra = (X.methods || []).filter((m) => m.isNew); return extra.length && !noLimits(ctx) ? "> **" + dl(R, "Ngoài những gì bạn đã học", "Beyond what you've learnt") + ":** " + extra.map((m) => m.name + (m.why ? " (" + m.why + ")" : "")).join("; ") : ""; };
     const out = ["## Problem", D.problem || ctx.problemRaw || ctx.problem];
     if (C.idea) out.push("", "## " + dl(R, "Ý tưởng chính", "Key idea"), C.idea);
     if (C.answer) out.push("", "## Answer", C.answer);
     out.push("", "## Solution");
-    const dis = disclose(C);
+    const dis = ctx.keyStyle ? "" : disclose(C);   // the answer key has no remarks: a new idea is marked under Key ideas used
     if (dis) out.push(dis, "");
     out.push(C.solution || "");
     if (C.stuck) out.push("", "## Your sticking point", C.stuck);
-    const alts = D.cands.filter((X) => X !== C && X.n !== C.n && X.status === "verified").sort((a, b) => deepPreScore(R, b) - deepPreScore(R, a)).slice(0, DEEP.alternatives);
+    // what the engines checked is shown under "Kiểm chứng" (the checking panel), never in the solution
+    const alts = deepAlts(R);
     if (alts.length) {
       out.push("", "## " + dl(R, "Các cách giải khác", "Other ways to solve it"));
       alts.forEach((X, i) => {
@@ -11305,14 +11418,16 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         if (d) out.push(d, "");
         if (X.idea) out.push("**" + dl(R, "Ý tưởng", "Idea") + ":** " + X.idea, "");
         out.push(X.solution || "");
-        const chk = deepCheckedLines(R, X, false);
-        if (chk.length) out.push("", "_" + dl(R, "Máy đã kiểm", "Checked by the engines") + ":_", chk.join("\n"));
       });
     }
-    const chk = deepCheckedLines(R, C, true);
-    if (chk.length) out.push("", "## " + dl(R, "Máy đã kiểm những gì", "What the engines checked"), chk.join("\n"));
-    if ((C.methods || []).length) out.push("", "## Key ideas used", C.methods.map((m) => "- **" + m.name + "**" + (m.isNew && !noBackground(ctx) ? " (" + dl(R, "ngoài những gì bạn đã học", "beyond what you've learnt") + ")" : "")).join("\n"));
+    if ((C.methods || []).length) out.push("", "## Key ideas used", C.methods.map((m) => "- **" + m.name + "**" + (m.isNew && !noLimits(ctx) ? " (" + dl(R, "ngoài những gì bạn đã học", "beyond what you've learnt") + ")" : "")).join("\n"));
     return cleanFiller(out.join("\n"));
+  }
+  // the verified alternatives shown under "Other ways to solve it"; none in the answer-key style (ONE solution)
+  function deepAlts(R) {
+    const D = R.deep, C = D.main;
+    if (R.ctx.keyStyle || !C) return [];
+    return D.cands.filter((X) => X !== C && X.n !== C.n && X.status === "verified").sort((a, b) => deepPreScore(R, b) - deepPreScore(R, a)).slice(0, DEEP.alternatives);
   }
   function deepMeta(R) {
     const D = R.deep || {};
@@ -11351,6 +11466,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     D.flags.forEach((f) => checks.push("  - " + (f.real ? dl(R, "THẬT: ", "REAL: ") : dl(R, "không thật: ", "not real: ")) + f.text + (f.why ? " — _" + f.why + "_" : "")));
     if (D.reviewers.length) checks.push("- " + dl(R, "Xác nhận cuối cùng: ", "Final confirmation: ") + ({ confirmed: dl(R, "đã xác nhận", "confirmed"), fixed_confirmed: dl(R, "đã sửa các điểm thật và xác nhận bản sửa", "real flags fixed, correction confirmed"), not_confirmed: dl(R, "chưa xác nhận", "not confirmed") }[outcome] || outcome));
     if (C) deepCheckedLines(R, D.main, true).forEach((l) => checks.push(l));
+    if (C) deepAlts(R).forEach((X, i) => { const l = deepCheckedLines(R, X, false); if (l.length) checks.push("- " + dl(R, "Cách ", "Method ") + (i + 2) + " (" + (X.ap.title || X.ap.family) + "):", ...l.map((x) => "  " + x)); });
     setRunVerdict(R, { checks: checks.join("\n") || "-", issues: doubts.length ? doubts.map((d) => "- " + d.replace(/^-\s*/, "")).join("\n") : "None" }, doubts.length ? dl(R, "Còn nghi ngờ:", "Still doubtful:") : "");
     R.checkSummary = B[2];
     if (isSel(R)) el.checkSummary.textContent = R.checkSummary;
@@ -11381,7 +11497,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (running || D.outcome === "stopped" || D.outcome === "error") h.push('<ol class="deep-stages">' + DEEP_STAGES.map((s, i) => '<li class="' + (i < si ? "done" : i === si ? (running ? "now" : "stop") : "") + '">' + escapeHtml(dl(R, s[1], s[2])) + "</li>").join("") + "</ol>");
     if (D.cands.length) {
       h.push('<p class="deep-sub">' + escapeHtml(dl(R, "Các cách giải", "Approaches")) + '</p><ul class="deep-list">');
-      D.cands.forEach((C) => h.push('<li><span class="badge ' + (cls[C.status] || "") + '">' + escapeHtml(W[C.status] || C.status) + "</span> " + escapeHtml((C.ap.title || C.ap.family) + (C.ap.family && C.ap.title ? " (" + C.ap.family + ")" : "")) + (C.ap.isNew && !noBackground(R.ctx) ? ' <span class="footnote">' + escapeHtml(dl(R, "· ngoài những gì đã học", "· beyond what you've learnt")) + "</span>" : "") + (C.repairs ? ' <span class="footnote">' + escapeHtml("· " + C.repairs + dl(R, " lần sửa", C.repairs > 1 ? " repairs" : " repair")) + "</span>" : "") + (C.main ? ' <span class="footnote">' + escapeHtml(dl(R, "· được chọn", "· chosen")) + (C.polished ? escapeHtml(dl(R, ", đã trau chuốt", ", polished")) : "") + "</span>" : "") + "</li>"));
+      D.cands.forEach((C) => h.push('<li><span class="badge ' + (cls[C.status] || "") + '">' + escapeHtml(W[C.status] || C.status) + "</span> " + escapeHtml((C.ap.title || C.ap.family) + (C.ap.family && C.ap.title ? " (" + C.ap.family + ")" : "")) + (C.ap.isNew && !noLimits(R.ctx) ? ' <span class="footnote">' + escapeHtml(dl(R, "· ngoài những gì đã học", "· beyond what you've learnt")) + "</span>" : "") + (C.repairs ? ' <span class="footnote">' + escapeHtml("· " + C.repairs + dl(R, " lần sửa", C.repairs > 1 ? " repairs" : " repair")) + "</span>" : "") + (C.main ? ' <span class="footnote">' + escapeHtml(dl(R, "· được chọn", "· chosen")) + (C.polished ? escapeHtml(dl(R, ", đã trau chuốt", ", polished")) : "") + "</span>" : "") + "</li>"));
       h.push("</ul>");
     }
     if (D.reviewers.length) {
@@ -16410,7 +16526,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const fast = mode === "fast";
     const created = problems.map((p, i) => {
       // Fast mode keeps Quick mode's short engine limits (R.quick) and runs its own pipeline (runFast)
-      const R = newRun({ title: p.title || shortTitle(p.text), model: MODEL, mode, useWeb: el.useWeb.checked && !fast, useAG: el.useAG.checked, quick: fast, saveUsage: el.saveUsage.checked, examStyle: el.examStyle.checked, examPoints: el.examPoints.checked, alt: el.altSolution.checked && !fast && mode !== "deep", createdAt: t0 + i });
+      const R = newRun({ title: p.title || shortTitle(p.text), model: MODEL, mode, useWeb: el.useWeb.checked && !fast, useAG: el.useAG.checked, quick: fast, saveUsage: el.saveUsage.checked, examStyle: el.examStyle.checked, examPoints: el.examPoints.checked, present: el.presentSel.value === "key" ? "key" : "detail", alt: el.altSolution.checked && !fast && mode !== "deep", createdAt: t0 + i });
       Object.assign(R.ctx, { problem: p.text, problemRaw: p.text, bg, stuck, lang, kind: p.kind || "", level: p.level || "", mats: "mats" in opts ? opts.mats : matsSnapshot() });
       // token saver: the same problem with the same settings was already solved and checked → reuse it
       if (!opts.fresh) {
@@ -17075,6 +17191,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     modeNormal: "⚖️ Bình thường", modeNormalNote: "Lời giải đầy đủ, kiểm từng bước. Mất vài phút.",
     modeDeep: "🧠 Suy nghĩ sâu", modeDeepNote: "Lời giải ngắn gọn, hay nhất, 5 người kiểm duyệt. Chậm hơn và dùng nhiều lượt Claude hơn hẳn.",
     modeGeoHint: "Bài hình học thường giải tốt hơn ở chế độ Bình thường.",
+    presentLabel: "Cách trình bày lời giải", presentKey: "Đáp án thi vào lớp 10", presentDetail: "Giải thích chi tiết",
+    checkTitle: "Kiểm chứng", checkIssues: "Lỗi người kiểm tra tìm thấy", checkDone: "Những gì đã được kiểm tra", checkTools: "Phép thử bằng số chạy trong trình duyệt", checkSources: "Nguồn trên web",
     matsAdd: "Thêm tài liệu của bạn",
     matsHint: "Sách giáo khoa, đề cương hay vở ghi (PDF, Word, ảnh, văn bản). Bài sẽ được giải bằng chính những gì tài liệu dạy. PDF đánh máy và tệp Word được đọc miễn phí; ảnh và trang quét do Claude đọc."
   };
@@ -17085,8 +17203,24 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const v = uiVi() && UI_VI[key] ? UI_VI[key] : en[attr];
     if (attr === "text") node.textContent = v; else node.setAttribute(attr, v);
   }
+  // "Cách trình bày lời giải": the answer key by default in Vietnamese, the detailed explanation in English,
+  // until the student picks one (then their choice is remembered)
+  function presentChoice() { try { const v = localStorage.getItem("mpt-present"); return v === "key" || v === "detail" ? v : ""; } catch (e) { return ""; } }
+  function presentHint() {
+    const h = q("#presentHint"), sel = el.presentSel;
+    if (!h || !sel) return;
+    h.textContent = sel.value === "key"
+      ? uiL("Viết như đáp án chính thức của PTNK và Sở GD-ĐT TP.HCM: một lời giải, từng dòng có lí do, kiến thức lớp 9 (không đạo hàm) trừ khi “Những gì bạn đã học” nói khác. Máy kiểm tra những gì được ghi ở mục Kiểm chứng.", "Written like the official PTNK and Sở GD-ĐT TP.HCM answer keys: one solution, line by line with reasons, grade-9 mathematics (no derivatives) unless “What you already know” says otherwise. What the engines checked is under “How this was checked”.")
+      : uiL("Từng bước có giải thích, gọi tên định lí và kĩ thuật được dùng. Máy kiểm tra những gì được ghi ở mục Kiểm chứng.", "Step by step with explanations, naming each theorem and technique used. What the engines checked is under “How this was checked”.");
+  }
+  function syncPresent() {
+    if (!el.presentSel) return;
+    el.presentSel.value = presentChoice() || (uiVi() ? "key" : "detail");
+    presentHint();
+  }
   function applyUiLang() {
     document.documentElement.lang = uiVi() ? "vi" : "en";
+    syncPresent();
     document.querySelectorAll("[data-i18n]").forEach((n) => uiSet(n, "text", n.dataset.i18n));
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));
@@ -17408,6 +17542,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     try { const v = localStorage.getItem(key); if (v === "1" || v === "0") el[k].checked = v === "1"; } catch (e) {}
     el[k].addEventListener("change", () => { try { localStorage.setItem(key, el[k].checked ? "1" : "0"); } catch (e) {} });
   });
+  // "Cách trình bày lời giải": an explicit choice is remembered; until then it follows the interface language
+  el.presentSel.addEventListener("change", () => { try { localStorage.setItem("mpt-present", el.presentSel.value); } catch (e) {} presentHint(); });
   // The solve mode (Fast · Normal · Deep thinking) is remembered too. The old Quick mode checkbox became Fast.
   (function () {
     let m = null;

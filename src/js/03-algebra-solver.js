@@ -224,9 +224,7 @@
     renderQueue();
     if (isSel(R)) selectRun(R);
     let stage = "background";
-    ctx.examStyle = R.examStyle !== false && looksGeometric(ctx);
-    ctx.alt = !!R.alt;
-    ctx.examPoints = ctx.examStyle && R.examPoints !== false;
+    setStyle(R);
     try {
       // The engines don't need the background, so they run while it is being read.
       const bgP = readBackground(R, signal);

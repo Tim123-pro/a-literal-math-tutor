@@ -91,6 +91,8 @@
     try { const v = localStorage.getItem(key); if (v === "1" || v === "0") el[k].checked = v === "1"; } catch (e) {}
     el[k].addEventListener("change", () => { try { localStorage.setItem(key, el[k].checked ? "1" : "0"); } catch (e) {} });
   });
+  // "Cách trình bày lời giải": an explicit choice is remembered; until then it follows the interface language
+  el.presentSel.addEventListener("change", () => { try { localStorage.setItem("mpt-present", el.presentSel.value); } catch (e) {} presentHint(); });
   // The solve mode (Fast · Normal · Deep thinking) is remembered too. The old Quick mode checkbox became Fast.
   (function () {
     let m = null;

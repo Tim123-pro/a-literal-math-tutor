@@ -11,6 +11,49 @@
       .replace(/(^|\n|[.:]\s+)(?:Thật vậy|Dễ thấy(?: rằng)?|Rõ ràng(?: là| rằng)?|Hiển nhiên(?: là)?|Ta thấy rằng|Ta dễ thấy(?: rằng)?|Indeed|Clearly|Obviously)\s*[,:]?\s+(\S)(?=(\S?))/g,
         (m, pre, ch, nx) => pre + (/\p{L}/u.test(nx) ? ch.toUpperCase() : ch));
   }
+  // ---------- "Cách trình bày lời giải": the grade-10 entrance-exam answer key, or a detailed explanation ----------
+  // In every mode and both styles the solution is only the mathematics a student writes on the exam paper: what the
+  // engines, the step checker, the numeric tests and the web search found is shown under "Kiểm chứng" (the checking
+  // panel), never in the solution. The safety net below removes such remarks if one slips through.
+  const NO_TOOL_TALK = "NEVER mention in the solution any engine, solver, tool, software, computer, numeric test or numeric check, web search or source (nothing like 'the engine confirms', 'checked numerically', 'đã kiểm tra bằng máy', 'thử bằng số'). How the solution was checked is reported separately; the solution holds only the mathematics a student writes on the exam paper. Substituting candidate roots back into the equation (Thử lại) when the method needs it is mathematics and stays.";
+  const TOOL_TALK = /\bengines?\b|\bSymPy\b|AlphaGeometry|Pyodide|\bnumerically\b|\bnumeric(?:al)? (?:check|test)s?\b|\b(?:checked|verified|confirmed) by (?:the |an? )?(?:engine|solver|computer|software|tool)|\bthe solver\b|bằng máy|\bmáy (?:đã )?(?:kiểm|xác nhận|chứng minh|tính ra)|bộ giải|bộ kiểm|(?:kiểm tra|kiểm|thử(?: lại)?) bằng số|phép thử (?:bằng )?số|công cụ|phần mềm/i;
+  function stripToolTalk(text) {
+    // only inside the solution's own sections (answer, key idea, solution, other ways); a remark in brackets or its own sentence goes, the mathematics stays
+    let inSol = false, fence = false;
+    return String(text || "").split("\n").map((line) => {
+      const h = line.match(/^##(?!#)\s*(.*)$/);
+      if (h) { inSol = /solution|lời giải|bài làm|cách giải|another|other ways|answer|đáp số|đáp án|key idea|ý tưởng/i.test(h[1]); return line; }
+      if (/^\s*```/.test(line)) { fence = !fence; return line; }
+      if (!inSol || fence || !TOOL_TALK.test(line)) return line;
+      let s = line.replace(/\s*\((?:[^()]|\([^()]*\))*\)/g, (m) => (TOOL_TALK.test(m) ? "" : m));
+      if (TOOL_TALK.test(s)) s = s.split(/(?<=[.!?])\s+/).filter((x) => !TOOL_TALK.test(x)).join(" ");
+      return s.trim() && !/^\s*(?:\d+[.)]|[-*•])?\s*$/.test(s) ? s : null;
+    }).filter((l) => l !== null).join("\n");
+  }
+  // The style of this run: ctx.keyStyle (answer key) is set from R.present by setStyle in each pipeline.
+  function setStyle(R, fast) {
+    const ctx = R.ctx;
+    ctx.keyStyle = R.present === "key";
+    ctx.examGeo = looksGeometric(ctx) && (ctx.keyStyle || (!fast && R.examStyle !== false));
+    ctx.examStyle = ctx.keyStyle || ctx.examGeo;
+    ctx.alt = !ctx.keyStyle && !fast && R.mode !== "deep" && !!R.alt;   // the answer key has ONE solution
+    ctx.examPoints = ctx.examStyle && R.examPoints !== false;
+  }
+  // Grade 9 is the default knowledge of the answer-key style, unless "What you already know" (or the documents) say otherwise.
+  const GRADE9 = [
+    "KNOWLEDGE LIMIT: Vietnamese grade-9 mathematics (THCS), the level of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM). Allowed: numbers and divisibility; square and cube roots; algebraic identities and factorisation; linear and quadratic equations (discriminant, Vi-ét) and equations reducible to them (đặt ẩn phụ); systems of two equations; linear inequalities; the functions y = ax + b and y = ax² and their graphs; word problems solved by equations; the elementary inequalities of THCS ((a − b)² ≥ 0, Cô-si / AM-GM, Bu-nhi-a-cốp-xki / Cauchy-Schwarz); plane geometry of THCS (congruent and similar triangles, Ta-lét, Py-ta-go, metric relations and trigonometric ratios in a right triangle, circles, tangents, inscribed angles, cyclic quadrilaterals).",
+    "NOT allowed: derivatives (đạo hàm), limits, integrals, studying a function with a derivative or a variation table, vectors, coordinates or complex numbers for a geometry problem not set in coordinates, the laws of sines and cosines and trigonometric formulas beyond the ratios of an acute angle, the sign theorem of the quadratic trinomial (dấu tam thức bậc hai) quoted as a theorem, exponentials and logarithms, Jensen, Schur, convexity. A fact beyond grade 9 that the solution needs is proved inside the solution from grade-9 facts, as official answer keys do."
+  ].join("\n");
+  const KEY_KNOWLEDGE = "KNOWLEDGE LIMIT (answer-key style): use only what the profile says this student knows (it replaces the grade-9 default). A fact beyond it is proved inside the solution from what they know, as official answer keys do; never quote it as known.";
+  function keyKnowledgeShort(ctx) {
+    return noBackground(ctx) ? "grade 9 (THCS): no derivatives, limits, vectors, coordinates for synthetic geometry, laws of sines/cosines, dấu tam thức bậc hai as a theorem, logarithms, Jensen or convexity" : "what the student profile says they know";
+  }
+  // what every solving call is told in the answer-key style (on top of the write-up rules of examStyleBlock)
+  function keyRules(ctx) {
+    if (!ctx.keyStyle) return "";
+    return "ANSWER-KEY STYLE (Cách trình bày: Đáp án thi vào lớp 10): exactly ONE solution, written like the official answer key (no second method, no 'Cách 2', no remarks or notes); stay within the knowledge limit (" + keyKnowledgeShort(ctx) + ") and never shorten the solution with a tool beyond it; nothing about how the solution was checked.";
+  }
+
   const EXPLAIN = [
     "HOW TO EXPLAIN (this student must be able to follow it alone):",
     "- Use the language, words and notation of the student's own curriculum (see the profile's conventions). Define every new word the first time you use it.",
@@ -30,15 +73,19 @@
   function noBackground(ctx) { return !String((ctx && ctx.bg) || "").trim() && !(ctx && ctx.matsDigest && ctx.mats); }
   const NO_LIMITS = "NO LIMITS: the student gave no background and no documents, so nothing is off limits. Use the most effective and suitable method for this problem, at any level (the clearest correct method, and the shortest when it is just as clear), and explain each idea it needs so the student can follow.";
 
+  // no limits: nothing in "What you already know", no documents, and not the answer-key style (whose default is grade 9)
+  function noLimits(ctx) { return noBackground(ctx) && !(ctx && ctx.keyStyle); }
+
   function profileBlock(ctx, withExcerpts) {
-    if (noBackground(ctx)) return ["STUDENT BACKGROUND: Not given.", "", NO_LIMITS].join("\n");
+    if (noLimits(ctx)) return ["STUDENT BACKGROUND: Not given.", "", NO_LIMITS].join("\n");
+    if (noBackground(ctx)) return ["STUDENT BACKGROUND: Not given, so the answer-key style's default applies: a grade-9 student in Vietnam taking the grade-10 entrance exam.", "", GRADE9].join("\n");
     return [
       "STUDENT BACKGROUND (their own words):", ctx.bg || "Not given.",
       "",
       "STUDENT PROFILE (worked out from the background and their curriculum):", ctx.profileText || "Not available; assume a strong high-school student.",
       "",
       materialsBlock(ctx, withExcerpts)
-    ].join("\n");
+    ].concat(ctx.keyStyle ? [KEY_KNOWLEDGE] : []).join("\n");
   }
 
   function queryPrompt(problem, bg, hasImage) {
@@ -102,10 +149,31 @@
     "seg A B; seg B C; seg C A; seg B E; seg C F; seg A K; seg E F; circle O A; right E B C; right F C A; right K A C; angle A F E 1; angle A C B 1",
     "```"
   ].join("\n");
+  // the answer-key write-up for everything that isn't geometry (equations, inequalities, Vi-ét, systems, word problems, numbers)
+  function keyStyleBlock(ctx) {
+    const vi = /Vietnamese/.test(ctx.lang);
+    return [
+      "WRITE-UP STYLE FOR ## Solution: write it as the official answer key (đáp án, hướng dẫn chấm) of the Vietnamese grade-10 entrance exams, modelled on PTNK (Toán chung and Toán chuyên) and Sở GD-ĐT TP.HCM: terse, main claims with their reasons, no commentary. Rules:",
+      "1. Exactly ONE solution: no second method, no 'Cách 2', no remarks or notes after it.",
+      "2. One part per question: a heading '### a) <what is asked, briefly>'. A problem with a single question gets no part heading.",
+      "3. Right after each part heading (for a single question: at the start), exactly one line: '> **" + (vi ? "Hướng suy nghĩ" : "Idea") + ":** <the key idea in one sentence>'. It helps the student learn and is left out of the PDF.",
+      "4. Then the answer itself, ONE statement per line (a plain line break between lines; no bullets, no numbered steps, no paragraphs). A statement that isn't immediate ends with its reason in round brackets, e.g. (giả thiết), (hằng đẳng thức), (định lí Vi-ét), (bất đẳng thức Cô-si), (chứng minh trên).",
+      "5. The answer-key phrases: " + (vi
+        ? "'Điều kiện xác định: …', 'Ta có: …', 'Phương trình đã cho tương đương với: …' and $\\Leftrightarrow$ between equivalent forms, 'Đặt $t = …$ ($t \\ge 0$). Phương trình trở thành: …', '$\\Delta = … > 0$ nên phương trình có hai nghiệm phân biệt: …', 'Theo định lí Vi-ét: …' with a brace system, 'Áp dụng bất đẳng thức Cô-si cho hai số dương $a$, $b$: …', 'Dấu \"=\" xảy ra khi và chỉ khi …', 'So với điều kiện, …', 'Thử lại: …' only when the method needs it, 'Gọi $x$ (đơn vị) là … (điều kiện).' for a word problem, 'Theo đề bài ta có phương trình: …', 'Vậy …'."
+        : "the same layout with the standard English exam phrases: 'Condition: …', 'We have: …', 'The equation is equivalent to: …' and $\\Leftrightarrow$, 'Let $t = …$ ($t \\ge 0$); the equation becomes: …', 'By Vieta's formulas: …', 'By AM–GM: …', 'Equality holds if and only if …', 'Let $x$ be … (unit, condition).', 'Therefore …'."),
+      "6. One transformation per line; routine algebra in one line. Systems, Vi-ét and several conditions go in a brace in display math: $$\\left\\{\\begin{aligned}&x_1 + x_2 = 2\\\\&x_1x_2 = m\\end{aligned}\\right.$$",
+      "7. A result used later gets a number with \\tag in display math, $$… \\tag{1}$$, and is quoted later as (1); an earlier part as 'Theo câu a)'.",
+      "8. Each part ends with one line '" + (vi ? "Vậy …" : "Therefore …") + "': the solution set ('" + (vi ? "Vậy tập nghiệm của phương trình là $S = \\{…\\}$." : "Therefore the solution set is $S = \\{…\\}$.") + "'), the value with where it is attained, or what was proved followed by " + (vi ? "(đpcm)" : "(QED)") + ".",
+      ctx.examPoints ? "9. MARK SCHEME (biểu điểm), as in the official keys: each part heading ends with its total, '### a) Giải phương trình … (1,0 điểm)'. Use the points printed in the problem; if none are given, each part is worth 1,0 điểm. Inside a part, the line that completes each graded step ends with its marks in quarter points, after any reason bracket: '… (0,25đ)'. The marks inside a part add up exactly to its total." : "",
+      "10. Every step still needs its justification; never skip a reason or a case just to be brief."
+    ].join("\n");
+  }
   function examStyleBlock(ctx) {
+    if (ctx.examGeo === false) return keyStyleBlock(ctx);
     const vi = /Vietnamese/.test(ctx.lang);
     return [
       "WRITE-UP STYLE FOR ## Solution: this is a geometry problem, so write it as a model answer in the standard Vietnamese style, modelled on the official answer keys (đáp án) of the PTNK entrance exams (Toán chuyên and Toán không chuyên) and the Sở GD-ĐT TP.HCM grade-10 exam: terse, main claims with their reasons, no commentary. Rules:",
+      ctx.keyStyle ? "0. Exactly ONE solution: no second method, no 'Cách 2', no remarks or notes after it." : "",
       "1. Start ## Solution with the figure as a ```figure block (format below).",
       "2. One part per question: a heading '### a) <what is proved or found, briefly>' (for a single question use '### Bài làm' / '### Solution').",
       "3. Right after each part heading, exactly one line: '> **" + (vi ? "Hướng suy nghĩ" : "Idea") + ":** <one or two sentences with the key idea>'. It helps the student learn and is left out of the PDF.",
@@ -150,14 +218,31 @@
     "Suy ra $AF \\cdot AB = AE \\cdot AC$",
     "Vậy $AF \\cdot AB = AE \\cdot AC$ (đpcm)."
   ].join("\n");
+  const EXAM_EXAMPLE_ALG_VI = [
+    "### a) Giải phương trình $x^2 - 5x + 6 = 0$",
+    "> **Hướng suy nghĩ:** phương trình bậc hai, dùng biệt thức.",
+    "$\\Delta = (-5)^2 - 4 \\cdot 1 \\cdot 6 = 1 > 0$ nên phương trình có hai nghiệm phân biệt:",
+    "$x_1 = \\dfrac{5 + 1}{2} = 3$; $x_2 = \\dfrac{5 - 1}{2} = 2$",
+    "Vậy tập nghiệm của phương trình là $S = \\{2; 3\\}$.",
+    "",
+    "### b) Tìm $m$ để phương trình $x^2 - 2x + m = 0$ có hai nghiệm $x_1$, $x_2$ thỏa $x_1^2 + x_2^2 = 10$",
+    "> **Hướng suy nghĩ:** điều kiện có nghiệm, rồi đưa về tổng và tích của hai nghiệm.",
+    "Phương trình có hai nghiệm khi $\\Delta' = 1 - m \\ge 0 \\Leftrightarrow m \\le 1$",
+    "Theo định lí Vi-ét: $$\\left\\{\\begin{aligned}&x_1 + x_2 = 2\\\\&x_1x_2 = m\\end{aligned}\\right.$$",
+    "Ta có: $x_1^2 + x_2^2 = (x_1 + x_2)^2 - 2x_1x_2 = 4 - 2m$",
+    "nên: $4 - 2m = 10 \\Leftrightarrow m = -3$ (thỏa $m \\le 1$)",
+    "Vậy $m = -3$."
+  ].join("\n");
   function examFormatPrompt(ctx, body) {
     const vi = /Vietnamese/.test(ctx.lang);
+    const geo = ctx.examGeo !== false;
     return [
-      "Rewrite the solution below into the exact layout of an official Vietnamese answer key (đáp án PTNK Toán chuyên, Sở GD-ĐT TP.HCM): a model exam answer written line by line. Change the LAYOUT and WORDING, and make it concise: keep every essential step, reason and case, but merge routine computations into one line and drop lines that only restate the givens or repeat earlier lines. Add no new mathematics.",
+      "Rewrite the solution below into the exact layout of an official Vietnamese answer key (đáp án PTNK, Sở GD-ĐT TP.HCM): a model exam answer written line by line. Change the LAYOUT and WORDING, and make it concise: keep every essential step, reason and case, but merge routine computations into one line and drop lines that only restate the givens or repeat earlier lines. Add no new mathematics.",
+      ctx.keyStyle ? "Keep exactly ONE solution: if the text has a second method ('Cách 2', 'Another way', …) or remarks after the solution, leave them out." : "",
       "",
       "THE LAYOUT, exactly like this example" + (vi ? "" : " (the example is Vietnamese; write yours in " + ctx.lang + " with the same layout)") + ":",
       "```",
-      EXAM_EXAMPLE_VI,
+      geo ? EXAM_EXAMPLE_VI : EXAM_EXAMPLE_ALG_VI,
       "```",
       "",
       "RULES:",
@@ -165,10 +250,10 @@
       "2. One heading per part: '### a) <what is proved or found>'. A problem with a single question gets no part heading: the lines start right after the figure.",
       "3. After each part heading, keep (or write) exactly one line '> **" + (vi ? "Hướng suy nghĩ" : "Idea") + ":** …' with the key idea in one sentence.",
       "4. Then ONE statement per line, plain line breaks, no blank lines inside a part. A statement that needs support ends with its reason in round brackets.",
-      "5. Lines start with the answer-key connectives: " + (vi ? "Ta có:, Xét … có:, Do … nên …, Vì … nên …, Mà … nên …, nên:, lại có:, Suy ra, Khi đó:, Gọi …, $\\Rightarrow$, Từ (1) và (2) suy ra:, Vậy … (đpcm)." : "We have:, Consider … :, Since … , …, Hence, Moreover, Let … be …, $\\Rightarrow$, From (1) and (2):, Therefore … (QED)."),
+      "5. Lines start with the answer-key connectives: " + (vi ? "Ta có:, Xét … có:, Do … nên …, Vì … nên …, Mà … nên …, nên:, lại có:, Suy ra, Khi đó:, Gọi …, $\\Rightarrow$, Từ (1) và (2) suy ra:, Vậy … (đpcm)." : "We have:, Consider … :, Since … , …, Hence, Moreover, Let … be …, $\\Rightarrow$, From (1) and (2):, Therefore … (QED).") + (geo ? "" : vi ? " For equations and inequalities also: Điều kiện xác định:, Phương trình đã cho tương đương với:, $\\Leftrightarrow$, Đặt … Phương trình trở thành:, Theo định lí Vi-ét:, Áp dụng bất đẳng thức Cô-si …:, Dấu \"=\" xảy ra khi và chỉ khi …, So với điều kiện, …, Vậy tập nghiệm của phương trình là $S = \\{…\\}$." : " For equations and inequalities also: Condition:, The equation is equivalent to:, $\\Leftrightarrow$, Let … ; the equation becomes:, By Vieta's formulas:, By AM–GM:, Equality holds if and only if …, Therefore the solution set is …."),
       "6. Facts that together give one conclusion go in a brace system in display math ($$\\left\\{\\begin{aligned}&…\\\\&…\\end{aligned}\\right.$$), followed by the conclusion line with its criterion: (g.g), (c.g.c), (c.c.c)" + (vi ? "" : " — in English (AA), (SAS), (SSS)") + ".",
       "7. A result quoted later is numbered with \\tag in display math, $$… \\tag{1}$$, and quoted as (1).",
-      "8. FORBIDDEN: headings or run-in labels such as 'Step 1', 'Tool', 'Configuration', 'Setup', 'Claim', 'Lemma', 'Bổ đề', 'Bước 1' (use the connectives instead); bullet or numbered lists; paragraphs of several sentences; commentary about the method; filler such as 'Thật vậy', 'Dễ thấy', 'Rõ ràng', 'Indeed', 'Clearly'.",
+      "8. FORBIDDEN: headings or run-in labels such as 'Step 1', 'Tool', 'Configuration', 'Setup', 'Claim', 'Lemma', 'Bổ đề', 'Bước 1' (use the connectives instead); bullet or numbered lists; paragraphs of several sentences; commentary about the method; filler such as 'Thật vậy', 'Dễ thấy', 'Rõ ràng', 'Indeed', 'Clearly'; any remark about how it was checked (an engine, a tool, a numeric test, a source): drop it.",
       "9. NO lemmas: never write '" + (vi ? "Bổ đề" : "Lemma") + "', '" + (vi ? "Chứng minh:" : "Proof:") + "' or '" + (vi ? "Bổ đề được chứng minh" : "This proves the lemma") + "'. An intermediate result is proved right where it is first needed, as ordinary answer-key lines (" + (vi ? "e.g. 'Ta có: …', 'Xét … có:', 'nên: …'" : "e.g. 'We have: …', 'Consider …', 'Hence …'") + "), and its conclusion is a numbered display $$…\\tag{1}$$ quoted later as (1). If it must be announced, one line '" + (vi ? "Ta chứng minh …" : "We show that …") + "' is enough. A case split is written as lines '*" + (vi ? "Trường hợp 1:" : "Case 1:") + "* condition', each followed by its lines.",
       "10. Each part ends with '" + (vi ? "Vậy … (đpcm)." : "Therefore … (QED).") + "' for a proof, or '" + (vi ? "Vậy …" : "Therefore …") + "' with the value for a computation.",
       "12. Concise: about 4–10 lines per part. No line may restate the givens or repeat an earlier line.",
@@ -240,8 +325,10 @@
       ctx.solverText ? ctx.solverText + "\n" : "",
       RULES,
       "",
-      noBackground(ctx)
+      noLimits(ctx)
         ? "TASK: Solve the problem completely and rigorously, following the rigor rules. Use the most effective and suitable method for this problem, with no limit on level (see NO LIMITS). Re-check every step before writing the final answer."
+        : ctx.keyStyle
+        ? "TASK: Solve the problem completely and rigorously, following the rigor rules, as the official answer key would: only with what the knowledge limit above allows, in the curriculum's methods, names and notation. A fact beyond it is proved in the solution from what is allowed. Re-check every step before writing the final answer."
         : "TASK: Solve the problem completely and rigorously, following the rigor rules. Build the solution from what the student knows (profile) and use their curriculum's methods, names and notation. If the problem truly needs a tool they have not learned, use it anyway and name it in bold; a learning path will build it from their background afterwards. Re-check every step before writing the final answer.",
       ctx.matsDigest ? "The student's own materials come first: follow MATERIALS FIRST above (cite them; mark anything beyond them)." : "",
       research ? "Compare your final answer with any answer in the web research. If they disagree, find out which is right." : "",
@@ -253,16 +340,17 @@
       "The final answer in one or two lines.",
       "## Solution",
       ctx.examStyle
-        ? "The exam-style write-up described below (figure, then parts a), b), … line by line with reasons in brackets). The numeric check from rule 8 is not written here; do it yourself before answering."
-        : "Numbered steps, each one or two short sentences. Whenever a step uses a theorem, identity, definition or technique, name it in **bold**. The last step is the numeric check from rule 8, in one line.",
+        ? "The exam-style write-up described below (" + (ctx.examGeo !== false ? "figure, then parts a), b), … " : "parts a), b), … ") + "line by line with reasons in brackets). The numeric check from rule 8 is not written here; do it yourself before answering."
+        : "Numbered steps, each one or two short sentences. Whenever a step uses a theorem, identity, definition or technique, name it in **bold**. The last step states the final answer. The numeric check from rule 8 is not written here; do it yourself before answering.",
       ctx.alt ? "## Another solution\nA SECOND, genuinely different method (a different key idea — e.g. synthetic vs. transformation vs. trigonometric/algebraic, or substitution vs. SOS vs. a classical inequality — never a rewording of the first). Start with one line naming its idea in bold (" + (/Vietnamese/.test(ctx.lang) ? "'**Cách 2 (…):**'" : "'**Method 2 (…):**'") + "), then write it in the same style and with the same brevity as the Solution, only for the parts where such a method exists and is not much longer. If no worthwhile second method exists, omit this section." : "",
       ctx.stuck ? "## Your sticking point\nAddress exactly the difficulty the student described: name the missing idea or the trap, explain it in small steps, and point to the solution step that resolves it. If their worry rests on a misconception, say so kindly and show why." : "",
       "## Key ideas used",
       "A bulleted list naming every theorem, identity and technique the solution relies on.",
-      research ? "## Note on sources\nOne or two sentences: whether the web sources agree with your answer, citing them as [n]. Omit this section if no source gave an answer." : "",
       "",
       ctx.examStyle ? "\n" + examStyleBlock(ctx) + "\n" : "",
       BREVITY,
+      ...(ctx.keyStyle ? [keyRules(ctx)] : []),
+      NO_TOOL_TALK,
       NO_FILLER,
       "Write in " + ctx.lang + '. Begin directly with "## Problem".'
     ].join("\n");
@@ -293,7 +381,9 @@
       "- Each algebraic transformation is an equivalence (or the lost/gained solutions are handled).",
       "- Every rigor rule above is followed. A solution that multiplies or divides an inequality by an expression of unknown sign, squares without checking signs, or ignores the domain is WRONG even if its final answer happens to be right.",
       "- The final answer is complete: no missing intervals or roots, no extra ones, correct endpoints.",
-      ctx.examStyle ? "- The ## Solution is an exam-style write-up: also check that every line's reason in brackets is correct and actually justifies that line, that each brace system really gives its conclusion (right criterion: g.g, c.g.c, …), and that numbered results (1), (2) are quoted correctly." : "",
+      ctx.examStyle ? "- The ## Solution is an exam-style write-up: also check that every line's reason in brackets is correct and actually justifies that line, that each brace system really gives its conclusion" + (ctx.examGeo !== false ? " (right criterion: g.g, c.g.c, …)" : "") + ", and that numbered results (1), (2) are quoted correctly." : "",
+      ...(ctx.keyStyle ? ["- ANSWER-KEY STYLE (part of what you check): the ## Solution must be ONE solution written like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM): one statement per line with reasons in brackets, the answer-key phrases, each part ending with 'Vậy …'; no second method, no remarks, no numbered steps or bullets; it never mentions an engine, a tool, a numeric test or a source; and it uses only " + keyKnowledgeShort(ctx) + ". Any breach is an error: verdict WRONG, name it under issues, and fix it in <corrected> (replace a step beyond the allowed knowledge by an argument within it)."].concat(noBackground(ctx) ? [GRADE9] : []) : []),
+      ...(research ? ["- If the web research gives a final answer, compare it with the solution's and say in <checks> whether they agree, citing the sources as [n]."] : []),
       withTools
         ? "- Use the tools. For an inequality, call sign_scan on (LHS − RHS) over a wide range that contains every critical point (and a second scan zoomed in near them), and compare the + / − / 0 runs with the claimed answer. Use evaluate at test points in the ORIGINAL problem and to check equation roots. Use integrate to check integral values. Numeric evidence beats algebra: if they disagree, the algebra is wrong."
         : "- Test points by hand in the ORIGINAL problem: one inside every interval of the answer and one outside.",
@@ -302,8 +392,9 @@
       "<verdict>CORRECT or WRONG</verdict>",
       "<checks>Markdown bullet list: what you verified, including numeric tests and their results</checks>",
       "<issues>Markdown bullet list of every error, quoting the step; or the single word None</issues>",
-      "<corrected>If WRONG: the complete corrected solution in the same Markdown format, keeping every section the original has (## Problem, ## Answer, ## Solution, ## Your sticking point if present, ## Key ideas used), following every rigor rule" + (ctx.examStyle ? ", and keeping the exam-style write-up of ## Solution (figure block, parts a), b), … one statement per line with reasons in brackets, brace systems, \\tag numbers)" : "") + ". If CORRECT: leave empty.</corrected>",
+      "<corrected>If WRONG: the complete corrected solution in the same Markdown format, keeping every section the original has (## Problem, ## Answer, ## Solution, ## Your sticking point if present, ## Key ideas used), following every rigor rule" + (ctx.examStyle ? ", and keeping the exam-style write-up of ## Solution (" + (ctx.examGeo !== false ? "figure block, " : "") + "parts a), b), … one statement per line with reasons in brackets, brace systems, \\tag numbers)" : "") + (ctx.keyStyle ? ", as ONE answer-key solution" : "") + ". If CORRECT: leave empty.</corrected>",
       "",
+      NO_TOOL_TALK + " (This is about the text of the solution and <corrected>; your <checks> do report the numeric tests.)",
       NO_FILLER,
       "Math in LaTeX with $...$ and $$...$$. Write the content in " + ctx.lang + "."
     ].join("\n");

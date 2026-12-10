@@ -73,9 +73,9 @@
     return t ? t + "\n" : "";
   }
   function deepKnown(ctx) {
-    return noBackground(ctx)
+    return noLimits(ctx)
       ? "NO LIMITS: every method counts as known. Use the most effective and suitable one, and explain each idea it needs."
-      : "Build the solution only from what the student knows (profile" + (ctx.matsDigest ? " and their materials" : "") + "), with their curriculum's methods, names and notation.";
+      : "Build the solution only from what the student knows (" + (noBackground(ctx) ? "the grade-9 knowledge limit" : "profile" + (ctx.matsDigest ? " and their materials" : "")) + "), with their curriculum's methods, names and notation." + (ctx.keyStyle ? " A fact beyond it is proved in the solution from what is allowed." : "");
   }
   function deepTaskList(tasks) {
     return tasks.map((t, i) => "- " + (t.part ? t.part + ") " : (tasks.length > 1 ? "task " + (i + 1) + ": " : "")) + "[" + t.kind + "] " + (t.plain || t.goal || "") + (t.goal ? "  (" + t.goal + ")" : "")).join("\n");
@@ -106,7 +106,7 @@
       deepEngineFacts(ctx),
       research ? "WEB RESEARCH (excerpts found by a web search; incomplete and possibly WRONG; hints only):\n" + research.slice(0, 6000) + "\n" : "",
       "TASK: propose 5 or 6 genuinely different approaches, one after another. Each comes from a different METHOD FAMILY (for example: synthetic or angle chasing, a transformation such as reflection, rotation, homothety or inversion, power of a point, trigonometry, coordinates, vectors or complex numbers; a substitution, a factorisation, a classical inequality, SOS, monotonicity or convexity, Vieta, an invariant or extremal argument, induction, counting in two ways, parity or modular arithmetic) and rests on a key idea different from every approach before it: a different route, not a rewording or a reordering of the same computation. For each, think whether it really works and how short its cleanest write-up would be.",
-      noBackground(ctx)
+      noLimits(ctx)
         ? "NO LIMITS: every method counts as known (fits \"known\"); order the approaches from the shortest and clearest."
         : "Order them: first the approaches built ONLY from what the student knows (fits \"known\"), the most elegant first; then at most two that need an idea beyond it (fits \"new: <the idea, and the grade or chapter that teaches it>\").",
       "Then choose 3 or 4 of them to try: the most promising AND the most different from each other, \"known\" ones first (at most one \"new\" one, and only if it is much shorter).",
@@ -133,7 +133,7 @@
   }
   // the approaches to solve: the planner's choice, at most one per family, allowed ones first, at most DEEP.newApproaches new ones
   function deepChoose(R, plan, lemmaFalse) {
-    const nl = noBackground(R.ctx);
+    const nl = noLimits(R.ctx);
     const fam = (a) => a.family.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     const byId = new Map(plan.list.map((a) => [String(a.id), a]));
     const order = plan.keep.map((k) => byId.get(k)).filter(Boolean).concat(plan.list);
@@ -180,7 +180,7 @@
 
   // ---------- 2. solving one approach ----------
   function deepSolvePrompt(ctx, ap, tasks) {
-    const nl = noBackground(ctx);
+    const nl = noLimits(ctx);
     return [
       "You are an outstanding, careful mathematics teacher in DEEP THINKING mode. " + DEEP_SPIRIT,
       "",
@@ -203,17 +203,19 @@
       "",
       "WRITE-UP: the shortest complete, rigorous solution along this approach. Every line states a new fact; routine algebra goes in one line; well-known results of the student's curriculum are quoted by name, not re-proved; never restate the givens. Every step that isn't immediate still gets its reason.",
       ctx.examStyle ? "\n" + examStyleBlock(ctx) + "\n" : "",
+      keyRules(ctx),
+      NO_TOOL_TALK,
       "If this approach truly cannot work, write only <dead_end>why, in one or two sentences</dead_end>.",
       tasks.length ? "\nENGINE TASKS (the algebra engine checks your final answer against these):\n" + deepTaskList(tasks) : "",
       "",
       "OUTPUT exactly these tags, in this order, and nothing else:",
       "<idea>the key idea in one sentence</idea>",
       "<answer>the final answer in one or two lines (for a proof: what is proved)</answer>",
-      "<solution>" + (ctx.examStyle ? "the exam-style write-up described above (figure block first, then the parts line by line)" : "numbered steps '1. …', each one or two short sentences; name a theorem or technique in **bold** when a step uses one") + "</solution>",
+      "<solution>" + (ctx.examStyle ? "the exam-style write-up described above (" + (ctx.examGeo ? "figure block first, then " : "") + "the parts line by line)" : "numbered steps '1. …', each one or two short sentences; name a theorem or technique in **bold** when a step uses one") + "</solution>",
       "<methods>one line per method the solution uses: '- name | known' or '- name | new: why it is needed'</methods>",
       tasks.length ? "<claim>the answer for the engine, one line per engine task above (start each line with the part letter and ')' when there are several): equation, system, integer → \"x = 2; x = -3\" (the word none if there is no solution); evaluate, sequence, extremum → the value; inequality_solve, parameter → a SymPy set such as Union(Interval.open(-oo, -2), Interval(1, oo)); prove → an empty line</claim>" : "",
       ctx.stuck ? "<stuck>two or three sentences on exactly the difficulty the student described, pointing to the step that resolves it</stuck>" : "",
-      "<checks>a JSON array (may be []) of at most 5 key steps an engine can test: {\"step\": n, \"task\": {…}} for an equality, inequality or value claimed in step n (kind prove with its conditions in \"given\", or kind evaluate with \"claim\"; vars with domains; SymPy syntax)" + (ctx.examStyle ? ", or {\"step\": n, \"pred\": \"perp A H B C\"} for a fact about the points of your figure block (coll A B C · para A B C D · perp A B C D · cong A B C D · cyclic A B C D · eqangle A B C D E F · eqratio A B C D E F G H · midp M A B · between A B C · oncircle O A B · tangent O A B C)" : "") + "</checks>",
+      "<checks>a JSON array (may be []) of at most 5 key steps an engine can test: {\"step\": n, \"task\": {…}} for an equality, inequality or value claimed in step n" + (ctx.examStyle ? " (n = the line number of the write-up, not counting a figure block)" : "") + " (kind prove with its conditions in \"given\", or kind evaluate with \"claim\"; vars with domains; SymPy syntax)" + (ctx.examGeo ? ", or {\"step\": n, \"pred\": \"perp A H B C\"} for a fact about the points of your figure block (coll A B C · para A B C D · perp A B C D · cong A B C D · cyclic A B C D · eqangle A B C D E F · eqratio A B C D E F G H · midp M A B · between A B C · oncircle O A B · tangent O A B C)" : "") + "</checks>",
       "",
       NO_FILLER,
       "Math in LaTeX with $...$ and $$...$$ (never \\( \\) or \\[ \\]). Write <idea>, <answer>, <solution>" + (ctx.stuck ? ", <stuck>" : "") + " and the method names in " + ctx.lang + "."
@@ -234,7 +236,7 @@
     };
   }
   const deepLen = (C) => String(C.solution || "").replace(/```\s*(?:figure|hinhve)[\s\S]*?```/gi, "").replace(/\s+/g, " ").trim().length;
-  const deepIsNew = (R, C) => !noBackground(R.ctx) && ((C.methods || []).some((m) => m.isNew) || !!(C.ap && C.ap.isNew && !(C.methods || []).length));
+  const deepIsNew = (R, C) => !noLimits(R.ctx) && ((C.methods || []).some((m) => m.isNew) || !!(C.ap && C.ap.isNew && !(C.methods || []).length));
 
   // the engines check one written solution: its answer (against the engine tasks of stage 0) and the steps it marked
   function deepTasks(R) { return R.solver && R.solver.tasks ? R.solver.tasks.filter((t) => t && t.kind).slice(0, 6) : []; }
@@ -280,7 +282,9 @@
       "You are a strict verifier of a mathematical solution. Check it step by step, assuming it may contain errors. Do NOT fix anything and do NOT write a corrected solution: only list the issues.",
       "Label every issue exactly as one of:",
       "- [Critical Error] a false statement, a wrong computation, a logical fallacy, or a missing case that breaks the argument;",
-      "- [Justification Gap] a claim that may be true but is not adequately justified (a step skipped, a hypothesis of a theorem not checked, a configuration assumed).",
+      "- [Justification Gap] a claim that may be true but is not adequately justified (a step skipped, a hypothesis of a theorem not checked, a configuration assumed)" + (R.ctx.keyStyle ? ";" : "."),
+      R.ctx.keyStyle ? "- [Presentation] a breach of the answer-key style: more than ONE solution, remarks, numbered steps or bullets instead of answer-key lines, a mention of an engine, a tool, a numeric test or a source, or a method beyond " + keyKnowledgeShort(R.ctx) + "." : "",
+      R.ctx.keyStyle && noBackground(R.ctx) ? GRADE9 : "",
       "",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
       "",
@@ -292,7 +296,7 @@
       "",
       "OUTPUT exactly these tags, the verdict first:",
       "<verdict>PASS when there is no issue at all, otherwise FAIL</verdict>",
-      "<issues>one line per issue: '- [Critical Error] step n: \"the quoted text\" — why' or '- [Justification Gap] step n: \"…\" — what is missing'; or the single word None</issues>",
+      "<issues>one line per issue: '- [Critical Error] step n: \"the quoted text\" — why' or '- [Justification Gap] step n: \"…\" — what is missing'" + (R.ctx.keyStyle ? " or '- [Presentation] \"…\" — what breaks the answer-key style'" : "") + "; or the single word None</issues>",
       "",
       "Write the issues in " + ctx.lang + ". Math in LaTeX with $...$."
     ].join("\n");
@@ -333,7 +337,9 @@
       "",
       RULES,
       "",
-      "OUTPUT the corrected solution with the same tags in the same order (<idea>, <answer>, <solution>, <methods>" + (deepTasks(R).length ? ", <claim>" : "") + (ctx.stuck ? ", <stuck>" : "") + ", <checks>) and nothing else. " + NO_FILLER + " Write in " + ctx.lang + "."
+      ctx.examStyle ? "Keep the exam-style layout (" + (ctx.examGeo ? "figure block first, then " : "") + "the parts line by line with reasons in brackets)." : "",
+      keyRules(ctx),
+      "OUTPUT the corrected solution with the same tags in the same order (<idea>, <answer>, <solution>, <methods>" + (deepTasks(R).length ? ", <claim>" : "") + (ctx.stuck ? ", <stuck>" : "") + ", <checks>) and nothing else. " + NO_TOOL_TALK + " " + NO_FILLER + " Write in " + ctx.lang + "."
     ].join("\n");
   }
   function deepAdopt(C, P) {
@@ -385,9 +391,9 @@
       "1. Essential length: how many lines would remain after cutting everything that can be cut WITHOUT changing the argument (repetition, routine expansions written out, restated givens, commentary). Not the raw length as written.",
       "2. One clear key idea versus case bashing or heavy computation.",
       "3. How easy the remaining computations are, and how natural the idea is to find.",
-      noBackground(ctx) ? "" : "4. Both must stay within what the student knows (profile below); a solution that relies on more is worse.",
+      noLimits(ctx) ? "" : "4. Both must stay within what the student knows (profile below); a solution that relies on more is worse.",
       "",
-      noBackground(ctx) ? "" : "STUDENT PROFILE:\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500) + "\n",
+      noLimits(ctx) ? "" : "STUDENT PROFILE:\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500) + "\n",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
       "",
       "SOLUTION A:", deepText(R, A),
@@ -453,7 +459,7 @@
       "1. Remove a case, a step or a computation that is not needed, and merge routine steps into one line.",
       "2. Replace a computation by a short structural argument: a key lemma, a symmetry, a substitution, a known configuration.",
       "3. State the key lemma or observation first, so the rest follows from it in a few lines.",
-      "Each rewrite must stay complete and rigorous (every step keeps its reason), keep the same answer, and " + (noBackground(ctx) ? "explain every idea it needs." : "stay within what the student knows (profile below).") + " Skip an improvement that isn't possible rather than writing a worse version.",
+      "Each rewrite must stay complete and rigorous (every step keeps its reason), keep the same answer, and " + (noLimits(ctx) ? "explain every idea it needs." : "stay within what the student knows (profile below).") + " Skip an improvement that isn't possible rather than writing a worse version.",
       "",
       profileBlock(ctx, false),
       "PROBLEM:", ctx.problemRaw || ctx.problem,
@@ -463,7 +469,9 @@
       deepEngineReport(R, C),
       "",
       RULES,
-      ctx.examStyle ? "\nKeep the exam-style layout (figure block first, then the parts line by line with reasons in brackets).\n" : "",
+      ctx.examStyle ? "\nKeep the exam-style layout (" + (ctx.examGeo ? "figure block first, then " : "") + "the parts line by line with reasons in brackets).\n" : "",
+      keyRules(ctx),
+      NO_TOOL_TALK,
       "OUTPUT up to 3 blocks, nothing else:",
       "<rewrite><change>what you changed, in one line</change><idea>…</idea><answer>…</answer><solution>…</solution><methods>…</methods>" + (deepTasks(R).length ? "<claim>…</claim>" : "") + "<checks>[…]</checks></rewrite>",
       "(the tags inside a rewrite mean exactly what they mean in the solution above)",
@@ -525,14 +533,16 @@
         "You are reviewer 2 of 5: GAPS AND MISSING CASES. Look for what the solution does not cover: domain conditions, boundary and equality cases, degenerate or other configurations of a figure, signs, both directions of an 'if and only if', every part of the question answered, a claim asserted without a reason, a hidden assumption, a crux waved through in a sentence. Do not re-check routine arithmetic."
       ],
       known: [
-        noBackground(ctx)
+        noLimits(ctx)
           ? "You are reviewer 3 of 5: THE STUDENT'S KNOWLEDGE. The student set NO LIMITS (nothing in \"What you already know\", no documents), so any method is allowed. Check instead that every idea beyond standard school mathematics is named and explained well enough to follow, and that the method is effective and suitable (" + NO_LIMITS + ")"
+          : ctx.keyStyle
+          ? "You are reviewer 3 of 5: THE ANSWER-KEY STYLE AND WHAT THE STUDENT KNOWS. (a) List every theorem, formula, method, term or notation the solution uses beyond " + keyKnowledgeShort(ctx) + ", quoting the line: here nothing beyond it is acceptable unless the solution proves it from what is allowed. (b) Check that it reads like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM): exactly ONE solution, one statement per line with reasons in brackets, the answer-key phrases, each part ending with 'Vậy …'; no second method, no remarks, no numbered steps or bullets, and no mention of an engine, a tool, a numeric test or a source. Flag each breach as [Beyond what they know] or [Presentation]."
           : "You are reviewer 3 of 5: WITHIN WHAT THE STUDENT KNOWS. List every theorem, formula, method, term or notation the solution uses that the student has NOT learnt (according to the profile" + (ctx.matsDigest ? " and their materials" : "") + "), quoting the line. Something beyond it is acceptable ONLY when the solution says so clearly (names the idea as new / beyond what they have learnt) and it is truly needed; flag it when it is used silently or isn't needed.",
         profileBlock(ctx, false)
       ],
       elegance: [
         "You are reviewer 4 of 5: COULD IT BE SHORTER OR MORE ELEGANT? " + DEEP_SPIRIT + " Flag only a CONCRETE, clearly better change: which lines can be cut without changing the argument, or which short idea replaces which steps (and check that it really works). Taste alone is not a flag. If the solution is already as short and clean as it reasonably can be, PASS.",
-        noBackground(ctx) ? "" : "Any change must stay within what the student knows:\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500)
+        noLimits(ctx) ? "" : "Any change must stay within what the student knows:\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500)
       ],
       adversary: [
         "You are reviewer 5 of 5: THE ADVERSARY. Try hard to BREAK the solution: look for a counterexample to the answer or to any step, an edge case (zero, equal values, boundary of the domain, a degenerate figure, large or negative values), a misreading of the problem. Propose concrete numeric tests; an exact engine in the student's browser runs them and its results decide.",
@@ -552,7 +562,7 @@
       rv.id === "steps" || rv.id === "gaps" || rv.id === "adversary" ? RULES + "\n" : "",
       "OUTPUT exactly these tags, the verdict first:",
       "<verdict>PASS or FLAG</verdict>",
-      "<flags>one line per problem found: '- [Critical Error | Justification Gap | Missing case | Beyond what they know | Shorter way | Counterexample] \"the quoted text\" — why'; or the single word None</flags>",
+      "<flags>one line per problem found: '- [Critical Error | Justification Gap | Missing case | Beyond what they know | " + (ctx.keyStyle ? "Presentation | " : "") + "Shorter way | Counterexample] \"the quoted text\" — why'; or the single word None</flags>",
       rv.id === "adversary" ? "<tests>a JSON array of 1 to 5 engine tasks that would expose an error if there is one: {\"kind\": \"prove\", \"vars\": [\"x\", …], \"goal\": \"…\", \"given\": […], \"plain\": \"what it tests\"} for a claimed equality or inequality, or {\"kind\": \"evaluate\", \"goal\": \"…\", \"claim\": \"…\", \"plain\": \"…\"} for a claimed value, or {\"kind\": \"equation\", \"vars\": [\"x\"], \"goal\": \"…\", \"claim\": \"x = …\", \"plain\": \"…\"} for a claimed solution set. SymPy syntax.</tests>" : "",
       "",
       "Write the flags in " + ctx.lang + ". Math in LaTeX with $...$."
@@ -608,7 +618,7 @@
       ctx.stepsText ? "\n" + ctx.stepsText : "",
       ctx.solverText ? "\n" + ctx.solverText : "",
       "",
-      noBackground(ctx) ? "" : "STUDENT PROFILE (what they know):\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500) + "\n",
+      noLimits(ctx) ? "" : "STUDENT PROFILE (what they know):\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500) + "\n",
       "THE REVIEWERS' FLAGS:",
       flags.length ? flags.map((f, i) => (i + 1) + ". (reviewer " + (f.k + 1) + ", " + REVIEWERS[f.k].en + ") " + f.text).join("\n") : "None.",
       "",
@@ -713,9 +723,7 @@
     const signal = R.ctl.signal;
     const ctx = R.ctx;
     const D = R.deep = { t0: Date.now(), calls: 0, base: 0, inflight: 0, stage: "", problem: "", approaches: [], cands: [], judge: [], polish: [], reviewers: [], flags: [], doubts: [], outcome: "", seconds: 0, capHit: false };
-    ctx.examStyle = R.examStyle !== false && looksGeometric(ctx);
-    ctx.alt = false;
-    ctx.examPoints = ctx.examStyle && R.examPoints !== false;
+    setStyle(R);
     renderQueue();
     if (isSel(R)) selectRun(R);
     try {
@@ -813,16 +821,17 @@
   }
   function deepMarkdown(R) {
     const D = R.deep, C = D.main, ctx = R.ctx;
-    const disclose = (X) => { const extra = (X.methods || []).filter((m) => m.isNew); return extra.length && !noBackground(ctx) ? "> **" + dl(R, "Ngoài những gì bạn đã học", "Beyond what you've learnt") + ":** " + extra.map((m) => m.name + (m.why ? " (" + m.why + ")" : "")).join("; ") : ""; };
+    const disclose = (X) => { const extra = (X.methods || []).filter((m) => m.isNew); return extra.length && !noLimits(ctx) ? "> **" + dl(R, "Ngoài những gì bạn đã học", "Beyond what you've learnt") + ":** " + extra.map((m) => m.name + (m.why ? " (" + m.why + ")" : "")).join("; ") : ""; };
     const out = ["## Problem", D.problem || ctx.problemRaw || ctx.problem];
     if (C.idea) out.push("", "## " + dl(R, "Ý tưởng chính", "Key idea"), C.idea);
     if (C.answer) out.push("", "## Answer", C.answer);
     out.push("", "## Solution");
-    const dis = disclose(C);
+    const dis = ctx.keyStyle ? "" : disclose(C);   // the answer key has no remarks: a new idea is marked under Key ideas used
     if (dis) out.push(dis, "");
     out.push(C.solution || "");
     if (C.stuck) out.push("", "## Your sticking point", C.stuck);
-    const alts = D.cands.filter((X) => X !== C && X.n !== C.n && X.status === "verified").sort((a, b) => deepPreScore(R, b) - deepPreScore(R, a)).slice(0, DEEP.alternatives);
+    // what the engines checked is shown under "Kiểm chứng" (the checking panel), never in the solution
+    const alts = deepAlts(R);
     if (alts.length) {
       out.push("", "## " + dl(R, "Các cách giải khác", "Other ways to solve it"));
       alts.forEach((X, i) => {
@@ -832,14 +841,16 @@
         if (d) out.push(d, "");
         if (X.idea) out.push("**" + dl(R, "Ý tưởng", "Idea") + ":** " + X.idea, "");
         out.push(X.solution || "");
-        const chk = deepCheckedLines(R, X, false);
-        if (chk.length) out.push("", "_" + dl(R, "Máy đã kiểm", "Checked by the engines") + ":_", chk.join("\n"));
       });
     }
-    const chk = deepCheckedLines(R, C, true);
-    if (chk.length) out.push("", "## " + dl(R, "Máy đã kiểm những gì", "What the engines checked"), chk.join("\n"));
-    if ((C.methods || []).length) out.push("", "## Key ideas used", C.methods.map((m) => "- **" + m.name + "**" + (m.isNew && !noBackground(ctx) ? " (" + dl(R, "ngoài những gì bạn đã học", "beyond what you've learnt") + ")" : "")).join("\n"));
+    if ((C.methods || []).length) out.push("", "## Key ideas used", C.methods.map((m) => "- **" + m.name + "**" + (m.isNew && !noLimits(ctx) ? " (" + dl(R, "ngoài những gì bạn đã học", "beyond what you've learnt") + ")" : "")).join("\n"));
     return cleanFiller(out.join("\n"));
+  }
+  // the verified alternatives shown under "Other ways to solve it"; none in the answer-key style (ONE solution)
+  function deepAlts(R) {
+    const D = R.deep, C = D.main;
+    if (R.ctx.keyStyle || !C) return [];
+    return D.cands.filter((X) => X !== C && X.n !== C.n && X.status === "verified").sort((a, b) => deepPreScore(R, b) - deepPreScore(R, a)).slice(0, DEEP.alternatives);
   }
   function deepMeta(R) {
     const D = R.deep || {};
@@ -878,6 +889,7 @@
     D.flags.forEach((f) => checks.push("  - " + (f.real ? dl(R, "THẬT: ", "REAL: ") : dl(R, "không thật: ", "not real: ")) + f.text + (f.why ? " — _" + f.why + "_" : "")));
     if (D.reviewers.length) checks.push("- " + dl(R, "Xác nhận cuối cùng: ", "Final confirmation: ") + ({ confirmed: dl(R, "đã xác nhận", "confirmed"), fixed_confirmed: dl(R, "đã sửa các điểm thật và xác nhận bản sửa", "real flags fixed, correction confirmed"), not_confirmed: dl(R, "chưa xác nhận", "not confirmed") }[outcome] || outcome));
     if (C) deepCheckedLines(R, D.main, true).forEach((l) => checks.push(l));
+    if (C) deepAlts(R).forEach((X, i) => { const l = deepCheckedLines(R, X, false); if (l.length) checks.push("- " + dl(R, "Cách ", "Method ") + (i + 2) + " (" + (X.ap.title || X.ap.family) + "):", ...l.map((x) => "  " + x)); });
     setRunVerdict(R, { checks: checks.join("\n") || "-", issues: doubts.length ? doubts.map((d) => "- " + d.replace(/^-\s*/, "")).join("\n") : "None" }, doubts.length ? dl(R, "Còn nghi ngờ:", "Still doubtful:") : "");
     R.checkSummary = B[2];
     if (isSel(R)) el.checkSummary.textContent = R.checkSummary;
@@ -908,7 +920,7 @@
     if (running || D.outcome === "stopped" || D.outcome === "error") h.push('<ol class="deep-stages">' + DEEP_STAGES.map((s, i) => '<li class="' + (i < si ? "done" : i === si ? (running ? "now" : "stop") : "") + '">' + escapeHtml(dl(R, s[1], s[2])) + "</li>").join("") + "</ol>");
     if (D.cands.length) {
       h.push('<p class="deep-sub">' + escapeHtml(dl(R, "Các cách giải", "Approaches")) + '</p><ul class="deep-list">');
-      D.cands.forEach((C) => h.push('<li><span class="badge ' + (cls[C.status] || "") + '">' + escapeHtml(W[C.status] || C.status) + "</span> " + escapeHtml((C.ap.title || C.ap.family) + (C.ap.family && C.ap.title ? " (" + C.ap.family + ")" : "")) + (C.ap.isNew && !noBackground(R.ctx) ? ' <span class="footnote">' + escapeHtml(dl(R, "· ngoài những gì đã học", "· beyond what you've learnt")) + "</span>" : "") + (C.repairs ? ' <span class="footnote">' + escapeHtml("· " + C.repairs + dl(R, " lần sửa", C.repairs > 1 ? " repairs" : " repair")) + "</span>" : "") + (C.main ? ' <span class="footnote">' + escapeHtml(dl(R, "· được chọn", "· chosen")) + (C.polished ? escapeHtml(dl(R, ", đã trau chuốt", ", polished")) : "") + "</span>" : "") + "</li>"));
+      D.cands.forEach((C) => h.push('<li><span class="badge ' + (cls[C.status] || "") + '">' + escapeHtml(W[C.status] || C.status) + "</span> " + escapeHtml((C.ap.title || C.ap.family) + (C.ap.family && C.ap.title ? " (" + C.ap.family + ")" : "")) + (C.ap.isNew && !noLimits(R.ctx) ? ' <span class="footnote">' + escapeHtml(dl(R, "· ngoài những gì đã học", "· beyond what you've learnt")) + "</span>" : "") + (C.repairs ? ' <span class="footnote">' + escapeHtml("· " + C.repairs + dl(R, " lần sửa", C.repairs > 1 ? " repairs" : " repair")) + "</span>" : "") + (C.main ? ' <span class="footnote">' + escapeHtml(dl(R, "· được chọn", "· chosen")) + (C.polished ? escapeHtml(dl(R, ", đã trau chuốt", ", polished")) : "") + "</span>" : "") + "</li>"));
       h.push("</ul>");
     }
     if (D.reviewers.length) {

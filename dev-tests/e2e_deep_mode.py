@@ -20,8 +20,9 @@ Checks
 - final confirmation: a "Shorter way" flag ruled not real; a real "Missing case" flag fixed and re-checked
   -> "corrected, then confirmed"; only a rejected flag -> "confirmed by 5 reviewers"; re-check fails -> "not confirmed"
   with what is doubtful; an engine counterexample can't be ruled away
-- output: key idea first, the solution, 1-2 verified alternatives under "Other ways to solve it", which engine checked
-  which step; a method beyond what the student knows appears only as a disclosed alternative
+- output: key idea first, the solution, 1-2 verified alternatives under "Other ways to solve it"; which engine checked
+  which step goes under "How this was checked" (never in the solution); a method beyond what the student knows
+  appears only as a disclosed alternative
 - "What you already know": empty -> NO LIMITS everywhere; filled -> profile call, known methods first
 - call cap (a lowered limit on a test page): the run never exceeds it and says what isn't confirmed
 - cancel: Stop during polishing stops the run, keeps the verified solution, makes no more calls
@@ -144,6 +145,9 @@ def badge(pg): return pg.text_content("#solBadge")
 def panel(pg): return pg.evaluate("(() => { const n = document.querySelector('#deepPanel'); return n && !n.hidden ? n.innerText : ''; })()")
 def solution(pg):
     return pg.evaluate("(() => { const r = Object.values(JSON.parse(localStorage.getItem('mockdb') || '{}')).filter((r) => r && r.ctx && r.ctx.solution).sort((a, b) => b.updatedAt - a.updatedAt)[0]; return r ? r.ctx.solution : ''; })()")
+def checks(pg):
+    # the verdict box ("Kiểm chứng" / How this was checked) of the latest run
+    return pg.evaluate("(() => { const r = Object.values(JSON.parse(localStorage.getItem('mockdb') || '{}')).filter((r) => r && r.ctx && r.ctx.solution).sort((a, b) => b.updatedAt - a.updatedAt)[0]; return r ? r.checks || '' : ''; })()")
 def record(pg, word):
     return pg.evaluate("(w) => Object.values(JSON.parse(localStorage.getItem('mockdb') || '{}')).filter((r) => r && r.mode && r.ctx && (r.ctx.problem || '').includes(w)).sort((a, b) => b.updatedAt - a.updatedAt)[0] || null", word)
 def of(C, needle): return [c for c in C if needle in c["prompt"]]
@@ -213,7 +217,7 @@ with sync_playwright() as p:
     check("review: reviewer 1 gets the step checker and engine results", "STEP-BY-STEP ENGINE CHECK" in revs[0][0]["prompt"] and "ENGINE CHECKS OF THIS SOLUTION" in revs[0][0]["prompt"])
     check("review: the reviewers read the polished text", all("MARK-POLISH-GOOD" in r[0]["prompt"] for r in revs))
     jobs = pg.evaluate("(window.__jobs || []).length")
-    check("review: the adversary's tests ran in the engine", "The adversarial reviewer's tests (run by the engine): 2 of 2 ran, none failed" in solution(pg))
+    check("review: the adversary's tests ran in the engine", "The adversarial reviewer's tests (run by the engine): 2 of 2 ran, none failed" in checks(pg))
     conf = of(C, "You give the FINAL CONFIRMATION")
     check("confirm: one confirmation call that rules on every flag (2 flags)", len(conf) == 1 and "1. (reviewer 2" in conf[0]["prompt"] and "2. (reviewer 4" in conf[0]["prompt"])
     fix = of(C, "Five reviewers checked your solution")
@@ -225,10 +229,12 @@ with sync_playwright() as p:
     i_idea, i_sol, i_other = md.find("## Key idea"), md.find("## Solution"), md.find("## Other ways to solve it")
     check("output: key idea first, then the solution, then other ways", 0 < i_idea < i_sol < i_other)
     check("output: the main solution is the fixed, polished substitution", "MARK-FIXED" in md[i_sol:i_other] and "MARK-SUB" not in md[i_sol:i_other])
-    alts = md[i_other:].split("## What the engines checked")[0]
+    alts = md[i_other:]
     check("output: 2 verified alternatives (squaring, monotonicity after repair)", alts.count("### Method") == 2 and "MARK-SQ" in alts and "MARK-MONO-FIXED" in alts and "MARK-MONO-BAD" not in md)
-    check("output: each alternative says which engine checked what", "Checked by the engines" in alts and "SymPy algebra solver" in alts)
-    check("output: the main solution's engine checks are listed", "## What the engines checked" in md and "Step checker:" in md and "Answer (SymPy algebra solver): ✓" in md)
+    ck = checks(pg)
+    check("output: no engine, tool or check is mentioned in the solution", not any(w in md for w in ("engine", "SymPy", "Checked by", "Step checker", "What the engines checked")))
+    check("output: each alternative's engine checks are under How this was checked", "- Method 2 (" in ck and "- Method 3 (" in ck and "SymPy algebra solver" in ck.split("- Method 2 (")[1])
+    check("output: the main solution's engine checks are under How this was checked", "Step checker:" in ck and "Answer (SymPy algebra solver): ✓" in ck)
     check("output: the elegance judge's one-line comparison under an alternative", "The substitution turns it into a quadratic at once." in alts)
     pan = panel(pg)
     print("   panel:", pan.replace("\n", " | ")[:400])
@@ -289,7 +295,7 @@ with sync_playwright() as p:
     C, secs, _ = solve(pg, "DEEPGEO: In triangle ABC, the altitudes BE and CF meet at H. Prove that AH is perpendicular to BC.")
     md = solution(pg)
     check("geometry: the solver is asked for the exam-style layout and figure facts", of(C, "YOUR APPROACH") and "standard Vietnamese style" in of(C, "YOUR APPROACH")[0]["prompt"] and "pred" in of(C, "YOUR APPROACH")[0]["prompt"])
-    check("geometry: both figure facts checked by the figure test", md.count("(figure test): true in general") >= 2)
+    check("geometry: both figure facts checked by the figure test (under How this was checked)", checks(pg).count("(figure test): true in general") >= 2 and "figure test" not in md)
     print("   DEEPGEO: %d calls, %.1f s, badge %s" % (len(C) - 1, secs, badge(pg)))
 
     # ---- cancel during polishing ----
