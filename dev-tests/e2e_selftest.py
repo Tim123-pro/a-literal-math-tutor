@@ -5,7 +5,7 @@ with sync_playwright() as p:
     errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto("file:///home/claude/test-v8-geo.html"); pg.wait_for_timeout(2500)
     pg.click("#settingsToggle"); pg.wait_for_timeout(300)
-    print("toggles:", pg.is_checked("#quickMode"), pg.is_checked("#saveUsage"))
+    print("toggles:", pg.evaluate("document.querySelector('input[name=solveMode]:checked').value"), pg.is_checked("#saveUsage"))
     pg.click("#selfTestBtn")
     for i in range(240):
         pg.wait_for_timeout(500)

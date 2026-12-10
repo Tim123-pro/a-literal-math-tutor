@@ -106,6 +106,7 @@
     else { el.issuesBox.innerHTML = ""; el.issuesBox.className = "md issues"; el.checksBox.innerHTML = '<p class="footnote">Not checked yet.</p>'; }
     if (R.sources) renderSourceGroups(R.sources); else el.sourcesBox.innerHTML = '<p class="footnote">Not run.</p>';
     renderToolLog(R);
+    renderFastNote(R);
     applyStudyVeil(R);
   }
   function renderToolLog(R) {
@@ -297,8 +298,8 @@
         if (e && (e.code === "cancelled" || isPermanent(e.code) || e.code === "rate_limited")) throw e;
       } finally { profileInflight.delete(key); }
     }
-    if (!profile && noBackground(ctx)) profile = { summary: uiL("Phần “Những gì bạn đã học” đang trống, nên bài được giải bằng cách hiệu quả và phù hợp nhất, không giới hạn kiến thức.", "“What you already know” is empty, so the problem is solved the most effective and suitable way, with no limit on methods."), knows: "- Any mathematics, at any level (no limits set)", gaps: "", conventions: "", assumed: "Nothing" };
-    if (!profile || !profile.knows) profile = { summary: ctx.bg ? "Based on what you wrote: " + ctx.bg.slice(0, 160) : "No background given, so I assume a strong high-school student.", knows: ctx.bg ? "- " + ctx.bg : "", gaps: "", conventions: "", assumed: "" };
+    if (!profile && noBackground(ctx)) profile = defaultProfile(ctx);
+    if (!profile || !profile.knows) profile = defaultProfile(ctx);
     R.view.profile = ctx.matsDigest && ctx.mats ? Object.assign({}, profile, { summary: (profile.summary || "") + " " + uiL("(Theo tài liệu của bạn: ", "(From your documents: ") + ctx.mats.names.join(", ") + ")" }) : profile;
     ctx.profile = profile;
     ctx.profileText = profileToText(profile);
@@ -306,6 +307,11 @@
     return problemSearch && problemSearch.text ? problemSearch.text : null;
   }
 
+  // the profile when none was worked out: no limits (empty background, no documents), or the student's own words
+  function defaultProfile(ctx) {
+    if (noBackground(ctx)) return { summary: uiL("Phần “Những gì bạn đã học” đang trống, nên bài được giải bằng cách hiệu quả và phù hợp nhất, không giới hạn kiến thức.", "“What you already know” is empty, so the problem is solved the most effective and suitable way, with no limit on methods."), knows: "- Any mathematics, at any level (no limits set)", gaps: "", conventions: "", assumed: "Nothing" };
+    return { summary: ctx.bg ? "Based on what you wrote: " + ctx.bg.slice(0, 160) : "No background given, so I assume a strong high-school student.", knows: ctx.bg ? "- " + ctx.bg : "", gaps: "", conventions: "", assumed: "" };
+  }
   function engineCertified(R) {
     const ag = R.ag, al = R.alg, sv = R.solver;
     if (sv && sv.results && sv.results.length && !ag && sv.results.every((r) => solverLevel(r) === "EXACT")) return true;

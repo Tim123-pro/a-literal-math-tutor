@@ -11,7 +11,7 @@ with sync_playwright() as p:
     def run(problem, bg="Lớp 9 Việt Nam", quick=False, wait=240):
         pg.fill("#problem", problem); pg.fill("#background", bg)
         if quick:
-            pg.click("#settingsToggle"); pg.check("#quickMode"); pg.click("#settingsToggle")
+            pg.click('label.mode:has(input[value="fast"])')   # Quick mode became Fast mode (#42)
         pg.click("#runBtn"); pg.wait_for_timeout(1500)
         if pg.is_visible("#previewGo"): pg.click("#previewGo")
         for i in range(wait*2):
