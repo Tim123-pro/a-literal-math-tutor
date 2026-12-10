@@ -8,7 +8,7 @@ Run:   python3 e2e_fast_mode.py          (about 2 minutes; the 60 s deadline tes
 Checks
 - selector: Normal is the default; the choice is remembered; the old Quick mode setting becomes Fast; Deep thinking
   can be picked (its own tests: e2e_deep_mode.py); labels follow the interface language
-- Normal is unchanged: the usual solve and verify calls, no Fast prompt, and the same History key as before
+- Normal: the usual solve call, then 2 reviewers (A, and B with its own re-solve), no Fast prompt, the same History key as before
 - Fast: one Claude call; the engine checks the answer while the steps stream; intake on the quick tier
 - a failed check → exactly one repair call, told the engine's answer; a second failure → "check failed" + Normal button
 - the 60 s cap with a slow mocked reply: stops at 60 s, says so, offers Normal mode (the button starts a Normal run)
@@ -105,15 +105,15 @@ with sync_playwright() as p:
     pick_mode(pg, "normal")
     check("selector: no geometry hint in Normal mode", not pg.is_visible("#modeGeoHint"))
 
-    # ---- Normal mode is unchanged ----
+    # ---- Normal mode: the solve call and its 2 reviewers ----
     fresh(pg)
     pg.evaluate("['#useAG','#useWeb'].forEach((s) => { const x = document.querySelector(s); if (x.checked) { x.checked = false; x.dispatchEvent(new Event('change')); } })")
     C, _ = solve(pg, "Solve x + 1 = 3.", mode="normal", wait_s=30)
     routes = [c["route"] for c in C]
-    check("normal: solve and verify calls as before " + str(routes), "solve" in routes and "verify" in routes)
+    check("normal: solve call, then reviewers A and B (B re-solved on its own) " + str(routes), "solve" in routes and all(routes.count(r) == 1 for r in ("resolve", "reviewA", "reviewB")))
     check("normal: no Fast prompt", not any("FAST MODE" in c["prompt"] for c in C))
     check("normal: intake on the default tier", C and C[0]["tier"] == "default")
-    check("normal: badge " + badge(pg), badge(pg) == "Verified")
+    check("normal: badge " + badge(pg), badge(pg) == "Verified by 2 reviewers")
     rec = pg.evaluate("Object.values(JSON.parse(localStorage.getItem('mockdb') || '{}')).find((r) => r && r.key && r.ctx && /x \\+ 1 = 3/.test(r.ctx.problem || ''))")
     def hashstr(t):
         h = 2166136261
@@ -140,7 +140,7 @@ with sync_playwright() as p:
     check("fast: Sonnet 5.5, low effort", fastc and fastc[0]["model"] == "claude-sonnet-5-5" and fastc[0]["effort"] == "low")
     posted = pg.evaluate("(window.__posted || []).filter((x) => x[0] === 'solve').map((x) => x[1])")
     check("fast: the engine starts on the answer before the call has finished (%s ms early)" % (fastc and posted and fastc[0]["end"] - posted[0]), fastc and posted and fastc[0]["end"] and posted[0] < fastc[0]["end"])
-    check("fast: no reviewer, no web, no learning path", not any(c["route"] in ("verify", "plan", "track") for c in C))
+    check("fast: no reviewer, no web, no learning path", not any(c["route"] in ("verify", "resolve", "reviewA", "reviewB", "plan", "track") for c in C))
     check("fast: badge '%s' in %.1f s" % (badge(pg), secs), badge(pg) == "Fast · verified by the engine")
     checks_txt = pg.text_content("#checksBox")
     print("   checks:", checks_txt.replace("\n", " | ")[:400]); print("   solution:", solution(pg).replace("\n", " | ")[:400])

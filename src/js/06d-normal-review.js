@@ -1,0 +1,355 @@
+  // ---------- Normal mode (#42): engines first, then two independent reviewers ----------
+  // Research: claude/research-42-solve-modes.md, "Normal mode gets two reviewers that disagree by design".
+  //  1. The engines check first: the step checker (exact algebra solver and figure tests; the final answer of each part
+  //     is one of its steps, checked against the solver's own result). A FALSE step (critical) or a step that depends on
+  //     the configuration (major) blocks, whatever a reviewer says; the reviewers are then skipped and the repair starts.
+  //  2. Two reviewers in parallel, never seeing each other, with different roles, inputs and (when "Save usage" is on)
+  //     models: A checks every step, grounded on the engine report (and the numeric tools); B solved the problem on its
+  //     own while the main solution was being written (never seeing it), then compares answers, hunts missing cases and
+  //     checks "What you already know" (or the answer-key rules).
+  //  3. Severity: critical and major flags block, minor ones never do. A flag may carry an engine test of the claim it
+  //     disputes: the engine refuting the solution's claim confirms the flag; the engine proving it dismisses the flag.
+  //  4. One located repair, then the engines and BOTH reviewers again on the repaired text (B keeps its independent
+  //     solution). Still blocked → "not fully verified", with the open problems listed.
+  const NORMAL = { repairs: 1, testSeconds: 20 };
+  if (window.__NORMAL_TEST) Object.assign(NORMAL, window.__NORMAL_TEST);   // test pages only
+  const NREV = [
+    { id: "A", en: "Every step", vi: "Từng bước" },
+    { id: "B", en: "Solved it again: answer, missing cases, what you know", vi: "Giải lại: đáp án, trường hợp bị sót, phạm vi đã học" }
+  ];
+  function nrevName(R, k) {
+    const ctx = R.ctx;
+    if (k === 1 && ctx.keyStyle) return dl(R, "Giải lại: đáp án, trường hợp bị sót, cách trình bày đáp án", "Solved it again: answer, missing cases, answer-key rules");
+    if (k === 1 && noLimits(ctx)) return dl(R, "Giải lại: đáp án, trường hợp bị sót", "Solved it again: answer, missing cases");
+    return dl(R, NREV[k].vi, NREV[k].en);
+  }
+  const NSEV = { critical: 3, major: 2, minor: 1 };
+  function nOutputBlock(ctx) {
+    return [
+      "SEVERITY of each flag:",
+      "- critical: a false statement, a wrong computation, a wrong or incomplete final answer, or a logical error that breaks the argument;",
+      "- major: the argument needs something that is missing (a case, a domain condition, a root to reject, a justification of a non-obvious step or of the configuration)" + (noLimits(ctx) ? "" : ", or a method beyond what the student knows used without saying so") + (ctx.keyStyle ? ", or a breach of the answer-key rules that changes the content (a second method, remarks or notes after the solution)" : "") + ";",
+      "- minor: wording, layout or order of lines, a reason that could be more precise, a step that could be clearer, a remark about an engine or a tool (removed automatically): the argument still stands." + (ctx.examStyle ? " The layout of the lines and the answer-key phrases is minor: a formatting pass rewrites it." : ""),
+      "Flag only real problems you can point to; taste is not a flag.",
+      "",
+      "OUTPUT exactly these tags, the verdict first:",
+      "<verdict>PASS (no critical or major problem) or FLAG</verdict>",
+      "<flags>a JSON array, most serious first, one object per problem: {\"severity\": \"critical\" | \"major\" | \"minor\", \"where\": \"step n, or the line quoted\", \"issue\": \"what is wrong and why, in " + ctx.lang + "\", \"test\": null or an engine task that is TRUE exactly when THE SOLUTION is right on this point}. The test restates the solution's own claim (never your correction): {\"kind\": \"prove\", \"vars\": [\"x\", …], \"goal\": \"the solution's equality or inequality\", \"given\": […]}, {\"kind\": \"evaluate\", \"goal\": \"…\", \"claim\": \"the solution's value\"} or {\"kind\": \"equation\", \"vars\": [\"x\"], \"goal\": \"…\", \"claim\": \"the solution's solution set, e.g. x = 1; x = 6\"}; SymPy syntax (* products, ** powers, sqrt(), pi). An exact engine in the student's browser runs it: if it refutes the solution's claim the flag is confirmed, if it proves it the flag is dropped. Write [] when there is nothing to flag.</flags>",
+      "<checks>Markdown bullet list, in " + ctx.lang + ": what you checked and how (numeric tests and their results included)</checks>",
+      "",
+      "Math in LaTeX with $...$ inside the strings (JSON-escape backslashes)."
+    ].join("\n");
+  }
+
+  // ---------- reviewer B, part 1: its own solution, written while the main solver writes (it never sees that one) ----------
+  function normalResolvePrompt(ctx) {
+    return [
+      "You are reviewer B of a mathematics tutor. Solve this problem yourself, independently and carefully, BEFORE you see anyone else's solution: another solver is writing the main solution, and yours is used only to check it.",
+      "Be brief but complete: the key steps, every case, domain condition and root to reject, every boundary or equality case, and the final answer of every part.",
+      "",
+      profileBlock(ctx, false),
+      "PROBLEM:", ctx.problemRaw || ctx.problem,
+      "",
+      RULES,
+      "",
+      "OUTPUT exactly these tags:",
+      "<answer>the final answer of every part</answer>",
+      "<cases>one line per case, condition or check a complete solution must handle (or the single word None)</cases>",
+      "<sketch>your solution: at most 12 short lines</sketch>",
+      "",
+      "Math in LaTeX with $...$. Write in " + ctx.lang + "."
+    ].join("\n");
+  }
+  async function normalResolve(R, signal) {
+    // never throws: a failed re-solve leaves reviewer B with the engine results and its own reading only
+    const ctx = R.ctx;
+    const opts = (ctx.level === "hard" ? (o) => modelOptsFor(R, o) : (o) => lightOptsFor(R, o))({ effort: "medium", signal, cache: false });
+    try {
+      const res = await nAsk(R, normalResolvePrompt(ctx), opts);
+      const own = { answer: tag(res.text, "answer"), cases: tag(res.text, "cases"), sketch: tag(res.text, "sketch") };
+      return own.answer || own.sketch ? own : null;
+    } catch (e) { return null; }   // a stop or a permanent error is handled by the main pipeline
+  }
+
+  // ---------- reviewer A: every step, grounded on the engines ----------
+  function normalReviewAPrompt(ctx, solution, research, withTools) {
+    return [
+      "You are reviewer A of 2: CORRECTNESS OF EVERY STEP. Assume the solution may contain errors and look for them. Check every step in order: each computation, each transformation (an equivalence, or the lost and gained solutions handled), each theorem's hypotheses, each reason given, and that the final answer is right and complete (no missing or extra roots or intervals, correct endpoints).",
+      "Start from the engine checks below: a step they mark FALSE is wrong; a claim they proved exactly is right; a step marked 'not derived' or 'depends on the configuration' needs a real justification in the solution.",
+      "A solution that multiplies or divides an inequality by an expression of unknown sign, squares without checking signs, or ignores the domain is wrong even if its final answer happens to be right.",
+      ctx.examStyle ? "The ## Solution is an exam-style write-up: check that every reason in brackets is correct and really justifies its line, that each brace system gives its conclusion" + (ctx.examGeo !== false ? " (right criterion: g.g, c.g.c, …)" : "") + ", and that numbered results (1), (2) are quoted correctly." : "",
+      withTools
+        ? "Use the tools. For an inequality, call sign_scan on (LHS − RHS) over a wide range that contains every critical point (and a second scan zoomed in near them), and compare the + / − / 0 runs with the claimed answer. Use evaluate at test points in the ORIGINAL problem and to check equation roots. Numeric evidence beats algebra: if they disagree, the algebra is wrong."
+        : "Test points by hand in the ORIGINAL problem: one inside every interval of the answer and one outside.",
+      "Review only: do NOT fix or rewrite the solution. You review alone; another reviewer checks other things (missing cases, what the student knows).",
+      "",
+      "PROBLEM (as the student typed it; the solution restates it under ## Problem):",
+      ctx.problemRaw || "(given as a photo; use the restatement in the solution)",
+      "",
+      "SOLUTION UNDER REVIEW:", solution,
+      "",
+      research ? "WEB RESEARCH (may be wrong; use it only to compare final answers, and say in <checks> whether they agree, citing the sources as [n]):\n" + research.slice(0, 8000) + "\n" : "",
+      ctx.agText ? ctx.agText + "\n" : "",
+      ctx.algText ? ctx.algText + "\n" : "",
+      ctx.solverText ? ctx.solverText + "\nIf the solution's final answer disagrees with an EXACT solver result above, that is a critical error unless the solver's task mistranslates the problem.\n" : "",
+      ctx.claimsText ? ctx.claimsText + "\n" : "",
+      ctx.stepsText ? ctx.stepsText + "\n" : "ENGINE STEP CHECK: no claim of this solution could be checked by the engines.\n",
+      RULES,
+      "",
+      nOutputBlock(ctx)
+    ].join("\n");
+  }
+
+  // ---------- reviewer B, part 2: compare with its own solution, missing cases, what the student knows ----------
+  function normalReviewBPrompt(ctx, solution, own) {
+    const knows = noLimits(ctx)
+      ? "3. THE METHOD: the student set NO LIMITS (nothing in \"What you already know\", no documents), so any method is allowed. Check that every idea beyond standard school mathematics is named and explained well enough to follow (" + NO_LIMITS + ")"
+      : ctx.keyStyle
+      ? "3. THE ANSWER-KEY RULES AND WHAT THE STUDENT KNOWS: (a) list every theorem, formula, method, term or notation the solution uses beyond " + keyKnowledgeShort(ctx) + ", quoting the line: nothing beyond it is acceptable unless the solution proves it from what is allowed (major). (b) It must be exactly ONE solution written like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM): no second method and no remarks (major); one statement per line with reasons in brackets, the answer-key phrases, each part ending with 'Vậy …', and no mention of an engine, a tool, a numeric test or a source (minor)."
+      : "3. WITHIN WHAT THE STUDENT KNOWS: list every theorem, formula, method, term or notation the solution uses that the student has NOT learnt (according to the profile" + (ctx.matsDigest ? " and their materials" : "") + "), quoting the line. It is acceptable ONLY when the solution names it clearly as beyond what they have learnt and it is truly needed: used silently or without need, it is major." + (ctx.matsDigest ? " A step beyond the materials that is named but not marked 'Ngoài tài liệu:' / 'Beyond your materials:' is minor." : "");
+    return [
+      "You are reviewer B of 2. You solved this problem yourself before seeing the solution below (YOUR OWN SOLUTION). Another reviewer checks every computation step by step; you check:",
+      "1. THE ANSWER: compare the solution's final answer with yours. If they differ, find out who is right, using the exact engine results below when there are any. Your own solution may be the wrong one: a difference is a flag only when you can quote the error in the solution.",
+      "2. MISSING CASES: domain conditions, extraneous or lost roots, ± cases, signs, boundary and equality cases, degenerate or other configurations of a figure, both directions of an 'if and only if', every part of the question answered with exactly what is asked (not an easier or nearby statement), a hidden assumption, a crux waved through in a sentence. Your own list of cases helps.",
+      knows,
+      "Review only: do NOT fix or rewrite the solution. You review alone and never see the other reviewer's verdict.",
+      "",
+      "PROBLEM:", ctx.problemRaw || "(given as a photo; use the restatement in the solution)",
+      "",
+      "SOLUTION UNDER REVIEW:", solution,
+      "",
+      own ? "YOUR OWN SOLUTION (written before you saw the one above):\nAnswer: " + own.answer + "\nCases: " + (own.cases || "None") + "\n" + own.sketch + "\n"
+        : "YOUR OWN SOLUTION: it couldn't be written in time. Work out the answer and the cases yourself before you read the solution above, then compare.\n",
+      ctx.solverText ? ctx.solverText + "\n" : "",
+      ctx.stepsText ? ctx.stepsText + "\n" : "",
+      profileBlock(ctx, false),
+      RULES,
+      "",
+      nOutputBlock(ctx)
+    ].join("\n");
+  }
+
+  // ---------- parsing a reviewer's flags ----------
+  function nParseFlags(raw) {
+    const s = String(raw || "").trim();
+    if (!s || /^(none|\[\s*\])\.?$/i.test(s) || /^không( có)?\.?$/i.test(s)) return [];
+    const sev = (x) => { const v = String(x || "").toLowerCase(); return /crit|nghiêm trọng/.test(v) ? "critical" : /minor|nhỏ/.test(v) ? "minor" : "major"; };
+    // LaTeX inside the JSON strings often comes with single backslashes (\sqrt, \ge): double them before parsing
+    const fix = (t) => t.replace(/\\(?:(\\|"|\/|u[0-9a-fA-F]{4}|[bfnrt](?![A-Za-z]))|)/g, (m, keep) => (keep !== undefined ? m : "\\\\"));
+    const m = s.match(/\[[\s\S]*\]/);
+    let a = deepJSON(s);
+    if (!Array.isArray(a) && m) a = deepJSON(m[0]);
+    if (!Array.isArray(a) && m) a = deepJSON(fix(m[0]));
+    if (Array.isArray(a)) {
+      return a.filter((f) => f && typeof f === "object" && (f.issue || f.where)).slice(0, 12).map((f) => ({
+        severity: sev(f.severity), where: String(f.where || "").trim(), issue: String(f.issue || "").trim(),
+        test: f.test && typeof f.test === "object" && f.test.kind ? f.test : null
+      }));
+    }
+    // not JSON: one flag per line, '- [Critical] "…" — why'; an unlabelled line counts as major
+    return s.split("\n").map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter((l) => l && !/^none\.?$/i.test(l)).slice(0, 12).map((l) => {
+      const m = l.match(/^\[([^\]]+)\]\s*/);
+      return { severity: m ? sev(m[1]) : "major", where: "", issue: m ? l.slice(m[0].length) : l, test: null };
+    });
+  }
+  // the app's sample() already retries an empty reply (with less effort) and a dropped connection (withRetry)
+  function nAsk(R, prompt, opts) { return sample(prompt, Object.assign({ __run: R.id }, opts)); }
+  async function normalReviewer(R, rv, k, prompt, opts) {
+    rv.status = "working"; normalShow(R, false);
+    try {
+      const res = await nAsk(R, prompt, opts);
+      const v = tag(res.text, "verdict").toUpperCase();
+      rv.flags = nParseFlags(tag(res.text, "flags"));
+      rv.checks = tag(res.text, "checks");
+      // minor flags never block: a FLAG verdict with only minor flags passes; a bare FLAG with nothing listed counts as major
+      const serious = rv.flags.some((f) => f.severity !== "minor");
+      rv.status = !v && !rv.flags.length ? "unreadable" : serious || (/FLAG/.test(v) && !rv.flags.length) ? "flag" : "pass";
+      if (rv.status === "flag" && !serious) rv.flags.push({ severity: "major", where: "", issue: dl(R, "Người kiểm duyệt " + NREV[k].id + " báo có vấn đề nhưng không nêu cụ thể.", "Reviewer " + NREV[k].id + " flagged the solution without saying where."), test: null });
+    } catch (e) {
+      if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e;
+      rv.status = "error"; rv.note = errorCopy(e).replace(" What finished is kept; press Build my path to try again.", "");
+    }
+    normalShow(R, false);
+  }
+  // the engine tests the reviewers attached to their flags, in one batch: they decide which flags are real
+  async function normalTestFlags(R, flags, signal) {
+    const withTest = flags.filter((f) => f.test);
+    if (!withTest.length || R.useAG === false) return;
+    const out = await fastUntil(ALG.run({ mode: "solve", tasks: withTest.map((f, i) => Object.assign({}, f.test, { id: "f" + i })), seconds: NORMAL.testSeconds }, (NORMAL.testSeconds + 40) * 1000), signal);
+    if (signal.aborted) throw { code: "cancelled" };
+    withTest.forEach((f, i) => {
+      const st = { say: f.test.plain || f.test.goal || "" };
+      const r = out && out.results && out.results[i];
+      if (r) applyStepResult(st, r); else Object.assign(st, { status: "unchecked", note: "the engine didn't answer" });
+      f.tested = st.status;
+      f.testNote = st.note || "";
+      if (st.status === "false") { f.real = true; f.engine = true; f.why = dl(R, "máy xác nhận: ", "confirmed by the engine: ") + (isVi(R) ? viNote(st.note) : st.note || ""); }
+      else if (st.status === "proven" || st.status === "numeric") { f.real = false; f.why = dl(R, "máy kiểm khẳng định của lời giải và thấy đúng: ", "the engine checked the solution's claim and it holds: ") + (isVi(R) ? viNote(st.note) : st.note || ""); }
+    });
+  }
+
+  // ---------- one round: engines, then (if they pass) both reviewers ----------
+  async function normalRound(R, solution, research, resolveP, signal) {
+    const N = R.normal;
+    const rd = { n: N.rounds.length + 1, engine: [], reviewers: NREV.map((x) => ({ id: x.id, status: "waiting", flags: [], checks: "", note: "" })), blocking: [], complete: false, skipped: false, steps: "" };
+    N.rounds.push(rd);
+    normalShow(R, false);
+    // 1. the engines: a failed check overrides any approval
+    runStatus(R, dl(R, "Máy kiểm từng bước của lời giải trước (bộ giải đại số chính xác, phép thử trên hình)…", "The engines check every step first (exact algebra solver, figure tests)…"));
+    R.steps = null;   // never judge this text by the previous round's step check
+    await checkSteps(R, solution, signal);
+    if (!R.steps && isSel(R)) renderStepsPanel(R);
+    const S = R.steps && R.steps.steps ? R.steps.steps.filter((st) => st.status && st.status !== "skip") : [];
+    rd.steps = S.length ? S.filter((st) => ["proven", "general", "numeric"].includes(st.status)).length + "/" + S.length : "";
+    stepsBad(R).forEach((st) => rd.engine.push({ severity: st.status === "false" ? "critical" : "major", where: (st.part ? st.part + ") " : "") + (st.say || st.pred || ""), issue: st.status === "false" ? dl(R, "SAI theo máy kiểm: ", "FALSE in the engine check: ") + (isVi(R) ? viNote(st.note) : st.note || "") : dl(R, "phụ thuộc cấu hình, cần lý giải hoặc chia trường hợp: ", "depends on the configuration; needs a justification or a case split: ") + (isVi(R) ? viNote(st.note) : st.note || ""), engine: true, real: true, who: "engine" }));
+    if (rd.engine.length) {
+      rd.skipped = true; rd.blocking = rd.engine.slice();
+      normalShow(R, false);
+      return rd;
+    }
+    // 2. two reviewers in parallel, never seeing each other
+    runStatus(R, dl(R, "Hai người kiểm duyệt độc lập: A kiểm từng bước, B so với lời giải tự làm của mình và tìm trường hợp bị sót…", "Two independent reviewers: A checks every step, B compares with its own solution and looks for missing cases…") + (canTools ? dl(R, " (có chạy phép thử số)", " (with numeric tests)") : ""));
+    const stepsClean = S.length && !stepsBad(R).length;
+    const cert = (engineCertified(R) || stepsClean) && wantLight(R) && isBig(R.model || MODEL);
+    const optsA = cert ? Object.assign({}, LIGHT, { __run: R.id, effort: "medium", signal }) : modelOptsFor(R, { effort: "high", signal });
+    if (canTools) optsA.tools = makeTools((name, summary) => { R.toolLog.push([name, summary]); if (isSel(R)) renderToolLog(R); });
+    const own = await resolveP;
+    N.own = own ? own.answer : "";
+    await Promise.all([
+      normalReviewer(R, rd.reviewers[0], 0, normalReviewAPrompt(R.ctx, solution, research, canTools), optsA),
+      normalReviewer(R, rd.reviewers[1], 1, normalReviewBPrompt(R.ctx, solution, own), lightOptsFor(R, { effort: "medium", signal, cache: false }))
+    ]);
+    if (signal.aborted) throw { code: "cancelled" };
+    // 3. the engine rules on the flags it can test; an untestable critical or major flag counts as real
+    const flags = [];
+    rd.reviewers.forEach((rv) => rv.flags.forEach((f) => { f.who = rv.id; if (f.real === undefined) f.real = true; flags.push(f); }));
+    if (flags.some((f) => f.test && f.severity !== "minor")) {
+      runStatus(R, dl(R, "Máy kiểm những điểm người kiểm duyệt nêu ra…", "The engines test what the reviewers flagged…"));
+      await normalTestFlags(R, flags.filter((f) => f.severity !== "minor"), signal);
+    }
+    rd.blocking = flags.filter((f) => f.real && f.severity !== "minor").sort((a, b) => NSEV[b.severity] - NSEV[a.severity]);
+    rd.complete = rd.reviewers.every((rv) => rv.status === "pass" || rv.status === "flag");
+    normalShow(R, false);
+    return rd;
+  }
+
+  // ---------- one located repair ----------
+  function normalRepairPrompt(ctx, solution, issues) {
+    return [
+      "Your solution below was checked by exact engines and two independent reviewers, and they found the problems listed. Fix exactly these problems: correct each error, add each missing case, condition or justification" + (noLimits(ctx) ? "" : ", and replace a method beyond what the student knows by one within it (or, when it is truly needed, name it clearly as beyond what they have learnt)") + ". Keep every other line word for word, and the same sections, format and language.",
+      "The PROBLEM is fixed: never change, weaken or reinterpret what it asks or assumes to make a step work. If a step can't be repaired, replace it with a correct argument for the same conclusion.",
+      "",
+      profileBlock(ctx, false),
+      "PROBLEM:", ctx.problemRaw || ctx.problem,
+      "",
+      "SOLUTION:", solution,
+      "",
+      "THE PROBLEMS (one marked (engine) comes from an exact engine check: it is real; if you still disagree, re-check whether the engine's task translates the problem correctly):",
+      issues.map((f) => "- [" + f.severity + "]" + (f.engine ? " (engine)" : "") + (f.where ? " " + f.where + ":" : "") + " " + f.issue).join("\n"),
+      "",
+      ctx.solverText ? ctx.solverText + "\n" : "",
+      ctx.stepsText ? ctx.stepsText + "\n" : "",
+      RULES,
+      "",
+      ctx.examStyle ? "Keep the exam-style write-up of ## Solution (" + (ctx.examGeo !== false ? "figure block first, then " : "") + "parts a), b), … one statement per line with reasons in brackets, brace systems, \\tag numbers)." : "",
+      keyRules(ctx),
+      NO_TOOL_TALK,
+      NO_FILLER,
+      "OUTPUT the complete corrected solution only, starting with its first '## ' heading (the same sections: ## Problem, ## Answer, ## Solution" + (ctx.alt ? ", ## Another solution if present" : "") + (ctx.stuck ? ", ## Your sticking point" : "") + ", ## Key ideas used). Write in " + ctx.lang + "."
+    ].join("\n");
+  }
+  async function normalRepair(R, solution, issues, signal) {
+    runStatus(R, dl(R, "Có " + issues.length + " vấn đề cần sửa. Claude sửa đúng những chỗ đó, rồi máy và hai người kiểm duyệt kiểm lại…", issues.length + " problem" + (issues.length > 1 ? "s" : "") + " to fix. Claude repairs exactly those, then the engines and both reviewers check again…"));
+    try {
+      const res = await nAsk(R, normalRepairPrompt(R.ctx, solution, issues), modelOptsFor(R, { effort: "high", signal }));
+      const out = String(res.text || "").trim().replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, "$1").trim();
+      if (!/^##\s/m.test(out) || out.length < solution.length * 0.5) return null;
+      return cleanFiller(out.slice(out.search(/^##\s/m)));
+    } catch (e) {
+      if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e;
+      return null;
+    }
+  }
+
+  // ---------- the whole check of Normal mode ----------
+  // returns { solution, outcome }: verified | fixed | unverified (a real problem is still open) | partial (no problem
+  // found, but a reviewer didn't finish) | unchecked (neither reviewer could be read)
+  async function normalReview(R, solution, research, resolveP, signal) {
+    const N = R.normal = { rounds: [], outcome: "", open: [], own: "", repaired: false, t0: Date.now() };
+    R.stepRepairs = 0;
+    let rd = await normalRound(R, solution, research, resolveP, signal);
+    if (rd.blocking.length && N.rounds.length <= NORMAL.repairs) {
+      const first = rd;
+      setRunBadge(R, "fixed", dl(R, "Đang sửa", "Repairing"));
+      const fixed = await normalRepair(R, solution, first.blocking, signal);
+      if (fixed) {
+        solution = fixed; N.repaired = true;
+        if (first.skipped) R.stepRepairs = 1;
+        setRunSolution(R, solution, false);
+        setRunBadge(R, "fixed", dl(R, "Đã sửa, đang kiểm lại", "Corrected, re-checking"));
+        saveRunSoon(R);
+        rd = await normalRound(R, solution, research, resolveP, signal);
+      } else N.repairFailed = true;
+    }
+    N.open = rd.blocking;
+    const noneRead = rd.reviewers.every((rv) => rv.status === "error" || rv.status === "unreadable");
+    N.outcome = rd.blocking.length ? "unverified" : rd.complete ? (N.repaired ? "fixed" : "verified") : noneRead ? "unchecked" : "partial";
+    N.seconds = Math.round((Date.now() - N.t0) / 1000);
+    return { solution, outcome: N.outcome };
+  }
+
+  // ---------- what the student sees: the badge, the summary and the checking panel ----------
+  function normalFinish(R) {
+    const N = R.normal, n = N.rounds.length;
+    const B = {
+      verified: ["ok", dl(R, "Đã kiểm · 2 người kiểm duyệt đều đạt", "Verified by 2 reviewers"), dl(R, "Máy không thấy bước nào sai, và cả hai người kiểm duyệt độc lập đều không thấy vấn đề nghiêm trọng.", "The engines found no false step, and both independent reviewers found no serious problem.")],
+      fixed: ["fixed", dl(R, "Đã sửa, rồi 2 người kiểm duyệt đều đạt", "Corrected, then verified by 2 reviewers"), dl(R, "Bản nháp đầu có vấn đề; Claude đã sửa đúng chỗ đó, rồi máy và cả hai người kiểm duyệt kiểm lại bản sửa và cho đạt.", "The first draft had problems; Claude fixed exactly those, then the engines and both reviewers checked the correction and passed it.")],
+      unverified: ["bad", dl(R, "Chưa kiểm chứng đầy đủ", "Not fully verified"), dl(R, "Vẫn còn vấn đề chưa giải quyết" + (N.repaired ? " sau một lần sửa" : "") + ". Đọc kỹ các vấn đề bên dưới lời giải.", "Problems are still open" + (N.repaired ? " after one repair" : "") + ". Read them under the solution before you rely on it.")],
+      partial: ["fixed", dl(R, "Chưa kiểm chứng đầy đủ", "Not fully verified"), dl(R, "Không ai thấy vấn đề nghiêm trọng, nhưng một người kiểm duyệt chưa xem xong.", "No one found a serious problem, but one reviewer didn't finish.")],
+      unchecked: ["", dl(R, "Chưa kiểm chứng", "Not verified"), dl(R, "Không đọc được kết quả của người kiểm duyệt nào.", "Neither reviewer's report could be read.")]
+    }[N.outcome];
+    setRunBadge(R, B[0], B[1]);
+    R.checkSummary = B[2];
+    if (isSel(R)) el.checkSummary.textContent = R.checkSummary;
+    normalShow(R, true);
+  }
+  function normalFlagLine(R, f) {
+    const sev = { critical: dl(R, "nghiêm trọng", "critical"), major: dl(R, "quan trọng", "major"), minor: dl(R, "nhỏ", "minor") }[f.severity] || f.severity;
+    return "[" + sev + "] " + (f.where ? f.where + ": " : "") + f.issue;
+  }
+  function normalShow(R, final) {
+    const N = R.normal;
+    if (!N) return;
+    const checks = [];
+    N.rounds.forEach((rd, i) => {
+      if (N.rounds.length > 1) checks.push(...(i ? [""] : []), "**" + (i ? dl(R, "Lần kiểm 2 (bản đã sửa)", "Check 2 (the corrected version)") : dl(R, "Lần kiểm 1 (bản nháp đầu)", "Check 1 (the first draft)")) + "**", "");
+      checks.push("- " + dl(R, "Máy kiểm từng bước: ", "Engine step check: ") + (rd.steps ? rd.steps + dl(R, " khẳng định đã kiểm", " claims checked") : dl(R, "không có khẳng định nào kiểm được", "nothing it could check")) + (rd.engine.length ? " — " + dl(R, rd.engine.length + " bước sai hoặc chưa đủ, nên bỏ qua người kiểm duyệt và sửa ngay", rd.engine.length + " failed, so the reviewers were skipped and the repair started at once") : ""));
+      rd.engine.forEach((f) => checks.push("  - ✗ " + normalFlagLine(R, f)));
+      if (rd.skipped) return;
+      rd.reviewers.forEach((rv, k) => {
+        const W = { pass: "✓ " + dl(R, "đạt", "pass"), flag: "⚑ " + dl(R, "có vấn đề", "flagged"), error: "? " + dl(R, "không hoàn thành", "didn't finish") + (rv.note ? " (" + rv.note + ")" : ""), unreadable: "? " + dl(R, "không đọc được", "unreadable"), working: "… " + dl(R, "đang xem", "reviewing"), waiting: "… " + dl(R, "chờ", "waiting") };
+        checks.push("- " + dl(R, "Người kiểm duyệt ", "Reviewer ") + rv.id + " (" + nrevName(R, k) + "): " + (W[rv.status] || rv.status));
+        rv.flags.forEach((f) => checks.push("  - " + (f.severity === "minor" ? dl(R, "ghi chú, không chặn: ", "note, not blocking: ") : f.real ? "" : dl(R, "bỏ qua: ", "dropped: ")) + normalFlagLine(R, f) + (f.why ? " — _" + f.why + "_" : "")));
+        if (final && rv.checks) rv.checks.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 8).forEach((l) => checks.push("  " + (/^[-*•]/.test(l) ? l.replace(/^[*•]/, "-") : "- " + l)));
+      });
+    });
+    if (!final) {
+      // while the check runs, only the "what was checked" list changes
+      R.checks = checks.join("\n") || "-";
+      if (isSel(R)) setMD(el.checksBox, R.checks);
+      return;
+    }
+    const open = N.open;
+    const fixedFirst = N.outcome === "fixed" ? N.rounds[0].blocking : [];
+    const issues = open.length ? open.map((f) => "- " + normalFlagLine(R, f)).join("\n") : fixedFirst.length ? fixedFirst.map((f) => "- " + normalFlagLine(R, f)).join("\n") : "None";
+    const label = open.length ? dl(R, "Còn mở:", "Still open:") : fixedFirst.length ? dl(R, "Lỗi ở bản nháp đầu, nay đã sửa:", "Errors in the first draft, now fixed:") : "";
+    setRunVerdict(R, { checks: checks.join("\n") || "-", issues }, label);
+  }
+  function normalRecord(N) {
+    const fl = (f) => ({ severity: f.severity, where: f.where || "", issue: f.issue || "", who: f.who || "", engine: !!f.engine, real: f.real !== false, tested: f.tested || "", why: f.why || "" });
+    return {
+      outcome: N.outcome || "", repaired: !!N.repaired, seconds: N.seconds || 0, own: N.own || "",
+      rounds: (N.rounds || []).map((rd) => ({ n: rd.n, skipped: !!rd.skipped, steps: rd.steps || "", engine: rd.engine.map(fl), blocking: rd.blocking.map(fl), reviewers: rd.reviewers.map((rv) => ({ id: rv.id, status: rv.status, flags: rv.flags.map(fl), note: rv.note || "" })) })),
+      open: (N.open || []).map(fl)
+    };
+  }

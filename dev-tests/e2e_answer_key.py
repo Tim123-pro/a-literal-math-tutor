@@ -8,7 +8,7 @@ Run:   python3 e2e_answer_key.py          (about 1 minute)
 Checks
 - selector: "Đáp án thi vào lớp 10" is the default in Vietnamese, "Detailed explanation" in English; an explicit
   choice is remembered and no longer follows the language; the checking panel is called "Kiểm chứng" in Vietnamese
-- Normal, answer key, empty background: the solve call asks for ONE answer-key solution at grade 9 (no NO LIMITS, no
+- Normal, answer key, empty background (reviewer B checks the answer-key rules and grade 9): the solve call asks for ONE answer-key solution at grade 9 (no NO LIMITS, no
   second method, no note on sources, no engine talk); the checker checks the style and the grade-9 limit; the
   answer-key rewrite uses the algebra example; the solution shows no engine, tool or numeric check (they are removed
   if they slip through); the default profile is grade 9 with no profile call; the History key differs from Detailed
@@ -114,8 +114,10 @@ with sync_playwright() as p:
     check("normal/key: no second method, no note on sources", "## Another solution" not in sp and "## Note on sources" not in sp)
     check("normal/key: never mention engines or numeric checks", "NEVER mention in the solution any engine" in sp and "numeric check from rule 8 is not written here" in sp)
     check("normal/key: no profile call (grade-9 default profile)", not any(c["route"] == "profile" for c in C))
-    vp = [c for c in C if c["route"] == "verify"][0]["prompt"]
-    check("normal/key: the checker checks the answer-key style and grade 9", "ANSWER-KEY STYLE (part of what you check)" in vp and "ONE solution" in vp and "KNOWLEDGE LIMIT: Vietnamese grade-9" in vp)
+    vp = [c for c in C if c["route"] == "reviewB"][0]["prompt"]
+    ap = [c for c in C if c["route"] == "reviewA"][0]["prompt"]
+    check("normal/key: reviewer B checks the answer-key rules and grade 9", "THE ANSWER-KEY RULES AND WHAT THE STUDENT KNOWS" in vp and "exactly ONE solution" in vp and "KNOWLEDGE LIMIT: Vietnamese grade-9" in vp)
+    check("normal/key: reviewer A checks every reason in brackets", "every reason in brackets is correct" in ap and "ANSWER-KEY RULES" not in ap)
     fp = of(C, "Rewrite the solution below into the exact layout")
     check("normal/key: the answer-key rewrite uses the algebra example", len(fp) == 1 and "Giải phương trình $x^2 - 5x + 6 = 0$" in fp[0]["prompt"] and "Keep exactly ONE solution" in fp[0]["prompt"] and "hai đỉnh kề" not in fp[0]["prompt"])
     r = latest(pg); md = r.get("ctx", {}).get("solution", ""); sol = solution_part(md)
@@ -137,8 +139,8 @@ with sync_playwright() as p:
     pg.evaluate("(() => { const x = document.querySelector('#altSolution'); if (!x.checked) { x.checked = true; x.dispatchEvent(new Event('change')); } })()")
     C = solve(pg, "Giải phương trình sqrt(x + 3) = x - 3.")
     sp = of(C, "You are an outstanding, careful mathematics teacher")[0]["prompt"]
-    vp = [c for c in C if c["route"] == "verify"][0]["prompt"]
-    check("normal/detail: numbered steps, NO LIMITS, a second method", "Numbered steps" in sp and "NO LIMITS" in sp and "## Another solution" in sp and "ANSWER-KEY" not in sp and "ANSWER-KEY" not in vp)
+    vp = [c for c in C if c["route"] == "reviewB"][0]["prompt"]
+    check("normal/detail: numbered steps, NO LIMITS, a second method", "Numbered steps" in sp and "NO LIMITS" in sp and "## Another solution" in sp and "ANSWER-KEY" not in sp and "ANSWER-KEY" not in vp and "NO LIMITS" in vp)
     check("normal/detail: no answer-key rewrite", not of(C, "Rewrite the solution below into the exact layout"))
     r = latest(pg); md = r.get("ctx", {}).get("solution", "")
     check("normal/detail: the solution is kept, its engine remarks removed", "MARK-NORMAL" in md and "Vậy $x=6$." in md and not any(w in md for w in TOOLS))

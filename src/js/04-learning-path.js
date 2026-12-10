@@ -40,7 +40,7 @@
     const v = R.view;
     return {
       id: R.id, title: R.title, createdAt: R.createdAt, updatedAt: Date.now(), status: R.status,
-      model: R.model, useWeb: R.useWeb, mode: R.mode || "normal", fast: R.fast ? fastRecord(R.fast) : null, deep: R.mode === "deep" && R.deep ? deepRecord(R.deep) : null, quick: !!R.quick, saveUsage: R.saveUsage !== false, examStyle: R.examStyle !== false, examPoints: R.examPoints !== false, alt: !!R.alt, present: R.present || "detail",
+      model: R.model, useWeb: R.useWeb, mode: R.mode || "normal", fast: R.fast ? fastRecord(R.fast) : null, deep: R.mode === "deep" && R.deep ? deepRecord(R.deep) : null, normal: (R.mode || "normal") === "normal" && R.normal ? normalRecord(R.normal) : null, quick: !!R.quick, saveUsage: R.saveUsage !== false, examStyle: R.examStyle !== false, examPoints: R.examPoints !== false, alt: !!R.alt, present: R.present || "detail",
       ctx: { problem: R.ctx.problem, problemRaw: R.ctx.problemRaw, bg: R.ctx.bg, mats: R.ctx.mats || null, stuck: R.ctx.stuck, lang: R.ctx.lang, solution: R.ctx.solution, profile: R.ctx.profile, profileText: R.ctx.profileText, kind: R.ctx.kind || "", agText: R.ctx.agText || "", algText: R.ctx.algText || "", solverText: R.ctx.solverText || "", stepsText: R.ctx.stepsText || "", claimsText: R.ctx.claimsText || "", examStyle: !!R.ctx.examStyle, examPoints: !!R.ctx.examPoints, keyStyle: !!R.ctx.keyStyle, examGeo: R.ctx.examGeo !== false },
       solutionFinal: !!R.solutionFinal,
       badge: R.badge, solMeta: R.solMeta, checks: R.checks, issues: R.issues, issuesLabel: R.issuesLabel, checkSummary: R.checkSummary,
@@ -97,7 +97,7 @@
     R.alg = rec.alg || null;
     if (R.alg && R.alg.status === "working") R.alg = { status: "model_failed", message: "The engine run was interrupted." };
     R.useAG = rec.useAG !== false;
-    R.mode = rec.mode || "normal"; R.fast = rec.fast || null; R.deep = rec.deep || null;
+    R.mode = rec.mode || "normal"; R.fast = rec.fast || null; R.deep = rec.deep || null; R.normal = rec.normal || null;
     R.quick = !!rec.quick; R.saveUsage = rec.saveUsage !== false; R.examStyle = rec.examStyle !== false; R.examPoints = rec.examPoints !== false; R.alt = !!rec.alt; R.present = rec.present === "key" ? "key" : "detail";
     R.coach = rec.coach || null;
     R.solver = rec.solver || null;

@@ -322,23 +322,6 @@
     if (al && al.status === "proven" && !(ag && ag.form && ag.status !== "proven")) return true;
     return false;
   }
-  async function verifyFor(R, solution, research, signal) {
-    // the step check already tested every claim: unless it found trouble, a light second reading is enough
-    const stepsClean = R.steps && R.steps.steps && R.steps.steps.some((st) => st.status !== "skip") && !stepsBad(R).length;
-    const cert = (engineCertified(R) || stepsClean) && wantLight(R) && isBig(R.model || MODEL);
-    const opts = cert ? Object.assign({}, LIGHT, { __run: R.id, effort: "medium", signal }) : modelOptsFor(R, { effort: "high", signal });
-    if (canTools) opts.tools = makeTools((name, summary) => { R.toolLog.push([name, summary]); if (isSel(R)) renderToolLog(R); });
-    const res = await sample(verifyPrompt(R.ctx, solution, research, canTools), opts);
-    const text = res.text;
-    const verdictRaw = lastTag(text, "verdict").toUpperCase();
-    return {
-      ok: /CORRECT/.test(verdictRaw) && !/WRONG|INCORRECT/.test(verdictRaw),
-      parsed: !!verdictRaw,
-      checks: lastTag(text, "checks"),
-      issues: lastTag(text, "issues"),
-      corrected: lastTag(text, "corrected")
-    };
-  }
   function setRunVerdict(R, v, label) {
     R.checks = v.checks; R.issues = v.issues; R.issuesLabel = label || "";
     if (isSel(R)) showVerdict(v, label);

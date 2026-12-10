@@ -198,38 +198,6 @@
     const s = R.steps && R.steps.steps ? R.steps.steps.filter((st) => st.status !== "skip") : [];
     return s.length >= 2 && s.every((st) => ["proven", "general", "numeric"].includes(st.status));
   }
-  function repairPrompt(ctx, solution, bad) {
-    return [
-      "Some steps of this solution failed an exact engine check. Repair ONLY those steps (and lines that depend on them): find the correct claim and a valid reason. Keep every other line word for word, the same sections, format and language.",
-      "The PROBLEM is fixed: never change, weaken or reinterpret what it asks or assumes to make a step work. If a step can't be repaired, replace it with a correct argument for the same conclusion.",
-      "",
-      "PROBLEM:", ctx.problem,
-      "",
-      "SOLUTION:", solution,
-      "",
-      "FAILED STEPS (a step whose truth depends on the configuration needs a justification of that configuration from the givens, or a case split):",
-      bad.map((st) => "- " + (st.part ? "[" + st.part + "] " : "") + (st.say || "") + (st.pred ? " (" + st.pred + ")" : "") + ": " + (st.note || "false")).join("\n"),
-      ctx.solverText ? "\n" + ctx.solverText : "",
-      "",
-      NO_FILLER,
-      "OUTPUT the complete repaired solution only (same headings, starting with its first '## ' heading)."
-    ].join("\n");
-  }
-  async function repairSteps(R, solution, signal) {
-    const bad = stepsBad(R);
-    if (!bad.length) return null;
-    runStatus(R, bad.length + " step" + (bad.length > 1 ? "s" : "") + " failed the engine check. Claude is repairing just " + (bad.length > 1 ? "those steps" : "that step") + "…");
-    try {
-      const res = await sample(repairPrompt(R.ctx, solution, bad), modelOptsFor(R, { effort: "high", signal }));
-      const out = String(res.text || "").trim();
-      if (!/^##\s/m.test(out) || out.length < solution.length * 0.5) return null;
-      R.stepRepairs = (R.stepRepairs || 0) + 1;
-      return cleanFiller(out);
-    } catch (e) {
-      if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e;
-      return null;
-    }
-  }
   // Vietnamese for the notes under each checked step. Notes come from the geometry step check (JS) and from
   // solver.py (evidence, certificate messages, errors); LaTeX inside them is left alone. Longer patterns first.
   const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way" };
