@@ -166,10 +166,10 @@ with sync_playwright() as p:
     check("selector: Deep thinking is selected", pg.is_checked('input[value="deep"]'))
     pg.reload(); pg.wait_for_timeout(800)
     check("selector: Deep thinking is remembered", pg.is_checked('input[value="deep"]'))
-    line = pg.text_content('label.mode:has(input[value="deep"]) small')
-    check("selector: its line warns: " + line, "Slower" in line and "much more of your Claude plan" in line)
+    line = pg.get_attribute('label.mode:has(input[value="deep"])', 'title') or ''
+    check("selector: its tooltip warns: " + line, "Slower" in line and "much more of your Claude plan" in line)
     pg.click("#settingsToggle"); pg.select_option("#lang", "vi"); pg.wait_for_timeout(200)
-    line_vi = pg.text_content('label.mode:has(input[value="deep"]) small')
+    line_vi = pg.get_attribute('label.mode:has(input[value="deep"])', 'title') or ''
     check("selector: Vietnamese line: " + line_vi, "Chậm hơn" in line_vi and "nhiều lượt Claude" in line_vi)
     pg.select_option("#lang", "en"); pg.click("#settingsToggle")
 

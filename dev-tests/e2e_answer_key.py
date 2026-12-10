@@ -96,7 +96,7 @@ with sync_playwright() as p:
     pg.click("#settingsToggle"); pg.select_option("#lang", "vi"); pg.wait_for_timeout(200)
     check("selector: Vietnamese default is Đáp án thi vào lớp 10", pg.input_value("#presentSel") == "key" and pg.text_content('label[for="presentSel"]') == "Cách trình bày lời giải"
           and pg.text_content('#presentSel option[value="key"]') == "Đáp án thi vào lớp 10" and pg.text_content('#presentSel option[value="detail"]') == "Giải thích chi tiết")
-    check("selector: the hint names the grade-9 default and Kiểm chứng", "lớp 9" in pg.text_content("#presentHint") and "Kiểm chứng" in pg.text_content("#presentHint"))
+    check("selector: no hint line under it (removed at the owner's request)", not pg.query_selector("#presentHint"))
     check("Kiểm chứng: the checking panel's title in Vietnamese", pg.text_content("#checkPanel summary span[data-i18n]") == "Kiểm chứng")
     pg.select_option("#presentSel", "detail"); pg.wait_for_timeout(100)
     pg.select_option("#lang", "en"); pg.select_option("#lang", "vi"); pg.wait_for_timeout(100)

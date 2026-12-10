@@ -16,6 +16,12 @@
 <body>
 
 <header class="top">
+  <div class="prefs">
+    <label><span data-i18n="prefTheme">Theme</span>
+      <select id="themeSel"><option value="system" data-i18n="themeSystem">Same as device</option><option value="light" data-i18n="themeLight">Light</option><option value="dark" data-i18n="themeDark">Dark</option></select></label>
+    <label><span data-i18n="prefLang">Language</span>
+      <select id="uiLang"><option value="en">English</option><option value="vi">Tiếng Việt</option></select></label>
+  </div>
   <h1>Math Path Tutor</h1>
   <p data-i18n="tagline">Solve hard problems, then learn them one step at a time, starting from what you already know.</p>
   <nav class="pages" aria-label="Pages" data-i18n-aria="navPages">
@@ -32,9 +38,9 @@
     <fieldset class="modes" id="modeSel">
       <legend class="label" data-i18n="modeLegend">How hard should it think?</legend>
       <div class="modegrid">
-        <label class="mode"><input type="radio" name="solveMode" value="fast"><span><strong data-i18n="modeFast">⚡ Fast</strong><small data-i18n="modeFastNote">Numbers and algebra in about 20&nbsp;s. The engine checks the answer.</small></span></label>
-        <label class="mode"><input type="radio" name="solveMode" value="normal" checked><span><strong data-i18n="modeNormal">⚖️ Normal</strong><small data-i18n="modeNormalNote">A full solution with every step checked. A few minutes.</small></span></label>
-        <label class="mode"><input type="radio" name="solveMode" value="deep"><span><strong data-i18n="modeDeep">🧠 Deep thinking</strong><small data-i18n="modeDeepNote">The shortest, cleverest solution, checked by 5 reviewers. Slower, and uses much more of your Claude plan.</small></span></label>
+        <label class="mode" data-i18n-title="modeFastNote" title="Numbers and algebra in about 20 s. The engine checks the answer."><input type="radio" name="solveMode" value="fast"><span><strong data-i18n="modeFast">⚡ Fast</strong></span></label>
+        <label class="mode" data-i18n-title="modeNormalNote" title="A full solution with every step checked. A few minutes."><input type="radio" name="solveMode" value="normal" checked><span><strong data-i18n="modeNormal">⚖️ Normal</strong></span></label>
+        <label class="mode" data-i18n-title="modeDeepNote" title="The shortest, cleverest solution, checked by 5 reviewers. Slower, and uses much more of your Claude plan."><input type="radio" name="solveMode" value="deep"><span><strong data-i18n="modeDeep">🧠 Deep thinking</strong></span></label>
       </div>
       <p class="hint-text modehint" id="modeGeoHint" data-i18n="modeGeoHint" hidden>Geometry is usually better in Normal mode.</p>
     </fieldset>
@@ -46,7 +52,6 @@
         <option value="detail" data-i18n="presentDetail">Detailed explanation</option>
       </select>
     </div>
-    <p class="hint-text presenthint" id="presentHint"></p>
 
     <div class="field">
       <div class="label-row">

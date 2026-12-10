@@ -78,13 +78,33 @@
     const saved = localStorage.getItem("mpt-lang");
     el.lang.value = saved && LANGS[saved] ? saved : ((navigator.language || "").toLowerCase().startsWith("vi") ? "vi" : "en");
   } catch (e) {}
-  applyUiLang();
-  el.lang.addEventListener("change", () => {
-    try { localStorage.setItem("mpt-lang", el.lang.value); } catch (e) {}
+  // Interface language and theme (top bar, every page). Choosing the interface language also sets the
+  // explanations' language; "Explanations in" (Settings) can still choose another one afterwards.
+  const uiLangSel = q("#uiLang"), themeSel = q("#themeSel");
+  try { const s = localStorage.getItem("mpt-ui-lang"); uiLangSel.value = s === "vi" || s === "en" ? s : (el.lang.value === "vi" ? "vi" : "en"); } catch (e) { uiLangSel.value = el.lang.value === "vi" ? "vi" : "en"; }
+  try { const t = localStorage.getItem("mpt-theme"); themeSel.value = t === "light" || t === "dark" ? t : "system"; } catch (e) {}
+  function relang() {
     applyUiLang();
     if (!el.pageHistory.hidden) renderHistory();
     if (!el.pageHub.hidden) renderHub();
     if (!q("#page-grading").hidden) gwRender();
+  }
+  applyUiLang();
+  el.lang.addEventListener("change", () => {
+    try { localStorage.setItem("mpt-lang", el.lang.value); } catch (e) {}
+    let own = null; try { own = localStorage.getItem("mpt-ui-lang"); } catch (e) {}
+    if (!own) uiLangSel.value = el.lang.value === "vi" ? "vi" : "en";   // no interface choice yet: follow, as before
+    relang();
+  });
+  uiLangSel.addEventListener("change", () => {
+    el.lang.value = uiLangSel.value;
+    try { localStorage.setItem("mpt-ui-lang", uiLangSel.value); localStorage.setItem("mpt-lang", uiLangSel.value); } catch (e) {}
+    relang();
+  });
+  themeSel.addEventListener("change", () => {
+    const t = themeSel.value;
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+    try { if (t === "system") localStorage.removeItem("mpt-theme"); else localStorage.setItem("mpt-theme", t); } catch (e) {}
   });
   // Web search and Save usage are remembered on this device.
   [["useWeb", "mpt-use-web"], ["saveUsage", "mpt-save-usage"], ["autoPath", "mpt-auto-path"], ["altSolution", "mpt-alt-solution"], ["examStyle", "mpt-exam-style"], ["examPoints", "mpt-exam-points-2"]].forEach(([k, key]) => {
@@ -92,7 +112,7 @@
     el[k].addEventListener("change", () => { try { localStorage.setItem(key, el[k].checked ? "1" : "0"); } catch (e) {} });
   });
   // "Cách trình bày lời giải": an explicit choice is remembered; until then it follows the interface language
-  el.presentSel.addEventListener("change", () => { try { localStorage.setItem("mpt-present", el.presentSel.value); } catch (e) {} presentHint(); });
+  el.presentSel.addEventListener("change", () => { try { localStorage.setItem("mpt-present", el.presentSel.value); } catch (e) {} });
   // The solve mode (Fast · Normal · Deep thinking) is remembered too. The old Quick mode checkbox became Fast.
   (function () {
     let m = null;
