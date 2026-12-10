@@ -12015,7 +12015,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         gwL("Dòng tô màu có chỗ máy đọc chưa chắc ([?] hoặc [a|b]). Bấm L7… ở phần lỗi để tới dòng đó. Ảnh lưu ", "Highlighted lines have a doubtful reading ([?] or [a|b]). Click L7… in the mistakes to go to that line. Images are kept ") +
         (GwImg.where() === "account" ? gwL("trong tài khoản Claude của cô.", "in your Claude account.") : gwL("trong trình duyệt này.", "in this browser."))));
     const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy));
-    tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { T0.students = T0.students.filter((x) => x.id !== st.id); gwDropPages(T0.id, st); gwSaveTest(); gwRender(); }));
+    tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { if (!confirm(gwL("Xóa " + (st.name || "học sinh này") + " cùng bài làm, điểm và lời phê? Không thể hoàn tác.", "Remove " + (st.name || "this student") + " and their graded paper, marks and comments? This can't be undone."))) return; T0.students = T0.students.filter((x) => x.id !== st.id); gwDropPages(T0.id, st); gwSaveTest(); gwRender(); }));
     td.appendChild(tr); box.appendChild(td);
     const r = st.result; if (!r) return box;
     const rr = gwEl("div", "coach-actions"); rr.appendChild(gwEl("span", "grow"));
