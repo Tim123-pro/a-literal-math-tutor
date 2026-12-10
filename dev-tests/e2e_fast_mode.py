@@ -7,7 +7,7 @@ Run:   python3 e2e_fast_mode.py          (about 2 minutes; the 60 s deadline tes
 
 Checks
 - selector: Normal is the default; the choice is remembered; the old Quick mode setting becomes Fast; Deep thinking
-  is shown but can't be picked; labels follow the interface language
+  can be picked (its own checks are in e2e_deep_mode.py); labels follow the interface language
 - Normal is unchanged: the usual solve and verify calls, no Fast prompt, and the same History key as before
 - Fast: one Claude call; the engine checks the answer while the steps stream; intake on the quick tier
 - a failed check → exactly one repair call, told the engine's answer; a second failure → "check failed" + Normal button
@@ -53,7 +53,7 @@ def fresh(pg):
     pg.goto(URL); pg.evaluate("localStorage.clear(); localStorage.setItem('mpt-auto-path', '0')"); pg.reload(); pg.wait_for_timeout(1200)
 
 def pick_mode(pg, mode):
-    pg.click('label.mode:has(input[value="%s"])' % mode, force=mode == "deep")
+    pg.click('label.mode:has(input[value="%s"])' % mode)
 
 def calls(pg):
     return pg.evaluate("window.__calls.map((c) => ({ route: c.route, tier: c.tier || null, model: c.model || null, effort: c.effort || null, at: c.at, end: c.end || null, prompt: c.prompt }))")
@@ -84,9 +84,9 @@ with sync_playwright() as p:
     # ---- the selector ----
     fresh(pg)
     check("selector: Normal is the default", pg.is_checked('input[name="solveMode"][value="normal"]'))
-    check("selector: Deep thinking is shown but disabled", pg.is_visible('label.mode.soon') and pg.is_disabled('input[value="deep"]'))
+    check("selector: Deep thinking is shown and can be picked", pg.is_visible('label.mode:has(input[value="deep"])') and not pg.is_disabled('input[value="deep"]'))
     pick_mode(pg, "deep")
-    check("selector: clicking Deep thinking doesn't select it", pg.is_checked('input[value="normal"]'))
+    check("selector: clicking Deep thinking selects it", pg.is_checked('input[value="deep"]'))
     pick_mode(pg, "fast"); pg.reload(); pg.wait_for_timeout(800)
     check("selector: Fast is remembered after a reload", pg.is_checked('input[value="fast"]'))
     pick_mode(pg, "normal"); pg.reload(); pg.wait_for_timeout(800)
@@ -96,10 +96,10 @@ with sync_playwright() as p:
     check("selector: the Quick mode checkbox is gone", pg.query_selector("#quickMode") is None)
     pg.click("#settingsToggle"); pg.select_option("#lang", "vi"); pg.wait_for_timeout(200)
     labels = pg.evaluate("[...document.querySelectorAll('.mode strong, .mode small')].map((x) => x.textContent)")
-    check("selector: Vietnamese labels " + str(labels[:3]), labels[0] == "⚡ Nhanh" and "Sắp có" in labels[5] and "20 giây" in labels[1])
+    check("selector: Vietnamese labels " + str(labels[:3]), labels[0] == "⚡ Nhanh" and "5 người kiểm tra" in labels[5] and "20\u00a0giây" in labels[1])
     pg.select_option("#lang", "en"); pg.click("#settingsToggle"); pg.wait_for_timeout(200)
     labels = pg.evaluate("[...document.querySelectorAll('.mode strong, .mode small')].map((x) => x.textContent)")
-    check("selector: English labels " + str(labels[:3]), labels[0] == "⚡ Fast" and "Coming soon" in labels[5])
+    check("selector: English labels " + str(labels[:3]), labels[0] == "⚡ Fast" and "5 reviewers" in labels[5])
     pg.fill("#problem", "In triangle ABC with circumcircle (O), prove AH is perpendicular to BC."); pg.dispatch_event("#problem", "input")
     check("selector: the geometry hint shows in Fast mode", pg.is_visible("#modeGeoHint"))
     pick_mode(pg, "normal")

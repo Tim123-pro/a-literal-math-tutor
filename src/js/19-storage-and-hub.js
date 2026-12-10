@@ -333,9 +333,9 @@
     sort: "Sắp xếp", sortUsed: "Dùng nhiều nhất", sortRecent: "Gặp gần đây", sortWeak: "Cần luyện thêm",
     bgLabel: "Những gì bạn đã học",
     modeLegend: "Mức độ suy nghĩ",
-    modeFast: "⚡ Nhanh", modeFastNote: "Bài tính toán, đại số trong khoảng 20 giây. Máy kiểm tra đáp án.",
+    modeFast: "⚡ Nhanh", modeFastNote: "Bài tính toán, đại số trong khoảng 20\u00a0giây. Máy kiểm tra đáp án.",
     modeNormal: "⚖️ Bình thường", modeNormalNote: "Lời giải đầy đủ, kiểm từng bước. Mất vài phút.",
-    modeDeep: "🧠 Suy nghĩ sâu", modeDeepNote: "Lời giải ngắn gọn, hay nhất. Sắp có.",
+    modeDeep: "🧠 Suy nghĩ sâu", modeDeepNote: "Lời giải ngắn gọn, hay nhất, 5 người kiểm tra. Chậm hơn và dùng nhiều lượt Claude hơn nhiều.",
     modeGeoHint: "Bài hình học thường giải tốt hơn ở chế độ Bình thường.",
     matsAdd: "Thêm tài liệu của bạn",
     matsHint: "Sách giáo khoa, đề cương hay vở ghi (PDF, Word, ảnh, văn bản). Bài sẽ được giải bằng chính những gì tài liệu dạy. PDF đánh máy và tệp Word được đọc miễn phí; ảnh và trang quét do Claude đọc."

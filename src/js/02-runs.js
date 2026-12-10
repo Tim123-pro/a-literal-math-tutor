@@ -167,6 +167,8 @@
   // ---------- per-run stage and status ----------
   const STAGES = { algebra: [2, "Checking with the algebra engine"], geometry: [2, "Proving with AlphaGeometry 2"], background: [1, "Reading your background"], solve: [2, "Solving"], verify: [3, "Checking every step"], plan: [4, "Planning the theorems"], tracks: [5, "Writing the steps"] };
   function runStage(R, name, label) {
+    // Deep thinking reuses Normal's background and engine stages: they show as part of its own first stage
+    if (R.mode === "deep" && R.deep) return deepStage(R, "plan", label || STAGES[name][1]);
     const k = STAGES[name][0];
     R.stage = name;
     R.progress = (k - 0.5) / 5;

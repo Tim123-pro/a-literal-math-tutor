@@ -247,10 +247,10 @@
     const t0 = Date.now();
     const reused = [];
     const mode = opts.mode || solveMode();
-    const fast = mode === "fast";
+    const fast = mode === "fast", deep = mode === "deep";
     const created = problems.map((p, i) => {
       // Fast mode keeps Quick mode's short engine limits (R.quick) and runs its own pipeline (runFast)
-      const R = newRun({ title: p.title || shortTitle(p.text), model: MODEL, mode, useWeb: el.useWeb.checked && !fast, useAG: el.useAG.checked, quick: fast, saveUsage: el.saveUsage.checked, examStyle: el.examStyle.checked, examPoints: el.examPoints.checked, alt: el.altSolution.checked && !fast, createdAt: t0 + i });
+      const R = newRun({ title: p.title || shortTitle(p.text), model: MODEL, mode, useWeb: el.useWeb.checked && !fast, useAG: el.useAG.checked, quick: fast, saveUsage: el.saveUsage.checked, examStyle: el.examStyle.checked, examPoints: el.examPoints.checked, alt: el.altSolution.checked && !fast && !deep, createdAt: t0 + i });
       Object.assign(R.ctx, { problem: p.text, problemRaw: p.text, bg, stuck, lang, kind: p.kind || "", level: p.level || "", mats: "mats" in opts ? opts.mats : matsSnapshot() });
       // token saver: the same problem with the same settings was already solved and checked → reuse it
       if (!opts.fresh) {
@@ -259,7 +259,7 @@
         if (hit) { reused.push(hit); return null; }
       }
       if (R.useAG && looksGeometric(R.ctx)) AG.start();
-      else if (R.useAG && (fast || looksIneqProof(R.ctx))) ALG.start();
+      else if (R.useAG && (fast || deep || looksIneqProof(R.ctx))) ALG.start();
       runs.push(R);
       saveRunSoon(R, true);
       return R;
