@@ -1553,6 +1553,426 @@
   ]
  },
  {
+  "id": "c01",
+  "level": "incircle",
+  "title": "Gergonne point: AD, BE, CF are concurrent",
+  "construction": "a = Pt(0.1, 1.3)\nb = Pt(-0.9, -0.2)\nc = Pt(1.2, -0.3)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\ng = LL(a, d, b, e)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f",
+   "g"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, coll a d g, coll b e g",
+  "goals": [
+   "coll c f g"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "c02",
+  "level": "incircle",
+  "title": "Equal tangents from the vertices to the incircle",
+  "construction": "a = Pt(0.1, 1.3)\nb = Pt(-0.9, -0.2)\nc = Pt(1.2, -0.3)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b",
+  "goals": [
+   "cong a e a f",
+   "cong b d b f"
+  ],
+  "expect": [
+   "true",
+   "true"
+  ]
+ },
+ {
+  "id": "c03",
+  "level": "incircle",
+  "title": "AI is perpendicular to EF",
+  "construction": "a = Pt(0.1, 1.3)\nb = Pt(-0.9, -0.2)\nc = Pt(1.2, -0.3)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b",
+  "goals": [
+   "perp a i e f"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "c04",
+  "level": "incircle",
+  "title": "Incircle and A-excircle touch BC at points symmetric about its midpoint",
+  "construction": "a = Pt(0.1, 1.3)\nb = Pt(-0.9, -0.2)\nc = Pt(1.2, -0.3)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\nx0 = Excenter(a, b, c)\nx = Foot(x0, b, c)\nm = Mid(b, c)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f",
+   "x0",
+   "x",
+   "m"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, eqangle a b a x0 a x0 a c, perp x0 x b c, coll b c x, eqangle b c b x0 b x0 b a, coll b m c, cong b m m c",
+  "goals": [
+   "cong b x c d",
+   "cong m d m x"
+  ],
+  "expect": [
+   "true",
+   "true"
+  ]
+ },
+ {
+  "id": "c05",
+  "level": "incircle",
+  "title": "Homothety at A: A, the antipode of D on the incircle and the excircle's touch point are collinear",
+  "construction": "a = Pt(0.1, 1.3)\nb = Pt(-0.9, -0.2)\nc = Pt(1.2, -0.3)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\nx0 = Excenter(a, b, c)\nx = Foot(x0, b, c)\nd2 = ReflectPoint(d, i)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f",
+   "x0",
+   "x",
+   "d2"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, eqangle a b a x0 a x0 a c, perp x0 x b c, coll b c x, eqangle b c b x0 b x0 b a, coll d i d2, cong d i i d2",
+  "goals": [
+   "coll a d2 x"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "c06",
+  "level": "power",
+  "title": "Radical axis: equal tangents from a point on the common chord",
+  "construction": "o1 = Pt(0.0, 0.0)\np = Pt(0.3, 0.9)\no2 = Pt(1.3, 0.2)\nq = CCOther(o1, p, o2, p, p)\nm = OnLine(p, q, 1.7)\nt1 = Tangent(m, o1, p, 0)\nt2 = Tangent(m, o2, p, 0)",
+  "points": [
+   "o1",
+   "p",
+   "o2",
+   "q",
+   "m",
+   "t1",
+   "t2"
+  ],
+  "facts": "cong o1 q o1 p, cong o2 q o2 p, coll p q m, cong o1 t1 o1 p, perp o1 t1 t1 m, cong o2 t2 o2 p, perp o2 t2 t2 m",
+  "goals": [
+   "cong m t1 m t2"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "c07",
+  "level": "power",
+  "title": "Radical centre: the three common chords are concurrent",
+  "construction": "o1 = Pt(0.0, 0.0)\nr1 = Pt(1.0, 0.0)\no2 = Pt(1.2, 0.3)\nr2 = Pt(2.1, 0.3)\no3 = Pt(0.5, 1.1)\nr3 = Pt(0.5, 2.05)\nx1 = CC(o1, r1, o2, r2, 0)\ny1 = CC(o1, r1, o2, r2, 1)\nx2 = CC(o2, r2, o3, r3, 0)\ny2 = CC(o2, r2, o3, r3, 1)\nx3 = CC(o1, r1, o3, r3, 0)\ny3 = CC(o1, r1, o3, r3, 1)\nz = LL(x1, y1, x2, y2)",
+  "points": [
+   "o1",
+   "r1",
+   "o2",
+   "r2",
+   "o3",
+   "r3",
+   "x1",
+   "y1",
+   "x2",
+   "y2",
+   "x3",
+   "y3",
+   "z"
+  ],
+  "facts": "cong o1 x1 o1 r1, cong o2 x1 o2 r2, cong o1 y1 o1 r1, cong o2 y1 o2 r2, cong o2 x2 o2 r2, cong o3 x2 o3 r3, cong o2 y2 o2 r2, cong o3 y2 o3 r3, cong o1 x3 o1 r1, cong o3 x3 o3 r3, cong o1 y3 o1 r1, cong o3 y3 o3 r3, coll x1 y1 z, coll x2 y2 z",
+  "goals": [
+   "coll x3 y3 z"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "c08",
+  "level": "homothety",
+  "title": "Trapezoid: the intersection of the legs, of the diagonals and the midpoints of the bases are collinear",
+  "construction": "a = Pt(-0.8, 0.0)\nb = Pt(1.1, 0.1)\nc = Pt(0.6, 1.0)\nd = OnLine(c, Translate(c, b, a), 0.55)\no = LL(a, c, b, d)\np = LL(a, d, b, c)\nm = Mid(a, b)\nn = Mid(c, d)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "d",
+   "o",
+   "p",
+   "m",
+   "n"
+  ],
+  "facts": "para a b c d, coll a o c, coll b o d, coll a d p, coll b c p, coll a m b, cong a m m b, coll c n d, cong c n n d",
+  "goals": [
+   "coll p m n",
+   "coll o m n"
+  ],
+  "expect": [
+   "true",
+   "true"
+  ]
+ },
+ {
+  "id": "c09",
+  "level": "incircle",
+  "title": "L = EF meets BC: (B, C; D, L) is harmonic, LB:LC = DB:DC",
+  "construction": "a = Pt(0.1, 1.3)\nb = Pt(-0.9, -0.2)\nc = Pt(1.2, -0.3)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\nl = LL(e, f, b, c)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f",
+   "l"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, coll e f l, coll b c l",
+  "goals": [
+   "eqratio l b l c d b d c"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "c10",
+  "level": "incircle",
+  "title": "IL is perpendicular to AD (L = EF meets BC)",
+  "construction": "a = Pt(0.1, 1.3)\nb = Pt(-0.9, -0.2)\nc = Pt(1.2, -0.3)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\nl = LL(e, f, b, c)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f",
+   "l"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, coll e f l, coll b c l",
+  "goals": [
+   "perp i l a d"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "c11",
+  "level": "incircle",
+  "title": "The midpoint of BC, the incentre, and AX: MI is parallel to AX (X the excircle's touch point)",
+  "construction": "a = Pt(0.1, 1.3)\nb = Pt(-0.9, -0.2)\nc = Pt(1.2, -0.3)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\nx0 = Excenter(a, b, c)\nx = Foot(x0, b, c)\nm = Mid(b, c)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f",
+   "x0",
+   "x",
+   "m"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, eqangle a b a x0 a x0 a c, perp x0 x b c, coll b c x, eqangle b c b x0 b x0 b a, coll b m c, cong b m m c",
+  "goals": [
+   "para m i a x"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "c12",
+  "level": "incircle",
+  "title": "The A-excircle touches AB and AC at equal distances from A",
+  "construction": "a = Pt(0.1, 1.3)\nb = Pt(-0.9, -0.2)\nc = Pt(1.2, -0.3)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\nx0 = Excenter(a, b, c)\ny = Foot(x0, a, b)\nz = Foot(x0, a, c)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f",
+   "x0",
+   "y",
+   "z"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, eqangle a b a x0 a x0 a c, coll a b y, perp x0 y a b, coll a c z, perp x0 z a c",
+  "goals": [
+   "cong a y a z"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "c13",
+  "level": "power",
+  "title": "The common chord is perpendicular to the line of centres",
+  "construction": "o1 = Pt(0.0, 0.0)\np = Pt(0.3, 0.9)\no2 = Pt(1.3, 0.2)\nq = CCOther(o1, p, o2, p, p)",
+  "points": [
+   "o1",
+   "p",
+   "o2",
+   "q"
+  ],
+  "facts": "cong o1 q o1 p, cong o2 q o2 p",
+  "goals": [
+   "perp p q o1 o2"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "c14",
+  "level": "trap",
+  "title": "Incircle touch point at the midpoint of BC only because this triangle is isosceles",
+  "construction": "a = Pt(0.0, 1.4)\nb = Pt(-1.0, 0.0)\nc = Pt(1.0, 0.0)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\nm = Mid(b, c)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f",
+   "m"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, coll b m c, cong b m m c",
+  "goals": [
+   "cong b d d c"
+  ],
+  "expect": [
+   "trap"
+  ]
+ },
+ {
+  "id": "c15",
+  "level": "trap",
+  "title": "AD perpendicular to BC (D the touch point) only because this triangle is isosceles",
+  "construction": "a = Pt(0.0, 1.4)\nb = Pt(-1.0, 0.0)\nc = Pt(1.0, 0.0)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b",
+  "goals": [
+   "perp a d b c"
+  ],
+  "expect": [
+   "trap"
+  ]
+ },
+ {
+  "id": "c16",
+  "level": "trap",
+  "title": "Gergonne point on the median only because this triangle is isosceles",
+  "construction": "a = Pt(0.0, 1.4)\nb = Pt(-1.0, 0.0)\nc = Pt(1.0, 0.0)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\ng = LL(a, d, b, e)\nm = Mid(b, c)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f",
+   "g",
+   "m"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, coll a d g, coll b e g, coll b m c, cong b m m c",
+  "goals": [
+   "coll a g m"
+  ],
+  "expect": [
+   "trap"
+  ]
+ },
+ {
+  "id": "c17",
+  "level": "trap",
+  "title": "The common chord bisects the segment of centres only because these radii are equal",
+  "construction": "o1 = Pt(0.0, 0.0)\np = Pt(0.6, 0.8)\no2 = Pt(1.2, 0.0)\nq = CCOther(o1, p, o2, p, p)\nm = Mid(o1, o2)",
+  "points": [
+   "o1",
+   "p",
+   "o2",
+   "q",
+   "m"
+  ],
+  "facts": "cong o1 q o1 p, cong o2 q o2 p, coll o1 m o2, cong o1 m m o2",
+  "goals": [
+   "coll p q m"
+  ],
+  "expect": [
+   "trap"
+  ]
+ },
+ {
+  "id": "c18",
+  "level": "trap",
+  "title": "The diagonals bisect each other only because this trapezoid is drawn as a parallelogram",
+  "construction": "w = Pt(1.0, 0.0)\na = Pt(-0.8, 0.0)\nb = Pt(1.1, 0.1)\nc = Pt(0.6, 1.0)\nd = OnLine(c, Translate(c, b, a), w[0])\no = LL(a, c, b, d)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "d",
+   "o"
+  ],
+  "facts": "para a b c d, coll a o c, coll b o d",
+  "goals": [
+   "cong a o o c"
+  ],
+  "expect": [
+   "trap"
+  ]
+ },
+ {
   "id": "r01",
   "level": "reject",
   "title": "Goal false in the figure: midpoint of the wrong side",

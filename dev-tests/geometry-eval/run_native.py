@@ -65,7 +65,7 @@ def args():
     ap.add_argument("engine"); ap.add_argument("out")
     ap.add_argument("--quick", action="store_true"); ap.add_argument("--label", default="")
     ap.add_argument("--only", default=""); ap.add_argument("--bash-all", action="store_true")
-    ap.add_argument("--flow", default="sliced", help="the app's engine sequence: sliced (current) or v1 (before the sliced search)")
+    ap.add_argument("--flow", default="exact", help="the app's engine sequence: exact (2.1.0: the exact checker after DDAR), sliced (2.0.0) or v1 (before the sliced search)")
     return ap
 
 if __name__ == "__main__":
