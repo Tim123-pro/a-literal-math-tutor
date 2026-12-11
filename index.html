@@ -10506,7 +10506,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   //     "shortest" = what is left after cutting everything that can go without changing the argument.
   //  5. Polishing: up to 2 rounds of a few targeted rewrites; the shortest rewrite that still verifies is kept.
   //  6. Five reviewers in parallel, each with its own role, none seeing another's verdict.
-  //  7. Final confirmation: rules which flags are real (not a sixth vote); real ones are fixed and re-checked.
+  //  7. Final confirmation: rules which flags are real (not a sixth vote; DeepSeekMath-V2's meta-verification rules,
+  //     06e-meta-verify.js); real ones are fixed and re-checked. A re-check's doubts are meta-verified too, and a real one
+  //     sends the text back for another fix: up to DEEP.fixCycles fixes, accepted only when a fresh check passes.
+  //  The verifier of stage 3 lists issues first, then scores the solution 1 / 0.5 / 0 (DeepSeekMath-V2's rubric).
   // Every Claude call of the run is counted; at DEEP.maxCalls the run stops asking and says what is unconfirmed.
   const DEEP = {
     maxCalls: 40,          // hard cap on Claude calls for one problem (background, engines' translation and step checks included)
@@ -10514,6 +10517,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     approaches: 4,         // at most this many approaches are solved (at least 3 when the planner gives them)
     newApproaches: 1,      // at most this many of them may use methods beyond what the student knows
     repairRounds: 2,       // per candidate
+    fixCycles: 2,          // final stage: fix → engines + step check + second look → meta-check of its doubts, at most this many times
     polishRounds: 2,
     polishVerifies: 2,     // rewrites verified per polishing round (shortest first)
     alternatives: 2,       // shown under "Other ways to solve it"
@@ -10793,6 +10797,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "<verdict>PASS when there is no issue at all, otherwise FAIL</verdict>",
       "<issues>one line per issue: '- [Critical Error] step n: \"the quoted text\" — why' or '- [Justification Gap] step n: \"…\" — what is missing'" + (R.ctx.keyStyle ? " or '- [Presentation] \"…\" — what breaks the answer-key style'" : "") + "; or the single word None</issues>",
       "",
+      PROOF_RUBRIC,
+      SCORE_TAG,
+      "",
       "Write the issues in " + ctx.lang + ". Math in LaTeX with $...$."
     ].join("\n");
   }
@@ -10808,7 +10815,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     // engine failures override the verifier's approval
     const issues = (C.engine ? C.engine.fails : []).concat(listed);
     const critical = issues.some((i) => /critical/i.test(i));
-    C.verdict = { parsed: !!verdict, pass: /PASS/.test(verdict) && !issues.length, issues };
+    C.score = proofScore(res.text);
+    // DeepSeekMath-V2's rubric: a PASS scored 0 contradicts itself and is not a pass (it can't be repaired either: nothing is located)
+    if (C.score === 0 && /PASS/.test(verdict) && !issues.length) { C.verdict = { parsed: true, pass: false, issues, score: 0 }; C.issues = issues; return "unread"; }
+    C.verdict = { parsed: !!verdict, pass: /PASS/.test(verdict) && !issues.length, issues, score: C.score };
     C.issues = issues;
     if (C.verdict.pass) return "pass";
     if (critical) return "fail";
@@ -11103,6 +11113,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const ctx = R.ctx;
     return [
       "You give the FINAL CONFIRMATION of a solution that five independent reviewers have checked. You do not cast another vote: you decide, for each flag they raised, whether it is REAL (the solution really has this problem) or NOT REAL (a misreading of the solution, a matter of taste, or already handled in the text), quoting the solution to support each ruling. A flag marked (engine) comes from an exact engine check and is real. A 'Shorter way' flag is real only if the proposed change clearly works and clearly makes the solution shorter or cleaner.",
+      META_RULES.replace("For EACH issue", "For EACH flag").replace(" is minor, however it was labelled", " is NOT REAL here unless it is a 'Shorter way' worth making"),
       flags.length ? "" : "The reviewers raised no flags. Read the final text once more and confirm it only if nothing in it would make \"confirmed\" wrong.",
       "",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
@@ -11176,29 +11187,60 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     notRead.forEach((rv) => D.doubts.push(dl(R, "Người kiểm duyệt “", "Reviewer “") + dl(R, REVIEWERS[D.reviewers.indexOf(rv)].vi, REVIEWERS[D.reviewers.indexOf(rv)].en) + dl(R, "” không hoàn thành", "” didn't finish") + (rv.note ? ": " + rv.note : "") + "."));
     deepRender(R);
     if (!real.length) return notRead.length ? "not_confirmed" : "confirmed";
-    // fix the real flags once, then check the corrected text again (engines, step checker, a second look)
-    if (deepLeft(R) < 3) { real.forEach((f) => D.doubts.push(f.text)); D.capHit = true; return "not_confirmed"; }
-    D.fixing = real.length; deepRender(R);
-    const fixed = Object.assign({}, C, { history: C.history });
-    const P = deepParseSolution((await deepCall(R, deepRepairPrompt(R, C, real.map((f) => "- " + f.text), "Five reviewers checked your solution and the final confirmation ruled these flags REAL. Fix each of them (a 'Shorter way' flag: make that change only if it keeps every step rigorous). Keep everything else word for word and keep the solution as short as it is; never change, weaken or reinterpret what the problem asks."), deepStrong(R))).text);
-    if (!deepAdopt(fixed, P)) { real.forEach((f) => D.doubts.push(f.text)); return "not_confirmed"; }
-    await deepEngineCheck(R, fixed);
-    const adv = D.reviewers.find((rv) => rv.id === "adversary");
-    const retest = D.tests && D.tests.length ? await deepRunTests(R, D.tests) : [];
-    retest.filter((t) => t.status === "false").forEach((t) => fixed.engine.fails.push("[Counterexample] (engine) " + t.say + ": " + t.note));
-    if (adv) adv.retests = retest;
-    await deepStepCheck(R, fixed);
-    stepsBad(R).forEach((st) => fixed.engine.fails.push((st.status === "config" ? "[Justification Gap]" : "[Critical Error]") + " (engine) step check: " + (st.say || st.pred || "") + ": " + (st.note || "false")));
-    fixed.len = deepLen(fixed); fixed.fixed = true;
-    D.main = fixed;
-    if (fixed.engine.fails.length) { fixed.engine.fails.forEach((f) => D.doubts.push(f)); return "not_confirmed"; }
-    const r2 = await deepCall(R, deepRecheckPrompt(R, fixed, real), deepStrong(R));
-    const v2 = tag(r2.text, "verdict").toUpperCase();
-    const doubts = deepParseIssues(tag(r2.text, "doubts"));
-    D.recheck = { verdict: v2, doubts };
-    if (/CONFIRMED/.test(v2) && !/NOT/.test(v2) && !doubts.length && !notRead.length) return "fixed_confirmed";
-    (doubts.length ? doubts : [dl(R, "Lần xem lại cuối cùng chưa xác nhận bản sửa.", "The second look didn't confirm the correction.")]).forEach((d) => D.doubts.push(d));
-    return "not_confirmed";
+    // fix the real flags, then check the corrected text afresh (engines, step checker, a second look); the second look's
+    // doubts are meta-verified, and real ones go back for another fix, up to DEEP.fixCycles (DeepSeekMath-V2, Huang & Yang)
+    let todo = real.map((f) => "- " + f.text), base = C;
+    const WHY = ["Five reviewers checked your solution and the final confirmation ruled these flags REAL. Fix each of them (a 'Shorter way' flag: make that change only if it keeps every step rigorous). Keep everything else word for word and keep the solution as short as it is; never change, weaken or reinterpret what the problem asks.",
+      "Your corrected solution was checked again, and these problems are still there (each one checked and ruled real). Fix each of them with a real reason or a case split. Keep everything else word for word and keep the solution as short as it is; never change, weaken or reinterpret what the problem asks."];
+    D.cycles = [];
+    for (let cycle = 1; ; cycle++) {
+      if (deepLeft(R) < 3) { todo.forEach((t) => D.doubts.push(t.replace(/^- /, ""))); D.capHit = true; return "not_confirmed"; }
+      D.fixing = todo.length; deepRender(R);
+      const fixed = Object.assign({}, base, { history: base.history, score: null });   // the verifier's score was for the text before the fix
+      const P = deepParseSolution((await deepCall(R, deepRepairPrompt(R, base, todo, WHY[cycle === 1 ? 0 : 1]), deepStrong(R))).text);
+      if (!deepAdopt(fixed, P)) { todo.forEach((t) => D.doubts.push(t.replace(/^- /, ""))); return "not_confirmed"; }
+      await deepEngineCheck(R, fixed);
+      const adv = D.reviewers.find((rv) => rv.id === "adversary");
+      const retest = D.tests && D.tests.length ? await deepRunTests(R, D.tests) : [];
+      retest.filter((t) => t.status === "false").forEach((t) => fixed.engine.fails.push("[Counterexample] (engine) " + t.say + ": " + t.note));
+      if (adv) adv.retests = retest;
+      await deepStepCheck(R, fixed);
+      stepsBad(R).forEach((st) => fixed.engine.fails.push((st.status === "config" ? "[Justification Gap]" : "[Critical Error]") + " (engine) step check: " + (st.say || st.pred || "") + ": " + (st.note || "false")));
+      fixed.len = deepLen(fixed); fixed.fixed = true;
+      D.main = fixed;
+      const cy = { n: cycle, told: todo.length, fails: fixed.engine.fails.length, verdict: "", doubts: 0, meta: "", real: 0 };
+      D.cycles.push(cy); deepRender(R);
+      let open;
+      if (fixed.engine.fails.length) open = fixed.engine.fails.slice();   // exact engine findings are real: no meta-check
+      else {
+        const r2 = await deepCall(R, deepRecheckPrompt(R, fixed, todo.map((t) => ({ text: t.replace(/^- /, "") }))), deepStrong(R));
+        const v2 = tag(r2.text, "verdict").toUpperCase();
+        const doubts = deepParseIssues(tag(r2.text, "doubts"));
+        D.recheck = { verdict: v2, doubts };
+        cy.verdict = v2; cy.doubts = doubts.length;
+        if (/CONFIRMED/.test(v2) && !/NOT/.test(v2) && !doubts.length) open = [];
+        else if (!doubts.length) open = [dl(R, "Lần xem lại cuối cùng chưa xác nhận bản sửa.", "The second look didn't confirm the correction.")];
+        else open = await deepMetaDoubts(R, fixed, doubts, cy);
+      }
+      cy.real = open.length; deepRender(R);
+      if (!open.length) return notRead.length ? "not_confirmed" : "fixed_confirmed";
+      if (cycle >= DEEP.fixCycles || deepLeft(R) < 4) { open.forEach((d) => D.doubts.push(d)); return "not_confirmed"; }
+      todo = open.map((d) => "- " + d); base = fixed;
+    }
+  }
+  // the second look's doubts, meta-verified before they count (one call); unreadable → every doubt stays
+  async function deepMetaDoubts(R, C, doubts, cy) {
+    if (deepLeft(R) < 1) { cy.meta = "skipped"; return doubts; }
+    try {
+      const res = await deepCall(R, metaVerifyPrompt(R.ctx, { who: "A final second look", solution: deepText(R, C), issues: doubts, context: [deepEngineReport(R, C), R.ctx.stepsText, R.ctx.solverText] }), deepStrong(R));
+      const M = metaParse(res.text);
+      if (!M.read) { cy.meta = "unreadable"; return doubts; }
+      cy.meta = "done";
+      return doubts.filter((d, i) => { const r = M.rulings.find((x) => x.n === i + 1); return !r || (r.real && r.severity !== "minor"); });
+    } catch (e) {
+      if (e && (e.code === "cancelled" || isPermanent(e.code) || e.code === "deep_cap")) throw e;
+      cy.meta = "error"; return doubts;
+    }
   }
 
   // ---------- the run ----------
@@ -11298,6 +11340,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const W = isVi(R) ? { proven: "đã chứng minh chính xác", general: "đúng tổng quát", numeric: "đúng (kiểm bằng số)", figure: "đúng trên hình", config: "phụ thuộc cấu hình", false: "SAI", unchecked: "chưa kiểm" } : { proven: "proved exactly", general: "true in general", numeric: "true (numeric check)", figure: "true in the figure", config: "depends on the configuration", false: "FALSE", unchecked: "not checked" };
     const who = (e) => (e === "figure" ? dl(R, "phép thử trên hình", "figure test") : dl(R, "bộ giải đại số SymPy", "SymPy algebra solver"));
     const out = [];
+    if (C.score === 0 || C.score === 0.5 || C.score === 1) out.push("- " + dl(R, "Điểm của người kiểm tra (thang 0 / 0,5 / 1 của DeepSeekMath-V2): ", "Verifier's score (DeepSeekMath-V2's 0 / 0.5 / 1 rubric): ") + String(C.score).replace(".", isVi(R) ? "," : ".") + "/1");
     E.answer.forEach((j) => out.push("- " + dl(R, "Đáp án", "Answer") + (j.part ? " " + j.part + ")" : "") + " (" + who("SymPy") + "): " + (j.v === "pass" ? "✓ " : j.v === "fail" ? "✗ " : "? ") + j.note));
     E.steps.forEach((st) => out.push("- " + dl(R, "Bước ", "Step ") + st.n + (st.say ? ": " + st.say : "") + " (" + who(st.engine) + "): " + (W[st.status] || st.status) + (st.note ? " — " + (isVi(R) ? viNote(st.note) : st.note) : "")));
     if (withSteps && R.steps && R.steps.steps) {
@@ -11383,6 +11426,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     D.reviewers.forEach((rv, k) => checks.push("- " + dl(R, "Người kiểm duyệt ", "Reviewer ") + (k + 1) + " (" + dl(R, REVIEWERS[k].vi, REVIEWERS[k].en) + "): " + (rv.status === "pass" ? "✓ " + dl(R, "đạt", "pass") : rv.status === "flag" ? "⚑ " + rv.flags.length + dl(R, " điểm cần xem", " flag" + (rv.flags.length > 1 ? "s" : "")) : "? " + (rv.note || rv.status))));
     D.flags.forEach((f) => checks.push("  - " + (f.real ? dl(R, "THẬT: ", "REAL: ") : dl(R, "không thật: ", "not real: ")) + f.text + (f.why ? " — _" + f.why + "_" : "")));
     if (D.reviewers.length) checks.push("- " + dl(R, "Xác nhận cuối cùng: ", "Final confirmation: ") + ({ confirmed: dl(R, "đã xác nhận", "confirmed"), fixed_confirmed: dl(R, "đã sửa các điểm thật và xác nhận bản sửa", "real flags fixed, correction confirmed"), not_confirmed: dl(R, "chưa xác nhận", "not confirmed") }[outcome] || outcome));
+    (D.cycles || []).forEach((cy) => checks.push("  - " + dl(R, "Lần sửa " + cy.n + ": ", "Fix " + cy.n + ": ") + (cy.fails
+      ? dl(R, cy.fails + " lỗi máy tìm thấy", cy.fails + " found by the engines")
+      : dl(R, "lần xem lại " + (cy.doubts ? "nêu " + cy.doubts + " điểm nghi ngờ" : "đạt"), "second look " + (cy.doubts ? "raised " + cy.doubts + " doubt" + (cy.doubts > 1 ? "s" : "") : "passed")) + (cy.meta === "done" ? dl(R, "; kiểm lại (kiểu DeepSeekMath-V2): " + cy.real + " có thật", "; meta-check (DeepSeekMath-V2 style): " + cy.real + " real") : cy.meta ? dl(R, "; kiểm lại không đọc được, nên mọi điểm vẫn được tính", "; meta-check couldn't be read, so every doubt still counts") : ""))));
     if (C) deepCheckedLines(R, D.main, true).forEach((l) => checks.push(l));
     if (C) deepAlts(R).forEach((X, i) => { const l = deepCheckedLines(R, X, false); if (l.length) checks.push("- " + dl(R, "Cách ", "Method ") + (i + 2) + " (" + (X.ap.title || X.ap.family) + "):", ...l.map((x) => "  " + x)); });
     setRunVerdict(R, { checks: checks.join("\n") || "-", issues: doubts.length ? doubts.map((d) => "- " + d.replace(/^-\s*/, "")).join("\n") : "None" }, doubts.length ? dl(R, "Còn nghi ngờ:", "Still doubtful:") : "");
@@ -11429,7 +11475,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function deepRecord(D) {
     return {
       outcome: D.outcome || "", seconds: D.seconds || 0, calls: D.calls || 0, base: D.base || 0, capHit: !!D.capHit, stage: D.stage || "", problem: D.problem || "",
-      cands: (D.cands || []).map((C) => ({ n: C.n, ap: { title: C.ap.title, family: C.ap.family, isNew: !!C.ap.isNew }, status: C.status, repairs: C.repairs || 0, main: !!C.main, polished: C.polished || 0, len: C.len || 0 })),
+      cands: (D.cands || []).map((C) => ({ n: C.n, ap: { title: C.ap.title, family: C.ap.family, isNew: !!C.ap.isNew }, status: C.status, repairs: C.repairs || 0, main: !!C.main, polished: C.polished || 0, len: C.len || 0, score: C.score === undefined ? null : C.score })),
+      cycles: D.cycles || [],
       judge: D.judge || [], polish: D.polish || [],
       reviewers: (D.reviewers || []).map((rv) => ({ id: rv.id, status: rv.status, flags: rv.flags || [], note: rv.note || "" })),
       flags: (D.flags || []).map((f) => ({ k: f.k, text: f.text, real: !!f.real, why: f.why || "" })),
@@ -11447,9 +11494,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   //     checks "What you already know" (or the answer-key rules).
   //  3. Severity: critical and major flags block, minor ones never do. A flag may carry an engine test of the claim it
   //     disputes: the engine refuting the solution's claim confirms the flag; the engine proving it dismisses the flag.
-  //  4. One located repair, then the engines and BOTH reviewers again on the repaired text (B keeps its independent
+  //  4. DeepSeekMath-V2 (06e-meta-verify.js): each reviewer lists its flags, then scores the whole solution 1 / 0.5 / 0;
+  //     a critical or major flag that only a reviewer raised (no engine test decided it) goes to ONE meta-verifier call,
+  //     which rules whether it really exists and deserves its severity, before it may block. No flag, no extra call.
+  //  5. One located repair, then the engines and BOTH reviewers again on the repaired text (B keeps its independent
   //     solution). Still blocked → "not fully verified", with the open problems listed.
-  const NORMAL = { repairs: 1, testSeconds: 20 };
+  const NORMAL = { repairs: 1, testSeconds: 20, meta: true };
   if (window.__NORMAL_TEST) Object.assign(NORMAL, window.__NORMAL_TEST);   // test pages only
   const NREV = [
     { id: "A", en: "Every step", vi: "Từng bước" },
@@ -11473,6 +11523,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "OUTPUT exactly these tags, the verdict first:",
       "<verdict>PASS (no critical or major problem) or FLAG</verdict>",
       "<flags>a JSON array, most serious first, one object per problem: {\"severity\": \"critical\" | \"major\" | \"minor\", \"where\": \"step n, or the line quoted\", \"issue\": \"what is wrong and why, in " + ctx.lang + "\", \"test\": null or an engine task that is TRUE exactly when THE SOLUTION is right on this point}. The test restates the solution's own claim (never your correction): {\"kind\": \"prove\", \"vars\": [\"x\", …], \"goal\": \"the solution's equality or inequality\", \"given\": […]}, {\"kind\": \"evaluate\", \"goal\": \"…\", \"claim\": \"the solution's value\"} or {\"kind\": \"equation\", \"vars\": [\"x\"], \"goal\": \"…\", \"claim\": \"the solution's solution set, e.g. x = 1; x = 6\"}; SymPy syntax (* products, ** powers, sqrt(), pi). An exact engine in the student's browser runs it: if it refutes the solution's claim the flag is confirmed, if it proves it the flag is dropped. Write [] when there is nothing to flag.</flags>",
+      PROOF_RUBRIC,
+      SCORE_TAG,
       "<checks>Markdown bullet list, in " + ctx.lang + ": what you checked and how (numeric tests and their results included)</checks>",
       "",
       "Math in LaTeX with $...$ inside the strings (JSON-escape backslashes)."
@@ -11599,6 +11651,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const v = tag(res.text, "verdict").toUpperCase();
       rv.flags = nParseFlags(tag(res.text, "flags"));
       rv.checks = tag(res.text, "checks");
+      rv.score = proofScore(res.text);
+      // DeepSeekMath-V2's rubric: a score of 0 needs a critical or major problem; a 0 without one is a flag of its own
+      if (rv.score === 0 && !rv.flags.some((f) => f.severity !== "minor")) rv.flags.push({ severity: "major", where: "", issue: dl(R, "Người kiểm duyệt " + NREV[k].id + " chấm lời giải 0 điểm nhưng không nêu lỗi nghiêm trọng nào.", "Reviewer " + NREV[k].id + " scored the solution 0 without naming a serious problem."), test: null });
       // minor flags never block: a FLAG verdict with only minor flags passes; a bare FLAG with nothing listed counts as major
       const serious = rv.flags.some((f) => f.severity !== "minor");
       rv.status = !v && !rv.flags.length ? "unreadable" : serious || (/FLAG/.test(v) && !rv.flags.length) ? "flag" : "pass";
@@ -11665,10 +11720,41 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       runStatus(R, dl(R, "Máy kiểm những điểm người kiểm duyệt nêu ra…", "The engines test what the reviewers flagged…"));
       await normalTestFlags(R, flags.filter((f) => f.severity !== "minor"), signal);
     }
+    // 4. the meta-verifier rules on the serious flags no engine decided (DeepSeekMath-V2): do they exist, do they deserve their severity?
+    await normalMeta(R, rd, flags.filter((f) => f.real && f.severity !== "minor" && !f.engine), solution, signal);
     rd.blocking = flags.filter((f) => f.real && f.severity !== "minor").sort((a, b) => NSEV[b.severity] - NSEV[a.severity]);
     rd.complete = rd.reviewers.every((rv) => rv.status === "pass" || rv.status === "flag");
     normalShow(R, false);
     return rd;
+  }
+
+  // ---------- the meta-verifier: one call, only when a reviewer's serious flag would block ----------
+  async function normalMeta(R, rd, flags, solution, signal) {
+    if (!NORMAL.meta || !flags.length) return;
+    const ctx = R.ctx;
+    rd.meta = { status: "working", asked: flags.length, dropped: 0, downgraded: 0 };
+    runStatus(R, dl(R, "Kiểm lại những điểm người kiểm duyệt nêu ra: lỗi có thật không, có nặng như vậy không…", "Meta-check: are the reviewers' flags real, and as serious as they say…"));
+    normalShow(R, false);
+    const issues = flags.map((f) => "[" + f.severity + "] (reviewer " + f.who + ")" + (f.where ? " " + f.where + ":" : "") + " " + f.issue);
+    try {
+      const res = await nAsk(R, metaVerifyPrompt(ctx, { who: "Two independent reviewers", solution, issues, context: [ctx.solverText, ctx.stepsText] }), modelOptsFor(R, { effort: "high", signal }));
+      const M = metaParse(res.text);
+      if (!M.read) { rd.meta.status = "unreadable"; normalShow(R, false); return; }
+      flags.forEach((f, i) => {
+        const r = M.rulings.find((x) => x.n === i + 1);
+        if (!r) return;   // no ruling: the flag stays real
+        f.meta = r.why || r.quote;
+        if (!r.real) { f.real = false; f.metaDropped = true; f.why = dl(R, "kiểm lại: không có thật — ", "meta-check: not real — ") + f.meta; rd.meta.dropped++; }
+        else if (r.severity === "minor") { f.severity = "minor"; f.metaMinor = true; f.why = dl(R, "kiểm lại: có thật nhưng nhỏ — ", "meta-check: real but minor — ") + f.meta; rd.meta.downgraded++; }
+        else if (r.severity && r.severity !== f.severity) f.severity = r.severity;
+      });
+      rd.meta.status = "done";
+    } catch (e) {
+      if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e;
+      rd.meta.status = "error";   // the flags keep counting as real
+    }
+    if (signal.aborted) throw { code: "cancelled" };
+    normalShow(R, false);
   }
 
   // ---------- one located repair ----------
@@ -11766,10 +11852,16 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (rd.skipped) return;
       rd.reviewers.forEach((rv, k) => {
         const W = { pass: "✓ " + dl(R, "đạt", "pass"), flag: "⚑ " + dl(R, "có vấn đề", "flagged"), error: "? " + dl(R, "không hoàn thành", "didn't finish") + (rv.note ? " (" + rv.note + ")" : ""), unreadable: "? " + dl(R, "không đọc được", "unreadable"), working: "… " + dl(R, "đang xem", "reviewing"), waiting: "… " + dl(R, "chờ", "waiting") };
-        checks.push("- " + dl(R, "Người kiểm duyệt ", "Reviewer ") + rv.id + " (" + nrevName(R, k) + "): " + (W[rv.status] || rv.status));
+        checks.push("- " + dl(R, "Người kiểm duyệt ", "Reviewer ") + rv.id + " (" + nrevName(R, k) + "): " + (W[rv.status] || rv.status) + (rv.score === 0 || rv.score === 0.5 || rv.score === 1 ? dl(R, " · chấm ", " · score ") + String(rv.score).replace(".", isVi(R) ? "," : ".") + "/1" : ""));
         rv.flags.forEach((f) => checks.push("  - " + (f.severity === "minor" ? dl(R, "ghi chú, không chặn: ", "note, not blocking: ") : f.real ? "" : dl(R, "bỏ qua: ", "dropped: ")) + normalFlagLine(R, f) + (f.why ? " — _" + f.why + "_" : "")));
         if (final && rv.checks) rv.checks.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 8).forEach((l) => checks.push("  " + (/^[-*•]/.test(l) ? l.replace(/^[*•]/, "-") : "- " + l)));
       });
+      if (rd.meta) {
+        const M = rd.meta, kept = M.asked - M.dropped - M.downgraded;
+        checks.push("- " + dl(R, "Kiểm lại các lỗi được nêu (kiểu DeepSeekMath-V2): ", "Meta-check of the flags (DeepSeekMath-V2 style): ") + (M.status === "done"
+          ? dl(R, M.asked + " lỗi được xem; " + kept + " có thật" + (M.downgraded ? ", " + M.downgraded + " chỉ là lỗi nhỏ" : "") + (M.dropped ? ", " + M.dropped + " không có thật" : ""), M.asked + " ruled; " + kept + " real" + (M.downgraded ? ", " + M.downgraded + " only minor" : "") + (M.dropped ? ", " + M.dropped + " not real" : ""))
+          : M.status === "working" ? "… " + dl(R, "đang xem", "working") : dl(R, "không đọc được, nên mọi lỗi vẫn được tính", "couldn't be read, so every flag still counts")));
+      }
     });
     if (!final) {
       // while the check runs, only the "what was checked" list changes
@@ -11784,12 +11876,82 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     setRunVerdict(R, { checks: checks.join("\n") || "-", issues }, label);
   }
   function normalRecord(N) {
-    const fl = (f) => ({ severity: f.severity, where: f.where || "", issue: f.issue || "", who: f.who || "", engine: !!f.engine, real: f.real !== false, tested: f.tested || "", why: f.why || "" });
+    const fl = (f) => ({ severity: f.severity, where: f.where || "", issue: f.issue || "", who: f.who || "", engine: !!f.engine, real: f.real !== false, tested: f.tested || "", why: f.why || "", meta: f.metaDropped ? "not_real" : f.metaMinor ? "minor" : f.meta !== undefined ? "real" : "" });
     return {
       outcome: N.outcome || "", repaired: !!N.repaired, seconds: N.seconds || 0, own: N.own || "",
-      rounds: (N.rounds || []).map((rd) => ({ n: rd.n, skipped: !!rd.skipped, steps: rd.steps || "", engine: rd.engine.map(fl), blocking: rd.blocking.map(fl), reviewers: rd.reviewers.map((rv) => ({ id: rv.id, status: rv.status, flags: rv.flags.map(fl), note: rv.note || "" })) })),
+      rounds: (N.rounds || []).map((rd) => ({ n: rd.n, skipped: !!rd.skipped, steps: rd.steps || "", engine: rd.engine.map(fl), blocking: rd.blocking.map(fl), meta: rd.meta ? Object.assign({}, rd.meta) : null, reviewers: rd.reviewers.map((rv) => ({ id: rv.id, status: rv.status, score: rv.score === undefined ? null : rv.score, flags: rv.flags.map(fl), note: rv.note || "" })) })),
       open: (N.open || []).map(fl)
     };
+  }
+  // ---------- DeepSeekMath-V2-style scoring and meta-verification, shared by Normal and Deep ----------
+  // Research: claude/research-math-models.md (Project doc), DeepSeekMath-V2 (arXiv 2511.22570) and Huang & Yang
+  // (arXiv 2507.15855). No outside model runs here: the page reaches Claude only, and the methods are what carries over.
+  //  1. Rubric score. A verifier lists the issues FIRST, then scores the whole solution 1 / 0.5 / 0 (DeepSeekMath-V2's
+  //     rubric, appendix A.2). A score of 0 with no critical or major issue listed is inconsistent and never passes.
+  //  2. Meta-verification. Before an issue raised by a Claude reviewer blocks a solution, one call checks, for each
+  //     issue, whether it really exists in the text and whether it justifies its severity (appendix A.3: verifiers
+  //     "hallucinate non-existent issues"; meta-verification raised the quality of verifier analyses from 0.85 to 0.96).
+  //     An issue found by an exact engine is never put to the meta-verifier: it is real.
+  //  3. Refinement until it passes: Deep's final stage fixes, re-checks and meta-verifies up to DEEP.fixCycles times
+  //     (06c-deep-mode.js); Normal keeps its one repair (06d-normal-review.js).
+  // When the meta-verifier can't be read, every issue keeps its ruling as real: a failure never lets a solution pass.
+  const PROOF_RUBRIC = [
+    "SCORE the whole solution with this rubric (after listing the problems, never before):",
+    "- 1: completely correct: every step right and justified, every case handled, the final answer of every part right and complete;",
+    "- 0.5: correct overall, but a detail is omitted or there is a minor error that doesn't change any conclusion;",
+    "- 0: it doesn't answer what is asked, or has a false step, a wrong or incomplete answer, or a severe omission (a missing case, an unjustified crux).",
+    "Quoting a result does not replace its proof, unless it is a standard theorem the student may use."
+  ].join("\n");
+  const SCORE_TAG = "<score>1, 0.5 or 0, by the rubric above, and nothing else</score>";
+  function proofScore(text) {
+    const s = tag(text, "score").replace(/\\boxed\{([^}]*)\}/, "$1").replace(/[$\s]/g, "");
+    if (!s) return null;
+    if (/^(1|1\.0+|1\/1)$/.test(s)) return 1;
+    if (/^(0?[.,]5|1\/2|½)$/.test(s)) return 0.5;
+    if (/^(0|0\.0+|0\/1)$/.test(s)) return 0;
+    return null;
+  }
+  const META_RULES = [
+    "For EACH issue, decide two things, as DeepSeekMath-V2's meta-verifier does:",
+    "(a) Does it really EXIST? Read the exact lines it points to. It is NOT REAL when it misreads the solution, when the text already handles it (quote where), when it disputes a claim that is in fact true, or when it is only a matter of taste.",
+    "(b) Does it JUSTIFY ITS SEVERITY? A real issue that doesn't change any conclusion and leaves the argument standing is minor, however it was labelled; a false statement or a wrong or incomplete answer is critical, however it was labelled.",
+    "Do not cast another vote and do not re-review the whole solution: rule only on the issues listed. When you are unsure whether an issue is real, it is REAL."
+  ].join("\n");
+  // the meta-verifier on its own (Normal's flags, and the doubts of Deep's second look); Deep's final confirmation uses META_RULES in its own prompt
+  function metaVerifyPrompt(ctx, o) {
+    return [
+      "You are the META-VERIFIER of a mathematics tutor. " + (o.who || "Independent reviewers") + " checked the solution below and raised the issues listed. Your job is to check THEIR work, not to review the solution again.",
+      META_RULES,
+      "An issue marked (engine) comes from an exact engine check: it is real, rule it real.",
+      "",
+      "PROBLEM:", ctx.problemRaw || ctx.problem,
+      "",
+      "THE SOLUTION:", o.solution,
+      "",
+      (o.context || []).filter(Boolean).join("\n\n"),
+      noLimits(ctx) ? "The student set NO LIMITS: any method is allowed if it is named and explained." : ctx.keyStyle ? "The solution must stay within " + keyKnowledgeShort(ctx) + " and read like the official answer key (ONE solution, no remarks, no mention of an engine or a tool)." : "WHAT THE STUDENT KNOWS:\n" + String(ctx.profileText || ctx.bg || "").slice(0, 2500),
+      "",
+      "THE ISSUES:",
+      o.issues.map((s, i) => (i + 1) + ". " + s).join("\n"),
+      "",
+      "OUTPUT exactly these tags, the decision first:",
+      "<decision>PASS (no real critical or major issue remains) or FIX</decision>",
+      "<rulings>a JSON array, one object per issue: {\"issue\": n, \"real\": true or false, \"severity\": \"critical\" | \"major\" | \"minor\", \"quote\": \"the solution's own words that settle it\", \"why\": \"one sentence, in " + ctx.lang + "\"}</rulings>",
+      "",
+      "Math in LaTeX with $...$ inside the strings (JSON-escape backslashes)."
+    ].join("\n");
+  }
+  // → { read, rulings: [{ n, real, severity, why }] }; a ruling of NOT REAL needs a reason, or it doesn't count
+  function metaParse(text) {
+    const d = tag(text, "decision").toUpperCase();
+    let a = deepJSON(tag(text, "rulings"));
+    if (!Array.isArray(a)) { const m = tag(text, "rulings").match(/\[[\s\S]*\]/); a = m ? deepJSON(m[0].replace(/\\(?![\\"\/bfnrtu])/g, "\\\\")) : undefined; }
+    const sev = (x) => { const v = String(x || "").toLowerCase(); return /crit/.test(v) ? "critical" : /minor/.test(v) ? "minor" : /major/.test(v) ? "major" : ""; };
+    const rulings = (Array.isArray(a) ? a : []).filter((r) => r && typeof r === "object").map((r) => ({
+      n: Number(r.issue !== undefined ? r.issue : r.flag), real: r.real !== false || !String(r.why || r.quote || "").trim(),
+      severity: sev(r.severity), why: String(r.why || "").trim(), quote: String(r.quote || "").trim()
+    })).filter((r) => r.n > 0);
+    return { read: !!d && Array.isArray(a), pass: /PASS/.test(d), rulings };
   }
   // ---------- AlphaGeometry 2 engine (DDAR), run in a background worker with Pyodide ----------
   // The engine is Google DeepMind's released symbolic core of AlphaGeometry 2 (Apache 2.0).

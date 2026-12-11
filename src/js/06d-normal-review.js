@@ -9,9 +9,12 @@
   //     checks "What you already know" (or the answer-key rules).
   //  3. Severity: critical and major flags block, minor ones never do. A flag may carry an engine test of the claim it
   //     disputes: the engine refuting the solution's claim confirms the flag; the engine proving it dismisses the flag.
-  //  4. One located repair, then the engines and BOTH reviewers again on the repaired text (B keeps its independent
+  //  4. DeepSeekMath-V2 (06e-meta-verify.js): each reviewer lists its flags, then scores the whole solution 1 / 0.5 / 0;
+  //     a critical or major flag that only a reviewer raised (no engine test decided it) goes to ONE meta-verifier call,
+  //     which rules whether it really exists and deserves its severity, before it may block. No flag, no extra call.
+  //  5. One located repair, then the engines and BOTH reviewers again on the repaired text (B keeps its independent
   //     solution). Still blocked → "not fully verified", with the open problems listed.
-  const NORMAL = { repairs: 1, testSeconds: 20 };
+  const NORMAL = { repairs: 1, testSeconds: 20, meta: true };
   if (window.__NORMAL_TEST) Object.assign(NORMAL, window.__NORMAL_TEST);   // test pages only
   const NREV = [
     { id: "A", en: "Every step", vi: "Từng bước" },
@@ -35,6 +38,8 @@
       "OUTPUT exactly these tags, the verdict first:",
       "<verdict>PASS (no critical or major problem) or FLAG</verdict>",
       "<flags>a JSON array, most serious first, one object per problem: {\"severity\": \"critical\" | \"major\" | \"minor\", \"where\": \"step n, or the line quoted\", \"issue\": \"what is wrong and why, in " + ctx.lang + "\", \"test\": null or an engine task that is TRUE exactly when THE SOLUTION is right on this point}. The test restates the solution's own claim (never your correction): {\"kind\": \"prove\", \"vars\": [\"x\", …], \"goal\": \"the solution's equality or inequality\", \"given\": […]}, {\"kind\": \"evaluate\", \"goal\": \"…\", \"claim\": \"the solution's value\"} or {\"kind\": \"equation\", \"vars\": [\"x\"], \"goal\": \"…\", \"claim\": \"the solution's solution set, e.g. x = 1; x = 6\"}; SymPy syntax (* products, ** powers, sqrt(), pi). An exact engine in the student's browser runs it: if it refutes the solution's claim the flag is confirmed, if it proves it the flag is dropped. Write [] when there is nothing to flag.</flags>",
+      PROOF_RUBRIC,
+      SCORE_TAG,
       "<checks>Markdown bullet list, in " + ctx.lang + ": what you checked and how (numeric tests and their results included)</checks>",
       "",
       "Math in LaTeX with $...$ inside the strings (JSON-escape backslashes)."
@@ -161,6 +166,9 @@
       const v = tag(res.text, "verdict").toUpperCase();
       rv.flags = nParseFlags(tag(res.text, "flags"));
       rv.checks = tag(res.text, "checks");
+      rv.score = proofScore(res.text);
+      // DeepSeekMath-V2's rubric: a score of 0 needs a critical or major problem; a 0 without one is a flag of its own
+      if (rv.score === 0 && !rv.flags.some((f) => f.severity !== "minor")) rv.flags.push({ severity: "major", where: "", issue: dl(R, "Người kiểm duyệt " + NREV[k].id + " chấm lời giải 0 điểm nhưng không nêu lỗi nghiêm trọng nào.", "Reviewer " + NREV[k].id + " scored the solution 0 without naming a serious problem."), test: null });
       // minor flags never block: a FLAG verdict with only minor flags passes; a bare FLAG with nothing listed counts as major
       const serious = rv.flags.some((f) => f.severity !== "minor");
       rv.status = !v && !rv.flags.length ? "unreadable" : serious || (/FLAG/.test(v) && !rv.flags.length) ? "flag" : "pass";
@@ -227,10 +235,41 @@
       runStatus(R, dl(R, "Máy kiểm những điểm người kiểm duyệt nêu ra…", "The engines test what the reviewers flagged…"));
       await normalTestFlags(R, flags.filter((f) => f.severity !== "minor"), signal);
     }
+    // 4. the meta-verifier rules on the serious flags no engine decided (DeepSeekMath-V2): do they exist, do they deserve their severity?
+    await normalMeta(R, rd, flags.filter((f) => f.real && f.severity !== "minor" && !f.engine), solution, signal);
     rd.blocking = flags.filter((f) => f.real && f.severity !== "minor").sort((a, b) => NSEV[b.severity] - NSEV[a.severity]);
     rd.complete = rd.reviewers.every((rv) => rv.status === "pass" || rv.status === "flag");
     normalShow(R, false);
     return rd;
+  }
+
+  // ---------- the meta-verifier: one call, only when a reviewer's serious flag would block ----------
+  async function normalMeta(R, rd, flags, solution, signal) {
+    if (!NORMAL.meta || !flags.length) return;
+    const ctx = R.ctx;
+    rd.meta = { status: "working", asked: flags.length, dropped: 0, downgraded: 0 };
+    runStatus(R, dl(R, "Kiểm lại những điểm người kiểm duyệt nêu ra: lỗi có thật không, có nặng như vậy không…", "Meta-check: are the reviewers' flags real, and as serious as they say…"));
+    normalShow(R, false);
+    const issues = flags.map((f) => "[" + f.severity + "] (reviewer " + f.who + ")" + (f.where ? " " + f.where + ":" : "") + " " + f.issue);
+    try {
+      const res = await nAsk(R, metaVerifyPrompt(ctx, { who: "Two independent reviewers", solution, issues, context: [ctx.solverText, ctx.stepsText] }), modelOptsFor(R, { effort: "high", signal }));
+      const M = metaParse(res.text);
+      if (!M.read) { rd.meta.status = "unreadable"; normalShow(R, false); return; }
+      flags.forEach((f, i) => {
+        const r = M.rulings.find((x) => x.n === i + 1);
+        if (!r) return;   // no ruling: the flag stays real
+        f.meta = r.why || r.quote;
+        if (!r.real) { f.real = false; f.metaDropped = true; f.why = dl(R, "kiểm lại: không có thật — ", "meta-check: not real — ") + f.meta; rd.meta.dropped++; }
+        else if (r.severity === "minor") { f.severity = "minor"; f.metaMinor = true; f.why = dl(R, "kiểm lại: có thật nhưng nhỏ — ", "meta-check: real but minor — ") + f.meta; rd.meta.downgraded++; }
+        else if (r.severity && r.severity !== f.severity) f.severity = r.severity;
+      });
+      rd.meta.status = "done";
+    } catch (e) {
+      if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e;
+      rd.meta.status = "error";   // the flags keep counting as real
+    }
+    if (signal.aborted) throw { code: "cancelled" };
+    normalShow(R, false);
   }
 
   // ---------- one located repair ----------
@@ -328,10 +367,16 @@
       if (rd.skipped) return;
       rd.reviewers.forEach((rv, k) => {
         const W = { pass: "✓ " + dl(R, "đạt", "pass"), flag: "⚑ " + dl(R, "có vấn đề", "flagged"), error: "? " + dl(R, "không hoàn thành", "didn't finish") + (rv.note ? " (" + rv.note + ")" : ""), unreadable: "? " + dl(R, "không đọc được", "unreadable"), working: "… " + dl(R, "đang xem", "reviewing"), waiting: "… " + dl(R, "chờ", "waiting") };
-        checks.push("- " + dl(R, "Người kiểm duyệt ", "Reviewer ") + rv.id + " (" + nrevName(R, k) + "): " + (W[rv.status] || rv.status));
+        checks.push("- " + dl(R, "Người kiểm duyệt ", "Reviewer ") + rv.id + " (" + nrevName(R, k) + "): " + (W[rv.status] || rv.status) + (rv.score === 0 || rv.score === 0.5 || rv.score === 1 ? dl(R, " · chấm ", " · score ") + String(rv.score).replace(".", isVi(R) ? "," : ".") + "/1" : ""));
         rv.flags.forEach((f) => checks.push("  - " + (f.severity === "minor" ? dl(R, "ghi chú, không chặn: ", "note, not blocking: ") : f.real ? "" : dl(R, "bỏ qua: ", "dropped: ")) + normalFlagLine(R, f) + (f.why ? " — _" + f.why + "_" : "")));
         if (final && rv.checks) rv.checks.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 8).forEach((l) => checks.push("  " + (/^[-*•]/.test(l) ? l.replace(/^[*•]/, "-") : "- " + l)));
       });
+      if (rd.meta) {
+        const M = rd.meta, kept = M.asked - M.dropped - M.downgraded;
+        checks.push("- " + dl(R, "Kiểm lại các lỗi được nêu (kiểu DeepSeekMath-V2): ", "Meta-check of the flags (DeepSeekMath-V2 style): ") + (M.status === "done"
+          ? dl(R, M.asked + " lỗi được xem; " + kept + " có thật" + (M.downgraded ? ", " + M.downgraded + " chỉ là lỗi nhỏ" : "") + (M.dropped ? ", " + M.dropped + " không có thật" : ""), M.asked + " ruled; " + kept + " real" + (M.downgraded ? ", " + M.downgraded + " only minor" : "") + (M.dropped ? ", " + M.dropped + " not real" : ""))
+          : M.status === "working" ? "… " + dl(R, "đang xem", "working") : dl(R, "không đọc được, nên mọi lỗi vẫn được tính", "couldn't be read, so every flag still counts")));
+      }
     });
     if (!final) {
       // while the check runs, only the "what was checked" list changes
@@ -346,10 +391,10 @@
     setRunVerdict(R, { checks: checks.join("\n") || "-", issues }, label);
   }
   function normalRecord(N) {
-    const fl = (f) => ({ severity: f.severity, where: f.where || "", issue: f.issue || "", who: f.who || "", engine: !!f.engine, real: f.real !== false, tested: f.tested || "", why: f.why || "" });
+    const fl = (f) => ({ severity: f.severity, where: f.where || "", issue: f.issue || "", who: f.who || "", engine: !!f.engine, real: f.real !== false, tested: f.tested || "", why: f.why || "", meta: f.metaDropped ? "not_real" : f.metaMinor ? "minor" : f.meta !== undefined ? "real" : "" });
     return {
       outcome: N.outcome || "", repaired: !!N.repaired, seconds: N.seconds || 0, own: N.own || "",
-      rounds: (N.rounds || []).map((rd) => ({ n: rd.n, skipped: !!rd.skipped, steps: rd.steps || "", engine: rd.engine.map(fl), blocking: rd.blocking.map(fl), reviewers: rd.reviewers.map((rv) => ({ id: rv.id, status: rv.status, flags: rv.flags.map(fl), note: rv.note || "" })) })),
+      rounds: (N.rounds || []).map((rd) => ({ n: rd.n, skipped: !!rd.skipped, steps: rd.steps || "", engine: rd.engine.map(fl), blocking: rd.blocking.map(fl), meta: rd.meta ? Object.assign({}, rd.meta) : null, reviewers: rd.reviewers.map((rv) => ({ id: rv.id, status: rv.status, score: rv.score === undefined ? null : rv.score, flags: rv.flags.map(fl), note: rv.note || "" })) })),
       open: (N.open || []).map(fl)
     };
   }
