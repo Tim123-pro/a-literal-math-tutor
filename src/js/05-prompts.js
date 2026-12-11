@@ -39,19 +39,17 @@
     ctx.alt = !ctx.keyStyle && !fast && R.mode !== "deep" && !!R.alt;   // the answer key has ONE solution
     ctx.examPoints = ctx.examStyle && R.examPoints !== false;
   }
-  // Grade 9 is the default knowledge of the answer-key style, unless "What you already know" (or the documents) say otherwise.
-  const GRADE9 = [
-    "KNOWLEDGE LIMIT: Vietnamese grade-9 mathematics (THCS), the level of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM). Allowed: numbers and divisibility; square and cube roots; algebraic identities and factorisation; linear and quadratic equations (discriminant, Vi-ét) and equations reducible to them (đặt ẩn phụ); systems of two equations; linear inequalities; the functions y = ax + b and y = ax² and their graphs; word problems solved by equations; the elementary inequalities of THCS ((a − b)² ≥ 0, Cô-si / AM-GM, Bu-nhi-a-cốp-xki / Cauchy-Schwarz); plane geometry of THCS (congruent and similar triangles, Ta-lét, Py-ta-go, metric relations and trigonometric ratios in a right triangle, circles, tangents, inscribed angles, cyclic quadrilaterals).",
-    "NOT allowed: derivatives (đạo hàm), limits, integrals, studying a function with a derivative or a variation table, vectors, coordinates or complex numbers for a geometry problem not set in coordinates, the laws of sines and cosines and trigonometric formulas beyond the ratios of an acute angle, the sign theorem of the quadratic trinomial (dấu tam thức bậc hai) quoted as a theorem, exponentials and logarithms, Jensen, Schur, convexity. A fact beyond grade 9 that the solution needs is proved inside the solution from grade-9 facts, as official answer keys do."
-  ].join("\n");
-  const KEY_KNOWLEDGE = "KNOWLEDGE LIMIT (answer-key style): use only what the profile says this student knows (it replaces the grade-9 default). A fact beyond it is proved inside the solution from what they know, as official answer keys do; never quote it as known.";
-  function keyKnowledgeShort(ctx) {
-    return noBackground(ctx) ? "grade 9 (THCS): no derivatives, limits, vectors, coordinates for synthetic geometry, laws of sines/cosines, dấu tam thức bậc hai as a theorem, logarithms, Jensen or convexity" : "what the student profile says they know";
+  // The answer-key style sets the PRESENTATION only, never the knowledge (owner's correction, 11 Dec 2026): the methods are
+  // limited only by "What you already know" / the selected documents; with both empty there are NO LIMITS (up to IMO level).
+  function keyPresentation() {
+    return "the answer-key presentation: exactly ONE solution written like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM), one statement per line with its reason in brackets, the answer-key phrases ('Ta có …', 'Áp dụng …', 'Suy ra …', 'Dấu “=” xảy ra khi …', each part ending with 'Vậy …'), no second method, no remarks or notes, and no mention of an engine, a tool, a numeric test or a source. The style limits the PRESENTATION only, never the methods: a method is never a breach of this style";
   }
   // what every solving call is told in the answer-key style (on top of the write-up rules of examStyleBlock)
   function keyRules(ctx) {
     if (!ctx.keyStyle) return "";
-    return "ANSWER-KEY STYLE (Cách trình bày: Đáp án thi vào lớp 10): exactly ONE solution, written like the official answer key (no second method, no 'Cách 2', no remarks or notes); stay within the knowledge limit (" + keyKnowledgeShort(ctx) + ") and never shorten the solution with a tool beyond it; nothing about how the solution was checked.";
+    return "ANSWER-KEY STYLE (Cách trình bày: Đáp án thi vào lớp 10) = PRESENTATION ONLY: exactly ONE solution, written like the official answer key (no second method, no 'Cách 2', no remarks or notes; terse lines 'Ta có …', 'Áp dụng …', 'Suy ra …', each with its reason; equality cases stated; 'Vậy …'); nothing about how the solution was checked. The style never limits the knowledge: " + (noLimits(ctx)
+      ? "the student set NO LIMITS, so use the most effective method at any level, up to olympiad/IMO tools (coordinates, complex numbers, vectors, trigonometry, inversion, projective geometry, calculus …), and write it in this answer-key prose."
+      : "the methods are limited only by what the student knows (above); when the problem truly needs more, use it and name it in <methods> / Key ideas used.");
   }
 
   const EXPLAIN = [
@@ -73,19 +71,19 @@
   function noBackground(ctx) { return !String((ctx && ctx.bg) || "").trim() && !(ctx && ctx.matsDigest && ctx.mats); }
   const NO_LIMITS = "NO LIMITS: the student gave no background and no documents, so nothing is off limits. Use the most effective and suitable method for this problem, at any level (the clearest correct method, and the shortest when it is just as clear), and explain each idea it needs so the student can follow.";
 
-  // no limits: nothing in "What you already know", no documents, and not the answer-key style (whose default is grade 9)
-  function noLimits(ctx) { return noBackground(ctx) && !(ctx && ctx.keyStyle); }
+  // no limits: nothing in "What you already know" and no documents, in EVERY presentation style (the answer-key style
+  // limits the presentation, not the knowledge)
+  function noLimits(ctx) { return noBackground(ctx); }
 
   function profileBlock(ctx, withExcerpts) {
     if (noLimits(ctx)) return ["STUDENT BACKGROUND: Not given.", "", NO_LIMITS].join("\n");
-    if (noBackground(ctx)) return ["STUDENT BACKGROUND: Not given, so the answer-key style's default applies: a grade-9 student in Vietnam taking the grade-10 entrance exam.", "", GRADE9].join("\n");
     return [
       "STUDENT BACKGROUND (their own words):", ctx.bg || "Not given.",
       "",
       "STUDENT PROFILE (worked out from the background and their curriculum):", ctx.profileText || "Not available; assume a strong high-school student.",
       "",
       materialsBlock(ctx, withExcerpts)
-    ].concat(ctx.keyStyle ? [KEY_KNOWLEDGE] : []).join("\n");
+    ].join("\n");
   }
 
   function queryPrompt(problem, bg, hasImage) {
@@ -327,8 +325,6 @@
       "",
       noLimits(ctx)
         ? "TASK: Solve the problem completely and rigorously, following the rigor rules. Use the most effective and suitable method for this problem, with no limit on level (see NO LIMITS). Re-check every step before writing the final answer."
-        : ctx.keyStyle
-        ? "TASK: Solve the problem completely and rigorously, following the rigor rules, as the official answer key would: only with what the knowledge limit above allows, in the curriculum's methods, names and notation. A fact beyond it is proved in the solution from what is allowed. Re-check every step before writing the final answer."
         : "TASK: Solve the problem completely and rigorously, following the rigor rules. Build the solution from what the student knows (profile) and use their curriculum's methods, names and notation. If the problem truly needs a tool they have not learned, use it anyway and name it in bold; a learning path will build it from their background afterwards. Re-check every step before writing the final answer.",
       ctx.matsDigest ? "The student's own materials come first: follow MATERIALS FIRST above (cite them; mark anything beyond them)." : "",
       research ? "Compare your final answer with any answer in the web research. If they disagree, find out which is right." : "",

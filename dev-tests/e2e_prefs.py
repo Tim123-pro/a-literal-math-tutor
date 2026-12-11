@@ -29,7 +29,7 @@ with sync_playwright() as p:
     check("someone who only chose Vietnamese before gets a Vietnamese interface", pg.input_value("#uiLang") == "vi" and pg.inner_text(".prefs label span") == "Giao diện")
     pg.select_option("#uiLang", "vi"); pg.wait_for_timeout(300)
     tip = pg.get_attribute('label.mode:has(input[value="deep"])', 'title') or ''
-    check("Deep's note is a Vietnamese tooltip, not a line: " + tip[:60], tip and "Claude" in tip and tip != "The shortest, cleverest solution, checked by 5 reviewers. Slower, and uses much more of your Claude plan.")
+    check("Deep's note is a Vietnamese tooltip, not a line: " + tip[:60], tip and "Bình thường" in tip and "Normal mode" not in tip)
     check("no page errors " + str(errs[:2]), not errs)
     b.close()
 print("ALL PASS" if ok else "SOME FAILED")

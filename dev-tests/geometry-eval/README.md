@@ -1,6 +1,6 @@
 # Geometry engines: eval set
 
-73 problems, 94 goals, for the geometry engines, easy to IMO, each written the way Claude writes it for the engines
+75 problems, 98 goals, for the geometry engines, easy to IMO, each written the way Claude writes it for the engines
 (`agFormalizePrompt` in `src/js/14-geometry.js`): a construction with the helpers of `engine-src/ag_runner.py`, the
 point list, the facts and the goals in the AlphaGeometry 2 language. Claude's translation step is not part of it (it
 needs the artifact runtime), so the set measures the engines themselves: their speed, and whether what they claim is true.
@@ -10,7 +10,7 @@ needs the artifact runtime), so the set measures the engines themselves: their s
 | easy (12) | midline, isosceles base angles, right angles and circles, inscribed and tangent-chord angles, parallelogram, tangents, orthocenter, circumcenter, an equilateral angle |
 | medium (14) | nine-point circle, Simson line, orthocenter reflection, Miquel, incenter-excenter lemma, Euler line, power of a point, butterfly, angle bisector theorem, Pappus, Pascal, Langley's 80-80-20 angles, orthic triangle, Desargues |
 | vn (4) | Vietnamese grade-10 entrance exam style (Sở GD TP.HCM): two tangents and a secant, three altitudes, semicircle with tangents, bisector meeting the circumcircle (multi-part) |
-| hard (10) | IMO 2000 P1, 2005 P1, 2008 P1, 2010 P4, 2013 P4, 2014 P4, 2015 P4, 2018 P1, two olympiad lemmas |
+| hard (12) | IMO 2000 P1, 2005 P1, 2008 P1, 2010 P4, 2013 P4, 2014 P4, 2015 P4, 2018 P1, two olympiad lemmas; since 11 Dec (Deep v2) Mai Phú Khang's incircle problem, both parts, twice: as Claude writes it (h11) and incircle-first with the touch points on the circle (h12, no square roots). All four goals are still OPEN for every engine (ours: the auxiliary search tries 43 points, the coordinate prover times out; Newclid + yuclid and yuclid with metric reasoning: not proven); Deep v2 solves it through Claude, its SymPy programs and the reviewers (dev-tests/e2e_deep_mpk.py) |
 | metric (20, added 11 Dec) | lengths and ratios, grade 9–10 and olympiad: Pythagoras (3-4-5, rectangle diagonal, chord distance, tangent length, median to the hypotenuse, isosceles height), the right-triangle relations (AH² = BH·HC, AB² = BH·BC, AH·BC = AB·AC, a Vietnamese entrance-exam BH/HC/AH part), midline, centroid 2:1, Thales, the angle bisector theorem with a given ratio, power of a point (tangent–secant, chords), a 30-60-90 triangle. A length "as a number" is a ratio to a given segment (`rconst`) |
 | trap (9) | goals true in the drawn figure only because of the chosen coordinates (isosceles, concyclic, right angle, parallel, equilateral, a 45° angle; since 11 Dec also Pythagoras without the right angle, AH² = BH·HC without it, a chord distance that holds only for this chord), not consequences of the facts: any "proven" is a soundness bug |
 | reject (4) | translation mistakes the numeric check must catch: a false goal, a false fact, a wrong length ratio |

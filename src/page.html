@@ -40,7 +40,7 @@
       <div class="modegrid">
         <label class="mode" data-i18n-title="modeFastNote" title="Numbers and algebra in about 20 s. The engine checks the answer."><input type="radio" name="solveMode" value="fast"><span><strong data-i18n="modeFast">⚡ Fast</strong></span></label>
         <label class="mode" data-i18n-title="modeNormalNote" title="A full solution with every step checked. A few minutes."><input type="radio" name="solveMode" value="normal" checked><span><strong data-i18n="modeNormal">⚖️ Normal</strong></span></label>
-        <label class="mode" data-i18n-title="modeDeepNote" title="The shortest, cleverest solution, checked by 5 reviewers. Slower, and uses much more of your Claude plan."><input type="radio" name="solveMode" value="deep"><span><strong data-i18n="modeDeep">🧠 Deep thinking</strong></span></label>
+        <label class="mode" data-i18n-title="modeDeepNote" title="Solves first along Normal mode&#39;s path (with SymPy programs), tries other approaches only if needed, then makes the verified solution elegant. Usually costs about 1–2 Normal runs; at most 24 calls."><input type="radio" name="solveMode" value="deep"><span><strong data-i18n="modeDeep">🧠 Deep thinking</strong></span></label>
       </div>
       <p class="hint-text modehint" id="modeGeoHint" data-i18n="modeGeoHint" hidden>Geometry is usually better in Normal mode.</p>
     </fieldset>
@@ -160,6 +160,7 @@
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
+      <p class="footnote" id="appVersion">Math Path Tutor 2.0.0 · Deep thinking v2</p>
     </div>
 
     <div class="preview" id="preview" hidden>

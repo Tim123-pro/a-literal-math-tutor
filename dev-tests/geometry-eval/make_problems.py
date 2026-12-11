@@ -180,6 +180,22 @@ add("h09", "hard", "Incircle: the touch chord, the bisector and the midline conc
     "a b c i d e f x",
     "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, coll b i x, coll e f x",
     ["perp b x x c"], ["true"])
+add("h11", "hard", "Mai Phú Khang (11 Dec 2026): incircle, DH ∥ AG; a) (FJE), (DAG) meet on GH; b) (FJE), (ADG), (IDL) concur",
+    T + "i = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\ng = OnLine(b, c, 0.3)\nh = LL(e, f, d, Translate(d, a, g))\n"
+    "j = LL(g, h, a, d)\nl = LL(e, f, b, c)\no = Circumcenter(a, d, g)\nk = LCOther(g, h, o, a, g)\nq = Circumcenter(e, f, j)\np = CCOther(q, e, o, a, k)",
+    "a b c i d e f g h j l o k q p",
+    "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, coll b g c, coll e h f, para d h a g, "
+    "coll g j h, coll a j d, coll e l f, coll b l c, cong o a o d, cong o a o g, coll g h k, cong o k o a, cong q e q f, cong q e q j, cong o p o a, cong q p q e",
+    ["cyclic e f j k", "cyclic i d l p"], ["true", "true"])
+add("h12", "hard", "Mai Phú Khang, incircle-first construction (touch points on the circle: no square roots)",
+    "i = Pt(0.0, 0.0)\nu = Pt(1.0, 0.0)\nd = OnCircle(i, u, 270)\ne = OnCircle(i, u, 25)\nf = OnCircle(i, u, 150)\n"
+    "a = LL(e, Rotate(i, e, 90), f, Rotate(i, f, 90))\nb = LL(f, Rotate(i, f, 90), d, Rotate(i, d, 90))\nc = LL(d, Rotate(i, d, 90), e, Rotate(i, e, 90))\n"
+    "g = OnLine(b, c, 0.3)\nh = LL(e, f, d, Translate(d, a, g))\nj = LL(g, h, a, d)\nl = LL(e, f, b, c)\no = Circumcenter(a, d, g)\nk = LCOther(g, h, o, a, g)\n"
+    "q = Circumcenter(e, f, j)\np = CCOther(q, e, o, a, k)",
+    "i u d e f a b c g h j l o k q p",
+    "cong i d i e, cong i d i f, perp i d b c, perp i e c a, perp i f a b, coll b d c, coll c e a, coll a f b, coll b g c, coll e h f, para d h a g, "
+    "coll g j h, coll a j d, coll e l f, coll b l c, cong o a o d, cong o a o g, coll g h k, cong o k o a, cong q e q f, cong q e q j, cong o p o a, cong q p q e",
+    ["cyclic e f j k", "cyclic i d l p"], ["true", "true"])
 add("h10", "hard", "Nine-point centre is the midpoint of OH",
     T + "o = Circumcenter(a, b, c)\nh = Orthocenter(a, b, c)\nma = Mid(b, c)\nmb = Mid(c, a)\nmc = Mid(a, b)\nn = Circumcenter(ma, mb, mc)",
     "a b c o h ma mb mc n",

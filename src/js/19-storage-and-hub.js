@@ -337,7 +337,7 @@
     prefTheme: "Giao diện", themeSystem: "Theo thiết bị", themeLight: "Sáng", themeDark: "Tối", prefLang: "Ngôn ngữ",
     modeFast: "⚡ Nhanh", modeFastNote: "Bài tính toán, đại số trong khoảng 20 giây. Máy kiểm tra đáp án.",
     modeNormal: "⚖️ Bình thường", modeNormalNote: "Lời giải đầy đủ, kiểm từng bước. Mất vài phút.",
-    modeDeep: "🧠 Suy nghĩ sâu", modeDeepNote: "Lời giải ngắn gọn, hay nhất, 5 người kiểm duyệt. Chậm hơn và dùng nhiều lượt Claude hơn hẳn.",
+    modeDeep: "🧠 Suy nghĩ sâu", modeDeepNote: "Giải chắc trước theo đường của chế độ Bình thường (kèm chương trình SymPy), chỉ khi chưa đạt mới thử cách khác, rồi làm đẹp lời giải đã đúng. Thường tốn khoảng 1–2 lượt Bình thường; tối đa 24 lượt gọi.",
     modeGeoHint: "Bài hình học thường giải tốt hơn ở chế độ Bình thường.",
     presentLabel: "Cách trình bày lời giải", presentKey: "Đáp án thi vào lớp 10", presentDetail: "Giải thích chi tiết",
     checkTitle: "Kiểm chứng", checkIssues: "Lỗi người kiểm tra tìm thấy", checkDone: "Những gì đã được kiểm tra", checkTools: "Phép thử bằng số chạy trong trình duyệt", checkSources: "Nguồn trên web",
@@ -362,6 +362,8 @@
     document.documentElement.lang = uiVi() ? "vi" : "en";
     syncPresent();
     document.querySelectorAll("[data-i18n]").forEach((n) => uiSet(n, "text", n.dataset.i18n));
+    const av = document.getElementById("appVersion");
+    if (av) av.textContent = "Math Path Tutor " + APP_VERSION + " · " + (uiVi() ? "Suy nghĩ sâu v2" : "Deep thinking v2");
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));
     document.querySelectorAll("[data-i18n-title]").forEach((n) => uiSet(n, "title", n.dataset.i18nTitle));   // e.g. the modes' notes (a tooltip, no line)

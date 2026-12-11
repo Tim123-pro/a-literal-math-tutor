@@ -1,85 +1,86 @@
-  // ---------- Deep thinking mode (#42): the BEST solution, confirmed by 5 reviewers and a final confirmation ----------
-  // The aim is the shortest, cleanest, most creative correct solution, in the spirit of Lê Bá Khánh Trình's
-  // special-prize solution at IMO 1979. The pipeline (research: claude/research-42-solve-modes.md):
+  // ---------- Deep thinking v2 (2.0.0): SOLVE FIRST, then make it beautiful ----------
+  // The owner's complaint (11 Dec 2026): Deep v1 spent 30–40 calls before it had ANY verified solution and still failed an
+  // olympiad geometry problem that Normal mode had solved the day before. v2 (research: claude/deep-v2-brief.md):
   //  0. What the student knows + the engines, exactly as Normal mode (readBackground, solverOnly / engineStages).
-  //  1. Planning: ONE call proposes 5–6 approaches from different method families, allowed methods first; the 3–4
-  //     most distinct are kept (the engines test each approach's key lemma first). Never one call for several solves.
-  //  2. Solving: one call per kept approach, in parallel; the engines check each answer and the key steps it marks.
-  //  3. Checking: a verifier that only LISTS issues (Critical Error / Justification Gap), never fixes; at most 2
-  //     repair rounds per candidate, told the located issues. An engine failure overrides any approval.
-  //  4. Elegance: the verified candidates are compared in pairs, in both orders, by a judge that didn't write them;
-  //     "shortest" = what is left after cutting everything that can go without changing the argument.
-  //  5. Polishing: up to 2 rounds of a few targeted rewrites; the shortest rewrite that still verifies is kept.
-  //  6. Five reviewers in parallel, each with its own role, none seeing another's verdict.
-  //  7. Final confirmation: rules which flags are real (not a sixth vote; DeepSeekMath-V2's meta-verification rules,
-  //     06e-meta-verify.js); real ones are fixed and re-checked. A re-check's doubts are meta-verified too, and a real one
-  //     sends the text back for another fix: up to DEEP.fixCycles fixes, accepted only when a fresh check passes.
-  //  The verifier of stage 3 lists issues first, then scores the solution 1 / 0.5 / 0 (DeepSeekMath-V2's rubric).
-  // Every Claude call of the run is counted; at DEEP.maxCalls the run stops asking and says what is unconfirmed.
+  //  1. STAGE 1, solve first, escalating step by step and stopping at the first verified solution:
+  //     attempt 1 = Normal's own path (the main solve, reviewer B's independent re-solve, the engine step check, reviewers
+  //       A ∥ B, the DeepSeekMath-V2 meta-verifier, one located repair), so Deep is never weaker than Normal. In parallel,
+  //       NuminaMath-style tool-integrated reasoning: Claude writes small SymPy programs that run in the Pyodide worker
+  //       (coordinates for geometry, two independent computations of an answer for a self-consistency vote); their
+  //       results go to the reviewers and to any later attempt.
+  //     attempts 2–3 (only if attempt 1 isn't verified) = ONE planning call proposes differently-planned approaches,
+  //       always with a "sure route" (coordinates, complex numbers, trigonometric or algebraic bashing); DEEP.escalate of
+  //       them are solved in parallel, each checked by the engines and a verifier (at most one repair); the most elegant
+  //       verified one gets the same final review as Normal (engines, A ∥ B, meta-verifier, one repair).
+  //  2. STAGE 2, only if the budget allows: one polishing call (shorter / more elegant, in the chosen presentation
+  //     style); a rewrite is kept only if the engines and a verifier pass it and the step check finds no false step.
+  //  A per-problem budget in estimated tokens (DEEP.tokenBudget) and a hard cap on calls (DEEP.maxCalls); optional work
+  //  stops early when the budget is spent. The answer-key style sets the presentation only, never the knowledge.
   const DEEP = {
-    maxCalls: 40,          // hard cap on Claude calls for one problem (background, engines' translation and step checks included)
-    reserve: 10,           // calls kept back for the end: step check, 5 reviewers, confirmation, one fix + its re-check
-    approaches: 4,         // at most this many approaches are solved (at least 3 when the planner gives them)
-    newApproaches: 1,      // at most this many of them may use methods beyond what the student knows
-    repairRounds: 2,       // per candidate
-    fixCycles: 2,          // final stage: fix → engines + step check + second look → meta-check of its doubts, at most this many times
-    polishRounds: 2,
-    polishVerifies: 2,     // rewrites verified per polishing round (shortest first)
-    alternatives: 2,       // shown under "Other ways to solve it"
+    version: 2,
+    maxCalls: 24,          // hard cap on Claude calls for one problem (background, engines' translation and step checks included)
+    tokenBudget: 200000,   // estimated tokens (in + out) for one problem; optional work stops when it would go past it
+    callTokens: 9000,      // a typical call's estimated tokens, to pace the optional work
+    reserve: 3,            // calls kept back for the final review of an escalated solution
+    reserveTokens: 25000,
+    stage2Tokens: 30000,   // stage 2 (beautify) runs only if at least this many tokens are left
+    approaches: 4,         // the planner's approaches kept for attempts 2 and 3
+    escalate: 2,           // approaches solved in parallel per escalated attempt
+    attempts: 3,           // attempt 1 = Normal's path, then at most 2 differently-planned attempts
+    newApproaches: 1,      // at most this many approaches may use methods beyond what the student knows
+    repairRounds: 1,       // per escalated candidate
+    polishRounds: 1,
+    polishVerifies: 2,     // rewrites verified in the polishing round (shortest first)
+    alternatives: 2,       // other verified solutions shown under "Other ways to solve it" (not in the answer-key style)
+    tir: true,             // NuminaMath-style tool-integrated reasoning in attempt 1
+    tirPrograms: 3,
+    tirSeconds: 15,
     parallel: 5,           // Claude calls in flight at once
     engineSeconds: 20,     // algebra solver budget per check
-    strong: { effort: "high" },    // the model picked in Settings: planner, solvers, verifier, polish, reviewers 1, 2, 5, confirmation
-    light: { effort: "medium" }    // lightOptsFor (Sonnet when "Save usage" is on): elegance judge, reviewers 3 and 4
+    strong: { effort: "high" },    // the model picked in Settings: main solve, planner, solvers, verifier, polish
+    light: { effort: "medium" }    // lightOptsFor (Sonnet when "Save usage" is on): computing programs, elegance judge
   };
-  if (window.__DEEP_TEST) Object.assign(DEEP, window.__DEEP_TEST);   // test pages only (dev-tests/e2e_deep_mode.py lowers maxCalls)
-  const dl = (R, vi, en) => (isVi(R) ? vi : en);
-  const DEEP_SPIRIT = "The goal is the BEST solution: the shortest, cleanest, most creative correct one, in the spirit of Lê Bá Khánh Trình's special-prize solution at IMO 1979 — a short, clever argument that makes the problem look easy, not a long calculation that happens to work.";
+  if (window.__DEEP_TEST) Object.assign(DEEP, window.__DEEP_TEST);   // test pages only (dev-tests/e2e_deep_mode.py lowers the caps)
   const DEEP_STAGES = [
     ["background", "Đọc những gì bạn đã học, máy tính toán", "Reading what you know; the engines work"],
-    ["plan", "Lập kế hoạch các cách giải", "Planning the approaches"],
-    ["solve", "Giải theo từng cách", "Solving the approaches"],
-    ["check", "Kiểm tra từng lời giải", "Checking each solution"],
-    ["elegance", "Chọn lời giải đẹp nhất", "Choosing the most elegant"],
-    ["polish", "Trau chuốt lời giải", "Polishing"],
-    ["review", "5 người kiểm duyệt", "5 reviewers"],
-    ["confirm", "Xác nhận cuối cùng", "Final confirmation"]
-  ];
-  const REVIEWERS = [
-    { id: "steps", strong: true, en: "Every step correct", vi: "Mọi bước đều đúng" },
-    { id: "gaps", strong: true, en: "Gaps and missing cases", vi: "Lỗ hổng và trường hợp bị sót" },
-    { id: "known", strong: false, en: "Within what you know", vi: "Trong phạm vi bạn đã học" },
-    { id: "elegance", strong: false, en: "Shorter or more elegant?", vi: "Có cách ngắn, đẹp hơn?" },
-    { id: "adversary", strong: true, en: "Tries to break it", vi: "Tìm cách bác bỏ" }
+    ["solve", "Giải chắc trước (đường của chế độ Bình thường, kèm chương trình tính)", "Solving first (Normal's path, with computing programs)"],
+    ["check", "Máy kiểm và 2 người kiểm duyệt", "Engines and 2 reviewers check it"],
+    ["escalate", "Chưa đạt: thử cách giải khác", "Not verified yet: other approaches"],
+    ["polish", "Làm đẹp lời giải đã đúng", "Making the verified solution elegant"],
+    ["final", "Kiểm lại bản cuối", "Checking the final text"]
   ];
 
-  // ---------- counting and pacing the Claude calls ----------
-  function deepUsed(R) { return R.deep.base + R.deep.calls; }
+  // ---------- counting and pacing: calls and estimated tokens ----------
+  function deepUsed(R) { return ((R.usage && R.usage.calls) || 0) + ((R.deep && R.deep.inflight) || 0); }
+  function deepTok(R) { const u = R.usage || {}; return (u.tin || 0) + (u.tout || 0); }
   function deepLeft(R) { return DEEP.maxCalls - deepUsed(R); }
-  // spare calls for optional work (repairs, elegance, polishing), keeping the reserve for the end
-  function deepSpare(R) { return deepLeft(R) - DEEP.reserve; }
+  function deepTokLeft(R) { return DEEP.tokenBudget - deepTok(R); }
+  // spare calls for optional work (escalation, repairs, elegance, polishing), keeping the reserve for the final check
+  function deepSpare(R) { return Math.min(deepLeft(R) - DEEP.reserve, Math.floor((deepTokLeft(R) - DEEP.reserveTokens) / DEEP.callTokens)); }
   async function deepCall(R, prompt, opts) {
     const D = R.deep;
-    if (deepUsed(R) >= DEEP.maxCalls) { D.capHit = true; throw { code: "deep_cap" }; }
-    D.calls++;
+    if (deepUsed(R) >= DEEP.maxCalls || deepTok(R) >= DEEP.tokenBudget * 1.25) { D.capHit = true; throw { code: "deep_cap" }; }
     while (D.inflight >= DEEP.parallel) { await sleep(60); if (R.ctl && R.ctl.signal.aborted) throw { code: "cancelled" }; }
-    D.inflight++;
+    D.inflight++; D.calls++;
     deepRender(R);
     try { return await sample(prompt, Object.assign({ __run: R.id, signal: R.ctl.signal }, opts)); }
-    finally { D.inflight--; }
+    finally { D.inflight--; deepRender(R); }
   }
   const deepStrong = (R, extra) => modelOptsFor(R, Object.assign({}, DEEP.strong, extra || {}));
   const deepLight = (R, extra) => lightOptsFor(R, Object.assign({}, DEEP.light, extra || {}));
   const deepAsk = (R) => (prompt, opts) => deepCall(R, prompt, opts);
+  const dl = (R, vi, en) => (isVi(R) ? vi : en);
+  const DEEP_SPIRIT = "The goal is the BEST solution: the shortest, cleanest, most creative correct one, in the spirit of Lê Bá Khánh Trình's special-prize solution at IMO 1979 — a short, clever argument that makes the problem look easy, not a long calculation that happens to work.";
 
   // ---------- shared prompt pieces ----------
   function deepEngineFacts(ctx) {
-    const t = [ctx.agText, ctx.algText, ctx.solverText].filter(Boolean).join("\n\n");
+    const t = [ctx.agText, ctx.algText, ctx.solverText, ctx.tirText].filter(Boolean).join("\n\n");
     return t ? t + "\n" : "";
   }
   function deepKnown(ctx) {
     return noLimits(ctx)
       ? "NO LIMITS: every method counts as known. Use the most effective and suitable one, and explain each idea it needs."
-      : "Build the solution only from what the student knows (" + (noBackground(ctx) ? "the grade-9 knowledge limit" : "profile" + (ctx.matsDigest ? " and their materials" : "")) + "), with their curriculum's methods, names and notation." + (ctx.keyStyle ? " A fact beyond it is proved in the solution from what is allowed." : "");
+      : "Build the solution only from what the student knows (profile" + (ctx.matsDigest ? " and their materials" : "") + "), with their curriculum's methods, names and notation.";
   }
   function deepTaskList(tasks) {
     return tasks.map((t, i) => "- " + (t.part ? t.part + ") " : (tasks.length > 1 ? "task " + (i + 1) + ": " : "")) + "[" + t.kind + "] " + (t.plain || t.goal || "") + (t.goal ? "  (" + t.goal + ")" : "")).join("\n");
@@ -98,10 +99,11 @@
   }
 
   // ---------- 1. planning ----------
-  function deepPlanPrompt(ctx, research) {
+  function deepPlanPrompt(ctx, research, tried) {
     return [
       "You plan solutions for a mathematics tutor in DEEP THINKING mode. " + DEEP_SPIRIT,
       "Do NOT solve the problem here: propose approaches. Each approach will be solved separately by another call.",
+      (tried || []).length ? "ALREADY TRIED, NOT VERIFIED (propose approaches that avoid these problems; a different route, not a patch):\n" + tried.map((t) => "- " + t).join("\n") + "\n" : "",
       "",
       profileBlock(ctx, true),
       stuckBlock(ctx.stuck),
@@ -113,7 +115,8 @@
       noLimits(ctx)
         ? "NO LIMITS: every method counts as known (fits \"known\"); order the approaches from the shortest and clearest."
         : "Order them: first the approaches built ONLY from what the student knows (fits \"known\"), the most elegant first; then at most two that need an idea beyond it (fits \"new: <the idea, and the grade or chapter that teaches it>\").",
-      "Then choose 3 or 4 of them to try: the most promising AND the most different from each other, \"known\" ones first (at most one \"new\" one, and only if it is much shorter).",
+      "At least one approach must be a SURE ROUTE: a computational method that always works for this kind of problem, even if long (geometry: coordinates, complex numbers, barycentric or trigonometric computation; algebra: a substitution then SOS, a case split or a direct computation); put \"sure route\" in its family.",
+      "Then choose 3 or 4 of them to try, best first: the most likely to give a VERIFIED solution first (a sure route among the first two), and the most different from each other" + (noLimits(ctx) ? "." : ", \"known\" ones first (at most one \"new\" one, and only if it is much shorter or the only sure route)."),
       "",
       "OUTPUT exactly these tags and nothing else:",
       "<problem>the problem restated precisely, in one to three lines</problem>",
@@ -155,10 +158,9 @@
     if (out.length < 3) plan.list.filter((a) => lemmaFalse.has(a)).forEach((a) => { if (out.length < 3 && !out.includes(a)) out.push(a); });
     return out.slice(0, DEEP.approaches);
   }
-  async function deepPlan(R, research) {
+  async function deepPlan(R, research, tried) {
     const D = R.deep;
-    deepStage(R, "plan");
-    const res = await deepCall(R, deepPlanPrompt(R.ctx, research), deepStrong(R));
+    const res = await deepCall(R, deepPlanPrompt(R.ctx, research, tried), deepStrong(R));
     const plan = deepParsePlan(res.text);
     if (!plan.list.length) throw { code: "deep_plan" };
     D.problem = plan.problem;
@@ -178,7 +180,7 @@
     }
     D.approaches = plan.list;
     const chosen = deepChoose(R, plan, lemmaFalse);
-    D.cands = chosen.map((ap, i) => ({ n: i + 1, ap, status: "waiting", repairs: 0, issues: [], engine: null }));
+    D.queue = chosen;   // solved a few at a time by deepEscalate, best first
     deepRender(R);
   }
 
@@ -287,8 +289,7 @@
       "Label every issue exactly as one of:",
       "- [Critical Error] a false statement, a wrong computation, a logical fallacy, or a missing case that breaks the argument;",
       "- [Justification Gap] a claim that may be true but is not adequately justified (a step skipped, a hypothesis of a theorem not checked, a configuration assumed)" + (R.ctx.keyStyle ? ";" : "."),
-      R.ctx.keyStyle ? "- [Presentation] a breach of the answer-key style: more than ONE solution, remarks, numbered steps or bullets instead of answer-key lines, a mention of an engine, a tool, a numeric test or a source, or a method beyond " + keyKnowledgeShort(R.ctx) + "." : "",
-      R.ctx.keyStyle && noBackground(R.ctx) ? GRADE9 : "",
+      R.ctx.keyStyle ? "- [Presentation] a breach of " + keyPresentation() + "." : "",
       "",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
       "",
@@ -363,7 +364,7 @@
       C.status = "solving"; deepRender(R);
       const res = await deepCall(R, deepSolvePrompt(R.ctx, C.ap, deepTasks(R)), deepStrong(R));
       const P = deepParseSolution(res.text);
-      const solved = () => { if (R.deep.stage === "solve" && R.deep.cands.every((X) => !["waiting", "solving"].includes(X.status))) deepStage(R, "check"); };
+      const solved = () => {};
       if (P.dead && !P.solution) { C.status = "dead"; C.note = P.dead; solved(); deepRender(R); return C; }
       if (!deepAdopt(C, P)) { C.status = "error"; C.note = "unexpected format"; solved(); deepRender(R); return C; }
       C.status = "checking";
@@ -381,10 +382,10 @@
         await deepEngineCheck(R, C);
         v = await deepVerify(R, C);
       }
-      C.status = v === "pass" ? "verified" : v === "gaps" ? "gaps" : v === "unread" ? "unverified" : "failed";
+      C.status = v === "pass" ? "verified" : v === "gaps" ? "gaps" : "failed";
     } catch (e) {
       if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e;
-      C.status = C.solution ? (C.verdict && C.verdict.pass ? "verified" : "unverified") : "error";
+      C.status = C.solution ? (C.verdict && C.verdict.pass ? "verified" : "failed") : "error";
       C.note = e && e.code === "deep_cap" ? "call limit reached" : errorCopy(e);
     }
     C.len = deepLen(C);
@@ -434,32 +435,12 @@
     R.deep.judge.push(rec);
     return win;
   }
-  // verified candidates within what the student knows compete for the main solution; the rest are disclosed alternatives
+  // the order in which verified candidates compete (verified, within what the student knows, engine-checked, short)
   function deepPreScore(R, C) {
     const E = C.engine || { answer: [], steps: [] };
     const checked = E.answer.filter((j) => j.v === "pass").length + E.steps.filter((s) => ["proven", "general", "numeric"].includes(s.status)).length;
     return (C.status === "verified" ? 1000 : 0) - (deepIsNew(R, C) ? 500 : 0) + 10 * checked - C.len / 100;
   }
-  async function deepElegance(R) {
-    const D = R.deep;
-    deepStage(R, "elegance");
-    const ok = D.cands.filter((C) => C.status === "verified" || C.status === "gaps");
-    if (!ok.length) return null;
-    const ranked = ok.slice().sort((a, b) => deepPreScore(R, b) - deepPreScore(R, a));
-    const verified = ranked.filter((C) => C.status === "verified");
-    const pool = (verified.length ? verified : ranked).filter((C) => !deepIsNew(R, C));
-    const field = pool.length ? pool : (verified.length ? verified : ranked).filter((C, i, a) => C.methods.filter((m) => m.isNew).length === Math.min(...a.map((x) => x.methods.filter((m) => m.isNew).length)));
-    let champ = field[0];
-    for (const ch of field.slice(1)) {
-      if (deepSpare(R) < 2) { D.judgeSkipped = true; break; }
-      try { champ = await deepCompare(R, champ, ch); }
-      catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; break; }
-      deepRender(R);
-    }
-    champ.main = true;
-    return champ;
-  }
-
   // ---------- 5. polishing: a few targeted rewrites, keep the shortest that still verifies ----------
   function deepPolishPrompt(R, C) {
     const ctx = R.ctx;
@@ -489,9 +470,182 @@
       "Math in LaTeX with $...$. Write in " + ctx.lang + "."
     ].join("\n");
   }
+  async function deepStepCheck(R, C) {
+    // Normal mode's step checker on the exact final text: its results go to reviewer 1, the confirmation and the Steps panel
+    const steps = await stepCheckCore(R, deepText(R, C), R.ctl.signal, C.solution, false, deepAsk(R));
+    if (steps) { R.steps = { steps, at: Date.now() }; R.ctx.stepsText = stepsSummary(R.steps); }
+    else { R.steps = null; R.ctx.stepsText = ""; }
+    if (isSel(R)) renderStepsPanel(R);
+    return R.steps;
+  }
+
+  // ---------- NuminaMath-style tool-integrated reasoning: Claude's own SymPy programs, run in the student's browser ----------
+  // NuminaMath-7B-TIR (AIMO progress prize 1) writes Python, runs it and reads the output back, and votes over several
+  // samples. Here: ONE call (light model) writes up to DEEP.tirPrograms short programs; the Pyodide worker runs them under
+  // the time guard (solver.py, kind "code"); programs that compute the answer by different methods are a self-consistency
+  // vote. The results are evidence for the reviewers and later attempts, never a proof by themselves.
+  function deepTirPrompt(ctx) {
+    return [
+      "You are the computing assistant of a mathematics tutor (tool-integrated reasoning, as in NuminaMath). Do NOT write a solution. Write short Python programs whose results help a solver and its reviewers; they run exactly, in the student's browser.",
+      "",
+      "PROBLEM:", ctx.problemRaw || ctx.problem,
+      "",
+      deepEngineFacts(ctx),
+      "Write 1 to " + DEEP.tirPrograms + " programs:",
+      "- kind \"answer\": when the problem asks for a value, a set or a count, compute it by TWO genuinely different methods (two programs); they are compared (a self-consistency vote).",
+      "- kind \"claim\": a key fact the solution will need, tested exactly or on several random instances. Geometry: put the figure in coordinates (exact SymPy numbers where you can: Rational, sqrt), construct every point from the givens, and test the claim (concyclic, collinear, perpendicular, equal lengths, a common point) on 3 different random configurations; print the residuals. Inequality: the equality case and random values.",
+      "Rules: Python 3 with SymPy (already imported as from sympy import *), math, itertools, fractions; no files, no network, no other imports; at most a few seconds each. Each program sets the variable answer to its result (a number, an expression, True/False or a short string) and prints at most 5 short lines.",
+      "",
+      "OUTPUT only this tag:",
+      "<programs>a JSON array, one object per program: {\"id\": 1, \"kind\": \"answer\" or \"claim\", \"purpose\": \"what it computes or tests, a few words in " + ctx.lang + "\", \"code\": \"the program\"}</programs>"
+    ].join("\n");
+  }
+  async function deepTIR(R) {
+    const D = R.deep, ctx = R.ctx;
+    const T = D.tir = { status: "working", programs: [], vote: null };
+    deepRender(R);
+    try {
+      const res = await deepCall(R, deepTirPrompt(ctx), deepLight(R));
+      let list = deepJSON(tag(res.text, "programs"));
+      list = Array.isArray(list) ? list.filter((x) => x && typeof x.code === "string" && x.code.trim()).slice(0, DEEP.tirPrograms) : [];
+      T.programs = list.map((x, i) => ({ id: i + 1, kind: x.kind === "answer" ? "answer" : "claim", purpose: String(x.purpose || "").slice(0, 160), code: x.code }));
+      if (!T.programs.length) { T.status = "none"; return T; }
+      const out = await fastUntil(ALG.run({ mode: "solve", tasks: T.programs.map((x) => ({ id: "p" + x.id, part: "", kind: "code", code: x.code, plain: x.purpose })), seconds: DEEP.tirSeconds }, (DEEP.tirSeconds * T.programs.length + 40) * 1000), R.ctl.signal);
+      if (R.ctl.signal.aborted) throw { code: "cancelled" };
+      T.programs.forEach((x, i) => {
+        const r = out && out.results && out.results[i];
+        x.status = r ? (r.status === "computed" ? "ok" : r.status || "error") : "no answer";
+        x.answer = r && r.answer != null ? String(r.answer).slice(0, 300) : "";
+        x.output = r && r.output ? String(r.output).trim().split("\n").slice(-5).join("\n").slice(0, 400) : (r && r.message ? String(r.message).slice(0, 200) : "");
+        delete x.code;
+      });
+      // self-consistency: the answer programs that ran vote
+      const ans = T.programs.filter((x) => x.kind === "answer" && x.status === "ok" && x.answer);
+      if (ans.length >= 2) {
+        const norm = (a) => a.replace(/\s+/g, "").replace(/\.0+\b/g, "");
+        const groups = new Map();
+        ans.forEach((x) => groups.set(norm(x.answer), (groups.get(norm(x.answer)) || []).concat([x])));
+        const top = [...groups.values()].sort((a, b) => b.length - a.length)[0];
+        T.vote = { answer: top[0].answer, agree: top.length, of: ans.length };
+      }
+      T.status = "done";
+    } catch (e) {
+      if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e;
+      T.status = "error";
+    }
+    ctx.tirText = deepTirText(T);
+    deepRender(R);
+    return T;
+  }
+  function deepTirText(T) {
+    const ran = (T.programs || []).filter((x) => x.status);
+    if (!ran.length) return "";
+    return ["COMPUTED BY CLAUDE'S OWN PROGRAMS (Python/SymPy run exactly in the student's browser; evidence, not a proof; a program can be wrong too):"]
+      .concat(ran.map((x) => "- [" + x.kind + "] " + x.purpose + ": " + (x.status === "ok" ? "answer = " + (x.answer || "(none)") + (x.output ? " · printed: " + x.output.replace(/\n/g, " | ") : "") : "did not run (" + x.status + (x.output ? ": " + x.output : "") + ")")))
+      .concat(T.vote ? ["VOTE of the answer programs: " + T.vote.agree + " of " + T.vote.of + " agree on " + T.vote.answer + (T.vote.agree < T.vote.of ? " (they DISAGREE: check the answer with care)" : "") + "."] : [])
+      .join("\n");
+  }
+
+  // ---------- a Normal-mode markdown solution as a Deep candidate ----------
+  function deepFromMarkdown(md) {
+    const sec = {};
+    let cur = null;
+    String(md || "").split("\n").forEach((l) => {
+      const h = l.match(/^##\s+(.+?)\s*$/);
+      if (h) { cur = h[1].toLowerCase(); sec[cur] = []; } else if (cur) sec[cur].push(l);
+    });
+    const get = (re) => { const k = Object.keys(sec).find((x) => re.test(x)); return k ? sec[k].join("\n").trim() : ""; };
+    const methods = get(/^key ideas/).split("\n").map((l) => l.replace(/^\s*[-*•]\s*/, "").replace(/\*\*/g, "").trim()).filter(Boolean)
+      .map((l) => ({ name: l.replace(/\s*\((?:ngoài|beyond)[^)]*\)\s*$/i, ""), isNew: /\((?:ngoài|beyond)/i.test(l), why: "" }));
+    return { idea: "", answer: get(/^answer/), solution: get(/^solution/), methods, stuck: get(/sticking/), md: String(md || ""), claimLines: null, checks: [], raw: "", issues: [], engine: null };
+  }
+
+  // ---------- stage 1, attempt 1: Normal's path (+ the computing programs in parallel) ----------
+  async function deepAttemptNormal(R, research) {
+    const D = R.deep, ctx = R.ctx, signal = R.ctl.signal;
+    const A = { n: 1, kind: "normal", status: "solving", outcome: "" };
+    D.attempts.push(A);
+    deepStage(R, "solve");
+    runStatus(R, dl(R, "Bước 1: giải chắc trước theo đường của chế độ Bình thường; cùng lúc Claude viết vài chương trình SymPy để máy tính kiểm.", "Stage 1: solving first along Normal mode's path; meanwhile Claude writes a few SymPy programs that the engine runs."));
+    D.resolveP = normalResolve(R, signal);   // reviewer B's own solution, never seeing the main one
+    const tirP = DEEP.tir && R.useAG !== false && !engineCertified(R) ? deepTIR(R) : Promise.resolve(null);
+    tirP.catch(() => {});
+    const draw = throttle((t) => { if (isSel(R)) setMD(el.solution, t, false, solOpts(R)); }, 900);
+    let solved;
+    try {
+      D.inflight++;
+      solved = await sample(solvePrompt(ctx, false, research), modelOptsFor(R, { effort: "high", signal, onText: ({ text }) => { ctx.solution = text; draw(text); } }));
+    } finally { D.inflight--; draw.cancel(); }
+    D.calls++;
+    let solution = solved.text;
+    setRunSolution(R, solution, false);
+    R.solMeta = answeredByFor(R, solved) + (R.useWeb ? "" : " · no web search");
+    if (isSel(R)) el.solMeta.textContent = R.solMeta;
+    await tirP;
+    if (signal.aborted) throw { code: "cancelled" };
+    deepStage(R, "check");
+    A.status = "checking"; deepRender(R);
+    const checked = await normalReview(R, solution, research, D.resolveP, signal);
+    A.outcome = checked.outcome; A.normal = normalRecord(R.normal); A.checks = R.checks || "";
+    A.status = ["verified", "fixed"].includes(checked.outcome) ? "verified" : checked.outcome === "partial" ? "partial" : "failed";
+    solution = checked.solution;
+    if (A.status !== "failed" && ctx.examStyle) {
+      runStatus(R, dl(R, "Viết lời giải đã kiểm theo cách trình bày đã chọn…", "Writing the checked solution in the chosen presentation…"));
+      try { solution = await examFormat(R, solution, signal); } catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; }
+    }
+    const C = Object.assign(deepFromMarkdown(solution), { n: 1, ap: { title: dl(R, "Đường của chế độ Bình thường", "Normal mode's path"), family: "", isNew: false }, status: A.status === "failed" ? "failed" : "verified", fixed: checked.outcome === "fixed", open: (R.normal.open || []).map((f) => normalFlagLine(R, f)) });
+    C.len = deepLen(C);
+    A.cand = C;
+    deepRender(R);
+    return C;
+  }
+
+  // ---------- stage 1, attempts 2–3: differently-planned approaches, the first verified one wins ----------
+  async function deepEscalate(R, research, first) {
+    const D = R.deep;
+    deepStage(R, "escalate");
+    const tried = first ? [dl(R, "Lần 1 (đường của chế độ Bình thường)", "Attempt 1 (Normal mode's path)") + ": " + (first.open.length ? first.open.join("; ") : first.status)] : [];
+    runStatus(R, dl(R, "Lần 1 chưa được kiểm chứng. Lập kế hoạch các cách giải khác (luôn có một cách chắc chắn như tọa độ/số phức).", "Attempt 1 isn't verified. Planning other approaches (always including a sure route such as coordinates or complex numbers)."));
+    await deepPlan(R, research, tried);
+    const queue = D.queue.slice();
+    for (let a = 2; a <= DEEP.attempts && queue.length; a++) {
+      if (deepSpare(R) < 2) { D.budgetStop = true; break; }
+      const take = queue.splice(0, Math.max(1, Math.min(DEEP.escalate, deepSpare(R) - 1)));
+      const A = { n: a, kind: "approaches", status: "solving", outcome: "", ns: [] };
+      D.attempts.push(A);
+      const cands = take.map((ap) => { const C = { n: D.cands.length + 1, ap, status: "waiting", repairs: 0, issues: [], engine: null }; D.cands.push(C); A.ns.push(C.n); return C; });
+      runStatus(R, dl(R, "Lần " + a + ": giải " + cands.length + " cách khác nhau cùng lúc; mỗi lời giải được máy và một người kiểm tra.", "Attempt " + a + ": solving " + cands.length + " different approaches at once; each is checked by the engines and a verifier."));
+      await Promise.all(cands.map((C) => deepCandidate(R, C)));
+      if (R.ctl.signal.aborted) throw { code: "cancelled" };
+      const ok = cands.filter((C) => C.status === "verified");
+      if (!ok.length) { A.status = "failed"; deepRender(R); continue; }
+      // elegance only between already-verified solutions
+      let win = ok.sort((x, y) => deepPreScore(R, y) - deepPreScore(R, x))[0];
+      if (ok.length > 1 && deepSpare(R) >= 2) { try { win = await deepCompare(R, ok[0], ok[1]); } catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; } }
+      // the same final review as Normal mode, on this solution only
+      deepStage(R, "check");
+      const md = deepMarkdownOf(R, win, true);
+      const checked = await normalReview(R, md, research, D.resolveP, R.ctl.signal);
+      A.outcome = checked.outcome; A.normal = normalRecord(R.normal); A.checks = R.checks || "";
+      if (["verified", "fixed", "partial"].includes(checked.outcome)) {
+        const C = checked.solution !== md ? Object.assign({}, win, deepFromMarkdown(checked.solution), { n: win.n, ap: win.ap, methods: win.methods, md: "" }) : win;
+        C.status = "verified"; C.fixed = checked.outcome === "fixed"; C.open = []; C.len = deepLen(C);
+        A.status = checked.outcome === "partial" ? "partial" : "verified"; A.cand = C;
+        deepRender(R);
+        return C;
+      }
+      win.status = "failed"; win.open = (R.normal.open || []).map((f) => normalFlagLine(R, f));
+      A.status = "failed"; deepRender(R);
+      deepStage(R, "escalate");
+    }
+    return null;
+  }
+
+  // ---------- stage 2: one polishing round; a rewrite is kept only if it verifies ----------
   async function deepPolish(R, main) {
     const D = R.deep;
     deepStage(R, "polish");
+    runStatus(R, dl(R, "Bước 2: đã có lời giải đúng; thử viết lại ngắn gọn, đẹp hơn. Bản viết lại chỉ được dùng nếu qua kiểm tra.", "Stage 2: the solution is verified; trying a shorter, more elegant write-up. A rewrite is used only if it passes the checks."));
     let cur = main;
     for (let round = 0; round < DEEP.polishRounds; round++) {
       if (deepSpare(R) < 2) { D.polishSkipped = true; break; }
@@ -501,7 +655,7 @@
       const blocks = [...String(res.text || "").matchAll(/<rewrite>([\s\S]*?)<\/rewrite>/gi)].slice(0, 3);
       const tries = blocks.map((m) => {
         const P = deepParseSolution(m[1]);
-        const T = Object.assign({}, cur, { main: true, history: cur.history, why: cur.why });
+        const T = Object.assign({}, cur, { main: true, md: "", fixed: cur.fixed });
         if (!deepAdopt(T, P)) return null;
         T.raw = m[1]; T.change = tag(m[1], "change"); T.len = deepLen(T);
         return T;
@@ -521,231 +675,19 @@
         if (v === "pass") { won = T; break; }
       }
       if (!won) break;
+      // the final text: the step checker (exact engines) must find no false step, or the verified stage-1 text stays
+      deepStage(R, "final");
+      if (deepLeft(R) >= 1) {
+        try { await deepStepCheck(R, won); } catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; }
+        if (stepsBad(R).length) { log.kept = ""; log.rejected = dl(R, "máy kiểm bước thấy bước sai", "the step check found a false step"); R.steps = D.stage1Steps || null; R.ctx.stepsText = R.steps ? stepsSummary(R.steps) : ""; break; }
+      }
       log.kept = won.change || "shorter rewrite";
       log.from = cur.len; log.to = won.len;
       won.status = "verified"; won.polished = (cur.polished || 0) + 1;
-      D.cands[D.cands.indexOf(cur) >= 0 ? D.cands.indexOf(cur) : D.cands.findIndex((C) => C.n === cur.n)] = won;
       cur = won;
       deepRender(R);
     }
     return cur;
-  }
-
-  // ---------- 6. five reviewers, in parallel, never seeing each other ----------
-  function deepReviewPrompt(R, C, k) {
-    const ctx = R.ctx, rv = REVIEWERS[k];
-    const role = {
-      steps: [
-        "You are reviewer 1 of 5: CORRECTNESS OF EVERY STEP. Check each step: every computation, every equivalence, every theorem's hypotheses, and that the final answer is right. Use the engine results below: a step the engine marks FALSE is wrong; a claim the engine proved is right.",
-        deepEngineReport(R, C), ctx.stepsText ? ctx.stepsText : "", ctx.solverText || "", ctx.agText || ""
-      ],
-      gaps: [
-        "You are reviewer 2 of 5: GAPS AND MISSING CASES. Look for what the solution does not cover: domain conditions, boundary and equality cases, degenerate or other configurations of a figure, signs, both directions of an 'if and only if', every part of the question answered, a claim asserted without a reason, a hidden assumption, a crux waved through in a sentence. Do not re-check routine arithmetic."
-      ],
-      known: [
-        noLimits(ctx)
-          ? "You are reviewer 3 of 5: THE STUDENT'S KNOWLEDGE. The student set NO LIMITS (nothing in \"What you already know\", no documents), so any method is allowed. Check instead that every idea beyond standard school mathematics is named and explained well enough to follow, and that the method is effective and suitable (" + NO_LIMITS + ")"
-          : ctx.keyStyle
-          ? "You are reviewer 3 of 5: THE ANSWER-KEY STYLE AND WHAT THE STUDENT KNOWS. (a) List every theorem, formula, method, term or notation the solution uses beyond " + keyKnowledgeShort(ctx) + ", quoting the line: here nothing beyond it is acceptable unless the solution proves it from what is allowed. (b) Check that it reads like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM): exactly ONE solution, one statement per line with reasons in brackets, the answer-key phrases, each part ending with 'Vậy …'; no second method, no remarks, no numbered steps or bullets, and no mention of an engine, a tool, a numeric test or a source. Flag each breach as [Beyond what they know] or [Presentation]."
-          : "You are reviewer 3 of 5: WITHIN WHAT THE STUDENT KNOWS. List every theorem, formula, method, term or notation the solution uses that the student has NOT learnt (according to the profile" + (ctx.matsDigest ? " and their materials" : "") + "), quoting the line. Something beyond it is acceptable ONLY when the solution says so clearly (names the idea as new / beyond what they have learnt) and it is truly needed; flag it when it is used silently or isn't needed.",
-        profileBlock(ctx, false)
-      ],
-      elegance: [
-        "You are reviewer 4 of 5: COULD IT BE SHORTER OR MORE ELEGANT? " + DEEP_SPIRIT + " Flag only a CONCRETE, clearly better change: which lines can be cut without changing the argument, or which short idea replaces which steps (and check that it really works). Taste alone is not a flag. If the solution is already as short and clean as it reasonably can be, PASS.",
-        noLimits(ctx) ? "" : "Any change must stay within what the student knows:\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500)
-      ],
-      adversary: [
-        "You are reviewer 5 of 5: THE ADVERSARY. Try hard to BREAK the solution: look for a counterexample to the answer or to any step, an edge case (zero, equal values, boundary of the domain, a degenerate figure, large or negative values), a misreading of the problem. Propose concrete numeric tests; an exact engine in the student's browser runs them and its results decide.",
-        deepEngineReport(R, C), ctx.solverText || ""
-      ]
-    }[rv.id];
-    return [
-      role[0],
-      "Review only; do NOT fix or rewrite the solution. You review alone: other reviewers check other things.",
-      "",
-      "PROBLEM:", ctx.problemRaw || ctx.problem,
-      "",
-      "SOLUTION UNDER REVIEW:", deepText(R, C),
-      "",
-      role.slice(1).filter(Boolean).join("\n\n"),
-      "",
-      rv.id === "steps" || rv.id === "gaps" || rv.id === "adversary" ? RULES + "\n" : "",
-      "OUTPUT exactly these tags, the verdict first:",
-      "<verdict>PASS or FLAG</verdict>",
-      "<flags>one line per problem found: '- [Critical Error | Justification Gap | Missing case | Beyond what they know | " + (ctx.keyStyle ? "Presentation | " : "") + "Shorter way | Counterexample] \"the quoted text\" — why'; or the single word None</flags>",
-      rv.id === "adversary" ? "<tests>a JSON array of 1 to 5 engine tasks that would expose an error if there is one: {\"kind\": \"prove\", \"vars\": [\"x\", …], \"goal\": \"…\", \"given\": […], \"plain\": \"what it tests\"} for a claimed equality or inequality, or {\"kind\": \"evaluate\", \"goal\": \"…\", \"claim\": \"…\", \"plain\": \"…\"} for a claimed value, or {\"kind\": \"equation\", \"vars\": [\"x\"], \"goal\": \"…\", \"claim\": \"x = …\", \"plain\": \"…\"} for a claimed solution set. SymPy syntax.</tests>" : "",
-      "",
-      "Write the flags in " + ctx.lang + ". Math in LaTeX with $...$."
-    ].join("\n");
-  }
-  async function deepRunTests(R, tests) {
-    if (!tests.length || R.useAG === false) return [];
-    const out = await fastUntil(ALG.run({ mode: "solve", tasks: tests.map((t, i) => Object.assign({}, t, { id: "a" + i })), seconds: DEEP.engineSeconds }, (DEEP.engineSeconds + 40) * 1000), R.ctl.signal);
-    if (R.ctl.signal.aborted) throw { code: "cancelled" };
-    return tests.map((t, i) => { const st = { say: t.plain || t.goal || "", task: t }; const r = out && out.results && out.results[i]; if (r) applyStepResult(st, r); else Object.assign(st, { status: "unchecked", note: "the engine didn't answer" }); return st; });
-  }
-  async function deepReview(R, C) {
-    const D = R.deep;
-    deepStage(R, "review");
-    D.reviewers = REVIEWERS.map((rv) => ({ id: rv.id, status: "waiting", flags: [] }));
-    deepRender(R);
-    await Promise.all(REVIEWERS.map(async (rv, k) => {
-      const out = D.reviewers[k];
-      out.status = "working"; deepRender(R);
-      try {
-        const res = await deepCall(R, deepReviewPrompt(R, C, k), rv.strong ? deepStrong(R) : deepLight(R));
-        const v = tag(res.text, "verdict").toUpperCase();
-        out.flags = deepParseIssues(tag(res.text, "flags"));
-        out.parsed = !!v;
-        if (rv.id === "adversary") {
-          let tests = deepJSON(tag(res.text, "tests"));
-          tests = Array.isArray(tests) ? tests.filter((t) => t && t.kind).slice(0, 5) : [];
-          D.tests = tests;
-          out.tests = await deepRunTests(R, tests);
-          out.tests.filter((t) => t.status === "false").forEach((t) => out.flags.push("[Counterexample] (engine) " + t.say + ": " + t.note));
-        }
-        out.status = !v ? "unreadable" : out.flags.length || /FLAG/.test(v) ? "flag" : "pass";
-      } catch (e) {
-        if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e;
-        out.status = "error"; out.note = e && e.code === "deep_cap" ? "call limit reached" : errorCopy(e);
-      }
-      deepRender(R);
-    }));
-  }
-
-  // ---------- 7. final confirmation: rule on every flag, fix the real ones, check again ----------
-  function deepConfirmPrompt(R, C, flags) {
-    const ctx = R.ctx;
-    return [
-      "You give the FINAL CONFIRMATION of a solution that five independent reviewers have checked. You do not cast another vote: you decide, for each flag they raised, whether it is REAL (the solution really has this problem) or NOT REAL (a misreading of the solution, a matter of taste, or already handled in the text), quoting the solution to support each ruling. A flag marked (engine) comes from an exact engine check and is real. A 'Shorter way' flag is real only if the proposed change clearly works and clearly makes the solution shorter or cleaner.",
-      META_RULES.replace("For EACH issue", "For EACH flag").replace(" is minor, however it was labelled", " is NOT REAL here unless it is a 'Shorter way' worth making"),
-      flags.length ? "" : "The reviewers raised no flags. Read the final text once more and confirm it only if nothing in it would make \"confirmed\" wrong.",
-      "",
-      "PROBLEM:", ctx.problemRaw || ctx.problem,
-      "",
-      "THE SOLUTION:", deepText(R, C),
-      "",
-      deepEngineReport(R, C),
-      ctx.stepsText ? "\n" + ctx.stepsText : "",
-      ctx.solverText ? "\n" + ctx.solverText : "",
-      "",
-      noLimits(ctx) ? "" : "STUDENT PROFILE (what they know):\n" + (ctx.profileText || ctx.bg || "").slice(0, 2500) + "\n",
-      "THE REVIEWERS' FLAGS:",
-      flags.length ? flags.map((f, i) => (i + 1) + ". (reviewer " + (f.k + 1) + ", " + REVIEWERS[f.k].en + ") " + f.text).join("\n") : "None.",
-      "",
-      "OUTPUT exactly these tags, the decision first:",
-      "<decision>CONFIRMED (no real flag) or FIX (at least one real flag)" + (flags.length ? "" : "; with no flags, FIX only for a real error you can quote") + "</decision>",
-      "<rulings>a JSON array, one object per flag: {\"flag\": n, \"real\": true or false, \"why\": \"one sentence, in " + ctx.lang + "\"}" + (flags.length ? "" : "; with no flags, [] or one object {\"flag\": 0, \"real\": true, \"why\": \"the error, quoted\"}") + "</rulings>"
-    ].join("\n");
-  }
-  function deepRecheckPrompt(R, C, fixed) {
-    const ctx = R.ctx;
-    return [
-      "FINAL CONFIRMATION, second look. The solution below was corrected for these confirmed issues:",
-      fixed.map((f) => "- " + f.text).join("\n"),
-      "",
-      "Check that (1) each issue is really fixed, and (2) the correction introduced no new error, using the engine results. Do not fix anything yourself.",
-      "",
-      "PROBLEM:", ctx.problemRaw || ctx.problem,
-      "",
-      "THE CORRECTED SOLUTION:", deepText(R, C),
-      "",
-      deepEngineReport(R, C),
-      ctx.stepsText ? "\n" + ctx.stepsText : "",
-      "",
-      RULES,
-      "",
-      "OUTPUT exactly these tags, the verdict first:",
-      "<verdict>CONFIRMED or NOT</verdict>",
-      "<doubts>one line per thing that is still wrong or doubtful, or the single word None (in " + ctx.lang + ")</doubts>"
-    ].join("\n");
-  }
-  async function deepStepCheck(R, C) {
-    // Normal mode's step checker on the exact final text: its results go to reviewer 1, the confirmation and the Steps panel
-    const steps = await stepCheckCore(R, deepText(R, C), R.ctl.signal, C.solution, false, deepAsk(R));
-    if (steps) { R.steps = { steps, at: Date.now() }; R.ctx.stepsText = stepsSummary(R.steps); }
-    else { R.steps = null; R.ctx.stepsText = ""; }
-    if (isSel(R)) renderStepsPanel(R);
-    return R.steps;
-  }
-  async function deepConfirm(R, C) {
-    const D = R.deep;
-    deepStage(R, "confirm");
-    const flags = [];
-    D.reviewers.forEach((rv, k) => rv.flags.forEach((text) => flags.push({ k, text, engine: /\(engine\)/.test(text) })));
-    (stepsBad(R) || []).forEach((st) => flags.push({ k: 0, text: (st.status === "config" ? "[Justification Gap]" : "[Critical Error]") + " (engine) step check: " + (st.say || st.pred || "") + ": " + (st.note || "false"), engine: true }));
-    D.flags = flags;
-    const notRead = D.reviewers.filter((rv) => rv.status === "error" || rv.status === "unreadable");
-    const res = await deepCall(R, deepConfirmPrompt(R, C, flags), deepStrong(R));
-    const decision = tag(res.text, "decision").toUpperCase();
-    let rulings = deepJSON(tag(res.text, "rulings"));
-    rulings = Array.isArray(rulings) ? rulings : [];
-    if (!decision) { D.doubts.push(dl(R, "Không đọc được kết quả xác nhận cuối cùng.", "The final confirmation couldn't be read.")); return "not_confirmed"; }
-    flags.forEach((f, i) => {
-      const r = rulings.find((x) => Number(x && x.flag) === i + 1);
-      f.real = f.engine || !r || r.real !== false;   // engine-confirmed flags are real; a flag left without a ruling counts as real
-      f.why = r && r.why ? String(r.why) : f.engine ? dl(R, "máy đã xác nhận", "confirmed by an exact engine check") : "";
-    });
-    const own = rulings.filter((x) => x && Number(x.flag) === 0 && x.real);
-    own.forEach((x) => flags.push({ k: -1, text: String(x.why || ""), real: true, why: "" }));
-    let real = flags.filter((f) => f.real);
-    notRead.forEach((rv) => D.doubts.push(dl(R, "Người kiểm duyệt “", "Reviewer “") + dl(R, REVIEWERS[D.reviewers.indexOf(rv)].vi, REVIEWERS[D.reviewers.indexOf(rv)].en) + dl(R, "” không hoàn thành", "” didn't finish") + (rv.note ? ": " + rv.note : "") + "."));
-    deepRender(R);
-    if (!real.length) return notRead.length ? "not_confirmed" : "confirmed";
-    // fix the real flags, then check the corrected text afresh (engines, step checker, a second look); the second look's
-    // doubts are meta-verified, and real ones go back for another fix, up to DEEP.fixCycles (DeepSeekMath-V2, Huang & Yang)
-    let todo = real.map((f) => "- " + f.text), base = C;
-    const WHY = ["Five reviewers checked your solution and the final confirmation ruled these flags REAL. Fix each of them (a 'Shorter way' flag: make that change only if it keeps every step rigorous). Keep everything else word for word and keep the solution as short as it is; never change, weaken or reinterpret what the problem asks.",
-      "Your corrected solution was checked again, and these problems are still there (each one checked and ruled real). Fix each of them with a real reason or a case split. Keep everything else word for word and keep the solution as short as it is; never change, weaken or reinterpret what the problem asks."];
-    D.cycles = [];
-    for (let cycle = 1; ; cycle++) {
-      if (deepLeft(R) < 3) { todo.forEach((t) => D.doubts.push(t.replace(/^- /, ""))); D.capHit = true; return "not_confirmed"; }
-      D.fixing = todo.length; deepRender(R);
-      const fixed = Object.assign({}, base, { history: base.history, score: null });   // the verifier's score was for the text before the fix
-      const P = deepParseSolution((await deepCall(R, deepRepairPrompt(R, base, todo, WHY[cycle === 1 ? 0 : 1]), deepStrong(R))).text);
-      if (!deepAdopt(fixed, P)) { todo.forEach((t) => D.doubts.push(t.replace(/^- /, ""))); return "not_confirmed"; }
-      await deepEngineCheck(R, fixed);
-      const adv = D.reviewers.find((rv) => rv.id === "adversary");
-      const retest = D.tests && D.tests.length ? await deepRunTests(R, D.tests) : [];
-      retest.filter((t) => t.status === "false").forEach((t) => fixed.engine.fails.push("[Counterexample] (engine) " + t.say + ": " + t.note));
-      if (adv) adv.retests = retest;
-      await deepStepCheck(R, fixed);
-      stepsBad(R).forEach((st) => fixed.engine.fails.push((st.status === "config" ? "[Justification Gap]" : "[Critical Error]") + " (engine) step check: " + (st.say || st.pred || "") + ": " + (st.note || "false")));
-      fixed.len = deepLen(fixed); fixed.fixed = true;
-      D.main = fixed;
-      const cy = { n: cycle, told: todo.length, fails: fixed.engine.fails.length, verdict: "", doubts: 0, meta: "", real: 0 };
-      D.cycles.push(cy); deepRender(R);
-      let open;
-      if (fixed.engine.fails.length) open = fixed.engine.fails.slice();   // exact engine findings are real: no meta-check
-      else {
-        const r2 = await deepCall(R, deepRecheckPrompt(R, fixed, todo.map((t) => ({ text: t.replace(/^- /, "") }))), deepStrong(R));
-        const v2 = tag(r2.text, "verdict").toUpperCase();
-        const doubts = deepParseIssues(tag(r2.text, "doubts"));
-        D.recheck = { verdict: v2, doubts };
-        cy.verdict = v2; cy.doubts = doubts.length;
-        if (/CONFIRMED/.test(v2) && !/NOT/.test(v2) && !doubts.length) open = [];
-        else if (!doubts.length) open = [dl(R, "Lần xem lại cuối cùng chưa xác nhận bản sửa.", "The second look didn't confirm the correction.")];
-        else open = await deepMetaDoubts(R, fixed, doubts, cy);
-      }
-      cy.real = open.length; deepRender(R);
-      if (!open.length) return notRead.length ? "not_confirmed" : "fixed_confirmed";
-      if (cycle >= DEEP.fixCycles || deepLeft(R) < 4) { open.forEach((d) => D.doubts.push(d)); return "not_confirmed"; }
-      todo = open.map((d) => "- " + d); base = fixed;
-    }
-  }
-  // the second look's doubts, meta-verified before they count (one call); unreadable → every doubt stays
-  async function deepMetaDoubts(R, C, doubts, cy) {
-    if (deepLeft(R) < 1) { cy.meta = "skipped"; return doubts; }
-    try {
-      const res = await deepCall(R, metaVerifyPrompt(R.ctx, { who: "A final second look", solution: deepText(R, C), issues: doubts, context: [deepEngineReport(R, C), R.ctx.stepsText, R.ctx.solverText] }), deepStrong(R));
-      const M = metaParse(res.text);
-      if (!M.read) { cy.meta = "unreadable"; return doubts; }
-      cy.meta = "done";
-      return doubts.filter((d, i) => { const r = M.rulings.find((x) => x.n === i + 1); return !r || (r.real && r.severity !== "minor"); });
-    } catch (e) {
-      if (e && (e.code === "cancelled" || isPermanent(e.code) || e.code === "deep_cap")) throw e;
-      cy.meta = "error"; return doubts;
-    }
   }
 
   // ---------- the run ----------
@@ -764,14 +706,14 @@
     R.ctl = new AbortController();
     const signal = R.ctl.signal;
     const ctx = R.ctx;
-    const D = R.deep = { t0: Date.now(), calls: 0, base: 0, inflight: 0, stage: "", problem: "", approaches: [], cands: [], judge: [], polish: [], reviewers: [], flags: [], doubts: [], outcome: "", seconds: 0, capHit: false };
+    const D = R.deep = { version: 2, t0: Date.now(), calls: 0, inflight: 0, stage: "", problem: "", approaches: [], queue: [], cands: [], attempts: [], judge: [], polish: [], tir: null, doubts: [], outcome: "", seconds: 0, capHit: false, budgetStop: false };
     setStyle(R);
     renderQueue();
     if (isSel(R)) selectRun(R);
     try {
       // 0. what the student knows and the engines, exactly as in Normal mode (in parallel)
       deepStage(R, "background");
-      runStatus(R, dl(R, "Chế độ Suy nghĩ sâu: thử nhiều cách giải, chọn cách đẹp nhất, 5 người kiểm duyệt rồi xác nhận lần cuối. Chậm hơn và dùng nhiều lượt Claude hơn hẳn.", "Deep thinking: several approaches, the most elegant one chosen, 5 reviewers and a final confirmation. Slower, and uses much more of your Claude plan."));
+      runStatus(R, dl(R, "Chế độ Suy nghĩ sâu: giải chắc trước (như chế độ Bình thường), chỉ khi chưa đạt mới thử cách khác; còn ngân sách mới làm đẹp lời giải.", "Deep thinking: solve first (like Normal mode), try other approaches only if that isn't verified, and make it elegant only if the budget allows."));
       setRunBadge(R, "", dl(R, "Suy nghĩ sâu · đang làm", "Deep thinking · working"));
       const bgP = readBackground(R, signal);
       const engP = R.useAG === false ? Promise.resolve() : looksGeometric(ctx) ? engineStages(R, signal) : solverOnly(R, signal);
@@ -779,48 +721,37 @@
       let research;
       try { [research] = await Promise.all([bgP, engP]); }
       catch (e) { if (R.ctl && !(e && e.code === "cancelled")) R.ctl.abort(); throw e; }
-      D.base = (R.usage && R.usage.calls) || 0;
 
-      // 1. plan, 2–3. solve and check each kept approach in parallel
-      await deepPlan(R, research);
-      deepStage(R, "solve");
-      runStatus(R, dl(R, "Đang giải " + D.cands.length + " cách khác nhau cùng lúc; mỗi lời giải được máy và một người kiểm tra.", "Solving " + D.cands.length + " different approaches at once; each is checked by the engines and a verifier."));
-      await Promise.all(D.cands.map((C) => deepCandidate(R, C)));
-      if (signal.aborted) throw { code: "cancelled" };
-      if (D.stage === "solve") deepStage(R, "check");
-
-      // 4. the most elegant verified candidate
-      let main = await deepElegance(R);
-      if (!main) { deepFinish(R, "none_verified"); return deepEnd(R); }
-      // 5. polish it
-      main = await deepPolish(R, main);
-      D.main = main;
-      setRunSolution(R, deepMarkdown(R), false);
-      // 6. the engine step check on the final text, then 5 reviewers
-      deepStage(R, "review");
-      runStatus(R, dl(R, "Máy kiểm từng bước của lời giải cuối cùng, rồi 5 người kiểm duyệt độc lập.", "The engines check every step of the final text, then 5 independent reviewers."));
-      let outcome;
-      try {
-        await deepStepCheck(R, main);
-        await deepReview(R, main);
-        // 7. final confirmation
-        outcome = await deepConfirm(R, D.main);
-      } catch (e) {
-        if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e;
-        if (e && e.code !== "deep_cap") throw e;
-        D.capHit = true; outcome = "not_confirmed";
-        D.reviewers.forEach((rv, k) => { if (rv.status !== "pass" && rv.status !== "flag") D.doubts.push(dl(R, "Người kiểm duyệt " + (k + 1) + " (" + REVIEWERS[k].vi + ") chưa xem xong.", "Reviewer " + (k + 1) + " (" + REVIEWERS[k].en + ") didn't finish.")); });
-        D.doubts.push(dl(R, "Đã chạm giới hạn " + DEEP.maxCalls + " lượt gọi Claude trước khi xác nhận cuối cùng xong.", "The limit of " + DEEP.maxCalls + " Claude calls was reached before the final confirmation finished."));
+      // 1. solve first: Normal's path, then (only if needed) differently-planned approaches
+      let main = await deepAttemptNormal(R, research);
+      D.stage1Steps = R.steps;
+      if (main.status !== "verified") {
+        D.main = main;
+        let esc = null;
+        try { esc = deepSpare(R) >= 2 ? await deepEscalate(R, research, main) : null; }
+        catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; if (e && e.code === "deep_cap") D.capHit = true; else throw e; }
+        if (!esc && deepSpare(R) < 2) D.budgetStop = true;
+        if (esc) main = esc;
+        D.stage1Steps = R.steps;
       }
-      deepFinish(R, outcome);
+      D.main = main;
+      if (main.status !== "verified") { deepFinish(R, "unverified"); return deepEnd(R); }
+      setRunSolution(R, deepMarkdown(R), false);
+
+      // 2. make it elegant, only with budget left
+      if (deepTokLeft(R) >= DEEP.stage2Tokens && deepSpare(R) >= 2) {
+        try { D.main = main = await deepPolish(R, main); }
+        catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; if (e && e.code === "deep_cap") D.capHit = true; else throw e; }
+      } else D.polishSkipped = true;
+      deepFinish(R, main.partial ? "partial" : main.fixed ? "fixed" : "verified");
     } catch (e) {
       if (e && e.code === "cancelled") {
         R.status = "stopped"; D.outcome = "stopped";
         runStatus(R, dl(R, "Đã dừng. Phần đã xong được giữ lại.", "Stopped. What finished is kept."));
-        const best = D.main || D.cands.find((C) => C.status === "verified");
+        const best = D.main && D.main.status === "verified" ? D.main : D.cands.find((C) => C.status === "verified");
         if (best) { D.main = best; setRunSolution(R, deepMarkdown(R), true); setRunBadge(R, "", dl(R, "Suy nghĩ sâu · đã dừng", "Deep thinking · stopped")); }
       } else if (e && e.code === "deep_cap") {
-        D.capHit = true; deepFinish(R, D.main ? "not_confirmed" : "none_verified");
+        D.capHit = true; deepFinish(R, D.main && D.main.status === "verified" ? "verified" : "unverified");
       } else {
         R.status = "error"; D.outcome = "error";
         runStatus(R, e && e.code === "deep_plan" ? dl(R, "Bản kế hoạch các cách giải không đúng định dạng. Dùng “Giải lại” trong Lịch sử để thử lại.", "The plan of approaches came back in an unexpected format. Use “Solve again” in History to retry.") : errorCopy(e).replace("press Build my path to try again", "use “Solve again” in History to retry"), true);
@@ -832,6 +763,7 @@
   function deepEnd(R) {
     const D = R.deep;
     D.seconds = Math.round((Date.now() - D.t0) / 1000);
+    D.tokens = deepTok(R); D.used = deepUsed(R);
     R.ctl = null;
     renderQueue();
     if (isSel(R)) { renderProgress(); deepRender(R); }
@@ -854,100 +786,114 @@
       if (rows.length) out.push("- " + dl(R, "Kiểm từng bước (bộ kiểm bước): " + ok + "/" + rows.length + " khẳng định đã kiểm, chi tiết ở mục Kiểm chứng từng bước", "Step checker: " + ok + " of " + rows.length + " claims checked by the engines (details under Step-by-step check)"));
     }
     if (withSteps && R.ag && R.ag.form) out.push("- AlphaGeometry 2: " + R.ag.status + (R.ag.message ? " — " + R.ag.message : ""));
-    const adv = withSteps && R.deep && R.deep.reviewers && R.deep.reviewers.find((rv) => rv.id === "adversary");
-    const tests = adv ? (adv.retests && adv.retests.length ? adv.retests : adv.tests || []) : [];
-    if (tests.length) {
-      const bad = tests.filter((t) => t.status === "false").length, done = tests.filter((t) => t.status !== "unchecked").length;
-      out.push("- " + dl(R, "Phép thử của người kiểm duyệt 5 (máy chạy): " + done + "/" + tests.length + " đã chạy, " + (bad ? bad + " thất bại" : "không cái nào thất bại"), "The adversarial reviewer's tests (run by the engine): " + done + " of " + tests.length + " ran, " + (bad ? bad + " failed" : "none failed")));
-    }
     return out;
   }
-  function deepMarkdown(R) {
-    const D = R.deep, C = D.main, ctx = R.ctx;
-    const disclose = (X) => { const extra = (X.methods || []).filter((m) => m.isNew); return extra.length && !noLimits(ctx) ? "> **" + dl(R, "Ngoài những gì bạn đã học", "Beyond what you've learnt") + ":** " + extra.map((m) => m.name + (m.why ? " (" + m.why + ")" : "")).join("; ") : ""; };
+  // a candidate as a full markdown solution (the form Normal mode's reviewers read)
+  function deepMarkdownOf(R, C, plain) {
+    const ctx = R.ctx, D = R.deep || {};
+    if (C.md && !plain) return C.md;
+    const extra = (C.methods || []).filter((m) => m.isNew);
+    // a method beyond "What you already know": the verified solution is shown anyway, with ONE line naming the extra tools
+    const dis = extra.length && !noLimits(ctx) ? "> **" + dl(R, "Ngoài những gì bạn đã học", "Beyond what you've learnt") + ":** " + extra.map((m) => m.name + (m.why ? " (" + m.why + ")" : "")).join("; ") : "";
     const out = ["## Problem", D.problem || ctx.problemRaw || ctx.problem];
-    if (C.idea) out.push("", "## " + dl(R, "Ý tưởng chính", "Key idea"), C.idea);
+    if (C.idea && !plain) out.push("", "## " + dl(R, "Ý tưởng chính", "Key idea"), C.idea);
     if (C.answer) out.push("", "## Answer", C.answer);
     out.push("", "## Solution");
-    const dis = ctx.keyStyle ? "" : disclose(C);   // the answer key has no remarks: a new idea is marked under Key ideas used
     if (dis) out.push(dis, "");
     out.push(C.solution || "");
     if (C.stuck) out.push("", "## Your sticking point", C.stuck);
-    // what the engines checked is shown under "Kiểm chứng" (the checking panel), never in the solution
-    const alts = deepAlts(R);
-    if (alts.length) {
-      out.push("", "## " + dl(R, "Các cách giải khác", "Other ways to solve it"));
-      alts.forEach((X, i) => {
-        out.push("", "### " + dl(R, "Cách ", "Method ") + (i + 2) + ": " + (X.ap.title || X.ap.family) + (X.ap.family && X.ap.title ? " (" + X.ap.family + ")" : ""));
-        if (X.why) out.push("_" + X.why + "_", "");
-        const d = disclose(X);
-        if (d) out.push(d, "");
-        if (X.idea) out.push("**" + dl(R, "Ý tưởng", "Idea") + ":** " + X.idea, "");
-        out.push(X.solution || "");
-      });
-    }
     if ((C.methods || []).length) out.push("", "## Key ideas used", C.methods.map((m) => "- **" + m.name + "**" + (m.isNew && !noLimits(ctx) ? " (" + dl(R, "ngoài những gì bạn đã học", "beyond what you've learnt") + ")" : "")).join("\n"));
     return cleanFiller(out.join("\n"));
   }
-  // the verified alternatives shown under "Other ways to solve it"; none in the answer-key style (ONE solution)
+  function deepMarkdown(R) {
+    const D = R.deep, C = D.main;
+    let md = deepMarkdownOf(R, C, false);
+    // what the engines checked is shown under "Kiểm chứng" (the checking panel), never in the solution
+    const alts = deepAlts(R);
+    if (alts.length) {
+      const more = ["", "## " + dl(R, "Các cách giải khác", "Other ways to solve it")];
+      alts.forEach((X, i) => {
+        more.push("", "### " + dl(R, "Cách ", "Method ") + (i + 2) + ": " + (X.ap.title || X.ap.family) + (X.ap.family && X.ap.title ? " (" + X.ap.family + ")" : ""));
+        if (X.why) more.push("_" + X.why + "_", "");
+        if (X.idea) more.push("**" + dl(R, "Ý tưởng", "Idea") + ":** " + X.idea, "");
+        more.push(X.solution || "");
+      });
+      const k = md.search(/^## Key ideas used/m);
+      md = k >= 0 ? md.slice(0, k).trimEnd() + "\n" + more.join("\n") + "\n\n" + md.slice(k) : md + "\n" + more.join("\n");
+    }
+    return cleanFiller(md);
+  }
+  // other verified solutions under "Other ways to solve it"; none in the answer-key style (ONE solution)
   function deepAlts(R) {
     const D = R.deep, C = D.main;
     if (R.ctx.keyStyle || !C) return [];
-    return D.cands.filter((X) => X !== C && X.n !== C.n && X.status === "verified").sort((a, b) => deepPreScore(R, b) - deepPreScore(R, a)).slice(0, DEEP.alternatives);
+    return D.cands.filter((X) => X !== C && X.n !== C.n && X.status === "verified" && X.solution).sort((a, b) => deepPreScore(R, b) - deepPreScore(R, a)).slice(0, DEEP.alternatives);
+  }
+  const deepK = (n) => (n >= 1000 ? Math.round(n / 1000) + "k" : String(n || 0));
+  // the cost estimate: estimated tokens used, against the per-problem budget
+  function deepCostLine(R, D) {
+    const tok = D.tokens != null && R.status !== "running" ? D.tokens : deepTok(R);
+    return dl(R, "≈ " + deepK(tok) + " token / ngân sách " + deepK(DEEP.tokenBudget) + " (" + Math.round(100 * tok / DEEP.tokenBudget) + "%)", "≈ " + deepK(tok) + " tokens of a " + deepK(DEEP.tokenBudget) + " budget (" + Math.round(100 * tok / DEEP.tokenBudget) + "%)");
   }
   function deepMeta(R) {
     const D = R.deep || {};
     const m = MODELS.find((x) => x.id === R.model) || MODELS[0];
-    return dl(R, "Chế độ Suy nghĩ sâu", "Deep thinking") + " · " + (m.id === "inherit" ? dl(R, "mô hình bạn dùng trong Claude", "the model you use in Claude") : m.name) + " · " + deepUsedOf(D) + dl(R, " lượt gọi Claude", " Claude calls") + (D.seconds ? " · " + deepTime(D.seconds) : "") + (R.useWeb ? "" : " · " + dl(R, "không tìm trên web", "no web search"));
+    return dl(R, "Chế độ Suy nghĩ sâu v2", "Deep thinking v2") + " · " + (m.id === "inherit" ? dl(R, "mô hình bạn dùng trong Claude", "the model you use in Claude") : m.name) + " · " + deepUsedOf(D) + dl(R, " lượt gọi Claude", " Claude calls") + " · " + deepCostLine(R, D) + (D.seconds ? " · " + deepTime(D.seconds) : "") + (R.useWeb ? "" : " · " + dl(R, "không tìm trên web", "no web search"));
   }
-  const deepUsedOf = (D) => (D.base || 0) + (D.calls || 0);
+  const deepUsedOf = (D) => (D.used != null ? D.used : D.calls || 0);
   const deepTime = (s) => (s >= 90 ? Math.round(s / 60) + " min" : s + " s");
   function deepFinish(R, outcome) {
     const D = R.deep;
     D.outcome = outcome;
     D.seconds = Math.round((Date.now() - D.t0) / 1000);
+    D.tokens = deepTok(R); D.used = deepUsed(R);
     const C = D.main;
-    const verifiedN = D.cands.filter((X) => X.status === "verified").length;
-    const realN = D.flags.filter((f) => f.real).length;
-    if (outcome === "none_verified") {
-      // nothing passed: show the candidate with the fewest issues, clearly labelled
-      const best = D.cands.filter((X) => X.solution).sort((a, b) => a.issues.length - b.issues.length)[0];
-      if (best) { D.main = best; best.issues.forEach((i) => D.doubts.push(i)); }
-      if (!best) D.doubts.push(dl(R, "Không cách nào cho ra lời giải.", "No approach produced a solution."));
-    }
-    const doubts = [...new Set(D.doubts)];
+    if (outcome === "unverified" && C) (C.open || []).concat(C.issues || []).forEach((i) => D.doubts.push(i));
+    if (outcome === "unverified" && !C) D.doubts.push(dl(R, "Không cách nào cho ra lời giải.", "No approach produced a solution."));
+    const doubts = [...new Set(D.doubts.map((d) => String(d).replace(/^-\s*/, "")))];
     D.doubts = doubts;
-    const cap = D.capHit ? dl(R, " Đã chạm giới hạn " + DEEP.maxCalls + " lượt gọi Claude.", " The limit of " + DEEP.maxCalls + " Claude calls was reached.") : "";
+    const cap = D.capHit || D.budgetStop ? dl(R, " Đã dùng hết ngân sách của bài (" + DEEP.maxCalls + " lượt gọi / " + deepK(DEEP.tokenBudget) + " token).", " The problem's budget (" + DEEP.maxCalls + " calls / " + deepK(DEEP.tokenBudget) + " tokens) was used up.") : "";
+    const nA = D.attempts.length;
     const B = {
-      confirmed: ["ok", dl(R, "Suy nghĩ sâu · 5 người kiểm duyệt đã xác nhận", "Deep thinking · confirmed by 5 reviewers"), dl(R, "Cả 5 người kiểm duyệt và lần xác nhận cuối cùng đều không thấy vấn đề thật nào; máy đã kiểm những gì kiểm được.", "All 5 reviewers and the final confirmation found no real issue; the engines checked what they could.")],
-      fixed_confirmed: ["fixed", dl(R, "Suy nghĩ sâu · đã sửa rồi xác nhận", "Deep thinking · corrected, then confirmed"), dl(R, "Người kiểm duyệt nêu " + realN + " vấn đề thật; chúng đã được sửa, máy kiểm lại và lần xác nhận cuối cùng chấp nhận bản sửa.", "The reviewers raised " + realN + " real issue" + (realN > 1 ? "s" : "") + "; they were fixed, re-checked by the engines, and the final confirmation accepted the correction.")],
-      not_confirmed: ["bad", dl(R, "Suy nghĩ sâu · chưa xác nhận", "Deep thinking · not confirmed"), dl(R, "Lời giải chưa được xác nhận. Đọc những điểm còn nghi ngờ bên dưới.", "This solution is not confirmed. Read what is still doubtful below.") + cap],
-      none_verified: ["bad", dl(R, "Suy nghĩ sâu · không cách nào qua kiểm tra", "Deep thinking · no approach passed the check"), dl(R, "Không lời giải nào qua được bước kiểm tra. Đây là bản có ít lỗi nhất; đừng tin nó.", "No solution passed verification. This is the one with the fewest issues; don't rely on it.") + cap]
+      verified: ["ok", dl(R, "Suy nghĩ sâu · đã kiểm chứng", "Deep thinking · verified"), dl(R, "Máy không thấy bước nào sai và hai người kiểm duyệt độc lập đều đạt" + (nA > 1 ? " (ở lần thử " + nA + ")" : "") + ".", "The engines found no false step and both independent reviewers passed it" + (nA > 1 ? " (attempt " + nA + ")" : "") + ".")],
+      fixed: ["fixed", dl(R, "Suy nghĩ sâu · đã sửa rồi kiểm chứng", "Deep thinking · corrected, then verified"), dl(R, "Bản nháp có lỗi; Claude sửa đúng chỗ đó, rồi máy và hai người kiểm duyệt kiểm lại bản sửa và cho đạt.", "The draft had problems; Claude fixed exactly those, then the engines and both reviewers checked the correction and passed it.")],
+      partial: ["fixed", dl(R, "Suy nghĩ sâu · chưa kiểm chứng đầy đủ", "Deep thinking · not fully verified"), dl(R, "Không ai thấy vấn đề nghiêm trọng, nhưng một người kiểm duyệt chưa xem xong.", "No one found a serious problem, but one reviewer didn't finish.")],
+      unverified: ["bad", dl(R, "Suy nghĩ sâu · chưa kiểm chứng", "Deep thinking · not verified"), dl(R, "Chưa có lời giải nào qua được kiểm tra. Đây là bản tốt nhất; đọc kỹ các điểm còn mở bên dưới.", "No solution passed the checks. This is the best one; read the open problems below before you rely on it.") + cap]
     }[outcome];
-    if (D.main) setRunSolution(R, deepMarkdown(R), true);
+    if (C) setRunSolution(R, deepMarkdown(R), true);
     setRunBadge(R, B[0], B[1]);
-    // the verdict box: each reviewer, the confirmation's rulings, and what is still doubtful
+    // the checking panel: the attempts, the computing programs, the final review and the polishing
     const checks = [];
-    D.reviewers.forEach((rv, k) => checks.push("- " + dl(R, "Người kiểm duyệt ", "Reviewer ") + (k + 1) + " (" + dl(R, REVIEWERS[k].vi, REVIEWERS[k].en) + "): " + (rv.status === "pass" ? "✓ " + dl(R, "đạt", "pass") : rv.status === "flag" ? "⚑ " + rv.flags.length + dl(R, " điểm cần xem", " flag" + (rv.flags.length > 1 ? "s" : "")) : "? " + (rv.note || rv.status))));
-    D.flags.forEach((f) => checks.push("  - " + (f.real ? dl(R, "THẬT: ", "REAL: ") : dl(R, "không thật: ", "not real: ")) + f.text + (f.why ? " — _" + f.why + "_" : "")));
-    if (D.reviewers.length) checks.push("- " + dl(R, "Xác nhận cuối cùng: ", "Final confirmation: ") + ({ confirmed: dl(R, "đã xác nhận", "confirmed"), fixed_confirmed: dl(R, "đã sửa các điểm thật và xác nhận bản sửa", "real flags fixed, correction confirmed"), not_confirmed: dl(R, "chưa xác nhận", "not confirmed") }[outcome] || outcome));
-    (D.cycles || []).forEach((cy) => checks.push("  - " + dl(R, "Lần sửa " + cy.n + ": ", "Fix " + cy.n + ": ") + (cy.fails
-      ? dl(R, cy.fails + " lỗi máy tìm thấy", cy.fails + " found by the engines")
-      : dl(R, "lần xem lại " + (cy.doubts ? "nêu " + cy.doubts + " điểm nghi ngờ" : "đạt"), "second look " + (cy.doubts ? "raised " + cy.doubts + " doubt" + (cy.doubts > 1 ? "s" : "") : "passed")) + (cy.meta === "done" ? dl(R, "; kiểm lại (kiểu DeepSeekMath-V2): " + cy.real + " có thật", "; meta-check (DeepSeekMath-V2 style): " + cy.real + " real") : cy.meta ? dl(R, "; kiểm lại không đọc được, nên mọi điểm vẫn được tính", "; meta-check couldn't be read, so every doubt still counts") : ""))));
-    if (C) deepCheckedLines(R, D.main, true).forEach((l) => checks.push(l));
-    if (C) deepAlts(R).forEach((X, i) => { const l = deepCheckedLines(R, X, false); if (l.length) checks.push("- " + dl(R, "Cách ", "Method ") + (i + 2) + " (" + (X.ap.title || X.ap.family) + "):", ...l.map((x) => "  " + x)); });
-    setRunVerdict(R, { checks: checks.join("\n") || "-", issues: doubts.length ? doubts.map((d) => "- " + d.replace(/^-\s*/, "")).join("\n") : "None" }, doubts.length ? dl(R, "Còn nghi ngờ:", "Still doubtful:") : "");
+    checks.push("- " + dl(R, "Suy nghĩ sâu v2: ", "Deep thinking v2: ") + nA + dl(R, " lần thử; ", " attempt" + (nA > 1 ? "s" : "") + "; ") + deepUsedOf(D) + dl(R, " lượt gọi Claude; ", " Claude calls; ") + deepCostLine(R, D));
+    D.attempts.forEach((A) => checks.push("  - " + dl(R, "Lần ", "Attempt ") + A.n + " (" + (A.kind === "normal" ? dl(R, "đường của chế độ Bình thường", "Normal mode's path") : dl(R, "cách giải khác: ", "other approaches: ") + A.ns.map((n) => { const X = D.cands.find((c) => c.n === n); return X ? (X.ap.title || X.ap.family) + " — " + deepWord(R, X.status) : ""; }).join("; ")) + "): " + deepWord(R, A.status)));
+    if (D.tir && D.tir.programs && D.tir.programs.length) {
+      checks.push("- " + dl(R, "Chương trình của Claude (kiểu NuminaMath, máy chạy SymPy): ", "Claude's own programs (NuminaMath style, run by SymPy): ") + D.tir.programs.filter((x) => x.status === "ok").length + "/" + D.tir.programs.length + dl(R, " chạy xong", " ran") + (D.tir.vote ? dl(R, "; biểu quyết đáp án: " + D.tir.vote.agree + "/" + D.tir.vote.of + " khớp", "; answer vote: " + D.tir.vote.agree + " of " + D.tir.vote.of + " agree") : ""));
+      D.tir.programs.forEach((x) => checks.push("  - " + x.purpose + ": " + (x.status === "ok" ? (x.answer || "—") : "? " + x.status)));
+    }
+    const last = D.attempts.slice().reverse().find((A) => A.checks);
+    if (last) checks.push("", "**" + dl(R, "Kiểm tra lời giải được chọn", "The check of the chosen solution") + "**", "", last.checks);
+    (D.polish || []).forEach((p) => checks.push("- " + dl(R, "Làm đẹp: ", "Polishing: ") + (p.kept ? dl(R, "dùng bản viết lại (" + p.kept + "), " + p.from + " → " + p.to + " ký tự, đã qua máy và người kiểm tra", "rewrite kept (" + p.kept + "), " + p.from + " → " + p.to + " characters, passed the engines and a verifier") : p.rejected ? dl(R, "bỏ bản viết lại: ", "rewrite dropped: ") + p.rejected : dl(R, "không có bản viết lại ngắn hơn qua được kiểm tra; giữ lời giải đã kiểm chứng", "no shorter rewrite passed the checks; the verified solution is kept"))));
+    if (D.polishSkipped && C && C.status === "verified") checks.push("- " + dl(R, "Làm đẹp: bỏ qua để giữ ngân sách", "Polishing: skipped to stay within the budget"));
+    if (C && C.polished) deepCheckedLines(R, C, true).forEach((l) => checks.push(l));
+    setRunVerdict(R, { checks: checks.join("\n") || "-", issues: doubts.length ? doubts.map((d) => "- " + d).join("\n") : "None" }, doubts.length ? dl(R, "Còn mở:", "Still open:") : "");
     R.checkSummary = B[2];
     if (isSel(R)) el.checkSummary.textContent = R.checkSummary;
     R.solMeta = deepMeta(R);
     if (isSel(R)) el.solMeta.textContent = R.solMeta;
-    R.pathDeferred = !!D.main;
+    R.pathDeferred = !!C;
     R.status = "done";
-    runStatus(R, dl(R, "Xong sau " + deepTime(D.seconds) + ", " + deepUsedOf(D) + " lượt gọi Claude, " + verifiedN + "/" + D.cands.length + " cách giải qua kiểm tra.", "Done in " + deepTime(D.seconds) + ", " + deepUsedOf(D) + " Claude calls, " + verifiedN + " of " + D.cands.length + " approaches verified.") + (outcome === "confirmed" || outcome === "fixed_confirmed" ? " " + dl(R, "Bấm “Tạo lộ trình học” khi bạn muốn các định lý và bước phía sau lời giải.", "Press “Build the learning path” when you want the theorems and steps behind it.") : ""), outcome === "none_verified");
+    const good = outcome !== "unverified";
+    runStatus(R, dl(R, "Xong sau " + deepTime(D.seconds) + ", " + deepUsedOf(D) + " lượt gọi Claude, " + deepCostLine(R, D) + ".", "Done in " + deepTime(D.seconds) + ", " + deepUsedOf(D) + " Claude calls, " + deepCostLine(R, D) + ".") + (good ? " " + dl(R, "Bấm “Tạo lộ trình học” khi bạn muốn các định lý và bước phía sau lời giải.", "Press “Build the learning path” when you want the theorems and steps behind it.") : ""), !good);
     if (isSel(R)) { renderOverview(); updateSolTools(R); }
     deepRender(R);
   }
-  // the progress panel above the solution: stages, approaches, reviewers, calls used, and what is still doubtful
+  function deepWord(R, s) {
+    const W = isVi(R)
+      ? { waiting: "chờ", solving: "đang giải", checking: "đang kiểm", repairing: "đang sửa", verified: "đã kiểm, đúng", partial: "chưa kiểm xong", gaps: "còn lỗ hổng", failed: "chưa đạt", dead: "bế tắc", error: "lỗi", unverified: "chưa kiểm xong", working: "đang chạy", done: "xong" }
+      : { waiting: "waiting", solving: "solving", checking: "checking", repairing: "repairing", verified: "verified", partial: "not fully checked", gaps: "gaps left", failed: "not verified", dead: "dead end", error: "error", unverified: "not fully checked", working: "running", done: "done" };
+    return W[s] || s || "";
+  }
+  // the progress panel above the solution: stages, attempts, approaches, calls and tokens used, what is still open
   function deepRender(R) {
     if (!R || !isSel(R)) return;
     let box = q("#deepPanel");
@@ -956,35 +902,34 @@
     box.hidden = !D;
     if (!D) { box.innerHTML = ""; return; }
     const running = R.status === "running";
+    const v1 = D.version !== 2;   // a run saved by Deep thinking v1 (before 2.0.0)
     const si = DEEP_STAGES.findIndex((s) => s[0] === D.stage);
-    const W = isVi(R)
-      ? { waiting: "chờ", solving: "đang giải", checking: "đang kiểm", repairing: "đang sửa", verified: "đã kiểm, đúng", gaps: "còn lỗ hổng", failed: "sai", dead: "bế tắc", error: "lỗi", unverified: "chưa kiểm xong", working: "đang xem", pass: "đạt", flag: "có điểm cần xem", unreadable: "không đọc được" }
-      : { waiting: "waiting", solving: "solving", checking: "checking", repairing: "repairing", verified: "verified", gaps: "gaps left", failed: "failed", dead: "dead end", error: "error", unverified: "not fully checked", working: "reviewing", pass: "pass", flag: "flagged", unreadable: "unreadable" };
-    const cls = { verified: "ok", pass: "ok", gaps: "fixed", flag: "fixed", repairing: "fixed", failed: "bad", dead: "bad", error: "bad", unreadable: "bad" };
+    const cls = { verified: "ok", pass: "ok", done: "ok", gaps: "fixed", partial: "fixed", flag: "fixed", repairing: "fixed", failed: "bad", dead: "bad", error: "bad", unreadable: "bad" };
     const h = [];
-    h.push('<div class="deep-head"><strong>' + escapeHtml(dl(R, "🧠 Suy nghĩ sâu", "🧠 Deep thinking")) + '</strong><span class="footnote">' + escapeHtml(dl(R, "Lượt gọi Claude: ", "Claude calls: ") + (D.stage === "background" && running ? (R.usage && R.usage.calls) || 0 : deepUsedOf(D)) + dl(R, " / tối đa ", " of at most ") + DEEP.maxCalls + (D.seconds && !running ? " · " + deepTime(D.seconds) : "")) + "</span></div>");
-    if (running || D.outcome === "stopped" || D.outcome === "error") h.push('<ol class="deep-stages">' + DEEP_STAGES.map((s, i) => '<li class="' + (i < si ? "done" : i === si ? (running ? "now" : "stop") : "") + '">' + escapeHtml(dl(R, s[1], s[2])) + "</li>").join("") + "</ol>");
-    if (D.cands.length) {
+    const used = running ? deepUsed(R) : deepUsedOf(D);
+    h.push('<div class="deep-head"><strong>' + escapeHtml(dl(R, "🧠 Suy nghĩ sâu", "🧠 Deep thinking") + (v1 ? "" : " v2")) + '</strong><span class="footnote">' + escapeHtml(dl(R, "Lượt gọi Claude: ", "Claude calls: ") + used + dl(R, " / tối đa ", " of at most ") + (v1 ? 40 : DEEP.maxCalls) + (v1 ? "" : " · " + deepCostLine(R, D)) + (D.seconds && !running ? " · " + deepTime(D.seconds) : "")) + "</span></div>");
+    if (!v1 && (running || D.outcome === "stopped" || D.outcome === "error")) h.push('<ol class="deep-stages">' + DEEP_STAGES.map((s, i) => '<li class="' + (i < si ? "done" : i === si ? (running ? "now" : "stop") : "") + '">' + escapeHtml(dl(R, s[1], s[2])) + "</li>").join("") + "</ol>");
+    if ((D.attempts || []).length) {
+      h.push('<p class="deep-sub">' + escapeHtml(dl(R, "Các lần thử", "Attempts")) + '</p><ul class="deep-list">');
+      D.attempts.forEach((A) => h.push('<li><span class="badge ' + (cls[A.status] || "") + '">' + escapeHtml(deepWord(R, A.status)) + "</span> " + escapeHtml(dl(R, "Lần ", "Attempt ") + A.n + ": " + (A.kind === "normal" ? dl(R, "đường của chế độ Bình thường", "Normal mode's path") : dl(R, "cách giải khác", "other approaches"))) + "</li>"));
+      h.push("</ul>");
+    }
+    if ((D.cands || []).length) {
       h.push('<p class="deep-sub">' + escapeHtml(dl(R, "Các cách giải", "Approaches")) + '</p><ul class="deep-list">');
-      D.cands.forEach((C) => h.push('<li><span class="badge ' + (cls[C.status] || "") + '">' + escapeHtml(W[C.status] || C.status) + "</span> " + escapeHtml((C.ap.title || C.ap.family) + (C.ap.family && C.ap.title ? " (" + C.ap.family + ")" : "")) + (C.ap.isNew && !noLimits(R.ctx) ? ' <span class="footnote">' + escapeHtml(dl(R, "· ngoài những gì đã học", "· beyond what you've learnt")) + "</span>" : "") + (C.repairs ? ' <span class="footnote">' + escapeHtml("· " + C.repairs + dl(R, " lần sửa", C.repairs > 1 ? " repairs" : " repair")) + "</span>" : "") + (C.main ? ' <span class="footnote">' + escapeHtml(dl(R, "· được chọn", "· chosen")) + (C.polished ? escapeHtml(dl(R, ", đã trau chuốt", ", polished")) : "") + "</span>" : "") + "</li>"));
+      D.cands.forEach((C) => h.push('<li><span class="badge ' + (cls[C.status] || "") + '">' + escapeHtml(deepWord(R, C.status)) + "</span> " + escapeHtml(((C.ap && (C.ap.title || C.ap.family)) || "") + (C.ap && C.ap.family && C.ap.title ? " (" + C.ap.family + ")" : "")) + (C.repairs ? ' <span class="footnote">' + escapeHtml("· " + C.repairs + dl(R, " lần sửa", C.repairs > 1 ? " repairs" : " repair")) + "</span>" : "") + (C.main ? ' <span class="footnote">' + escapeHtml(dl(R, "· được chọn", "· chosen")) + "</span>" : "") + "</li>"));
       h.push("</ul>");
     }
-    if (D.reviewers.length) {
-      h.push('<p class="deep-sub">' + escapeHtml(dl(R, "5 người kiểm duyệt", "5 reviewers")) + '</p><ul class="deep-list">');
-      D.reviewers.forEach((rv, k) => h.push('<li><span class="badge ' + (cls[rv.status] || "") + '">' + escapeHtml(W[rv.status] || rv.status) + "</span> " + escapeHtml((k + 1) + ". " + dl(R, REVIEWERS[k].vi, REVIEWERS[k].en)) + "</li>"));
-      h.push("</ul>");
-    }
-    if (!running && D.doubts && D.doubts.length) h.push('<div class="deep-doubts"><p><strong>' + escapeHtml(dl(R, "Còn nghi ngờ", "Still doubtful")) + "</strong></p><ul>" + D.doubts.slice(0, 8).map((d) => "<li>" + escapeHtml(d.replace(/^-\s*/, "")) + "</li>").join("") + "</ul></div>");
+    if (D.tir && D.tir.status && D.tir.status !== "none") h.push('<p class="footnote">' + escapeHtml(dl(R, "Chương trình SymPy của Claude: ", "Claude's SymPy programs: ") + (D.tir.status === "working" ? dl(R, "đang chạy", "running") : (D.tir.programs || []).filter((x) => x.status === "ok").length + "/" + (D.tir.programs || []).length + dl(R, " chạy xong", " ran") + (D.tir.vote ? dl(R, " · biểu quyết " + D.tir.vote.agree + "/" + D.tir.vote.of, " · vote " + D.tir.vote.agree + "/" + D.tir.vote.of) : ""))) + "</p>");
+    if (!running && D.doubts && D.doubts.length) h.push('<div class="deep-doubts"><p><strong>' + escapeHtml(dl(R, "Còn mở", "Still open")) + "</strong></p><ul>" + D.doubts.slice(0, 8).map((d) => "<li>" + escapeHtml(String(d).replace(/^-\s*/, "")) + "</li>").join("") + "</ul></div>");
     box.innerHTML = h.join("");
   }
   function deepRecord(D) {
     return {
-      outcome: D.outcome || "", seconds: D.seconds || 0, calls: D.calls || 0, base: D.base || 0, capHit: !!D.capHit, stage: D.stage || "", problem: D.problem || "",
-      cands: (D.cands || []).map((C) => ({ n: C.n, ap: { title: C.ap.title, family: C.ap.family, isNew: !!C.ap.isNew }, status: C.status, repairs: C.repairs || 0, main: !!C.main, polished: C.polished || 0, len: C.len || 0, score: C.score === undefined ? null : C.score })),
-      cycles: D.cycles || [],
+      version: D.version || 1, outcome: D.outcome || "", seconds: D.seconds || 0, calls: D.used != null ? D.used : D.calls || 0, tokens: D.tokens || 0, capHit: !!D.capHit, budgetStop: !!D.budgetStop, stage: D.stage || "", problem: D.problem || "",
+      attempts: (D.attempts || []).map((A) => ({ n: A.n, kind: A.kind, status: A.status, outcome: A.outcome || "", ns: A.ns || [], normal: A.normal || null })),
+      cands: (D.cands || []).map((C) => ({ n: C.n, ap: { title: C.ap && C.ap.title, family: C.ap && C.ap.family, isNew: !!(C.ap && C.ap.isNew) }, status: C.status, repairs: C.repairs || 0, main: !!C.main, len: C.len || 0, score: C.score === undefined ? null : C.score })),
+      tir: D.tir ? { status: D.tir.status, programs: (D.tir.programs || []).map((x) => ({ kind: x.kind, purpose: x.purpose, status: x.status || "", answer: x.answer || "" })), vote: D.tir.vote || null } : null,
       judge: D.judge || [], polish: D.polish || [],
-      reviewers: (D.reviewers || []).map((rv) => ({ id: rv.id, status: rv.status, flags: rv.flags || [], note: rv.note || "" })),
-      flags: (D.flags || []).map((f) => ({ k: f.k, text: f.text, real: !!f.real, why: f.why || "" })),
       doubts: D.doubts || []
     };
   }

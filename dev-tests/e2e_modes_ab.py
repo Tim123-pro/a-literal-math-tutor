@@ -51,8 +51,8 @@ def check(label, cond):
 for mode, scen, problem, bg, lang in RUNS:
     A, B = run(old, mode, scen, problem, bg, lang), run(new, mode, scen, problem, bg, lang)
     tag = "%s%s" % (mode, " + background" if bg else "")
-    ka = sorted(tuple(c) for c in A[0]) if mode == "deep" else [tuple(c) for c in A[0]]
-    kb = sorted(tuple(c) for c in B[0]) if mode == "deep" else [tuple(c) for c in B[0]]
+    ka = sorted((tuple(c) for c in A[0]), key=str) if mode == "deep" else [tuple(c) for c in A[0]]
+    kb = sorted((tuple(c) for c in B[0]), key=str) if mode == "deep" else [tuple(c) for c in B[0]]
     check("%s: %d calls, same routes, models and effort" % (tag, len(A[0])), [c[:3] for c in ka] == [c[:3] for c in kb])
     diff = [(a[0], a[3], b[3]) for a, b in zip(ka, kb) if a[3] != b[3]]
     for r, pa, pb in diff[:3]:

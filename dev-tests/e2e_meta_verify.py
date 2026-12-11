@@ -15,13 +15,10 @@ Checks
 - Normal, a critical flag ruled real but only minor: no repair, shown as "real but minor"
 - Normal, an unreadable meta-verifier: the flag still counts (repair), the panel says so
 - Normal, a reviewer that scores 0 without naming a serious problem: that becomes a flag, which goes to the meta-verifier
-- Deep: the verifier is given the rubric; its score of the main solution is under "How this was checked"; a PASS
-  scored 0 is not a pass (that approach isn't verified)
-- Deep, the confirmation prompt carries the meta-verification rules (exists? justifies its severity?)
-- Deep, the second look raises a doubt the meta-verifier rules real → a second fix, a fresh second look confirms →
-  "corrected, then confirmed", two fix cycles listed
-- Deep, the second look's doubt ruled not real → no second fix, "corrected, then confirmed"
-- Deep, the doubt is real twice → stops after DEEP.fixCycles (2) fixes → "not confirmed", the doubt listed
+- Deep v2: attempt 1 is Normal's path, so its reviewers' serious flags go to the meta-verifier too: a flag ruled NOT
+  REAL → no repair, no escalation, "Deep thinking · verified"
+- Deep v2, escalation: the verifier is given the rubric; a PASS scored 0 is not a pass (that approach isn't verified);
+  the verifier's score of the polished solution is under "How this was checked"
 """
 import json, re, sys, time
 sys.path.insert(0, "/home/claude/a-literal-math-tutor/dev-tests")
@@ -70,35 +67,25 @@ NORMAL = """(() => {
   return base;
 })()""" % (NR["SCENARIO"], json.dumps(CRIT_A), json.dumps(FLAG_B))
 
-FIXED2 = DM["FIXED"].replace("MARK-FIXED", "MARK-FIXED MARK-FIXED2")
 DEEP = """(() => {
   const base = %s;
   const route = (n) => base.routes.find((r) => r[0] === n)[1];
   const call = (r, p) => (typeof r === "function" ? r(p) : r);
-  const key = (p) => (p.match(/DEEP[A-Z]+/) || ["DEEPOK"])[0];
-  const mine = (p) => /^DEEP(AGAIN|NOTREAL|TWICE|SCORE)$/.test(key(p));
-  const ver = route("You are a strict verifier of a mathematical solution"), r2 = route("You are reviewer 2 of 5"), look = route("FINAL CONFIRMATION, second look");
+  const ver = route("You are a strict verifier of a mathematical solution");
   const verify = (p) => {
-    if (key(p) !== "DEEPSCORE") return call(ver, p);
+    if (!p.includes("DEEPSCORE")) return call(ver, p);
     if (p.includes("MARK-SQ")) return "<verdict>PASS</verdict><issues>None</issues><score>0</score>";
     const v = call(ver, p);
     return /PASS/.test(v) ? v + "<score>1</score>" : v + "<score>0</score>";
   };
-  const reviewer2 = (p) => mine(p) && key(p) !== "DEEPSCORE" ? '<verdict>FLAG</verdict><flags>- [Missing case] "$t = 3$" — the root $t = -2$ is not rejected explicitly</flags>' : call(r2, p);
-  const second = (p) => {
-    if (!mine(p) || key(p) === "DEEPSCORE") return call(look, p);
-    if (p.includes("MARK-FIXED2") && key(p) !== "DEEPTWICE") return "<verdict>CONFIRMED</verdict><doubts>None</doubts>";
-    return "<verdict>NOT</verdict><doubts>- the reason $t \\\\ge 0$ is not quoted where $t = -2$ is rejected MARK-DOUBT</doubts>";
-  };
+  const reviewerB = (p) => p.includes("DEEPMETA") ? '<verdict>FLAG</verdict><flags>[{"severity": "major", "where": "step 3", "issue": "MARK-ISSUE-DEEP the case x < 3 is not discussed", "test": null}]</flags><score>0.5</score><checks>- looked</checks>' : '<verdict>PASS</verdict><flags>[]</flags><score>1</score><checks>- same answer</checks>';
   const meta = (p) => {
     const n = (p.split("THE ISSUES:")[1].split("OUTPUT exactly")[0].match(/^\\d+\\. /gm) || []).length;
-    const real = key(p) !== "DEEPNOTREAL";
-    return "<decision>" + (real ? "FIX" : "PASS") + "</decision><rulings>" + JSON.stringify(Array.from({ length: n }, (_, i) => ({ issue: i + 1, real, severity: "major", quote: "the root $t = -2$ is rejected because $t \\\\ge 0$", why: real ? "still missing MARK-META-DEEP" : "step 1 says it MARK-META-DEEP-NO" }))) + "</rulings>";
+    return "<decision>PASS</decision><rulings>" + JSON.stringify(Array.from({ length: n }, (_, i) => ({ issue: i + 1, real: false, severity: "minor", quote: "1. We need $x - 3 \\\\ge 0$, so $x \\\\ge 3$", why: "step 1 handles x < 3" }))) + "</rulings>";
   };
-  base.routes.unshift(["You are the META-VERIFIER", meta], ["Your corrected solution was checked again", %s],
-    ["You are a strict verifier of a mathematical solution", verify], ["You are reviewer 2 of 5", reviewer2], ["FINAL CONFIRMATION, second look", second]);
+  base.routes.unshift(["You are the META-VERIFIER", meta], ["You are a strict verifier of a mathematical solution", verify], ["You are reviewer B of 2", reviewerB]);
   return base;
-})()""" % (DM["SCENARIO"], json.dumps(FIXED2))
+})()""" % DM["SCENARIO"]
 
 ok = True
 def check(label, cond):
@@ -136,7 +123,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 1100, "height": 900}); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
 
     if MEASURE:
-        for url, mode, words in ((NURL, "normal", ["NORMOK", "NORMMETADROP", "NORMMETAREAL", "NORMMETAMINOR"]), (DURL, "deep", ["DEEPCLEAN", "DEEPOK", "DEEPAGAIN", "DEEPNOTREAL"])):
+        for url, mode, words in ((NURL, "normal", ["NORMOK", "NORMMETADROP", "NORMMETAREAL", "NORMMETAMINOR"]), (DURL, "deep", ["DEEPOK", "DEEPMETA", "DEEPBAD"])):
             for w in words:
                 fresh(pg, url)
                 C, secs = solve(pg, w + ": Solve sqrt(x + 3) = x - 3.", mode)
@@ -192,35 +179,23 @@ with sync_playwright() as p:
     check("score 0 without a serious flag: it becomes a flag for the meta-verifier", len(M) == 1 and "scored the solution 0 without naming a serious problem" in M[0]["prompt"])
     check("score 0, ruled not real: " + badge(pg), badge(pg) == "Verified by 2 reviewers")
 
-    # ---- Deep ----
+    # ---- Deep v2 ----
     fresh(pg, DURL)
-    C, _ = solve(pg, "DEEPSCORE: Solve sqrt(x + 3) = x - 3.", "deep")
+    C, _ = solve(pg, "DEEPMETA: Solve sqrt(x + 3) = x - 3.", "deep")
+    M = of(C, "You are the META-VERIFIER")
+    print("  deep meta: %d calls" % n_claude(C))
+    check("deep meta: attempt 1's flag goes to ONE meta-verifier call", len(M) == 1 and "MARK-ISSUE-DEEP" in M[0]["prompt"])
+    check("deep meta: ruled not real → no repair, no escalation → " + badge(pg), not of(C, "Your solution below was checked by exact engines") and not of(C, "You plan solutions") and badge(pg) == "Deep thinking · verified")
+    check("deep meta: the panel shows the meta-check", "Meta-check of the flags (DeepSeekMath-V2 style): 1 ruled" in box(pg))
+
+    fresh(pg, DURL)
+    C, _ = solve(pg, "DEEPBAD DEEPSCORE: Solve sqrt(x + 3) = x - 3.", "deep")
     V = of(C, "You are a strict verifier of a mathematical solution")
-    check("deep: the verifier gets the rubric, then a score tag", V and all("SCORE the whole solution" in c["prompt"] and "<score>" in c["prompt"] for c in V))
+    check("deep score: the verifier gets the rubric, then a score tag", V and all("SCORE the whole solution" in c["prompt"] and "<score>" in c["prompt"] for c in V))
     rec = latest(pg).get("deep", {})
     sq = [c for c in rec.get("cands", []) if c["ap"]["family"] == "Squaring both sides"]
-    check("deep: a PASS scored 0 is not a pass (squaring approach: %s)" % (sq[0]["status"] if sq else "?"), sq and sq[0]["status"] == "unverified" and sq[0]["score"] == 0)
-    check("deep: the verifier's score is under How this was checked", "Verifier's score (DeepSeekMath-V2's 0 / 0.5 / 1 rubric): 1/1" in box(pg))
-    conf = of(C, "You give the FINAL CONFIRMATION")
-    check("deep: the confirmation carries the meta-verification rules", conf and "Does it really EXIST" in conf[0]["prompt"] and "JUSTIFY ITS SEVERITY" in conf[0]["prompt"])
-
-    fresh(pg, DURL)
-    C, _ = solve(pg, "DEEPAGAIN: Solve sqrt(x + 3) = x - 3.", "deep")
-    looks, metas, fix2 = of(C, "FINAL CONFIRMATION, second look"), of(C, "You are the META-VERIFIER"), of(C, "Your corrected solution was checked again")
-    print("  again: %d calls, %d second looks, %d meta, %d second fixes" % (n_claude(C), len(looks), len(metas), len(fix2)))
-    check("again: the second look's doubt is meta-verified, ruled real, and fixed again", len(metas) == 1 and "MARK-DOUBT" in metas[0]["prompt"] and len(fix2) == 1 and "MARK-DOUBT" in fix2[0]["prompt"])
-    check("again: a fresh second look on the new text confirms → " + badge(pg), len(looks) == 2 and "MARK-FIXED2" in looks[1]["prompt"] and badge(pg) == "Deep thinking · corrected, then confirmed")
-    check("again: the two fix cycles are listed", "Fix 1: second look raised 1 doubt; meta-check (DeepSeekMath-V2 style): 1 real" in box(pg) and "Fix 2: second look passed" in box(pg))
-    check("again: within the call limit (%d of 40)" % n_claude(C), n_claude(C) <= 40)
-
-    fresh(pg, DURL)
-    C, _ = solve(pg, "DEEPNOTREAL: Solve sqrt(x + 3) = x - 3.", "deep")
-    check("not real: the doubt is ruled not real → no second fix → " + badge(pg), len(of(C, "You are the META-VERIFIER")) == 1 and not of(C, "Your corrected solution was checked again") and badge(pg) == "Deep thinking · corrected, then confirmed")
-
-    fresh(pg, DURL)
-    C, _ = solve(pg, "DEEPTWICE: Solve sqrt(x + 3) = x - 3.", "deep")
-    check("twice: stops after 2 fixes → " + badge(pg), len(of(C, "Your corrected solution was checked again")) == 1 and len(of(C, "FINAL CONFIRMATION, second look")) == 2 and badge(pg) == "Deep thinking · not confirmed")
-    check("twice: the doubt is listed as still doubtful", "MARK-DOUBT" in pg.text_content("#issuesBox") and "Still doubtful" in pg.text_content("#issuesBox"))
+    check("deep score: a PASS scored 0 is not a pass (squaring approach: %s)" % (sq[0]["status"] if sq else "?"), sq and sq[0]["status"] == "failed" and sq[0]["score"] == 0)
+    check("deep score: the substitution is verified and polished; its score is under How this was checked → " + badge(pg), badge(pg).startswith("Deep thinking · ") and "Verifier's score (DeepSeekMath-V2's 0 / 0.5 / 1 rubric): 1/1" in box(pg))
 
     check("no page errors " + str(errs[:3]), not errs)
     b.close()

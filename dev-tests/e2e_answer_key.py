@@ -8,15 +8,16 @@ Run:   python3 e2e_answer_key.py          (about 1 minute)
 Checks
 - selector: "Đáp án thi vào lớp 10" is the default in Vietnamese, "Detailed explanation" in English; an explicit
   choice is remembered and no longer follows the language; the checking panel is called "Kiểm chứng" in Vietnamese
-- Normal, answer key, empty background (reviewer B checks the answer-key rules and grade 9): the solve call asks for ONE answer-key solution at grade 9 (no NO LIMITS, no
-  second method, no note on sources, no engine talk); the checker checks the style and the grade-9 limit; the
+- The style limits the PRESENTATION only, never the knowledge (owner's correction, 11 Dec 2026): no grade-9 limit anywhere
+- Normal, answer key, empty background: the solve call asks for ONE answer-key solution with NO LIMITS on methods (no
+  second method, no note on sources, no engine talk); reviewer B checks the presentation, never a method; the
   answer-key rewrite uses the algebra example; the solution shows no engine, tool or numeric check (they are removed
-  if they slip through); the default profile is grade 9 with no profile call; the History key differs from Detailed
-- Normal, answer key, background given: a profile call, and the knowledge limit is the profile's, not grade 9
+  if they slip through); the default profile is "no limits" with no profile call; the History key differs from Detailed
+- Normal, answer key, background given: a profile call, and the knowledge limit is the profile's
 - Normal, detailed explanation: numbered steps, NO LIMITS, the second method when asked; still no engine talk
-- Fast, answer key: the one call asks for answer-key lines at grade 9; a method beyond it is only under Key ideas used
-- Deep thinking, answer key: every solving call gets the style; the verifier and reviewer 3 check it; ONE solution
-  (no "Other ways"); what the engines checked is only under Kiểm chứng
+- Fast, answer key: the one call asks for answer-key lines with NO LIMITS
+- Deep thinking v2, answer key: the main solve and every approach get the presentation rules with NO LIMITS; the
+  verifier and reviewer B check the presentation only; ONE solution (no "Other ways"); engine checks only under Kiểm chứng
 """
 import json, re, sys, time
 sys.path.insert(0, "/home/claude/a-literal-math-tutor/dev-tests")
@@ -110,13 +111,13 @@ with sync_playwright() as p:
     C = solve(pg, "Giải phương trình sqrt(x + 3) = x - 3.")
     sp = of(C, "You are an outstanding, careful mathematics teacher")[0]["prompt"]
     check("normal/key: the solve call asks for the answer key", "official answer key (đáp án, hướng dẫn chấm)" in sp and "Exactly ONE solution" in sp and "ANSWER-KEY STYLE (Cách trình bày" in sp)
-    check("normal/key: grade 9 by default, no NO LIMITS", "KNOWLEDGE LIMIT: Vietnamese grade-9" in sp and "derivatives (đạo hàm)" in sp and "NO LIMITS" not in sp)
+    check("normal/key: presentation only, NO LIMITS on methods (no grade-9 limit)", "NO LIMITS" in sp and "PRESENTATION ONLY" in sp and "inversion" in sp and "grade-9" not in sp and "KNOWLEDGE LIMIT" not in sp)
     check("normal/key: no second method, no note on sources", "## Another solution" not in sp and "## Note on sources" not in sp)
     check("normal/key: never mention engines or numeric checks", "NEVER mention in the solution any engine" in sp and "numeric check from rule 8 is not written here" in sp)
-    check("normal/key: no profile call (grade-9 default profile)", not any(c["route"] == "profile" for c in C))
+    check("normal/key: no profile call (no-limits default profile)", not any(c["route"] == "profile" for c in C))
     vp = [c for c in C if c["route"] == "reviewB"][0]["prompt"]
     ap = [c for c in C if c["route"] == "reviewA"][0]["prompt"]
-    check("normal/key: reviewer B checks the answer-key rules and grade 9", "THE ANSWER-KEY RULES AND WHAT THE STUDENT KNOWS" in vp and "exactly ONE solution" in vp and "KNOWLEDGE LIMIT: Vietnamese grade-9" in vp)
+    check("normal/key: reviewer B checks the presentation, never a method", "4. THE PRESENTATION" in vp and "exactly ONE solution" in vp and "never the methods" in vp and "NO LIMITS" in vp and "grade-9" not in vp and "grade 9" not in vp)
     check("normal/key: reviewer A checks every reason in brackets", "every reason in brackets is correct" in ap and "ANSWER-KEY RULES" not in ap)
     fp = of(C, "Rewrite the solution below into the exact layout")
     check("normal/key: the answer-key rewrite uses the algebra example", len(fp) == 1 and "Giải phương trình $x^2 - 5x + 6 = 0$" in fp[0]["prompt"] and "Keep exactly ONE solution" in fp[0]["prompt"] and "hai đỉnh kề" not in fp[0]["prompt"])
@@ -124,7 +125,7 @@ with sync_playwright() as p:
     print("   solution:", md.replace("\n", " | ")[:700])
     check("normal/key: the rewritten answer key is shown", "MARK-KEYED" in sol and "Vậy tập nghiệm" in sol and "Điều kiện xác định" in sol)
     check("normal/key: no engine, tool or numeric check in the solution", not any(w in md for w in TOOLS))
-    check("normal/key: the run is saved as answer key, grade-9 profile", r.get("present") == "key" and r.get("ctx", {}).get("keyStyle") is True and "lớp 9" in (r.get("ctx", {}).get("profile") or {}).get("summary", ""))
+    check("normal/key: the run is saved as answer key, no-limits profile", r.get("present") == "key" and r.get("ctx", {}).get("keyStyle") is True and "không giới hạn" in (r.get("ctx", {}).get("profile") or {}).get("summary", ""))
     check("normal/key: one statement per line on screen", pg.evaluate("document.querySelector('#solution').classList.contains('exam')"))
     key_key = r.get("key")
 
@@ -132,7 +133,7 @@ with sync_playwright() as p:
     fresh(pg, URL)
     C = solve(pg, "Giải phương trình sqrt(x + 3) = x - 3.", bg="Lớp 11 (Việt Nam)")
     sp = of(C, "You are an outstanding, careful mathematics teacher")[0]["prompt"]
-    check("normal/key + background: a profile call, the profile's limit replaces grade 9", any(c["route"] == "profile" for c in C) and "KNOWLEDGE LIMIT (answer-key style): use only what the profile says" in sp and "KNOWLEDGE LIMIT: Vietnamese grade-9" not in sp)
+    check("normal/key + background: a profile call, the profile's limit (and only it)", any(c["route"] == "profile" for c in C) and "STUDENT PROFILE" in sp and "limited only by what the student knows" in sp and "NO LIMITS" not in sp and "grade-9" not in sp)
 
     # ---- Normal, detailed explanation ----
     fresh(pg, URL, present="detail")
@@ -150,24 +151,24 @@ with sync_playwright() as p:
     fresh(pg, URL)
     C = solve(pg, "Giải phương trình sqrt(x + 3) = x - 3.", mode="fast", wait_s=40)
     fp = of(C, "FAST MODE")[0]["prompt"]
-    check("fast/key: one call, answer-key lines at grade 9", len(of(C, "FAST MODE")) == 1 and "<steps>the solution in the answer-key style" in fp and "KNOWLEDGE LIMIT: Vietnamese grade-9" in fp and "NO LIMITS" not in fp and "NEVER mention in the solution any engine" in fp)
+    check("fast/key: one call, answer-key lines with NO LIMITS", len(of(C, "FAST MODE")) == 1 and "<steps>the solution in the answer-key style" in fp and "NO LIMITS" in fp and "grade-9" not in fp and "NEVER mention in the solution any engine" in fp)
     md = latest(pg).get("ctx", {}).get("solution", ""); sol = solution_part(md)
     print("   fast:", md.replace("\n", " | ")[:500])
-    check("fast/key: the solution is the answer key, the new method only under Key ideas used", "MARK-FAST" in sol and "Ngoài những gì bạn đã học" not in sol and "Đạo hàm** (ngoài những gì bạn đã học)" in md)
+    check("fast/key: the solution is the answer key; with NO LIMITS no method is labelled beyond what you know", "MARK-FAST" in sol and "Đạo hàm" in md and "ngoài những gì bạn đã học" not in md.lower())
 
-    # ---- Deep thinking, answer key ----
+    # ---- Deep thinking v2, answer key (attempt 1 fails, so the approaches are solved too) ----
     fresh(pg, DEEP_URL)
-    C = solve(pg, "DEEPCLEAN: Giải phương trình sqrt(x + 3) = x - 3.", mode="deep")
-    solves = of(C, "YOUR APPROACH (solve the problem")
-    check("deep/key: every solving call gets the answer-key style at grade 9", solves and all("official answer key (đáp án, hướng dẫn chấm)" in c["prompt"] and "KNOWLEDGE LIMIT: Vietnamese grade-9" in c["prompt"] for c in solves))
-    check("deep/key: the planner works at grade 9, not NO LIMITS", "NO LIMITS" not in of(C, "You plan solutions")[0]["prompt"] and "grade-9" in of(C, "You plan solutions")[0]["prompt"])
-    check("deep/key: the verifier checks the presentation", all("[Presentation]" in c["prompt"] for c in of(C, "You are a strict verifier")))
-    r3 = of(C, "You are reviewer 3 of 5")
-    check("deep/key: reviewer 3 checks the answer-key style and grade 9", r3 and "THE ANSWER-KEY STYLE AND WHAT THE STUDENT KNOWS" in r3[0]["prompt"] and "Presentation" in r3[0]["prompt"])
+    C = solve(pg, "DEEPBAD: Giải phương trình sqrt(x + 3) = x - 3.", mode="deep")
+    solves = of(C, "You are an outstanding, careful mathematics teacher")
+    check("deep/key: the main solve and every approach get the answer-key presentation with NO LIMITS (%d calls)" % len(solves), len(solves) >= 3 and all("official answer key (đáp án, hướng dẫn chấm)" in c["prompt"] and "NO LIMITS" in c["prompt"] and "grade-9" not in c["prompt"] for c in solves))
+    check("deep/key: the planner has NO LIMITS", of(C, "You plan solutions") and "NO LIMITS" in of(C, "You plan solutions")[0]["prompt"] and "grade-9" not in of(C, "You plan solutions")[0]["prompt"])
+    check("deep/key: the verifier checks the presentation only", all("[Presentation]" in c["prompt"] and "never the methods" in c["prompt"] for c in of(C, "You are a strict verifier")))
+    rb = [c for c in C if c["route"] == "reviewB"]
+    check("deep/key: reviewer B checks the presentation", rb and all("4. THE PRESENTATION" in c["prompt"] for c in rb))
     r = latest(pg); md = r.get("ctx", {}).get("solution", ""); ck = r.get("checks", "")
     print("   deep:", md.replace("\n", " | ")[:500])
     check("deep/key: ONE solution, no other ways", "## Solution" in md and "## Other ways" not in md and "Các cách giải khác" not in md and "### Cách" not in md)
-    check("deep/key: what the engines checked is only under Kiểm chứng", not any(w in md for w in TOOLS + ("Máy đã kiểm",)) and "Kiểm từng bước" in ck and "SymPy" in ck)
+    check("deep/key: what the engines checked is only under Kiểm chứng", not any(w in md for w in TOOLS + ("Máy đã kiểm",)) and "Máy kiểm từng bước" in ck)
 
     check("no page errors " + str(errs[:3]), not errs)
     b.close()
