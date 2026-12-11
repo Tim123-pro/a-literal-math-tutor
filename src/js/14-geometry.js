@@ -235,7 +235,9 @@
     //     (integers mod a 127-bit prime) or at 60 digits; a goal true there is certain (error bound < 1e-30), a goal
     //     false there is not a theorem of this construction. Then lemma mining (lemmas.py) on the same figures.
     const synthetic = (g) => g.status === "proven" && !["exact", "coords"].includes(g.method);
-    const wantSynth = (g) => (R.pure ? !synthetic(g) : g.status !== "proven");
+    // a goal that failed at a random exact figure is not a theorem of this construction: no search can prove it
+    const refuted = (g) => !!(g.exactFalse && g.exact && g.exact.exact);
+    const wantSynth = (g) => !refuted(g) && (R.pure ? !synthetic(g) : g.status !== "proven");
     runStatus(R, "Checking every part exactly at random figures…");
     const ex = await AG.run(Object.assign(base(), { mode: "exact", goals: goals.map((g) => g.pred) }), 60000).catch(() => null);
     if (signal.aborted) throw { code: "cancelled" };
@@ -274,7 +276,7 @@
     };
     // 2a) core engine, algebraic side: the same construction with symbolic coordinates (Wu-style "bash"),
     //     in the algebra worker, at the same time as the auxiliary-point search below
-    const openGoals = () => goals.filter((g) => g.status !== "proven");
+    const openGoals = () => goals.filter((g) => g.status !== "proven" && !refuted(g));
     let bashP = null;
     if (openGoals().length) {
       ALG.start();

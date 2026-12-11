@@ -51,6 +51,8 @@ def run_problem(p, eng, quick=False, flow=None):
                 if x.get("status") == "true" and x.get("exact") and (not g["pred"].startswith("acompute") or x.get("value_deg")):
                     g.update(status="proven", by="exact")
                     if x.get("value_deg"): g["value_deg"] = x["value_deg"]
+                elif x.get("status") == "false" and x.get("exact"):
+                    g.update(status="false", by="exact")   # false at a random exact figure: no search can prove it
     open_goals = lambda: [g for g in goals if g["status"] == "not_proven"]
     aux = []
     # 2a) coordinate prover, in the second worker
