@@ -494,6 +494,9 @@ def run_json(s):
         limit = float(job.get("seconds") or 40) + 8
         with budget(limit):
             if job.get("mode") == "bash": out = run_bash(job)
+            elif job.get("mode") == "check":
+                import exact_check
+                out = exact_check.check(job)
             elif job.get("mode") == "solve":
                 import solver
                 out = solver.run_solve(job)
