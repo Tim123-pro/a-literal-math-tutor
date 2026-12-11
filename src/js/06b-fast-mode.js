@@ -65,7 +65,7 @@
         : "<steps>at most " + FAST.maxSteps + " numbered steps '1. …', each one or two short sentences with its key computation; name a theorem or technique in **bold** when a step uses one. The last step states the answer. Write no numeric check here.</steps>",
       ctx.stuck ? "<stuck>two or three sentences on exactly the difficulty the student described, pointing to the step that resolves it</stuck>" : "",
       "<checks>a JSON array (may be []) of at most 4 steps an engine can test: {\"step\": n, \"task\": {…}}: an equality or inequality claimed in step n" + (ctx.keyStyle ? " (n = the line number in <steps>, not counting a figure block)" : "") + " as kind prove (its conditions in \"given\"), or a value as kind evaluate with \"claim\"</checks>",
-      "",
+      pureRules(ctx),
       NO_TOOL_TALK,
       NO_FILLER,
       "Math in LaTeX with $...$ (never \\( \\)). Write <problem>, <answer>, <steps>" + (ctx.stuck ? ", <stuck>" : "") + " and the method names in " + ctx.lang + "."
@@ -84,6 +84,7 @@
       "",
       RULES,
       "",
+      pureRules(ctx),
       "OUTPUT the corrected solution with the same tags in the same order (<problem>, <task>, <methods>, <answer>, <claim>, <steps>" + (ctx.stuck ? ", <stuck>" : "") + ", <checks>) and nothing else, in the same language" + (ctx.keyStyle ? " and the same answer-key style (ONE solution, one statement per line)" : "") + ". Keep <task> unless it mistranslated the problem.",
       NO_TOOL_TALK
     ].join("\n");

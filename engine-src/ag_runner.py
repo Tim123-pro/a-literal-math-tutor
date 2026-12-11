@@ -521,6 +521,10 @@ def _depth(order, pred_txt):
     except Exception:
         return 10 ** 6
 
+def _kind_of(cons):
+    f = cons.split("=", 1)[-1].strip().split("(")[0]
+    return {"Mid": "mid", "Foot": "foot", "LL": "inter", "Circumcenter": "circ", "Translate": "para", "LCOther": "lc", "ReflectPoint": "refl"}.get(f, "")
+
 def run_chain(job):
     """Synthetic proofs through mined lemmas (all verified true by the exact checker before they get here).
     1. DDAR from the givens: which goals and lemmas follow.
@@ -553,7 +557,7 @@ def run_chain(job):
     gaps = [l for l in lemmas if l not in lem_from_givens]
     out = {"status": "done", "goals": [], "lemmas_from_givens": lem_from_givens, "gaps": gaps}
     # auxiliary points to try with the assumed lemmas: mining's proposals first, then the search's best ones
-    auxes = [None] + [dict(a, auto=True) for a in (job.get("prefer") or [])][: int(job.get("max_aux", 6))]
+    auxes = [None] + [dict(a, auto=True) for a in (job.get("prefer") or [])][: int(job.get("max_aux", 10))]
     for g in goals:
         if time.time() - t0 > budget: out["goals"].append({"pred": g, "status": "open", "why": "time"}); continue
         if follows(d0, n0, g): out["goals"].append({"pred": g, "status": "proven", "by": "ddar"}); continue
@@ -573,6 +577,11 @@ def run_chain(job):
             rest = [x for x in need if x != l]
             d, n = closure_with(rest, [ax] if ax else [], 15)
             if d is not None and follows(d, n, g): need = rest
+        if ax:
+            import re
+            nice = next(n for n in ("x", "y", "z", "t", "s", "w", "x1", "x2", "x3") if n not in P and n not in HELPERS)
+            ren = lambda t, a=ax["points"][0]: re.sub(r"\b%s\b" % a, nice, t)
+            ax = dict(ax, construction=ren(ax["construction"]), facts=ren(ax["facts"]), points=[nice], draw=ren(_draw_for(dict(ax, kind=_kind_of(ax["construction"])))))
         rec = {"pred": g, "status": "reduced", "assume": need, "aux": [ax] if ax else []}
         # prove the kept lemmas synthetically (DDAR + one auxiliary point), with the goal's auxiliary point too
         proven = {}

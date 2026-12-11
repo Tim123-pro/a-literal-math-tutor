@@ -20,7 +20,7 @@
     if (ag.status === "translate_failed" || ag.status === "engine_unavailable" || ag.status === "timeout") { say((ag.message || "") + " The problem was still solved and checked as usual."); }
     if (ag.coords) body.appendChild(drawFigure(ag));
     if (ag.form && ag.form.plain) say("**What the engine checked:** " + ag.form.plain);
-    if (ag.goals && (ag.goals.length > 1 || (ag.skipped || []).length)) {
+    if (ag.goals && (ag.goals.length > 1 || (ag.skipped || []).length || ag.goals.some((g) => g.method === "identity" || g.method === "chain_identity" || g.method === "chain" || g.trap))) {
       const box = document.createElement("div");
       box.className = "geo-claims";
       box.innerHTML = '<p class="label">Each part, checked by the engine</p><ul></ul>';
@@ -31,7 +31,7 @@
         li.innerHTML = '<span class="badge"></span> <span class="md"></span>';
         li.querySelector(".badge").className = "badge " + (ok ? "ok" : "bad");
         li.querySelector(".badge").className = "badge " + (ok ? "ok" : g.verified ? "" : "bad");
-        li.querySelector(".badge").textContent = ok ? (g.value_deg ? "Angle = " + g.value_deg + "°" : g.method === "coords" ? "Proved (coordinates)" : g.aux && g.aux.length ? "Proved (aux)" : "Proved") : g.verified ? "True (30-digit check)" : "Not proved";
+        li.querySelector(".badge").textContent = ok ? (g.value_deg ? "Angle = " + g.value_deg + "°" : g.method === "coords" ? "Proved (coordinates)" : /identity/.test(g.method || "") ? "Proved (exact algebra)" : g.method === "chain" ? "Proved (lemmas)" : g.aux && g.aux.length ? "Proved (aux)" : "Proved") : g.trap ? "Fails when the figure moves" : g.verified ? "True (random figures)" : "Not proved";
         setMD(li.querySelector(".md"), (g.part ? "**" + g.part + ")** " : "") + (g.say || "") + " `" + g.pred + "`", true);
         ul.appendChild(li);
       });
@@ -45,11 +45,21 @@
       body.appendChild(box);
     }
     if ((ag.goals || []).some((g) => g.method === "coords")) say("Where AlphaGeometry 2 found no synthetic proof, the algebra engine proved the statement exactly with symbolic coordinates (marked “Proved (coordinates)”). The written solution still gives a proof by reasoning.");
-    if ((ag.goals || []).some((g) => g.verified && g.status !== "proven")) say("“True (30-digit check)”: the statement holds at random figures to more than 22 digits, which makes it almost certainly true, but no proof was found.");
+    if ((ag.goals || []).some((g) => /identity/.test(g.method || ""))) say("“Proved (exact algebra)”: the statement was checked as an exact algebraic identity at random figures (no rounding; the chance of a wrong verdict is far below 10⁻³⁰). The engine found no synthetic proof for it, so the written solution supplies one.");
+    if ((ag.goals || []).some((g) => g.trap)) say("“Fails when the figure moves”: the formal statement is true in the drawn figure only because of its coordinates, so the translation of that part was not used.");
+    (ag.goals || []).forEach((g) => {
+      if (g.chain && g.chain.assume && g.chain.assume.length) say("**Route" + (g.part ? " for part " + g.part : "") + ":** " + (g.chain.aux.length ? "with the auxiliary point " + g.chain.aux.map((a) => a.points.join(", ").toUpperCase() + " (" + (a.why || "") + ")").join(", ") + ", " : "") + "the part follows from " + g.chain.assume.map((t) => "`" + t + "`").join(", ") + (g.method === "chain" ? " (proved by the engine too)." : " (true, checked exactly; proved in the written solution)."));
+    });
+    if ((ag.lemmas || []).length && (ag.goals || []).some((g) => g.chain || /identity/.test(g.method || ""))) {
+      const giv = new Set(ag.lemmasFromGivens || []);
+      const key = ag.lemmasFromGivens ? ag.lemmas.filter((l) => !giv.has(l.pred)) : [];
+      if (key.length) say("**Facts the engine found in the figure** (true at every random figure, not direct consequences of the givens): " + key.slice(0, 6).map((l) => "`" + l.pred + "`").join(", ") + ".");
+    }
+    if ((ag.goals || []).some((g) => g.verified && g.status !== "proven")) say("“True (random figures)”: the statement holds at random figures to more than 22 digits, which makes it almost certainly true, but no proof was found.");
     if (ag.timeLimited) say("The figure is large, so the engine stopped at its time limit. Parts marked “Not proved” may still be true; the written proof covers them.");
     if (ag.status === "partial") say("The engine proved the parts marked above. The solution builds on them and proves the rest by hand.");
     if (ag.status === "proven" && ag.goals && ag.goals.length > 1) say("The engine proved every part it could express" + ((ag.aux || []).length ? ", using the auxiliary points below where needed." : " from the givens alone."));
-    else if (ag.status === "proven") say(ag.value_deg ? "The engine certified the angle **" + ag.value_deg + "°** (measured between lines, so it may be written as 180° minus this)." : ag.aux.length ? "The givens alone weren't enough. With the auxiliary points below, the engine proved the statement. The solution below is built around them." : "The engine proved the statement from the givens alone." + (ag.seconds != null ? " (" + ag.seconds + " s)" : ""));
+    else if (ag.status === "proven" && !(ag.goals || []).some((g) => /identity|chain/.test(g.method || ""))) say(ag.value_deg ? "The engine certified the angle **" + ag.value_deg + "°** (measured between lines, so it may be written as 180° minus this)." : ag.aux.length ? "The givens alone weren't enough. With the auxiliary points below, the engine proved the statement. The solution below is built around them." : "The engine proved the statement from the givens alone." + (ag.seconds != null ? " (" + ag.seconds + " s)" : ""));
     if (ag.status === "not_proven") say("The engine couldn't finish the proof" + (ag.auto ? ", even after trying " + ag.auto.tried + " standard auxiliary points" : "") + (R.quick ? "" : (ag.auto ? " and" : ", even after") + " Claude's proposals") + ". That doesn't make the statement false; the solution was checked in the usual way.");
     (ag.aux || []).forEach((a, i) => {
       const d = document.createElement("div");

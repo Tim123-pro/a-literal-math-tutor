@@ -87,6 +87,7 @@
         ? "Use the tools. For an inequality, call sign_scan on (LHS − RHS) over a wide range that contains every critical point (and a second scan zoomed in near them), and compare the + / − / 0 runs with the claimed answer. Use evaluate at test points in the ORIGINAL problem and to check equation roots. Numeric evidence beats algebra: if they disagree, the algebra is wrong."
         : "Test points by hand in the ORIGINAL problem: one inside every interval of the answer and one outside.",
       "Review only: do NOT fix or rewrite the solution. You review alone; another reviewer checks other things (missing cases, what the student knows).",
+      pureReviewRule(ctx),
       "",
       "PROBLEM (as the student typed it; the solution restates it under ## Problem):",
       ctx.problemRaw || "(given as a photo; use the restatement in the solution)",
@@ -118,6 +119,7 @@
       "2. MISSING CASES: domain conditions, extraneous or lost roots, ± cases, signs, boundary and equality cases, degenerate or other configurations of a figure, both directions of an 'if and only if', every part of the question answered with exactly what is asked (not an easier or nearby statement), a hidden assumption, a crux waved through in a sentence. Your own list of cases helps.",
       knows,
       ctx.keyStyle ? "4. THE PRESENTATION: check " + keyPresentation() + ". A second method or remarks after the solution is major; the layout of the lines, the phrases and a mention of an engine or a tool are minor (a formatting pass rewrites them)." : "",
+      pureReviewRule(ctx) ? "5. " + pureReviewRule(ctx) : "",
       "Review only: do NOT fix or rewrite the solution. You review alone and never see the other reviewer's verdict.",
       "",
       "PROBLEM:", ctx.problemRaw || "(given as a photo; use the restatement in the solution)",
@@ -294,6 +296,7 @@
       "",
       ctx.examStyle ? "Keep the exam-style write-up of ## Solution (" + (ctx.examGeo !== false ? "figure block first, then " : "") + "parts a), b), … one statement per line with reasons in brackets, brace systems, \\tag numbers)." : "",
       keyRules(ctx),
+      pureRules(ctx),
       NO_TOOL_TALK,
       NO_FILLER,
       "OUTPUT the complete corrected solution only, starting with its first '## ' heading (the same sections: ## Problem, ## Answer, ## Solution" + (ctx.alt ? ", ## Another solution if present" : "") + (ctx.stuck ? ", ## Your sticking point" : "") + ", ## Key ideas used). Write in " + ctx.lang + "."

@@ -340,6 +340,7 @@
     modeDeep: "🧠 Suy nghĩ sâu", modeDeepNote: "Giải chắc trước theo đường của chế độ Bình thường (kèm chương trình SymPy), chỉ khi chưa đạt mới thử cách khác, rồi làm đẹp lời giải đã đúng. Thường tốn khoảng 1–2 lượt Bình thường; tối đa 24 lượt gọi.",
     modeGeoHint: "Bài hình học thường giải tốt hơn ở chế độ Bình thường.",
     presentLabel: "Cách trình bày lời giải", presentKey: "Đáp án thi vào lớp 10", presentDetail: "Giải thích chi tiết",
+    pureLabel: "Lời giải: hình học thuần (không toạ độ, vectơ, số phức)",
     checkTitle: "Kiểm chứng", checkIssues: "Lỗi người kiểm tra tìm thấy", checkDone: "Những gì đã được kiểm tra", checkTools: "Phép thử bằng số chạy trong trình duyệt", checkSources: "Nguồn trên web",
     matsAdd: "Thêm tài liệu của bạn",
     matsHint: "Sách giáo khoa, đề cương hay vở ghi (PDF, Word, ảnh, văn bản). Bài sẽ được giải bằng chính những gì tài liệu dạy. PDF đánh máy và tệp Word được đọc miễn phí; ảnh và trang quét do Claude đọc."

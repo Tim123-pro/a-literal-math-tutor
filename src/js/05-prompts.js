@@ -38,6 +38,33 @@
     ctx.examStyle = ctx.keyStyle || ctx.examGeo;
     ctx.alt = !ctx.keyStyle && !fast && R.mode !== "deep" && !!R.alt;   // the answer key has ONE solution
     ctx.examPoints = ctx.examStyle && R.examPoints !== false;
+    ctx.pure = !!R.pure && looksGeometric(ctx);
+  }
+  // "Lời giải: hình học thuần" (2.1.0): the WRITTEN solution must be synthetic. The engines still reason with exact
+  // algebra internally (that is how they know what is true); only the presentation to the student is restricted.
+  function pureRules(ctx) {
+    if (!ctx.pure) return "";
+    return "PURE GEOMETRY (the student asked for it): the written solution must be SYNTHETIC: congruent and similar triangles, angle chasing, cyclic quadrilaterals, power of a point, radical axes, homothety, inversion, other classical transformations and lemmas. NO coordinates (Cartesian or barycentric), NO vectors, NO complex numbers, and no trigonometric or algebraic computation of the configuration (a short computation with lengths the problem gives is fine). Facts and routes from the engines may come from algebra inside them: use the facts and routes, never that method.";
+  }
+  function pureReviewRule(ctx) {
+    if (!ctx.pure) return "";
+    return "PURE GEOMETRY WAS REQUIRED: a step that uses coordinates, vectors, complex numbers or a trigonometric/algebraic computation of the configuration is a BREACH of the student's request: report it as a major issue (quote the step) and name a synthetic idea that replaces it.";
+  }
+  // the method a written geometry solution uses that pure geometry forbids ("" when none is seen)
+  function pureBreach(text) {
+    const t = String(text || "");
+    if (/số phức|complex numbers?\b|mặt phẳng phức|complex plane|\\bar\s*\{?\s*z|\bz_[A-Za-z]\b/i.test(t)) return "complex";
+    if (/hệ (?:trục )?to[ạa] độ|to[ạa] độ (?:của|các điểm|hoá|hóa)|coordinate (?:system|geometry|bash)|cartesian|barycentric|tọa độ tỉ cự|toạ độ tỉ cự|\bOxy\b|\b[A-Z]\s*\(\s*-?\d[\d.,]*\s*[;,]\s*-?\d[\d.]*\s*\)/i.test(t)) return "coordinates";
+    const vec = (t.match(/\\(?:overrightarrow|vec)\b/g) || []).length;
+    if (/tích vô hướng|dot product|phương pháp vect|vector method/i.test(t) || vec >= 4) return "vectors";
+    return "";
+  }
+  function pureFallbackLine(R, method) {
+    const vi = /Vietnamese/.test(R.ctx.lang || "");
+    const ok = R.badge && R.badge.kind === "ok";
+    const m = vi ? { complex: "số phức", coordinates: "toạ độ", vectors: "vectơ" }[method] : { complex: "complex numbers", coordinates: "coordinates", vectors: "vectors" }[method];
+    return vi ? "*Chưa tìm được lời giải hình học thuần; dưới đây là lời giải " + (ok ? "đã kiểm chứng " : "") + "bằng " + m + ".*"
+      : "*No pure-geometry solution was found; below is the " + (ok ? "verified " : "") + "solution using " + m + ".*";
   }
   // The answer-key style sets the PRESENTATION only, never the knowledge (owner's correction, 11 Dec 2026): the methods are
   // limited only by "What you already know" / the selected documents; with both empty there are NO LIMITS (up to IMO level).
@@ -260,6 +287,7 @@
       "SOLUTION TO REWRITE (the body of its ## Solution section):",
       body,
       "",
+      ctx.pure ? "Keep the solution's synthetic method (pure geometry was asked for): never turn a step into coordinates, vectors or complex numbers." : "",
       "OUTPUT only the rewritten body (no '## ' heading, no fences around it). Math in LaTeX with $...$ and $$...$$. Write in " + ctx.lang + "."
     ].join("\n");
   }
@@ -346,6 +374,7 @@
       ctx.examStyle ? "\n" + examStyleBlock(ctx) + "\n" : "",
       BREVITY,
       ...(ctx.keyStyle ? [keyRules(ctx)] : []),
+      pureRules(ctx),
       NO_TOOL_TALK,
       NO_FILLER,
       "Write in " + ctx.lang + '. Begin directly with "## Problem".'

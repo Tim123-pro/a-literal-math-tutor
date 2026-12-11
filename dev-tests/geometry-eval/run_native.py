@@ -56,7 +56,7 @@ def run_all(eng, a, P):
             r = bash_all(p, eng, a.quick); res[p["id"]] = r
             print("%-4s %6.2fs %s %s %s" % (p["id"], r["wall"], r["status"], " ".join(x["status"] for x in r.get("results") or []), r.get("message", "")[:80]), flush=True)
             continue
-        r = run_problem(p, eng, a.quick, a.flow); res[p["id"]] = r
+        r = run_problem(p, eng, a.quick, a.flow, a.pure); res[p["id"]] = r
         print("%-4s %-7s %6.2fs  %s" % (p["id"], r.get("status"), r["wall"], " ".join("%s%s" % (g["status"], "/" + g["by"] if g.get("by") else "") for g in r["goals"])), flush=True)
     return res
 
@@ -65,7 +65,8 @@ def args():
     ap.add_argument("engine"); ap.add_argument("out")
     ap.add_argument("--quick", action="store_true"); ap.add_argument("--label", default="")
     ap.add_argument("--only", default=""); ap.add_argument("--bash-all", action="store_true")
-    ap.add_argument("--flow", default="sliced", help="the app's engine sequence: sliced (current) or v1 (before the sliced search)")
+    ap.add_argument("--pure", action="store_true", help="as the app runs when a pure-geometry solution is asked for")
+    ap.add_argument("--flow", default="general", help="the app's engine sequence: general (2.1.0), sliced (before it) or v1 (before the sliced search)")
     return ap
 
 if __name__ == "__main__":

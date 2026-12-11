@@ -328,6 +328,12 @@
   function setRunBadge(R, kind, text) { R.badge = { kind, text }; if (isSel(R)) setBadge(kind, text); }
   function setRunSolution(R, text, final) {
     text = stripToolTalk(cleanFiller(text));
+    // pure geometry asked for but the final solution uses coordinates, vectors or complex numbers: say so, once
+    if (final && R.ctx.pure) {
+      const m = pureBreach(text);
+      R.pureMissed = m || "";
+      if (m && !/^\*(?:Chưa tìm được lời giải hình học thuần|No pure-geometry solution)/.test(text.trim())) text = pureFallbackLine(R, m) + "\n\n" + text;
+    }
     R.ctx.solution = text;
     R.solutionFinal = !!final;
     if (isSel(R)) { updateSolTools(R); setMD(el.solution, text, false, solOpts(R)); if (final) { attachSolutionPractice(R); renderCoach(R); applyStudyVeil(R); renderWalk(R); renderGuide(R); } }

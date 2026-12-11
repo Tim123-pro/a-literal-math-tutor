@@ -46,6 +46,7 @@
       (o.context || []).filter(Boolean).join("\n\n"),
       noLimits(ctx) ? "The student set NO LIMITS: any method is allowed if it is named and explained." : "WHAT THE STUDENT KNOWS:\n" + String(ctx.profileText || ctx.bg || "").slice(0, 2500),
       ctx.keyStyle ? "PRESENTATION (answer-key style): " + keyPresentation() + "." : "",
+      ctx.pure ? "METHOD: pure geometry was required (no coordinates, vectors or complex numbers); a flag that the solution uses one of them is valid." : "",
       "",
       "THE ISSUES:",
       o.issues.map((s, i) => (i + 1) + ". " + s).join("\n"),
