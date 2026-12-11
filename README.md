@@ -71,7 +71,7 @@ A GitHub check runs on every push and pull request: it fails if `index.html` doe
 
 ## The engines (all in the browser, in a Web Worker)
 
-- **AlphaGeometry 2 DDAR** (`parse.py`, `numericals.py`, `elimination.py`, `ddar.py`, `ag_runner.py`): synthetic geometry deduction with a time budget.
+- **AlphaGeometry 2 DDAR** (`parse.py`, `numericals.py`, `elimination.py`, `ddar.py`, `ag_runner.py`): synthetic geometry deduction with a time budget, plus the angle bisector theorem (both ways), a rule AlphaGeometry 2 lacks, after Newclid's rules r11/r12.
 - **Coordinate prover** (`bash_engine.py`): rebuilds a construction with symbolic coordinates and proves goals exactly.
 - **Algebra solver** (`solver.py`, `alg_runner.py`): equations and systems, integer equations, inequalities (solving and proving: positive coefficients, Sturm, Buffalo Way, exact SOS), extrema, sums, sequences, functional equations, combinatorics patterns, parameter ("find m") problems.
 - **Time guard** (`guard.py`): hard time limits inside Python via `sys.monitoring`, so nothing hangs.
@@ -94,6 +94,6 @@ Every file of a published artifact is reviewed before people outside the owner's
 
 ## Credits and licences
 
-- AlphaGeometry DDAR code adapted from Google DeepMind's AlphaGeometry (Apache License 2.0).
+- AlphaGeometry DDAR code adapted from Google DeepMind's AlphaGeometry (Apache License 2.0). The angle bisector step follows the rule list of Newclid (Apache License 2.0); no Newclid code is included.
 - Pyodide (MPL 2.0), numpy (BSD), SymPy (BSD), mpmath (BSD) bundled unchanged (their archives unpacked, see `pyodide/`).
 - MathJax, marked, DOMPurify, math.js, pdf.js, jsPDF and html2canvas load from public CDNs.

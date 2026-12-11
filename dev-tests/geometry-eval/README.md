@@ -1,6 +1,6 @@
 # Geometry engines: eval set
 
-49 problems, 66 goals, for the geometry engines, easy to IMO, each written the way Claude writes it for the engines
+73 problems, 94 goals, for the geometry engines, easy to IMO, each written the way Claude writes it for the engines
 (`agFormalizePrompt` in `src/js/14-geometry.js`): a construction with the helpers of `engine-src/ag_runner.py`, the
 point list, the facts and the goals in the AlphaGeometry 2 language. Claude's translation step is not part of it (it
 needs the artifact runtime), so the set measures the engines themselves: their speed, and whether what they claim is true.
@@ -11,8 +11,9 @@ needs the artifact runtime), so the set measures the engines themselves: their s
 | medium (14) | nine-point circle, Simson line, orthocenter reflection, Miquel, incenter-excenter lemma, Euler line, power of a point, butterfly, angle bisector theorem, Pappus, Pascal, Langley's 80-80-20 angles, orthic triangle, Desargues |
 | vn (4) | Vietnamese grade-10 entrance exam style (Sở GD TP.HCM): two tangents and a secant, three altitudes, semicircle with tangents, bisector meeting the circumcircle (multi-part) |
 | hard (10) | IMO 2000 P1, 2005 P1, 2008 P1, 2010 P4, 2013 P4, 2014 P4, 2015 P4, 2018 P1, two olympiad lemmas |
-| trap (6) | goals true in the drawn figure only because of the chosen coordinates (isosceles, concyclic, right angle, parallel, equilateral, a 45° angle), not consequences of the facts: any "proven" is a soundness bug |
-| reject (3) | translation mistakes the numeric check must catch: a false goal, a false fact |
+| metric (20, added 11 Dec) | lengths and ratios, grade 9–10 and olympiad: Pythagoras (3-4-5, rectangle diagonal, chord distance, tangent length, median to the hypotenuse, isosceles height), the right-triangle relations (AH² = BH·HC, AB² = BH·BC, AH·BC = AB·AC, a Vietnamese entrance-exam BH/HC/AH part), midline, centroid 2:1, Thales, the angle bisector theorem with a given ratio, power of a point (tangent–secant, chords), a 30-60-90 triangle. A length "as a number" is a ratio to a given segment (`rconst`) |
+| trap (9) | goals true in the drawn figure only because of the chosen coordinates (isosceles, concyclic, right angle, parallel, equilateral, a 45° angle; since 11 Dec also Pythagoras without the right angle, AH² = BH·HC without it, a chord distance that holds only for this chord), not consequences of the facts: any "proven" is a soundness bug |
+| reject (4) | translation mistakes the numeric check must catch: a false goal, a false fact, a wrong length ratio |
 
 | File | What it is |
 |---|---|
@@ -21,6 +22,7 @@ needs the artifact runtime), so the set measures the engines themselves: their s
 | `grade.py` | Grades result files. `python3 grade.py --check` verifies `problems.json` itself: facts hold in the figure; each `true` goal holds there and in 6 figures with the free points moved; each `trap` holds in the figure but fails once they move |
 | `pipeline.py` | The app's engine sequence for one problem, without Claude: DDAR on all goals, then the coordinate prover (second worker) at the same time as the automatic auxiliary-point search, as `geometryStage` runs them |
 | `run_native.py` | Runs the set natively (CPython 3.13 with the app's numpy and SymPy), every engine job in a fresh process. `--bash-all` runs the coordinate prover alone on every goal |
+| `run_newclid.py` | Runs the set through Newclid natively, for comparison (not part of the app; see "Newclid" below) |
 | `run_browser.py`, `bench.html` | Run the set in real Chrome through two copies of the app's own engine worker and Pyodide 0.29.5 from `pyodide/`: the numbers students get |
 
 ## Verdicts (per goal)
@@ -48,6 +50,57 @@ python3 run_browser.py engine-new /tmp/chrome.json && python3 grade.py /tmp/chro
 
 `--quick` gives Quick mode's budgets. `--only m08,h04` runs some problems. `--flow v1` runs the app's sequence as it was
 before the sliced auxiliary-point search (use it for engines from before that change).
+
+## Results (11 Dec 2026): the angle bisector theorem in DDAR, and the metric problems
+
+AlphaGeometry 2's DDAR has no rule for the angle bisector theorem, so the bisector problems needed the coordinate prover
+(m09) or stayed open when the construction gave the ratio only numerically (l10). `search_bisectors` in
+`engine-src/ddar.py` adds it, both ways (the bisector gives DB/DC = AB/AC, and that ratio gives the bisector), for
+the internal and the external bisector, looking only at configurations where the relation holds in the figure; the
+idea is Newclid's rules r11/r12. Old = main at 85bed4e, new = with the rule. Chrome, Pyodide 0.29.5, runs 2–3 of 3
+(run 1 warms the browser cache):
+
+| | Old | New |
+|---|---|---|
+| right, all 94 goals | 93 (l10 open) | **94** |
+| right, the first 66 goals | 66 | 66 |
+| right, the 28 new goals | 27 | **28** |
+| open, wrong, **WRONG** | 1, 0, 0 | 0, 0, 0 |
+| Total, 66 goals | 23.7 s / 23.2 s | 23.0 s / 23.3 s |
+| Total, 28 new goals | 3.2 s / 2.7 s | 2.6 s / 2.8 s |
+| Slowest problem | 3.4 s / 3.3 s | 3.2 s / 3.2 s |
+| m09 angle bisector theorem | 0.42 s, by coordinates | **0.01 s**, by DDAR |
+| l10 bisector with AB:AC = 2:3 | open | **0.01 s**, by DDAR |
+
+Natively the totals are the same within noise (31.0/30.2 s old, 31.2/30.9 s new for 94 goals); the new step costs
+about 12 ms over the 36 closures of IMO 2005 P1's auxiliary-point search. The metric problems are solved as follows
+(new engines, Chrome): 16 goals by DDAR from the givens (the right-triangle relations, the entrance-exam BH/HC/AH
+part, power of a point, midline, centroid, Thales, the bisector theorem), the Pythagoras-type ones with an automatic
+auxiliary point (6) or by the coordinate prover when it finishes first (2), traps and the reject all right.
+
+### Newclid
+
+[Newclid](https://github.com/Newclid/Newclid) 3.0.1 (Apache-2.0, AlphaGeometry's successor: DDARN, metric rules, a C++
+engine "yuclid") was measured with `run_newclid.py`, natively (same 94 goals, our coordinates):
+
+| Engine | right of 94 | first 66 | new 28 | WRONG | time |
+|---|---|---|---|---|---|
+| ours (new) | **94** | 66 | 28 | 0 | 23 s + 2.7 s in Chrome |
+| Newclid 3.0.1 + yuclid, as installed | 76 | 58 | 18 | 0 | ~0.03 s a problem + 1.1 s Python start |
+| yuclid program alone, metric reasoning on | 83 | 58 | 25 | 0 | 7.4 s in all, slowest 0.27 s |
+| Newclid pure Python (the part Pyodide could run) | — | 4 of the first ~30 goals, 13 problems crash | — | 0 | 1–45 s a problem |
+
+Newclid as installed has its metric reasoning switched off (its adapter passes `--disable-ar-dist
+--disable-ar-squared --disable-eqn-statements --disable-ar-sin` to yuclid; switching them on makes Newclid fail to
+read yuclid's output). The yuclid program alone then proves Pythagoras-type goals in milliseconds, but it can't run in
+the app: it is a native program Newclid starts with `subprocess`, its C++ source isn't in the published packages, and
+an Emscripten build wasn't possible from here. The pure-Python path fails on the simplest problems in 3.0.1 (bugs in
+the AR deductor and the rule matcher; the metric rules raise NotImplementedError). In Chrome it loads (pydantic,
+scipy, matplotlib, pyyaml from Pyodide, symengine and pyvis stubbed: about 28 MB more to download, 11 s to import),
+proves e08 and fails e02 (isosceles base angles).
+
+Not proven by ours but by the yuclid program alone: nothing now (l10 was the only one). Proven by ours, not by it:
+e12, m10, m11, m12, m14, h04 (2), l07, l08, l13.
 
 ## Results (9 Dec 2026, Chrome, Pyodide 0.29.5, mean of 3 runs each)
 

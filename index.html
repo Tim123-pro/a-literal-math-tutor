@@ -2398,6 +2398,13 @@ class DDAR:
         print(['----', 'Updated'][changed_last])
 
       if verbose:
+        print('  Angle bisectors...         ', end='')
+      changed_last = self.search_bisectors()
+      changed = changed or changed_last
+      if verbose:
+        print(['----', 'Updated'][changed_last])
+
+      if verbose:
         print('  Merging points...          ', end='')
       changed_last = self.merge_points()
       changed = changed or changed_last
@@ -2497,6 +2504,49 @@ class DDAR:
     for triangle1, triangle2 in similar_pairs:
       changed = self.force_similar(triangle1, triangle2) or changed
 
+    return changed
+
+  def search_bisectors(self):
+    """Angle bisector theorem, both ways (a rule AlphaGeometry 2's DDAR doesn't have; Newclid's r11 / r12).
+
+    For a triangle abc and a point d on line bc (d != b, c):
+      angle(ab, ad) = angle(ad, ac)  <=>  |db| / |dc| = |ab| / |ac|.
+    With directed angles between lines this covers the internal and the external bisector, and both are true.
+    Only configurations where the relation holds numerically are looked at."""
+    changed = False
+    for line in list(self.lines):
+      pts = [p for p in line.points if self.point_subst.get(p, p) is p]
+      if len(pts) < 3:
+        continue
+      on_line = set(line.points)
+      apexes = [a for a in self.points
+                if a not in on_line and self.point_subst.get(a, a) is a and line.value.distance(a.value) >= ng.ATOM]
+      for b, c in itertools.combinations(pts, 2):
+        if self.num_identical(b, c):
+          continue
+        for d in pts:
+          if d is b or d is c or self.num_identical(d, b) or self.num_identical(d, c):
+            continue
+          db, dc = ng.distance(d.value, b.value), ng.distance(d.value, c.value)
+          for a in apexes:
+            # the relation must hold in the figure (cheap, and rare): test that first
+            ab, ac = ng.distance(a.value, b.value), ng.distance(a.value, c.value)
+            if abs(db * ac - dc * ab) > 1e-9 * max(1.0, db * ac):
+              continue
+            t1 = ng.direction(d.value - a.value) - ng.direction(b.value - a.value)
+            t2 = ng.direction(c.value - a.value) - ng.direction(d.value - a.value)
+            if abs((t1 - t2 + 0.5) % 1 - 0.5) > 1e-9:
+              continue
+            ang = self.get_point_angle(a, b, a, d) - self.get_point_angle(a, d, a, c)
+            ang_known = self.elim_angle.simplify(ang).is_zero()
+            rat = self.get_dist_ratio(d, c, d, b) / self.get_dist_ratio(a, c, a, b)
+            rat_known = self.elim_dist_mul.simplify(rat).is_one()
+            if ang_known == rat_known:
+              continue
+            if ang_known:
+              changed = self.elim_dist_mul.force_one(rat) or changed
+            else:
+              changed = self.elim_angle.force_zero(ang) or changed
     return changed
 
   def search_concyclic(self):
@@ -3388,7 +3438,7 @@ def budget_closure(ddar, seconds):
         ddar.update_cache()
         changed = False
         for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False),
-                              ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
+                              ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
             if time.time() > deadline: return False
             fn = getattr(ddar, name)
             c = fn(verbose=False) if name == "search_similar" else fn()
