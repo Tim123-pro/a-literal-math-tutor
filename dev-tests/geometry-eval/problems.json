@@ -891,6 +891,71 @@
   ]
  },
  {
+  "id": "h11",
+  "level": "hard",
+  "title": "Mai Phú Khang (11 Dec 2026): incircle, DH ∥ AG; a) (FJE), (DAG) meet on GH; b) (FJE), (ADG), (IDL) concur",
+  "construction": "a = Pt(0.1, 1.3)\nb = Pt(-0.9, -0.2)\nc = Pt(1.2, -0.3)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\ng = OnLine(b, c, 0.3)\nh = LL(e, f, d, Translate(d, a, g))\nj = LL(g, h, a, d)\nl = LL(e, f, b, c)\no = Circumcenter(a, d, g)\nk = LCOther(g, h, o, a, g)\nq = Circumcenter(e, f, j)\np = CCOther(q, e, o, a, k)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "i",
+   "d",
+   "e",
+   "f",
+   "g",
+   "h",
+   "j",
+   "l",
+   "o",
+   "k",
+   "q",
+   "p"
+  ],
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, coll b g c, coll e h f, para d h a g, coll g j h, coll a j d, coll e l f, coll b l c, cong o a o d, cong o a o g, coll g h k, cong o k o a, cong q e q f, cong q e q j, cong o p o a, cong q p q e",
+  "goals": [
+   "cyclic e f j k",
+   "cyclic i d l p"
+  ],
+  "expect": [
+   "true",
+   "true"
+  ]
+ },
+ {
+  "id": "h12",
+  "level": "hard",
+  "title": "Mai Phú Khang, incircle-first construction (touch points on the circle: no square roots)",
+  "construction": "i = Pt(0.0, 0.0)\nu = Pt(1.0, 0.0)\nd = OnCircle(i, u, 270)\ne = OnCircle(i, u, 25)\nf = OnCircle(i, u, 150)\na = LL(e, Rotate(i, e, 90), f, Rotate(i, f, 90))\nb = LL(f, Rotate(i, f, 90), d, Rotate(i, d, 90))\nc = LL(d, Rotate(i, d, 90), e, Rotate(i, e, 90))\ng = OnLine(b, c, 0.3)\nh = LL(e, f, d, Translate(d, a, g))\nj = LL(g, h, a, d)\nl = LL(e, f, b, c)\no = Circumcenter(a, d, g)\nk = LCOther(g, h, o, a, g)\nq = Circumcenter(e, f, j)\np = CCOther(q, e, o, a, k)",
+  "points": [
+   "i",
+   "u",
+   "d",
+   "e",
+   "f",
+   "a",
+   "b",
+   "c",
+   "g",
+   "h",
+   "j",
+   "l",
+   "o",
+   "k",
+   "q",
+   "p"
+  ],
+  "facts": "cong i d i e, cong i d i f, perp i d b c, perp i e c a, perp i f a b, coll b d c, coll c e a, coll a f b, coll b g c, coll e h f, para d h a g, coll g j h, coll a j d, coll e l f, coll b l c, cong o a o d, cong o a o g, coll g h k, cong o k o a, cong q e q f, cong q e q j, cong o p o a, cong q p q e",
+  "goals": [
+   "cyclic e f j k",
+   "cyclic i d l p"
+  ],
+  "expect": [
+   "true",
+   "true"
+  ]
+ },
+ {
   "id": "h10",
   "level": "hard",
   "title": "Nine-point centre is the midpoint of OH",
