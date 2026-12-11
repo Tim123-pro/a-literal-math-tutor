@@ -142,6 +142,18 @@ label.ghost.filebtn:hover { border-color: var(--accent); color: var(--accent); }
 .gw-concl { background: var(--mark-soft); border-radius: 8px; padding: 8px 10px; }
 .gw-feedback, .gw-note { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; }
 @media (max-width: 720px) { .gw-q td:nth-child(3) { display: none; } }
+/* phone fit: no grading box grows past the screen; the class table scrolls in its own box, names stay in view */
+.gw-sec, .gw-student, .gw-part, .gw-feedback, .gw-note { grid-template-columns: minmax(0, 1fr); }
+.gw-sec > *, .gw-student > *, .gw-part > * { min-width: 0; }
+.gw-sec .coach-actions { flex-wrap: wrap; }
+.gw-sec input[type=text] { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; min-width: 0; }
+.gw-sec input[type=text]:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.gw-sec .gw-q input[type=text], .gw-key input[type=text] { padding: 4px 6px; border-radius: 8px; }
+#gwStName { flex: 1 1 180px; }
+.gw-class-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.gw-class { width: 100%; }
+.gw-class td { white-space: nowrap; }
+.gw-class th:first-child, .gw-class td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); white-space: normal; min-width: 7.5em; max-width: 11em; box-shadow: 1px 0 0 var(--line); }
 /* the original pages next to the editable transcript */
 .gw-compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
 .gw-compare.no-pages { grid-template-columns: minmax(0, 1fr); }
@@ -437,6 +449,10 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
 .chat-foot .row { display: flex; gap: 8px; align-items: center; }
 .chat-foot .row .tip { flex: 1; font-size: 0.78rem; color: var(--muted); }
 body.chat-open .chat-launch { display: none; }
+/* on a phone the help button slides away while scrolling down, so it never sits on the content being read */
+.chat-launch { transition: transform 0.2s ease, opacity 0.2s ease; }
+.chat-launch.tucked { transform: translateY(90px); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .chat-launch { transition: none; } }
 @media (min-width: 1280px) { body.chat-open .wrap, body.chat-open .top { margin-left: max(20px, calc((100vw - 440px - 820px) / 2)); margin-right: 440px; } }
 
 /* Background profile, theorem overview, step pages */
@@ -836,7 +852,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
   }
   // Anything still wider than its box scrolls sideways, with a faded right edge until you reach the end.
   function markScrollers(root) {
-    (root || document).querySelectorAll('.md table, mjx-container[display="true"], mjx-container.mjx-wide').forEach(function (b) {
+    (root || document).querySelectorAll('.md table, .gw-class-scroll, mjx-container[display="true"], mjx-container.mjx-wide').forEach(function (b) {
       var over = b.scrollWidth > b.clientWidth + 1;
       b.classList.toggle("scrolls", over);
       var update = function () { b.classList.toggle("at-end", b.scrollLeft + b.clientWidth >= b.scrollWidth - 2); };
@@ -15267,7 +15283,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           tr.appendChild(gwEl("td", "gi-mark", st.result ? fmtMark(st.result.total, gwVi()) + "/" + fmtMark(st.result.max, gwVi()) : st.busy ? (st.stage || "…") : st.error ? "!" : ""));
           tb.appendChild(tr);
         });
-        s3.appendChild(tb);
+        const tbBox = gwEl("div", "gw-class-scroll"); tbBox.appendChild(tb); s3.appendChild(tbBox);
+        requestAnimationFrame(() => { if (typeof markScrollers === "function" && tbBox.isConnected) markScrollers(s3); });   // faded right edge while more columns are off screen
         if (graded.length) {
           const avg = graded.reduce((a, x) => a + x.result.total, 0) / graded.length;
           const ex = gwEl("div", "coach-actions"); ex.appendChild(gwEl("span", "footnote", gwL("Điểm trung bình: ", "Class average: ") + fmtMark(Math.round(avg * 100) / 100, gwVi()) + " / " + fmtMark(gwTotalMax(T0), gwVi())));
@@ -19543,6 +19560,18 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
 
   el.chatLaunch.addEventListener("click", () => openChat(true));
+  // Phone: the floating help button covers the right edge of whatever is under it (the class table's scores),
+  // so it slides away while the page scrolls down and comes back on scrolling up or at the end of the page.
+  {
+    const narrow = window.matchMedia("(max-width: 520px)");
+    let lastY = window.scrollY;
+    window.addEventListener("scroll", () => {
+      const y = window.scrollY, atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 40;
+      if (!narrow.matches) el.chatLaunch.classList.remove("tucked");
+      else if (Math.abs(y - lastY) > 8) el.chatLaunch.classList.toggle("tucked", y > lastY && y > 80 && !atEnd);
+      if (Math.abs(y - lastY) > 8 || !narrow.matches) lastY = y;
+    }, { passive: true });
+  }
   el.chatClose.addEventListener("click", closeChat);
   el.chatClear.addEventListener("click", () => { resetChat(); el.chatInput.focus(); });
   el.chatStop.addEventListener("click", () => { if (chatCtl) chatCtl.abort(); });

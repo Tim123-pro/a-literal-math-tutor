@@ -295,6 +295,18 @@
   }
 
   el.chatLaunch.addEventListener("click", () => openChat(true));
+  // Phone: the floating help button covers the right edge of whatever is under it (the class table's scores),
+  // so it slides away while the page scrolls down and comes back on scrolling up or at the end of the page.
+  {
+    const narrow = window.matchMedia("(max-width: 520px)");
+    let lastY = window.scrollY;
+    window.addEventListener("scroll", () => {
+      const y = window.scrollY, atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 40;
+      if (!narrow.matches) el.chatLaunch.classList.remove("tucked");
+      else if (Math.abs(y - lastY) > 8) el.chatLaunch.classList.toggle("tucked", y > lastY && y > 80 && !atEnd);
+      if (Math.abs(y - lastY) > 8 || !narrow.matches) lastY = y;
+    }, { passive: true });
+  }
   el.chatClose.addEventListener("click", closeChat);
   el.chatClear.addEventListener("click", () => { resetChat(); el.chatInput.focus(); });
   el.chatStop.addEventListener("click", () => { if (chatCtl) chatCtl.abort(); });
