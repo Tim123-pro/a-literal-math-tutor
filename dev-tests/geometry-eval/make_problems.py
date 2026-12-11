@@ -290,6 +290,61 @@ add("t09", "trap", "Distance 3 from the centre only because this chord happens t
     "w = Pt(1.3333333333333333, 0.0)\no = Pt(0.02, -0.05)\nm = Pt(0.15, 0.55)\na = OnLine(m, Rotate(o, m, 90), w[0])\nb = ReflectPoint(a, m)", "o a b m",
     "cong o a o b, coll a m b, cong a m m b", ["rconst o m o a 3/5"], ["trap"])
 
+# ------------------------------------------------------------------ incircle, excircle, power of a point, radical axes, homothety (2.1.0)
+TI = ("a = Pt(0.1, 1.3)\nb = Pt(-0.9, -0.2)\nc = Pt(1.2, -0.3)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\n")
+FI = "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b"
+TX = TI + "x0 = Excenter(a, b, c)\nx = Foot(x0, b, c)\n"
+FX = FI + ", eqangle a b a x0 a x0 a c, perp x0 x b c, coll b c x, eqangle b c b x0 b x0 b a"
+TS = "a = Pt(0.0, 1.4)\nb = Pt(-1.0, 0.0)\nc = Pt(1.0, 0.0)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\n"
+C3 = ("o1 = Pt(0.0, 0.0)\nr1 = Pt(1.0, 0.0)\no2 = Pt(1.2, 0.3)\nr2 = Pt(2.1, 0.3)\no3 = Pt(0.5, 1.1)\nr3 = Pt(0.5, 2.05)\n"
+      "x1 = CC(o1, r1, o2, r2, 0)\ny1 = CC(o1, r1, o2, r2, 1)\nx2 = CC(o2, r2, o3, r3, 0)\ny2 = CC(o2, r2, o3, r3, 1)\nx3 = CC(o1, r1, o3, r3, 0)\ny3 = CC(o1, r1, o3, r3, 1)\n")
+F3 = ("cong o1 x1 o1 r1, cong o2 x1 o2 r2, cong o1 y1 o1 r1, cong o2 y1 o2 r2, cong o2 x2 o2 r2, cong o3 x2 o3 r3, cong o2 y2 o2 r2, "
+      "cong o3 y2 o3 r3, cong o1 x3 o1 r1, cong o3 x3 o3 r3, cong o1 y3 o1 r1, cong o3 y3 o3 r3")
+add("c01", "incircle", "Gergonne point: AD, BE, CF are concurrent",
+    TI + "g = LL(a, d, b, e)", "a b c i d e f g", FI + ", coll a d g, coll b e g", ["coll c f g"], ["true"])
+add("c02", "incircle", "Equal tangents from the vertices to the incircle",
+    TI, "a b c i d e f", FI, ["cong a e a f", "cong b d b f"], ["true", "true"])
+add("c03", "incircle", "AI is perpendicular to EF",
+    TI, "a b c i d e f", FI, ["perp a i e f"], ["true"])
+add("c04", "incircle", "Incircle and A-excircle touch BC at points symmetric about its midpoint",
+    TX + "m = Mid(b, c)", "a b c i d e f x0 x m", FX + ", coll b m c, cong b m m c", ["cong b x c d", "cong m d m x"], ["true", "true"])
+add("c05", "incircle", "Homothety at A: A, the antipode of D on the incircle and the excircle's touch point are collinear",
+    TX + "d2 = ReflectPoint(d, i)", "a b c i d e f x0 x d2", FX + ", coll d i d2, cong d i i d2", ["coll a d2 x"], ["true"])
+add("c06", "power", "Radical axis: equal tangents from a point on the common chord",
+    "o1 = Pt(0.0, 0.0)\np = Pt(0.3, 0.9)\no2 = Pt(1.3, 0.2)\nq = CCOther(o1, p, o2, p, p)\nm = OnLine(p, q, 1.7)\nt1 = Tangent(m, o1, p, 0)\nt2 = Tangent(m, o2, p, 0)",
+    "o1 p o2 q m t1 t2", "cong o1 q o1 p, cong o2 q o2 p, coll p q m, cong o1 t1 o1 p, perp o1 t1 t1 m, cong o2 t2 o2 p, perp o2 t2 t2 m",
+    ["cong m t1 m t2"], ["true"])
+add("c07", "power", "Radical centre: the three common chords are concurrent",
+    C3 + "z = LL(x1, y1, x2, y2)", "o1 r1 o2 r2 o3 r3 x1 y1 x2 y2 x3 y3 z", F3 + ", coll x1 y1 z, coll x2 y2 z", ["coll x3 y3 z"], ["true"])
+add("c08", "homothety", "Trapezoid: the intersection of the legs, of the diagonals and the midpoints of the bases are collinear",
+    "a = Pt(-0.8, 0.0)\nb = Pt(1.1, 0.1)\nc = Pt(0.6, 1.0)\nd = OnLine(c, Translate(c, b, a), 0.55)\no = LL(a, c, b, d)\np = LL(a, d, b, c)\nm = Mid(a, b)\nn = Mid(c, d)",
+    "a b c d o p m n", "para a b c d, coll a o c, coll b o d, coll a d p, coll b c p, coll a m b, cong a m m b, coll c n d, cong c n n d",
+    ["coll p m n", "coll o m n"], ["true", "true"])
+add("c09", "incircle", "L = EF meets BC: (B, C; D, L) is harmonic, LB:LC = DB:DC",
+    TI + "l = LL(e, f, b, c)", "a b c i d e f l", FI + ", coll e f l, coll b c l", ["eqratio l b l c d b d c"], ["true"])
+add("c10", "incircle", "IL is perpendicular to AD (L = EF meets BC)",
+    TI + "l = LL(e, f, b, c)", "a b c i d e f l", FI + ", coll e f l, coll b c l", ["perp i l a d"], ["true"])
+add("c11", "incircle", "The midpoint of BC, the incentre, and AX: MI is parallel to AX (X the excircle's touch point)",
+    TX + "m = Mid(b, c)", "a b c i d e f x0 x m", FX + ", coll b m c, cong b m m c", ["para m i a x"], ["true"])
+add("c12", "incircle", "The A-excircle touches AB and AC at equal distances from A",
+    TI + "x0 = Excenter(a, b, c)\ny = Foot(x0, a, b)\nz = Foot(x0, a, c)", "a b c i d e f x0 y z",
+    FI + ", eqangle a b a x0 a x0 a c, coll a b y, perp x0 y a b, coll a c z, perp x0 z a c", ["cong a y a z"], ["true"])
+add("c13", "power", "The common chord is perpendicular to the line of centres",
+    "o1 = Pt(0.0, 0.0)\np = Pt(0.3, 0.9)\no2 = Pt(1.3, 0.2)\nq = CCOther(o1, p, o2, p, p)", "o1 p o2 q",
+    "cong o1 q o1 p, cong o2 q o2 p", ["perp p q o1 o2"], ["true"])
+add("c14", "trap", "Incircle touch point at the midpoint of BC only because this triangle is isosceles",
+    TS, "a b c i d e f", FI, ["cong b d d c"], ["trap"])
+add("c15", "trap", "AD perpendicular to BC (D the touch point) only because this triangle is isosceles",
+    TS, "a b c i d e f", FI, ["perp a d b c"], ["trap"])
+add("c16", "trap", "AI passes through the touch point D only because this triangle is isosceles",
+    TS, "a b c i d e f", FI, ["coll a i d"], ["trap"])
+add("c17", "trap", "The common chord bisects the segment of centres only because these radii are equal",
+    "o1 = Pt(0.0, 0.0)\np = Pt(0.6, 0.8)\no2 = Pt(1.2, 0.0)\nq = CCOther(o1, p, o2, p, p)\nm = Mid(o1, o2)", "o1 p o2 q m",
+    "cong o1 q o1 p, cong o2 q o2 p, coll o1 m o2, cong o1 m m o2", ["coll p q m"], ["trap"])
+add("c18", "trap", "The diagonals bisect each other only because this trapezoid is drawn as a parallelogram",
+    "w = Pt(1.0, 0.0)\na = Pt(-0.8, 0.0)\nb = Pt(1.1, 0.1)\nc = Pt(0.6, 1.0)\nd = OnLine(c, Translate(c, b, a), w[0])\no = LL(a, c, b, d)", "a b c d o",
+    "para a b c d, coll a o c, coll b o d", ["cong a o o c"], ["trap"])
+
 # ------------------------------------------------------------------ rejects (translation mistakes the numeric check must catch)
 add("r01", "reject", "Goal false in the figure: midpoint of the wrong side",
     T + "m = Mid(a, b)\nn = Mid(a, c)", "a b c m n",

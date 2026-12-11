@@ -52,6 +52,7 @@
         ? "Use the most effective and suitable method, at any level (see NO LIMITS); every method counts as known."
         : "Build the solution only from what the student knows (profile" + (ctx.matsDigest ? " and their materials" : "") + ") with their curriculum's methods, names and notation. If the problem truly needs something beyond that, use it anyway and mark it as new in <methods>.",
       ctx.keyStyle ? "\n" + examStyleBlock(ctx) + "\n\n" + keyRules(ctx) : "",
+      pureRules(ctx),
       "",
       "OUTPUT exactly these tags, in this order, and nothing else:",
       "<problem>the problem restated precisely in one or two lines</problem>",

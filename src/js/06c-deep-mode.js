@@ -115,7 +115,9 @@
       noLimits(ctx)
         ? "NO LIMITS: every method counts as known (fits \"known\"); order the approaches from the shortest and clearest."
         : "Order them: first the approaches built ONLY from what the student knows (fits \"known\"), the most elegant first; then at most two that need an idea beyond it (fits \"new: <the idea, and the grade or chapter that teaches it>\").",
-      "At least one approach must be a SURE ROUTE: a computational method that always works for this kind of problem, even if long (geometry: coordinates, complex numbers, barycentric or trigonometric computation; algebra: a substitution then SOS, a case split or a direct computation); put \"sure route\" in its family.",
+      ctx.pure
+        ? pureRules(ctx) + " So EVERY approach here must be synthetic (no coordinate, vector or complex-number family). The SURE ROUTE is the synthetic route through the engine's verified lemmas and its synthetic route when they are listed above (prove each lemma, then conclude); put \"sure route\" in its family."
+        : "At least one approach must be a SURE ROUTE: a computational method that always works for this kind of problem, even if long (geometry: coordinates, complex numbers, barycentric or trigonometric computation; algebra: a substitution then SOS, a case split or a direct computation); put \"sure route\" in its family.",
       "Then choose 3 or 4 of them to try, best first: the most likely to give a VERIFIED solution first (a sure route among the first two), and the most different from each other" + (noLimits(ctx) ? "." : ", \"known\" ones first (at most one \"new\" one, and only if it is much shorter or the only sure route)."),
       "",
       "OUTPUT exactly these tags and nothing else:",
@@ -210,6 +212,7 @@
       "WRITE-UP: the shortest complete, rigorous solution along this approach. Every line states a new fact; routine algebra goes in one line; well-known results of the student's curriculum are quoted by name, not re-proved; never restate the givens. Every step that isn't immediate still gets its reason.",
       ctx.examStyle ? "\n" + examStyleBlock(ctx) + "\n" : "",
       keyRules(ctx),
+      pureRules(ctx),
       NO_TOOL_TALK,
       "If this approach truly cannot work, write only <dead_end>why, in one or two sentences</dead_end>.",
       tasks.length ? "\nENGINE TASKS (the algebra engine checks your final answer against these):\n" + deepTaskList(tasks) : "",
@@ -290,6 +293,7 @@
       "- [Critical Error] a false statement, a wrong computation, a logical fallacy, or a missing case that breaks the argument;",
       "- [Justification Gap] a claim that may be true but is not adequately justified (a step skipped, a hypothesis of a theorem not checked, a configuration assumed)" + (R.ctx.keyStyle ? ";" : "."),
       R.ctx.keyStyle ? "- [Presentation] a breach of " + keyPresentation() + "." : "",
+      R.ctx.pure ? "- [Method] the student asked for a PURE GEOMETRY solution: a step that uses coordinates, vectors or complex numbers (or a computation replacing the geometric argument) is a breach, even when it is correct." : "",
       "",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
       "",
@@ -301,7 +305,7 @@
       "",
       "OUTPUT exactly these tags, the verdict first:",
       "<verdict>PASS when there is no issue at all, otherwise FAIL</verdict>",
-      "<issues>one line per issue: '- [Critical Error] step n: \"the quoted text\" — why' or '- [Justification Gap] step n: \"…\" — what is missing'" + (R.ctx.keyStyle ? " or '- [Presentation] \"…\" — what breaks the answer-key style'" : "") + "; or the single word None</issues>",
+      "<issues>one line per issue: '- [Critical Error] step n: \"the quoted text\" — why' or '- [Justification Gap] step n: \"…\" — what is missing'" + (R.ctx.keyStyle ? " or '- [Presentation] \"…\" — what breaks the answer-key style'" : "") + (R.ctx.pure ? " or '- [Method] step n: \"…\" — the non-synthetic method used'" : "") + "; or the single word None</issues>",
       "",
       PROOF_RUBRIC,
       SCORE_TAG,
@@ -350,6 +354,7 @@
       "",
       ctx.examStyle ? "Keep the exam-style layout (" + (ctx.examGeo ? "figure block first, then " : "") + "the parts line by line with reasons in brackets)." : "",
       keyRules(ctx),
+      pureRules(ctx),
       "OUTPUT the corrected solution with the same tags in the same order (<idea>, <answer>, <solution>, <methods>" + (deepTasks(R).length ? ", <claim>" : "") + (ctx.stuck ? ", <stuck>" : "") + ", <checks>) and nothing else. " + NO_TOOL_TALK + " " + NO_FILLER + " Write in " + ctx.lang + "."
     ].join("\n");
   }
@@ -462,6 +467,7 @@
       RULES,
       ctx.examStyle ? "\nKeep the exam-style layout (" + (ctx.examGeo ? "figure block first, then " : "") + "the parts line by line with reasons in brackets).\n" : "",
       keyRules(ctx),
+      pureRules(ctx),
       NO_TOOL_TALK,
       "OUTPUT up to 3 blocks, nothing else:",
       "<rewrite><change>what you changed, in one line</change><idea>…</idea><answer>…</answer><solution>…</solution><methods>…</methods>" + (deepTasks(R).length ? "<claim>…</claim>" : "") + "<checks>[…]</checks></rewrite>",

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.0.0";   // shown in Settings; see CHANGELOG.md (major: Deep thinking v2, the answer-key style is presentation only)
+  const APP_VERSION = "2.1.0";   // shown in Settings; see CHANGELOG.md (2.1.0: general geometry engine, pure-geometry option)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -75,7 +75,7 @@
     issuesBox: q("#issuesBox"), checksBox: q("#checksBox"), toolLog: q("#toolLog"), toolBlock: q("#toolBlock"),
     startBox: q("#startBox"), startText: q("#startText"), rawBox: q("#rawBox"),
     quiz: q("#quiz"), score: q("#score"),
-    geoPanel: q("#geoPanel"), geoBody: q("#geoBody"), useAG: q("#useAG"), examStyle: q("#examStyle"), examPoints: q("#examPoints"), presentSel: q("#presentSel"),
+    geoPanel: q("#geoPanel"), geoBody: q("#geoBody"), useAG: q("#useAG"), examStyle: q("#examStyle"), examPoints: q("#examPoints"), presentSel: q("#presentSel"), pureGeo: q("#pureGeo"),
     attemptText: q("#attemptText"), attemptBtn: q("#attemptBtn"), attemptStatus: q("#attemptStatus"), attemptPhoto: q("#attemptPhoto"), attemptPhotoName: q("#attemptPhotoName"),
     attemptPhotoLbl: q("#attemptPhotoLbl"), coachBox: q("#coachBox"), studyMode: q("#studyMode"), coachIntro: q("#coachIntro"), pdfBtn: q("#pdfBtn"), walkBtn: q("#walkBtn"), pathBtn: q("#pathBtn"), solTools: q("#solTools"), modeSel: q("#modeSel"), saveUsage: q("#saveUsage"), autoPath: q("#autoPath"), altSolution: q("#altSolution"),
     selfTestBtn: q("#selfTestBtn"), selfTestSum: q("#selfTestSum"), selfTestList: q("#selfTestList"), algPanel: q("#algPanel"), algBody: q("#algBody"),

@@ -2,6 +2,41 @@
 
 The version is shown at the bottom of Settings (`APP_VERSION` in `src/js/01-core.js`) and saved with every run.
 
+## 2.1.0 (11 Dec 2026): a general geometry engine, and "pure geometry" solutions
+
+### Knowing for sure, in general (no rule per configuration)
+- **Exact random verification** (`engine-src/exact_check.py`): the figure is rebuilt from Claude's construction at
+  random positions in exact arithmetic (integers modulo a 127-bit prime; square roots of intersections taken in that
+  field) and every goal is tested there. A false statement passes with probability below 10⁻³⁰ (Schwartz–Zippel, with
+  a degree bound tracked through the construction); a failure is an exact disproof. What modular arithmetic can't
+  express (angle values, sums of lengths, rotations by angles that aren't multiples of 15°, branches that matter) is
+  checked at 60 digits on moved figures. Typed ratios (OnLine(a, b, 4/3)) are kept fixed; figures typed as bare
+  coordinates are moved along the facts. Runs in the geometry worker before SymPy loads (stdlib only).
+  Shown as "True (exact check)".
+- **Lemma mining** (`engine-src/lemmas.py`): every relation among the points that holds at all random figures (collinear,
+  concyclic, parallel, perpendicular, equal lengths, midpoints, equal angles, tangency, concurrency), minus the facts,
+  what the deduction engine derives from them and what merely restates the goal, ranked. For Mai Phú Khang's problem it
+  finds IJ ⊥ AG and J, K, E, F concyclic, the steps of the known solution.
+- The lemmas go to Claude as private facts (solve, repair, reviewers, Deep's planner and approaches), never shown as
+  engine talk. Auxiliary points are ranked by how many coincidences they create and tried first. A **lemma chain**
+  finds which lemmas let the deduction engine prove the goal and proves those from the givens (with an auxiliary point
+  if needed).
+
+### "Lời giải: hình học thuần (không toạ độ, vectơ, số phức)"
+- A new choice on the Solve page (remembered, saved with the run, part of the History key), in Fast, Normal and Deep.
+  The solution must be synthetic; the reviewers (Normal's reviewer B, Deep's verifier) flag a coordinate, vector or
+  complex-number step. The engines still use algebra inside to know what is true and find the route.
+- If no pure solution is found, the verified solution is shown with ONE line on top ("Chưa tìm được lời giải hình học
+  thuần; dưới đây là lời giải đã kiểm chứng bằng toạ độ."), never silently.
+
+### Numbers
+- Geometry eval (now 93 problems / 119 goals, with 18 new incircle, excircle, power-of-a-point, radical-axis and
+  homothety problems, 5 of them traps): see `dev-tests/geometry-eval/README.md`. The exact checker alone decides all
+  119 goals right in about 0.9 s natively (0 WRONG); Mai Phú Khang's problem (h11, h12), open for every engine in
+  2.0.0, is now certain in about 20 ms per figure.
+- Deep thinking on Mai Phú Khang's problem (mock, real engines): 7 calls in about 5 s (2.0.0: 9 calls, 77 s), because
+  both parts are certified before Claude writes anything.
+
 ## 2.0.0 (11 Dec 2026): Deep thinking v2, and the answer-key style is presentation only
 
 A major version: Deep thinking works differently, and the answer-key style no longer limits what may be used.

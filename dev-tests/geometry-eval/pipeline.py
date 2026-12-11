@@ -17,7 +17,7 @@ Returns the per-goal outcome plus stage timings; `wall` is what the student wait
 """
 import time
 
-FLOW = "sliced"
+FLOW = "exact"
 
 def run_problem(p, eng, quick=False, flow=None):
     flow = flow or FLOW
@@ -38,6 +38,21 @@ def run_problem(p, eng, quick=False, flow=None):
         st = "proven" if r == "follows" else ("false" if r == "false" or str(r).startswith("bad") else "not_proven")
         goals.append({"pred": g, "status": st, "by": "ddar" if st == "proven" else None, "value_deg": (check.get("values") or [None] * 99)[i]})
     coords = check["coords"]
+    open_goals = lambda: [g for g in goals if g["status"] == "not_proven"]
+    # 1b) since 2.1.0 (flow "exact", the app now): the exact random checker right after DDAR, in the first worker; a
+    #     goal true at random exact figures is settled (by "exact"), a goal false there is a trap (stays not proven)
+    if flow == "exact" and open_goals():
+        ex, s = eng.call("ag_runner", dict(base, mode="exact", goals=p["goals"]))
+        out["stages"]["exact"] = s
+        if ex.get("status") == "done":
+            for g, x in zip(goals, ex.get("results") or []):
+                g["exact"] = x.get("status")
+                if g["status"] != "not_proven": continue
+                if x.get("status") == "true" and x.get("exact") and (not g["pred"].startswith("acompute") or x.get("value_deg")):
+                    g.update(status="proven", by="exact")
+                    if x.get("value_deg"): g["value_deg"] = x["value_deg"]
+                elif x.get("status") == "false" and x.get("exact"):
+                    g.update(status="false", by="exact")   # false at a random exact figure: no search can prove it
     open_goals = lambda: [g for g in goals if g["status"] == "not_proven"]
     aux = []
     # 2a) coordinate prover, in the second worker
@@ -79,7 +94,7 @@ def run_problem(p, eng, quick=False, flow=None):
     searchable = lambda: [g for g in goals if g["status"] in ("not_proven", "verified")]
     for g in list(open_goals()):
         if g["status"] == "proven": continue
-        share = max(15, round(budget / max(1, len(searchable() if flow == "sliced" else open_goals()))))
+        share = max(15, round(budget / max(1, len(searchable() if flow in ("sliced", "exact") else open_goals()))))
         if flow == "v1":
             r, s = eng.call("ag_runner", dict(base, goal=g["pred"], mode="auto", aux=aux, seconds=share))
             tried += r.get("tried") or 0

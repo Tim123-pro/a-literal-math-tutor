@@ -9,7 +9,7 @@
 // Query: ?engine=DIR (engine .py files, relative to the server root) &worker=URL (worker source from 07-engine-loader.js)
 const qs = new URLSearchParams(location.search);
 const ENGINE = qs.get("engine");
-const FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "ag_runner.py", "guard.py", "alg_runner.py", "bash_engine.py", "solver.py"];
+const FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "exact_check.py", "lemmas.py", "ag_runner.py", "guard.py", "alg_runner.py", "bash_engine.py", "solver.py"];
 const log = (m) => { document.getElementById("log").textContent += "\n" + m; };
 window.__ready = false; window.__load = null;
 let files = null, src = null;

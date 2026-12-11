@@ -1,6 +1,6 @@
 # Geometry engines: eval set
 
-75 problems, 98 goals, for the geometry engines, easy to IMO, each written the way Claude writes it for the engines
+93 problems, 119 goals, for the geometry engines, easy to IMO, each written the way Claude writes it for the engines
 (`agFormalizePrompt` in `src/js/14-geometry.js`): a construction with the helpers of `engine-src/ag_runner.py`, the
 point list, the facts and the goals in the AlphaGeometry 2 language. Claude's translation step is not part of it (it
 needs the artifact runtime), so the set measures the engines themselves: their speed, and whether what they claim is true.
@@ -11,6 +11,7 @@ needs the artifact runtime), so the set measures the engines themselves: their s
 | medium (14) | nine-point circle, Simson line, orthocenter reflection, Miquel, incenter-excenter lemma, Euler line, power of a point, butterfly, angle bisector theorem, Pappus, Pascal, Langley's 80-80-20 angles, orthic triangle, Desargues |
 | vn (4) | Vietnamese grade-10 entrance exam style (Sở GD TP.HCM): two tangents and a secant, three altitudes, semicircle with tangents, bisector meeting the circumcircle (multi-part) |
 | hard (12) | IMO 2000 P1, 2005 P1, 2008 P1, 2010 P4, 2013 P4, 2014 P4, 2015 P4, 2018 P1, two olympiad lemmas; since 11 Dec (Deep v2) Mai Phú Khang's incircle problem, both parts, twice: as Claude writes it (h11) and incircle-first with the touch points on the circle (h12, no square roots). All four goals are still OPEN for every engine (ours: the auxiliary search tries 43 points, the coordinate prover times out; Newclid + yuclid and yuclid with metric reasoning: not proven); Deep v2 solves it through Claude, its SymPy programs and the reviewers (dev-tests/e2e_deep_mpk.py) |
+| incircle, power, homothety (18 problems, 21 goals, added 11 Dec for 2.1.0) | c01–c13: the Gergonne point, equal tangents, AI ⊥ EF, the excircle's touch point symmetric to D, the homothety at A (antipode of D, excircle touch point), equal tangents from the radical axis, the radical centre, the trapezoid's homothety centres, the harmonic division (B, C; D, L), IL ⊥ AD, MI ∥ AX, the excircle's equal tangents, the common chord ⊥ the centres; c14–c18 traps (isosceles by coordinates, equal radii, a parallelogram) |
 | metric (20, added 11 Dec) | lengths and ratios, grade 9–10 and olympiad: Pythagoras (3-4-5, rectangle diagonal, chord distance, tangent length, median to the hypotenuse, isosceles height), the right-triangle relations (AH² = BH·HC, AB² = BH·BC, AH·BC = AB·AC, a Vietnamese entrance-exam BH/HC/AH part), midline, centroid 2:1, Thales, the angle bisector theorem with a given ratio, power of a point (tangent–secant, chords), a 30-60-90 triangle. A length "as a number" is a ratio to a given segment (`rconst`) |
 | trap (9) | goals true in the drawn figure only because of the chosen coordinates (isosceles, concyclic, right angle, parallel, equilateral, a 45° angle; since 11 Dec also Pythagoras without the right angle, AH² = BH·HC without it, a chord distance that holds only for this chord), not consequences of the facts: any "proven" is a soundness bug |
 | reject (4) | translation mistakes the numeric check must catch: a false goal, a false fact, a wrong length ratio |
@@ -50,6 +51,40 @@ python3 run_browser.py engine-new /tmp/chrome.json && python3 grade.py /tmp/chro
 
 `--quick` gives Quick mode's budgets. `--only m08,h04` runs some problems. `--flow v1` runs the app's sequence as it was
 before the sliced auxiliary-point search (use it for engines from before that change).
+
+## Results (11 Dec 2026, 2.1.0): the exact random checker, lemma mining, and 18 new problems
+
+`engine-src/exact_check.py` rebuilds the figure from the construction at random positions in exact arithmetic
+(integers modulo a 127-bit prime, the square roots of intersections taken in that field, a degree bound carried through
+the construction: a false statement passes 4 samples with probability below 10⁻³⁰, a failed sample is an exact
+disproof) and at 60 digits where that can't apply. In the app it runs right after DDAR: a goal true there is settled
+("True (exact check)"), a goal false there is not searched any further. `engine-src/lemmas.py` mines the relations
+that hold at every random figure for the prompts (see the CHANGELOG). New in the set: 18 problems (c01–c18, 21 goals)
+on the incircle and excircles, power of a point, radical axes and homothety, 5 of them traps. Old = main at bbf9585
+(2.0.0, flow `sliced`), new = 2.1.0 (flow `exact`, the app now).
+
+| | Old, native | New, native | Old, Chrome | New, Chrome |
+|---|---|---|---|---|
+| right, all 119 goals | 115 | **119** | 115 | **119** |
+| open (h11, h12: Mai Phú Khang, 4 goals) | 4 | **0** | 4 | **0** |
+| wrong, **WRONG** | 0, 0 | 0, 0 | 0, 0 | 0, 0 |
+| Total time | 149.3 s | **19.7 s** | 162.8 s | **16.3 s** |
+| the first 96 goals (without MPK) | 25.9 s | 14.3 s | 25.6 s | 10.9 s |
+| h11 / h12 | 48.9 s / 48.8 s, open | **0.7 s / 0.6 s, right** | 48.9 s / 48.7 s, open | **1.0 s / 0.8 s, right** |
+| the 21 new goals | 25.8 s | 4.2 s | 39.5 s | 3.5 s |
+| Slowest problem | 48.9 s | 1.9 s | 48.9 s | 3.5 s |
+
+What changed per problem (Chrome): the goals the coordinate prover used to settle in 0.5–2 s (butterfly, Pappus,
+Pascal, Desargues, IMO 2008 P1, Gergonne, radical centre, harmonic division, ...) are now settled by the exact check in
+0.05–0.5 s; traps are refuted exactly (c14–c16 took 9 s of hopeless auxiliary-point search, now 0.08 s); the problems
+DDAR proves are unchanged. `python3 run_exact.py [--mine]` runs the exact checker alone: 119/119 right in about 0.9 s
+natively (107 goals exactly, 11 at 60 digits: angle values, a rotation by 80°, bare-coordinate figures moved along
+their facts, branches that matter), and checks that mining finds IJ ⊥ AG and J, K, E, F concyclic for h11.
+
+Mai Phú Khang's problem is now certain for the engines (exact check, error < 10⁻¹²⁰) but still has no proof by
+deduction alone: the lemma chain (`lemmas.run_chain`) proves part b) from the givens plus "AD ⊥ IL" (DDAR with the
+midpoint of EF as auxiliary point) and one angle lemma it can't derive; part a) needs the power-of-a-point / homothety
+metric step (HE·HF = JH² − JD²) that DDAR has no rule for. The lemmas and the route go to Claude as private facts.
 
 ## Results (11 Dec 2026): the angle bisector theorem in DDAR, and the metric problems
 
