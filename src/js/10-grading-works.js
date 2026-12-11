@@ -539,12 +539,32 @@
     const score = (e) => String((e.question || "") + " " + (e.student_did || "")).toLowerCase().split(/[^a-zà-ỹ0-9]+/i).filter((w) => words.has(w)).length;
     return ex.map((e, i) => [score(e) * 10 + i / 100, e]).sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => x[1]);
   }
+  // Calibration from her corrections. Each correction is kept as a share of that paper's total (pn, pmean:
+  // -1 on a 10-point test is -0.10), so tests with different totals can be averaged. n and mean (points) are
+  // still kept, for records from before the shares and for older versions of the app.
+  function gwCalibAdd(c, before, after, max) {
+    c.mean = ((c.mean || 0) * (c.n || 0) + (after - before)) / ((c.n || 0) + 1); c.n = (c.n || 0) + 1;
+    if (max > 0) { c.pmean = ((c.pmean || 0) * (c.pn || 0) + (after - before) / max) / ((c.pn || 0) + 1); c.pn = (c.pn || 0) + 1; }
+    return c;
+  }
+  function gwCalibText(c, max) {
+    c = c || {};
+    const r2 = (x) => Math.round(x * 100) / 100;
+    if ((c.pn || 0) >= 2 && Math.abs(c.pmean) >= 0.02) {
+      const pct = Math.round(Math.abs(c.pmean) * 100);
+      return "After " + c.pn + " of your gradings were corrected, the teacher changed totals by " + (c.pmean > 0 ? "+" : "−") + pct + "% of the test's total on average: you graded about " + pct + "% too " + (c.pmean < 0 ? "generously" : "strictly") +
+        ". Be " + (c.pmean < 0 ? "STRICTER" : "MORE GENEROUS") + " in the same way" + (max > 0 ? " (on this test, out of " + r2(max) + ", that is about " + r2(Math.abs(c.pmean) * max) + " point" + (r2(Math.abs(c.pmean) * max) === 1 ? "" : "s") + ")" : "") + ".";
+    }
+    // only corrections recorded before shares were kept: points on tests whose totals aren't known
+    if ((c.pn || 0) < 2 && (c.n || 0) >= 2 && Math.abs(c.mean || 0) >= 0.2)
+      return "After " + c.n + " of your gradings were corrected on earlier tests, the teacher changed totals by " + (c.mean > 0 ? "+" : "") + r2(c.mean) + " point(s) on average (on tests whose totals may differ from this one" + (max > 0 ? ", which is out of " + r2(max) : "") + "): lean " + (c.mean < 0 ? "STRICTER" : "MORE GENEROUS") + " in proportion.";
+    return "";
+  }
   function gwProfileText(test) {
     const P = gwProf(test);
     const rules = (P.rules || []).map((r) => "- " + r.text).join("\n");
     const ex = gwExemplars(test, 6).map((e) => "- [" + (e.q || "") + (e.part ? e.part : "") + "] student: " + (e.student_did || "") + " → teacher gave " + e.awarded + "/" + e.max + (e.teacher_comment ? " (" + e.teacher_comment + ")" : "")).join("\n");
-    const c = P.calib || { n: 0, mean: 0 };
-    const cal = c.n >= 2 && Math.abs(c.mean) >= 0.2 ? "After " + c.n + " of your gradings were corrected, the teacher changed totals by " + (c.mean > 0 ? "+" : "") + (Math.round(c.mean * 100) / 100) + " on average: be " + (c.mean < 0 ? "STRICTER" : "MORE GENEROUS") + " in the same way." : "";
+    const cal = gwCalibText(P.calib, gwTotalMax(test));
     return [rules ? "THE TEACHER'S GRADING RULES (learned from her past grading and her feedback; follow them):\n" + rules : "", ex ? "EXAMPLES OF HER PAST JUDGEMENTS (calibrate on them):\n" + ex : "", cal].filter(Boolean).join("\n\n");
   }
   function gwGradePrompt(test, st) {
@@ -707,8 +727,8 @@
       st.result = gwNormalise(test, gwKeepMissing(g, st.result));
       st.addressed = gwAddressed(st, [{ addressed_to_grader: said }, { addressed_to_grader: st.addressed }]);
       st.history[st.history.length - 1].after = st.result.total;
-      const P = gwProf(test); const c = P.calib || (P.calib = { n: 0, mean: 0 });
-      c.mean = (c.mean * c.n + (st.result.total - before)) / (c.n + 1); c.n += 1;
+      const P = gwProf(test);
+      gwCalibAdd(P.calib || (P.calib = { n: 0, mean: 0 }), before, st.result.total, Number(st.result.max) || gwTotalMax(test));
       if (remember) {
         st.stage = gwL("Đang ghi nhớ cách chấm của cô…", "Learning from your feedback…"); gwRender();
         const rr = await sample(gwRulePrompt(fb, before, st.result.total, P), lightOptsFor(R0, { effort: "medium", cache: false }));
