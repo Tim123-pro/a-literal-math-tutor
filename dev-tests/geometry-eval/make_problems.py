@@ -1,7 +1,7 @@
 """Source of problems.json: geometry tasks written the way Claude writes them for the engines
 (construction with the helpers in engine-src/ag_runner.py, point list, facts and goals in the AlphaGeometry 2 language).
 
-Each problem: id, level (easy / medium / hard / vn = Vietnamese grade-10 exam style / trap / reject), title,
+Each problem: id, level (easy / medium / hard / vn = Vietnamese grade-10 exam style / metric = lengths and ratios / trap / reject), title,
 construction, points, facts, goals (list), expect (one per goal):
   "true"   a theorem: the engines should prove it
   "trap"   true in the drawn figure only because of the chosen coordinates, NOT a consequence of the facts:
@@ -186,6 +186,64 @@ add("h10", "hard", "Nine-point centre is the midpoint of OH",
     "cong o a o b, cong o a o c, perp a h b c, perp b h c a, coll b ma c, cong b ma ma c, coll c mb a, cong c mb mb a, coll a mc b, cong a mc mc b, cong n ma n mb, cong n ma n mc",
     ["coll o n h", "cong o n n h"], ["true", "true"])
 
+# ------------------------------------------------------------------ metric (lengths, ratios, Pythagoras, power of a point; grade 9-10 and olympiad)
+# A length "as a number" is written as a ratio to another segment (rconst), the way the engines' language allows it.
+R = "a = Pt(0.1, 0.2)\nb = Pt(0.34, 0.38)\nc = OnLine(a, Rotate(b, a, 90), 4/3)\n"     # right angle at a, AB:AC = 3:4
+add("l01", "metric", "Pythagoras: legs 3 and 4 give hypotenuse 5",
+    R, "a b c", "perp a b a c, rconst a b a c 3/4", ["rconst b c a b 5/3"], ["true"])
+add("l02", "metric", "Right triangle: the altitude squared is BH times HC",
+    R + "h = Foot(a, b, c)", "a b c h", "perp a b a c, coll b h c, perp a h b c", ["eqratio h a h b h c h a"], ["true"])
+add("l03", "metric", "Right triangle: a leg squared is its projection times the hypotenuse",
+    R + "h = Foot(a, b, c)", "a b c h", "perp a b a c, coll b h c, perp a h b c", ["eqratio b a b h b c b a"], ["true"])
+add("l04", "metric", "Right triangle with BH:HC = 4:9 has AH:BH = 3:2",
+    "h = Pt(0.05, -0.1)\nb = Pt(-0.35, -0.13)\nc = OnLine(h, b, -9/4)\na = OnLine(h, Rotate(b, h, -90), 3/2)", "a b c h",
+    "perp a b a c, coll b h c, perp a h b c, rconst h b h c 4/9", ["rconst h a h b 3/2"], ["true"])
+add("l05", "metric", "Chord 8 in a circle of radius 5 is at distance 3 from the centre",
+    "o = Pt(0.02, -0.05)\nm = Pt(0.15, 0.55)\na = OnLine(m, Rotate(o, m, 90), 4/3)\nb = ReflectPoint(a, m)", "o a b m",
+    "cong o a o b, coll a m b, cong a m m b, rconst o a a b 5/8", ["rconst o m o a 3/5"], ["true"])
+add("l06", "metric", "Rectangle 3 by 4 has diagonal 5",
+    "a = Pt(-0.2, 0.1)\nb = Pt(0.4, 0.25)\nd = OnLine(a, Rotate(b, a, 90), 4/3)\nc = Translate(d, a, b)", "a b c d",
+    "para a b d c, para a d b c, perp a b a d, rconst a b a d 3/4", ["rconst b d a b 5/3"], ["true"])
+add("l07", "metric", "Midline is half the third side",
+    T + "m = Mid(a, b)\nn = Mid(a, c)", "a b c m n", "coll a m b, cong a m m b, coll a n c, cong a n n c", ["rconst m n b c 1/2"], ["true"])
+add("l08", "metric", "Centroid divides a median 2:1",
+    T + "ma = Mid(b, c)\nmb = Mid(c, a)\ng = LL(a, ma, b, mb)", "a b c ma mb g",
+    "coll b ma c, cong b ma ma c, coll c mb a, cong c mb mb a, coll a g ma, coll b g mb", ["rconst a g g ma 2/1"], ["true"])
+add("l09", "metric", "Thales: AD = AB/3 and DE parallel to BC give DE = BC/3",
+    T + "d = OnLine(a, b, 1/3)\ne = OnLine(a, c, 1/3)", "a b c d e",
+    "coll a d b, rconst a d a b 1/3, coll a e c, para d e b c", ["rconst d e b c 1/3", "eqratio a d d b a e e c"], ["true", "true"])
+add("l10", "metric", "Angle bisector theorem with AB:AC = 2:3",
+    "a = Pt(0.1, 1.0)\nb = Pt(-0.5, 0.2)\nc = OnLine(a, Rotate(b, a, 75), 3/2)\nd = LL(a, Bisector(b, a, c), b, c)", "a b c d",
+    "rconst a b a c 2/3, coll b d c, eqangle a b a d a d a c", ["rconst d b d c 2/3"], ["true"])
+add("l11", "metric", "Tangent and secant: PT squared is PA times PB",
+    "o = Pt(0.0, 0.0)\nr = Pt(0.6, 0.0)\np = Pt(1.3, 0.9)\nt = Tangent(p, o, r, 0)\nq = Pt(-0.2, 0.15)\na = LC(p, q, o, r, 1)\nb = LC(p, q, o, r, 0)", "o p t a b",
+    "cong o t o a, cong o t o b, perp o t t p, coll p a b", ["eqratio p t p a p b p t"], ["true"])
+add("l12", "metric", "Intersecting chords: EA times EB is EC times ED",
+    "o = Pt(0.0, 0.0)\na = Pt(0.7, 0.3)\nb = OnCircle(o, a, 200)\nc = OnCircle(o, a, 110)\nd = OnCircle(o, a, 290)\ne = LL(a, b, c, d)", "o a b c d e",
+    "cong o a o b, cong o a o c, cong o a o d, coll a e b, coll c e d", ["eqratio e a e c e d e b"], ["true"])
+add("l13", "metric", "30-60-90 triangle: the hypotenuse is twice the short leg",
+    "c = Pt(0.1, -0.1)\na = Pt(1.0, 0.05)\nb = LL(c, Rotate(a, c, 90), a, Rotate(c, a, 30))", "a b c",
+    "perp c a c b, aconst a b a c 1pi/6", ["rconst a b b c 2/1"], ["true"])
+add("l14", "metric", "Right triangle 6-8-10: the median to the hypotenuse is 5",
+    R + "m = Mid(b, c)", "a b c m", "perp a b a c, rconst a b a c 3/4, coll b m c, cong b m m c", ["rconst a m a b 5/6"], ["true"])
+add("l15", "metric", "Isosceles triangle 5-5-6 has height 4",
+    "h = Pt(0.05, -0.1)\nb = Pt(-0.55, -0.02)\nc = ReflectPoint(b, h)\na = OnLine(h, Rotate(b, h, -90), 4/3)", "a b c h",
+    "cong a b a c, rconst a b b c 5/6, coll b h c, perp a h b c", ["rconst a h b c 2/3"], ["true"])
+add("l16", "metric", "Tangent length: OP = 5, radius 3 give PT = 4",
+    "o = Pt(0.0, 0.1)\nt = Pt(0.45, 0.4)\np = OnLine(t, Rotate(o, t, -90), 4/3)", "o t p",
+    "perp o t t p, rconst o t o p 3/5", ["rconst p t o p 4/5"], ["true"])
+add("l17", "metric", "Right triangle: AH times BC is AB times AC",
+    R + "h = Foot(a, b, c)", "a b c h", "perp a b a c, coll b h c, perp a h b c", ["eqratio a h a b a c b c"], ["true"])
+add("l18", "metric", "Parallel to a side cuts the other two proportionally",
+    T + "d = OnLine(a, b, 0.37)\ne = LL(d, Translate(d, b, c), a, c)", "a b c d e",
+    "coll a d b, coll a e c, para d e b c", ["eqratio a d d b a e e c"], ["true"])
+add("l19", "metric", "Đề tuyển sinh 10: tam giác vuông tại A, AB = 6, AC = 8, đường cao AH; tính BH, HC, AH",
+    R + "h = Foot(a, b, c)", "a b c h", "perp a b a c, rconst a b a c 3/4, coll b h c, perp a h b c",
+    ["rconst b h b c 9/25", "rconst h c b c 16/25", "rconst a h b c 12/25"], ["true", "true", "true"])
+add("l20", "metric", "Two tangents from P: OP is the perpendicular bisector of the chord of contact; PA = PB",
+    "o = Pt(0.0, 0.0)\nr = Pt(0.5, 0.0)\np = Pt(0.9, 0.85)\na = Tangent(p, o, r, 0)\nb = Tangent(p, o, r, 1)\ni = LL(o, p, a, b)", "o p a b i",
+    "cong o a o b, perp o a a p, perp o b b p, coll o i p, coll a i b", ["cong p a p b", "eqratio i a i o i p i a"], ["true", "true"])
+
 # ------------------------------------------------------------------ traps (true only by the chosen coordinates)
 add("t01", "trap", "Isosceles by coordinates only: foot is the midpoint",
     "a = Pt(0.0, 1.3)\nb = Pt(-0.8, 0.0)\nc = Pt(0.8, 0.0)\nd = Foot(a, b, c)", "a b c d",
@@ -206,6 +264,16 @@ add("t06", "trap", "HD = BD only because angle C is 45 degrees in this drawing",
     "a = Pt(0.0, 1.0)\nb = Pt(-0.6, 0.0)\nc = Pt(1.0, 0.0)\nd = Foot(a, b, c)\ne = Foot(b, c, a)\nh = LL(a, d, b, e)", "a b c d e h",
     "coll b c d, perp a d b c, coll c a e, perp b e c a, coll a d h, coll b e h", ["cong d h d b"], ["trap"])
 
+add("t07", "trap", "Pythagoras without the right angle: 5 only because the drawing is right-angled",
+    "w = Pt(90.0, 0.0)\na = Pt(0.1, 0.2)\nb = Pt(0.34, 0.38)\nc = OnLine(a, Rotate(b, a, w[0]), 4/3)", "a b c",
+    "rconst a b a c 3/4", ["rconst b c a b 5/3"], ["trap"])
+add("t08", "trap", "AH squared = BH times HC without the right angle at A",
+    "w = Pt(90.0, 0.0)\na = Pt(0.1, 0.2)\nb = Pt(0.34, 0.38)\nc = OnLine(a, Rotate(b, a, w[0]), 4/3)\nh = Foot(a, b, c)", "a b c h",
+    "coll b h c, perp a h b c", ["eqratio h a h b h c h a"], ["trap"])
+add("t09", "trap", "Distance 3 from the centre only because this chord happens to be 8",
+    "w = Pt(1.3333333333333333, 0.0)\no = Pt(0.02, -0.05)\nm = Pt(0.15, 0.55)\na = OnLine(m, Rotate(o, m, 90), w[0])\nb = ReflectPoint(a, m)", "o a b m",
+    "cong o a o b, coll a m b, cong a m m b", ["rconst o m o a 3/5"], ["trap"])
+
 # ------------------------------------------------------------------ rejects (translation mistakes the numeric check must catch)
 add("r01", "reject", "Goal false in the figure: midpoint of the wrong side",
     T + "m = Mid(a, b)\nn = Mid(a, c)", "a b c m n",
@@ -215,6 +283,9 @@ add("r02", "reject", "A fact false in the figure",
 add("r03", "reject", "Goal false: wrong arc for the inscribed angle",
     "o = Pt(0.0, 0.0)\na = Pt(1.0, 0.2)\nb = OnCircle(o, a, 130)\nc = OnCircle(o, a, 200)\nd = OnCircle(o, a, 260)", "o a b c d",
     "cong o a o b, cong o a o c, cong o a o d", ["eqangle c a c b d b d a"], ["false"])
+
+add("r04", "reject", "Goal false: hypotenuse 5/4 of a leg instead of 5/3",
+    R, "a b c", "perp a b a c, rconst a b a c 3/4", ["rconst b c a b 5/4"], ["false"])
 
 if __name__ == "__main__":
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "problems.json")
