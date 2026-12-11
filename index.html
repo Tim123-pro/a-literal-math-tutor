@@ -16608,7 +16608,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         if (signal.aborted) throw { code: "cancelled" };
         if (r && r.status === "proven") { addAux([c], g, r); await recheck(); refresh(); }
       }
-      const end = Date.now() + 1000 * Math.max(15, Math.round(budget / Math.max(1, goals.filter(wantSynth).length)));
+      // a goal already certified (exact check, coordinates) only lacks a synthetic proof (pure option): a shorter search
+      const share = Math.round(budget / Math.max(1, goals.filter(wantSynth).length));
+      const end = Date.now() + 1000 * (g.status === "proven" ? Math.max(8, Math.round(share / 2)) : Math.max(15, share));
       let start = 0, tried = 0, slice = 1.5, r = null;
       while (wantSynth(g)) {
         const left = (end - Date.now()) / 1000;
@@ -16634,7 +16636,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (R.pure || R.mode === "deep") {
       for (const g of goals.filter(wantSynth)) {
         runStatus(R, "Part " + (g.part || "?") + ": looking for a synthetic route through the lemmas…");
-        const ch = await AG.run(Object.assign(base(), { mode: "chain", goal: g.pred, aux: R.ag.aux, seconds: R.quick ? 12 : 25 }), 120000).catch(() => null);
+        const ch = await AG.run(Object.assign(base(), { mode: "chain", goal: g.pred, aux: R.ag.aux, seconds: R.quick ? 8 : 15 }), 120000).catch(() => null);
         if (signal.aborted) throw { code: "cancelled" };
         if (ch && (ch.status === "synthetic" || ch.status === "lemmas")) {
           g.chain = { status: ch.status, steps: ch.steps || [] };
