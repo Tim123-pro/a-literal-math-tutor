@@ -34,6 +34,7 @@ Live version (Claude artifact): https://claude.ai/artifact/8kMqhLxt2Zdn2LEhnPxSV
 | `06b-fast-mode.js` | Fast mode: one call, checked by the engines |
 | `06c-deep-mode.js` | Deep thinking: several approaches, the most elegant one, 5 reviewers and a final confirmation |
 | `06d-normal-review.js` | Normal mode's check: engines first, then 2 independent reviewers, one repair, "not fully verified" if still blocked |
+| `06e-meta-verify.js` | DeepSeekMath-V2-style checking shared by Normal and Deep: the 0 / 0.5 / 1 score a reviewer gives after listing its flags, and the meta-verifier that rules whether a reviewer's flag is real and as serious as it says before it may block |
 | `07-engine-loader.js` | Loading Pyodide and the engines in a worker (shared download, cache, time limits) |
 | `08-pdf.js` | PDF of the write-up |
 | `09-explanations.js` | Guided walkthrough of a verified solution |

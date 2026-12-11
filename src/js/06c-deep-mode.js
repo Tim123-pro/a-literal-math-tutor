@@ -11,7 +11,10 @@
   //     "shortest" = what is left after cutting everything that can go without changing the argument.
   //  5. Polishing: up to 2 rounds of a few targeted rewrites; the shortest rewrite that still verifies is kept.
   //  6. Five reviewers in parallel, each with its own role, none seeing another's verdict.
-  //  7. Final confirmation: rules which flags are real (not a sixth vote); real ones are fixed and re-checked.
+  //  7. Final confirmation: rules which flags are real (not a sixth vote; DeepSeekMath-V2's meta-verification rules,
+  //     06e-meta-verify.js); real ones are fixed and re-checked. A re-check's doubts are meta-verified too, and a real one
+  //     sends the text back for another fix: up to DEEP.fixCycles fixes, accepted only when a fresh check passes.
+  //  The verifier of stage 3 lists issues first, then scores the solution 1 / 0.5 / 0 (DeepSeekMath-V2's rubric).
   // Every Claude call of the run is counted; at DEEP.maxCalls the run stops asking and says what is unconfirmed.
   const DEEP = {
     maxCalls: 40,          // hard cap on Claude calls for one problem (background, engines' translation and step checks included)
@@ -19,6 +22,7 @@
     approaches: 4,         // at most this many approaches are solved (at least 3 when the planner gives them)
     newApproaches: 1,      // at most this many of them may use methods beyond what the student knows
     repairRounds: 2,       // per candidate
+    fixCycles: 2,          // final stage: fix → engines + step check + second look → meta-check of its doubts, at most this many times
     polishRounds: 2,
     polishVerifies: 2,     // rewrites verified per polishing round (shortest first)
     alternatives: 2,       // shown under "Other ways to solve it"
@@ -298,6 +302,9 @@
       "<verdict>PASS when there is no issue at all, otherwise FAIL</verdict>",
       "<issues>one line per issue: '- [Critical Error] step n: \"the quoted text\" — why' or '- [Justification Gap] step n: \"…\" — what is missing'" + (R.ctx.keyStyle ? " or '- [Presentation] \"…\" — what breaks the answer-key style'" : "") + "; or the single word None</issues>",
       "",
+      PROOF_RUBRIC,
+      SCORE_TAG,
+      "",
       "Write the issues in " + ctx.lang + ". Math in LaTeX with $...$."
     ].join("\n");
   }
@@ -313,7 +320,10 @@
     // engine failures override the verifier's approval
     const issues = (C.engine ? C.engine.fails : []).concat(listed);
     const critical = issues.some((i) => /critical/i.test(i));
-    C.verdict = { parsed: !!verdict, pass: /PASS/.test(verdict) && !issues.length, issues };
+    C.score = proofScore(res.text);
+    // DeepSeekMath-V2's rubric: a PASS scored 0 contradicts itself and is not a pass (it can't be repaired either: nothing is located)
+    if (C.score === 0 && /PASS/.test(verdict) && !issues.length) { C.verdict = { parsed: true, pass: false, issues, score: 0 }; C.issues = issues; return "unread"; }
+    C.verdict = { parsed: !!verdict, pass: /PASS/.test(verdict) && !issues.length, issues, score: C.score };
     C.issues = issues;
     if (C.verdict.pass) return "pass";
     if (critical) return "fail";
@@ -608,6 +618,7 @@
     const ctx = R.ctx;
     return [
       "You give the FINAL CONFIRMATION of a solution that five independent reviewers have checked. You do not cast another vote: you decide, for each flag they raised, whether it is REAL (the solution really has this problem) or NOT REAL (a misreading of the solution, a matter of taste, or already handled in the text), quoting the solution to support each ruling. A flag marked (engine) comes from an exact engine check and is real. A 'Shorter way' flag is real only if the proposed change clearly works and clearly makes the solution shorter or cleaner.",
+      META_RULES.replace("For EACH issue", "For EACH flag").replace(" is minor, however it was labelled", " is NOT REAL here unless it is a 'Shorter way' worth making"),
       flags.length ? "" : "The reviewers raised no flags. Read the final text once more and confirm it only if nothing in it would make \"confirmed\" wrong.",
       "",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
@@ -681,29 +692,60 @@
     notRead.forEach((rv) => D.doubts.push(dl(R, "Người kiểm duyệt “", "Reviewer “") + dl(R, REVIEWERS[D.reviewers.indexOf(rv)].vi, REVIEWERS[D.reviewers.indexOf(rv)].en) + dl(R, "” không hoàn thành", "” didn't finish") + (rv.note ? ": " + rv.note : "") + "."));
     deepRender(R);
     if (!real.length) return notRead.length ? "not_confirmed" : "confirmed";
-    // fix the real flags once, then check the corrected text again (engines, step checker, a second look)
-    if (deepLeft(R) < 3) { real.forEach((f) => D.doubts.push(f.text)); D.capHit = true; return "not_confirmed"; }
-    D.fixing = real.length; deepRender(R);
-    const fixed = Object.assign({}, C, { history: C.history });
-    const P = deepParseSolution((await deepCall(R, deepRepairPrompt(R, C, real.map((f) => "- " + f.text), "Five reviewers checked your solution and the final confirmation ruled these flags REAL. Fix each of them (a 'Shorter way' flag: make that change only if it keeps every step rigorous). Keep everything else word for word and keep the solution as short as it is; never change, weaken or reinterpret what the problem asks."), deepStrong(R))).text);
-    if (!deepAdopt(fixed, P)) { real.forEach((f) => D.doubts.push(f.text)); return "not_confirmed"; }
-    await deepEngineCheck(R, fixed);
-    const adv = D.reviewers.find((rv) => rv.id === "adversary");
-    const retest = D.tests && D.tests.length ? await deepRunTests(R, D.tests) : [];
-    retest.filter((t) => t.status === "false").forEach((t) => fixed.engine.fails.push("[Counterexample] (engine) " + t.say + ": " + t.note));
-    if (adv) adv.retests = retest;
-    await deepStepCheck(R, fixed);
-    stepsBad(R).forEach((st) => fixed.engine.fails.push((st.status === "config" ? "[Justification Gap]" : "[Critical Error]") + " (engine) step check: " + (st.say || st.pred || "") + ": " + (st.note || "false")));
-    fixed.len = deepLen(fixed); fixed.fixed = true;
-    D.main = fixed;
-    if (fixed.engine.fails.length) { fixed.engine.fails.forEach((f) => D.doubts.push(f)); return "not_confirmed"; }
-    const r2 = await deepCall(R, deepRecheckPrompt(R, fixed, real), deepStrong(R));
-    const v2 = tag(r2.text, "verdict").toUpperCase();
-    const doubts = deepParseIssues(tag(r2.text, "doubts"));
-    D.recheck = { verdict: v2, doubts };
-    if (/CONFIRMED/.test(v2) && !/NOT/.test(v2) && !doubts.length && !notRead.length) return "fixed_confirmed";
-    (doubts.length ? doubts : [dl(R, "Lần xem lại cuối cùng chưa xác nhận bản sửa.", "The second look didn't confirm the correction.")]).forEach((d) => D.doubts.push(d));
-    return "not_confirmed";
+    // fix the real flags, then check the corrected text afresh (engines, step checker, a second look); the second look's
+    // doubts are meta-verified, and real ones go back for another fix, up to DEEP.fixCycles (DeepSeekMath-V2, Huang & Yang)
+    let todo = real.map((f) => "- " + f.text), base = C;
+    const WHY = ["Five reviewers checked your solution and the final confirmation ruled these flags REAL. Fix each of them (a 'Shorter way' flag: make that change only if it keeps every step rigorous). Keep everything else word for word and keep the solution as short as it is; never change, weaken or reinterpret what the problem asks.",
+      "Your corrected solution was checked again, and these problems are still there (each one checked and ruled real). Fix each of them with a real reason or a case split. Keep everything else word for word and keep the solution as short as it is; never change, weaken or reinterpret what the problem asks."];
+    D.cycles = [];
+    for (let cycle = 1; ; cycle++) {
+      if (deepLeft(R) < 3) { todo.forEach((t) => D.doubts.push(t.replace(/^- /, ""))); D.capHit = true; return "not_confirmed"; }
+      D.fixing = todo.length; deepRender(R);
+      const fixed = Object.assign({}, base, { history: base.history, score: null });   // the verifier's score was for the text before the fix
+      const P = deepParseSolution((await deepCall(R, deepRepairPrompt(R, base, todo, WHY[cycle === 1 ? 0 : 1]), deepStrong(R))).text);
+      if (!deepAdopt(fixed, P)) { todo.forEach((t) => D.doubts.push(t.replace(/^- /, ""))); return "not_confirmed"; }
+      await deepEngineCheck(R, fixed);
+      const adv = D.reviewers.find((rv) => rv.id === "adversary");
+      const retest = D.tests && D.tests.length ? await deepRunTests(R, D.tests) : [];
+      retest.filter((t) => t.status === "false").forEach((t) => fixed.engine.fails.push("[Counterexample] (engine) " + t.say + ": " + t.note));
+      if (adv) adv.retests = retest;
+      await deepStepCheck(R, fixed);
+      stepsBad(R).forEach((st) => fixed.engine.fails.push((st.status === "config" ? "[Justification Gap]" : "[Critical Error]") + " (engine) step check: " + (st.say || st.pred || "") + ": " + (st.note || "false")));
+      fixed.len = deepLen(fixed); fixed.fixed = true;
+      D.main = fixed;
+      const cy = { n: cycle, told: todo.length, fails: fixed.engine.fails.length, verdict: "", doubts: 0, meta: "", real: 0 };
+      D.cycles.push(cy); deepRender(R);
+      let open;
+      if (fixed.engine.fails.length) open = fixed.engine.fails.slice();   // exact engine findings are real: no meta-check
+      else {
+        const r2 = await deepCall(R, deepRecheckPrompt(R, fixed, todo.map((t) => ({ text: t.replace(/^- /, "") }))), deepStrong(R));
+        const v2 = tag(r2.text, "verdict").toUpperCase();
+        const doubts = deepParseIssues(tag(r2.text, "doubts"));
+        D.recheck = { verdict: v2, doubts };
+        cy.verdict = v2; cy.doubts = doubts.length;
+        if (/CONFIRMED/.test(v2) && !/NOT/.test(v2) && !doubts.length) open = [];
+        else if (!doubts.length) open = [dl(R, "Lần xem lại cuối cùng chưa xác nhận bản sửa.", "The second look didn't confirm the correction.")];
+        else open = await deepMetaDoubts(R, fixed, doubts, cy);
+      }
+      cy.real = open.length; deepRender(R);
+      if (!open.length) return notRead.length ? "not_confirmed" : "fixed_confirmed";
+      if (cycle >= DEEP.fixCycles || deepLeft(R) < 4) { open.forEach((d) => D.doubts.push(d)); return "not_confirmed"; }
+      todo = open.map((d) => "- " + d); base = fixed;
+    }
+  }
+  // the second look's doubts, meta-verified before they count (one call); unreadable → every doubt stays
+  async function deepMetaDoubts(R, C, doubts, cy) {
+    if (deepLeft(R) < 1) { cy.meta = "skipped"; return doubts; }
+    try {
+      const res = await deepCall(R, metaVerifyPrompt(R.ctx, { who: "A final second look", solution: deepText(R, C), issues: doubts, context: [deepEngineReport(R, C), R.ctx.stepsText, R.ctx.solverText] }), deepStrong(R));
+      const M = metaParse(res.text);
+      if (!M.read) { cy.meta = "unreadable"; return doubts; }
+      cy.meta = "done";
+      return doubts.filter((d, i) => { const r = M.rulings.find((x) => x.n === i + 1); return !r || (r.real && r.severity !== "minor"); });
+    } catch (e) {
+      if (e && (e.code === "cancelled" || isPermanent(e.code) || e.code === "deep_cap")) throw e;
+      cy.meta = "error"; return doubts;
+    }
   }
 
   // ---------- the run ----------
@@ -803,6 +845,7 @@
     const W = isVi(R) ? { proven: "đã chứng minh chính xác", general: "đúng tổng quát", numeric: "đúng (kiểm bằng số)", figure: "đúng trên hình", config: "phụ thuộc cấu hình", false: "SAI", unchecked: "chưa kiểm" } : { proven: "proved exactly", general: "true in general", numeric: "true (numeric check)", figure: "true in the figure", config: "depends on the configuration", false: "FALSE", unchecked: "not checked" };
     const who = (e) => (e === "figure" ? dl(R, "phép thử trên hình", "figure test") : dl(R, "bộ giải đại số SymPy", "SymPy algebra solver"));
     const out = [];
+    if (C.score === 0 || C.score === 0.5 || C.score === 1) out.push("- " + dl(R, "Điểm của người kiểm tra (thang 0 / 0,5 / 1 của DeepSeekMath-V2): ", "Verifier's score (DeepSeekMath-V2's 0 / 0.5 / 1 rubric): ") + String(C.score).replace(".", isVi(R) ? "," : ".") + "/1");
     E.answer.forEach((j) => out.push("- " + dl(R, "Đáp án", "Answer") + (j.part ? " " + j.part + ")" : "") + " (" + who("SymPy") + "): " + (j.v === "pass" ? "✓ " : j.v === "fail" ? "✗ " : "? ") + j.note));
     E.steps.forEach((st) => out.push("- " + dl(R, "Bước ", "Step ") + st.n + (st.say ? ": " + st.say : "") + " (" + who(st.engine) + "): " + (W[st.status] || st.status) + (st.note ? " — " + (isVi(R) ? viNote(st.note) : st.note) : "")));
     if (withSteps && R.steps && R.steps.steps) {
@@ -888,6 +931,9 @@
     D.reviewers.forEach((rv, k) => checks.push("- " + dl(R, "Người kiểm duyệt ", "Reviewer ") + (k + 1) + " (" + dl(R, REVIEWERS[k].vi, REVIEWERS[k].en) + "): " + (rv.status === "pass" ? "✓ " + dl(R, "đạt", "pass") : rv.status === "flag" ? "⚑ " + rv.flags.length + dl(R, " điểm cần xem", " flag" + (rv.flags.length > 1 ? "s" : "")) : "? " + (rv.note || rv.status))));
     D.flags.forEach((f) => checks.push("  - " + (f.real ? dl(R, "THẬT: ", "REAL: ") : dl(R, "không thật: ", "not real: ")) + f.text + (f.why ? " — _" + f.why + "_" : "")));
     if (D.reviewers.length) checks.push("- " + dl(R, "Xác nhận cuối cùng: ", "Final confirmation: ") + ({ confirmed: dl(R, "đã xác nhận", "confirmed"), fixed_confirmed: dl(R, "đã sửa các điểm thật và xác nhận bản sửa", "real flags fixed, correction confirmed"), not_confirmed: dl(R, "chưa xác nhận", "not confirmed") }[outcome] || outcome));
+    (D.cycles || []).forEach((cy) => checks.push("  - " + dl(R, "Lần sửa " + cy.n + ": ", "Fix " + cy.n + ": ") + (cy.fails
+      ? dl(R, cy.fails + " lỗi máy tìm thấy", cy.fails + " found by the engines")
+      : dl(R, "lần xem lại " + (cy.doubts ? "nêu " + cy.doubts + " điểm nghi ngờ" : "đạt"), "second look " + (cy.doubts ? "raised " + cy.doubts + " doubt" + (cy.doubts > 1 ? "s" : "") : "passed")) + (cy.meta === "done" ? dl(R, "; kiểm lại (kiểu DeepSeekMath-V2): " + cy.real + " có thật", "; meta-check (DeepSeekMath-V2 style): " + cy.real + " real") : cy.meta ? dl(R, "; kiểm lại không đọc được, nên mọi điểm vẫn được tính", "; meta-check couldn't be read, so every doubt still counts") : ""))));
     if (C) deepCheckedLines(R, D.main, true).forEach((l) => checks.push(l));
     if (C) deepAlts(R).forEach((X, i) => { const l = deepCheckedLines(R, X, false); if (l.length) checks.push("- " + dl(R, "Cách ", "Method ") + (i + 2) + " (" + (X.ap.title || X.ap.family) + "):", ...l.map((x) => "  " + x)); });
     setRunVerdict(R, { checks: checks.join("\n") || "-", issues: doubts.length ? doubts.map((d) => "- " + d.replace(/^-\s*/, "")).join("\n") : "None" }, doubts.length ? dl(R, "Còn nghi ngờ:", "Still doubtful:") : "");
@@ -934,7 +980,8 @@
   function deepRecord(D) {
     return {
       outcome: D.outcome || "", seconds: D.seconds || 0, calls: D.calls || 0, base: D.base || 0, capHit: !!D.capHit, stage: D.stage || "", problem: D.problem || "",
-      cands: (D.cands || []).map((C) => ({ n: C.n, ap: { title: C.ap.title, family: C.ap.family, isNew: !!C.ap.isNew }, status: C.status, repairs: C.repairs || 0, main: !!C.main, polished: C.polished || 0, len: C.len || 0 })),
+      cands: (D.cands || []).map((C) => ({ n: C.n, ap: { title: C.ap.title, family: C.ap.family, isNew: !!C.ap.isNew }, status: C.status, repairs: C.repairs || 0, main: !!C.main, polished: C.polished || 0, len: C.len || 0, score: C.score === undefined ? null : C.score })),
+      cycles: D.cycles || [],
       judge: D.judge || [], polish: D.polish || [],
       reviewers: (D.reviewers || []).map((rv) => ({ id: rv.id, status: rv.status, flags: rv.flags || [], note: rv.note || "" })),
       flags: (D.flags || []).map((f) => ({ k: f.k, text: f.text, real: !!f.real, why: f.why || "" })),
