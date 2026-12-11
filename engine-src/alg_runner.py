@@ -497,6 +497,12 @@ def run_json(s):
             elif job.get("mode") == "check":
                 import exact_check
                 out = exact_check.check(job)
+            elif job.get("mode") == "mine":
+                import lemma_mine
+                out = lemma_mine.mine(job)
+            elif job.get("mode") == "general":
+                import lemma_mine
+                out = lemma_mine.general(job)
             elif job.get("mode") == "solve":
                 import solver
                 out = solver.run_solve(job)

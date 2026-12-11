@@ -332,6 +332,11 @@ def candidates(job, P, preds_txt):
     goal_pts = [str(x) for x in AGPredicate.parse(job["goal"]).points]
     segs, lines = _segments(preds_txt, job["goal"])
     centers = _centers(preds_txt)
+    # centres found by lemma mining (an incentre given by angle bisectors is still the centre of the incircle)
+    for o, groups in (job.get("centers") or {}).items():
+        if o in P:
+            for g in groups:
+                if len(g) >= 2: centers[o] = sorted(set(centers.get(o, [])) | set(x for x in g if x in P))
     fresh = iter("h%d" % i for i in range(1, 10000))
     def nm():
         n = next(fresh)
@@ -479,12 +484,14 @@ def run_auto(job):
     ctx, err = _prepare(job)
     if err: return err
     P = ctx["P"]
-    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or []], sort_keys=True)
+    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or [], job.get("centers") or {}, job.get("prefer") or []], sort_keys=True)
     cands = _AUTO_CACHE.get(key)
     if cands is None:
         cands = candidates(job, P, ctx["preds"])
         goal_pts = [str(x) for x in AGPredicate.parse(job["goal"]).points]
         cands = _rank(cands[:2500], P, goal_pts)[: int(job.get("max_candidates", 400))]
+        # auxiliary points proposed by lemma mining first (ranked by the relations they unlock)
+        cands = [dict(c, kind="mined") for c in (job.get("prefer") or [])] + cands
         _AUTO_CACHE.clear(); _AUTO_CACHE[key] = cands
     tried = 0
     start = max(0, int(job.get("start", 0)))
@@ -505,6 +512,80 @@ def run_auto(job):
             return {"status": "proven", "aux": [{"construction": ren(c["construction"]), "points": [nice], "facts": ren(c["facts"]), "why": c["why"], "auto": True, "draw": ren(_draw_for(c))}],
                     "coords": coords, "value_deg": r.get("value_deg"), "tried": tried, "candidates": len(cands), "next": nxt, "seconds": round(time.time() - t0, 2)}
     return {"status": "not_proven", "tried": tried, "candidates": len(cands), "next": nxt, "seconds": round(time.time() - t0, 2)}
+
+# ---------- lemma by lemma: mined lemmas as intermediate goals ----------
+def _depth(order, pred_txt):
+    """Where a statement sits in the construction: the position of its latest point."""
+    try:
+        return max(order.get(str(x), 10 ** 6) for x in AGPredicate.parse(pred_txt).points)
+    except Exception:
+        return 10 ** 6
+
+def run_chain(job):
+    """Synthetic proofs through mined lemmas (all verified true by the exact checker before they get here).
+    1. DDAR from the givens: which goals and lemmas follow.
+    2. For each open goal: assume the lemmas that come EARLIER in the construction than the goal (so the goal is
+       not assumed in another form), alone or with one standard auxiliary point; when DDAR then proves the goal,
+       keep the fewest lemmas that still do (greedy).
+    3. Try to prove each kept lemma with DDAR plus an auxiliary point (the automatic search, a short budget).
+    A goal whose lemmas are all proven is proven synthetically ("chain"); otherwise it is "reduced" to its lemmas."""
+    t0 = time.time()
+    budget = float(job.get("seconds", 30))
+    ctx, err = _prepare(job)
+    if err: return err
+    P, names = ctx["P"], ctx["names"]
+    order = {n: i for i, n in enumerate(names)}
+    def ok_pred(t):
+        try: return numeric_holds(_parse_checked(t, P), P)
+        except Exception: return False
+    lemmas = [l for l in (job.get("lemmas") or []) if ok_pred(l)]
+    goals = list(job.get("goals") or [])
+    def closure_with(extra_facts, aux_list, secs):
+        sub = dict(job); sub["facts"] = ", ".join([job.get("facts", "")] + list(extra_facts)).strip(", ")
+        sub["aux"] = list(job.get("aux") or []) + list(aux_list)
+        c, e = _prepare(sub)
+        if e: return None, None
+        d, n2p, _ = _closure(c["names"], c["P"], c["preds"], secs)
+        return d, n2p
+    d0, n0 = closure_with([], [], min(40, budget))
+    follows = lambda d, n, t: bool(_check(d, n, t)[0])
+    lem_from_givens = [l for l in lemmas if follows(d0, n0, l)]
+    gaps = [l for l in lemmas if l not in lem_from_givens]
+    out = {"status": "done", "goals": [], "lemmas_from_givens": lem_from_givens, "gaps": gaps}
+    # auxiliary points to try with the assumed lemmas: mining's proposals first, then the search's best ones
+    auxes = [None] + [dict(a, auto=True) for a in (job.get("prefer") or [])][: int(job.get("max_aux", 6))]
+    for g in goals:
+        if time.time() - t0 > budget: out["goals"].append({"pred": g, "status": "open", "why": "time"}); continue
+        if follows(d0, n0, g): out["goals"].append({"pred": g, "status": "proven", "by": "ddar"}); continue
+        early = [l for l in gaps if _depth(order, l) < _depth(order, g)][: int(job.get("max_assume", 10))]
+        found = None
+        if early:
+            for ax in auxes:
+                if time.time() - t0 > budget: break
+                d, n = closure_with(early, [ax] if ax else [], 15)
+                if d is not None and follows(d, n, g):
+                    found = (list(early), ax); break
+        if not found:
+            out["goals"].append({"pred": g, "status": "open", "assumed_tried": len(early)}); continue
+        need, ax = found
+        for l in list(need):
+            if time.time() - t0 > budget * 1.5 or len(need) == 1: break
+            rest = [x for x in need if x != l]
+            d, n = closure_with(rest, [ax] if ax else [], 15)
+            if d is not None and follows(d, n, g): need = rest
+        rec = {"pred": g, "status": "reduced", "assume": need, "aux": [ax] if ax else []}
+        # prove the kept lemmas synthetically (DDAR + one auxiliary point), with the goal's auxiliary point too
+        proven = {}
+        for l in need:
+            left = budget * 1.5 - (time.time() - t0)
+            if left < 3: break
+            r = run_auto(dict(job, goal=l, aux=list(job.get("aux") or []) + ([ax] if ax else []), seconds=min(left, float(job.get("lemma_seconds", 12)))))
+            if r.get("status") == "proven": proven[l] = r["aux"]
+        rec["lemma_proofs"] = {l: proven[l] for l in proven}
+        if len(proven) == len(need): rec["status"] = "proven"; rec["by"] = "chain"
+        out["goals"].append(rec)
+    out["seconds"] = round(time.time() - t0, 2)
+    return out
 
 # ---------- checking the key claims of a written proof ----------
 def run_claims(job):
@@ -545,7 +626,7 @@ def run_json(s):
     try:
         job = json.loads(s)
         mode = job.get("mode", "prove")
-        fn = {"prove": run, "auto": run_auto, "claims": run_claims, "pstring": run_pstring}[mode]
+        fn = {"prove": run, "auto": run_auto, "claims": run_claims, "pstring": run_pstring, "chain": run_chain}[mode]
         return json.dumps(fn(job))
     except Exception as e:
         return json.dumps({"status": "error", "message": "%s: %s" % (type(e).__name__, e)})
