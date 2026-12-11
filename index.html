@@ -3198,6 +3198,1262 @@ class DDAR:
         assert line == self.pair_to_line[a, b]
         assert line == self.pair_to_line[b, a]
 </script>
+<script type="text/plain" data-pyfile="exact_check.py">
+# Exact random verification of a geometry construction (the format of ag_runner: helpers Pt, Mid, Foot, LL, ...).
+#
+# The figure is rebuilt many times with its free parameters (every Pt coordinate, every OnLine / OnCircle parameter)
+# chosen at random, in two kinds of arithmetic:
+#  * exact: integers modulo a large prime p (127 bits). Every helper is a rational function of the free parameters,
+#    except the square roots of line-circle / circle-circle intersections, tangents, incentres and bisectors, which
+#    are taken in the field mod p (a random one of the two roots; a sample where a radicand is not a square mod p is
+#    skipped). A goal is a polynomial condition; if it is not an identity, its numerator is a nonzero polynomial of
+#    degree <= D (tracked through the construction) and a random sample satisfies it with probability <= 4^k D / p
+#    (k square roots; Schwartz-Zippel, conjugates included). Several independent samples give a bound far below
+#    10^-30: a probabilistic proof, and a FAILED sample is an exact disproof.
+#    Equality statements cannot tell conjugate roots apart (incentre vs excentre, either intersection point) when the
+#    radicand is not a perfect square, which is why any root may be used; a radicand that is always a square (a line
+#    through a point already on the circle, LC instead of LCOther) would make the branch matter, so such
+#    constructions are checked with the real numbers below instead.
+#  * real: Python's decimal module at 60 digits (stdlib: runs in the geometry worker before SymPy is loaded), the
+#    drawn figure plus figures with the free parameters moved a little, branches as drawn. Used for what modular
+#    arithmetic can't express (angle values, sums of lengths, rotations by angles that are not multiples of 15 degrees).
+# Facts must hold identically too; when one holds only in the drawn figure the construction is "rigid" and the goal
+# can only be checked there ("unknown").
+import ast, math, random, time
+from decimal import Decimal, getcontext
+from fractions import Fraction
+
+PRIMES = [170141183460469231731687303715884104927, 170141183460469231731687303715884103127,
+          170141183460469231731687303715884103007, 170141183460469231731687303715884102239,
+          170141183460469231731687303715884101927, 170141183460469231731687303715884099743]   # p = 23 mod 24: 2, 3 squares
+
+class Degenerate(Exception): pass      # a division by zero at this sample
+class Missing(Exception): pass         # no real intersection / no square root mod p at this sample
+class Unsupported(Exception): pass
+
+HELPERS = ("Pt", "Mid", "OnLine", "Foot", "Reflect", "ReflectPoint", "Rotate", "Translate", "PerpPoint", "LL", "Circumcenter",
+           "Orthocenter", "Centroid", "Incenter", "Excenter", "Bisector", "OnCircle", "LC", "LCOther", "CC", "CCOther", "Tangent")
+_NPTS = {"Pt": 0, "OnLine": 2, "Rotate": 2, "OnCircle": 2, "LC": 4, "CC": 4, "Tangent": 3}
+
+# ------------------------------------------------------------------ numbers mod p, with a degree bound
+class M:
+    """x mod P, with n / d: bounds on the total degrees of numerator and denominator in the free parameters."""
+    __slots__ = ("v", "n", "d")
+    P = PRIMES[0]
+    def __init__(self, v, n=0, d=0): self.v = v; self.n = n; self.d = d
+    @staticmethod
+    def c(x):
+        if isinstance(x, M): return x
+        if isinstance(x, int): return M(x % M.P)
+        f = Fraction(x).limit_denominator(10 ** 9) if isinstance(x, float) else Fraction(x)
+        return M(f.numerator * pow(f.denominator, -1, M.P) % M.P)
+    def __add__(a, b):
+        b = M.c(b); return M((a.v + b.v) % M.P, max(a.n + b.d, b.n + a.d), a.d + b.d)
+    __radd__ = __add__
+    def __sub__(a, b):
+        b = M.c(b); return M((a.v - b.v) % M.P, max(a.n + b.d, b.n + a.d), a.d + b.d)
+    def __rsub__(a, b): return M.c(b) - a
+    def __mul__(a, b):
+        b = M.c(b); return M(a.v * b.v % M.P, a.n + b.n, a.d + b.d)
+    __rmul__ = __mul__
+    def __truediv__(a, b):
+        b = M.c(b)
+        if b.v == 0: raise Degenerate()
+        return M(a.v * pow(b.v, -1, M.P) % M.P, a.n + b.d, a.d + b.n)
+    def __rtruediv__(a, b): return M.c(b) / a
+    def __neg__(a): return M((-a.v) % M.P, a.n, a.d)
+    def __pow__(a, k):
+        out = M(1)
+        for _ in range(k): out = out * a
+        return out
+    def zero(self): return self.v == 0
+
+def _sqrt_mod(a, p):
+    """A square root of a mod p (p = 3 mod 4), or None."""
+    if a == 0: return 0
+    r = pow(a, (p + 1) // 4, p)
+    return r if r * r % p == a else None
+
+# ------------------------------------------------------------------ 60-digit reals (stdlib decimal)
+DPS = 60
+def _dec(x):
+    if isinstance(x, Decimal): return x
+    if isinstance(x, Fraction): return Decimal(x.numerator) / Decimal(x.denominator)
+    return Decimal(repr(x)) if isinstance(x, float) else Decimal(x)
+
+_PI = None
+def _pi():
+    global _PI
+    if _PI is None:
+        getcontext().prec = DPS + 10
+        # Machin: pi = 16 atan(1/5) - 4 atan(1/239)
+        def atan_inv(n):
+            x = Decimal(1) / n; x2 = x * x; s = x; t = x; k = 1
+            while True:
+                t = -t * x2; k += 2; d = t / k
+                if abs(d) < Decimal(10) ** (-(DPS + 8)): break
+                s += d
+            return s
+        _PI = 16 * atan_inv(5) - 4 * atan_inv(239)
+    return _PI
+
+def _cs_dec(deg):
+    """cos and sin of deg degrees (a number) at 60 digits."""
+    x = _dec(deg) * _pi() / 180
+    x = x % (2 * _pi())
+    c, s, t, k = Decimal(1), x, Decimal(1), 0
+    term_c, term_s = Decimal(1), x
+    while True:
+        k += 2
+        term_c = -term_c * x * x / ((k - 1) * k)
+        term_s = -term_s * x * x / (k * (k + 1))
+        c += term_c; s += term_s
+        if abs(term_c) + abs(term_s) < Decimal(10) ** (-(DPS + 8)): break
+    return c, s
+
+# cos, sin of 15k degrees as (a, b, c, d): (a + b sqrt2 + c sqrt3 + d sqrt6) / 4
+_CS15_BASE = [((4, 0, 0, 0), (0, 0, 0, 0)), ((0, 1, 0, 1), (0, -1, 0, 1)), ((0, 0, 2, 0), (2, 0, 0, 0)),
+              ((0, 2, 0, 0), (0, 2, 0, 0)), ((2, 0, 0, 0), (0, 0, 2, 0)), ((0, -1, 0, 1), (0, 1, 0, 1))]
+def _cs15(k):
+    q, i = divmod(k % 24, 6)
+    c, s = _CS15_BASE[i]
+    for _ in range(q): c, s = tuple(-x for x in s), c
+    return c, s
+
+# ------------------------------------------------------------------ backends
+class ModB:
+    """One random sample mod p."""
+    exact = True
+    def __init__(self, p, rnd, sites, fixed=()):
+        M.P = p; self.p = p; self.rnd = rnd; self.sites = sites; self.k = 0; self.site = 0; self.memo = {}
+        self.s2 = _sqrt_mod(2, p); self.s3 = _sqrt_mod(3, p)
+        self.fixed = fixed; self.i = 0; self.kinds = []
+    def free(self, v, kind="pt"):
+        i = self.i; self.i += 1; self.kinds.append(kind)
+        if i in self.fixed: return M.c(Fraction(float(v)).limit_denominator(10 ** 6))
+        return M(self.rnd.randrange(1, self.p), 1, 0)
+    def number(self, v): raise Unsupported("a coordinate used as a number")
+    def const(self, v): return M.c(v)
+    def sqrt(self, x):
+        if x.v in self.memo: return self.memo[x.v]        # the same radicand twice: the same root (LC k=0 and k=1)
+        i = self.site; self.site += 1
+        st = self.sites.setdefault(i, [0, 0, 0])      # reached, not a square, zero
+        st[0] += 1
+        if x.v == 0: st[2] += 1; return M(0, x.n, x.d)
+        r = _sqrt_mod(x.v, self.p)
+        if r is None: st[1] += 1; raise Missing()
+        self.k += 1
+        if self.rnd.random() < 0.5: r = self.p - r
+        out = M(r, (x.n + x.d + 1) // 2, x.d)
+        self.memo[x.v] = out
+        return out
+    def cs(self, deg):
+        f = Fraction(deg).limit_denominator(10 ** 6)
+        if abs(float(f) - float(deg)) > 1e-9 or f % 15 != 0: raise Unsupported("rotation by %s degrees" % deg)
+        out = []
+        for a, b, c, d in _cs15(int(f // 15)):
+            out.append(M.c(Fraction(a, 4)) + M.c(Fraction(b, 4)) * self.s2 + M.c(Fraction(c, 4)) * self.s3 + M.c(Fraction(d, 4)) * self.s2 * self.s3)
+        return tuple(out)
+    def oncircle(self, o, r, deg):
+        if self.i in self.fixed:
+            self.free(deg, "circle")
+            rad = self.sqrt(_d2(o, r)); c, s = self.cs(deg)
+            return (o[0] + rad * c, o[1] + rad * s)
+        t = self.free(None, "circle")
+        den = 1 + t * t
+        c, s = (1 - t * t) / den, (t + t) / den
+        x, y = r[0] - o[0], r[1] - o[1]
+        return (o[0] + c * x - s * y, o[1] + s * x + c * y)
+    def zero(self, v, size): return v.v == 0
+
+class DecB:
+    """One real figure at 60 digits: the drawn one (jitter 0) or one with the free parameters moved."""
+    exact = False
+    def __init__(self, rnd, jitter, fixed=(), values=None):
+        getcontext().prec = DPS
+        self.rnd = rnd; self.j = jitter; self.k = 0; self.fixed = fixed; self.i = 0; self.kinds = []
+        self.values = values; self.used = []
+    def free(self, v, kind="pt"):
+        i = self.i; self.i += 1; self.kinds.append(kind)
+        if self.values is not None:
+            x = self.values[i] if i < len(self.values) else _dec(float(v))
+            self.used.append(x); return x
+        v = float(v)
+        if i in self.fixed or not self.j: return _dec(Fraction(v).limit_denominator(10 ** 6)) if i in self.fixed else _dec(v)
+        return _dec(v + self.rnd.uniform(-self.j, self.j) * (1 + abs(v)))
+    def number(self, v): return float(v)
+    def const(self, v): return _dec(v)
+    def sqrt(self, x):
+        if x < 0:
+            if x > -Decimal(10) ** (-(DPS - 12)): return Decimal(0)
+            raise Missing()
+        return x.sqrt()
+    def cs(self, deg): return _cs_dec(deg)
+    def oncircle(self, o, r, deg):
+        deg = float(deg)
+        fx = self.i in self.fixed
+        dv = self.free(deg, "circle")
+        if self.values is not None: deg = dv
+        elif self.j and not fx: deg += self.rnd.uniform(-8, 8) * self.j / 0.06
+        rad = self.sqrt(_d2(o, r)); c, s = _cs_dec(deg)
+        return (o[0] + rad * c, o[1] + rad * s)
+    def zero(self, v, size):
+        return abs(v) <= Decimal(10) ** (-(DPS - 15)) * (size if size > 1 else 1)
+
+# ------------------------------------------------------------------ geometry, written once for both backends
+def _vec(a, b): return (b[0] - a[0], b[1] - a[1])
+def _dot(u, v): return u[0] * v[0] + u[1] * v[1]
+def _cross(u, v): return u[0] * v[1] - u[1] * v[0]
+def _d2(a, b): return (b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])
+
+def _lc(B, a, b, o, r):
+    R2 = _d2(o, r); d = _vec(a, b); f = _vec(o, a)
+    A, Bq, C = _dot(d, d), 2 * _dot(f, d), _dot(f, f) - R2
+    s = B.sqrt(Bq * Bq - 4 * A * C)
+    return [(a[0] + (-Bq - s) / (2 * A) * d[0], a[1] + (-Bq - s) / (2 * A) * d[1]),
+            (a[0] + (-Bq + s) / (2 * A) * d[0], a[1] + (-Bq + s) / (2 * A) * d[1])]
+
+def _cc(B, o1, r1, o2, r2):
+    R1, R2 = _d2(o1, r1), _d2(o2, r2); v = _vec(o1, o2); D = _dot(v, v)
+    a = (R1 - R2 + D) / (2 * D)
+    h = B.sqrt(R1 / D - a * a)
+    m = (o1[0] + a * v[0], o1[1] + a * v[1]); pp = (-v[1], v[0])
+    return [(m[0] + h * pp[0], m[1] + h * pp[1]), (m[0] - h * pp[0], m[1] - h * pp[1])]
+
+def _foot(q, a, b):
+    d = _vec(a, b); k = _dot(_vec(a, q), d) / _dot(d, d)
+    return (a[0] + k * d[0], a[1] + k * d[1])
+
+def _circumcenter(a, b, c):
+    d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
+    sa, sb, sc = _dot(a, a), _dot(b, b), _dot(c, c)
+    return ((sa * (b[1] - c[1]) + sb * (c[1] - a[1]) + sc * (a[1] - b[1])) / d, (sa * (c[0] - b[0]) + sb * (a[0] - c[0]) + sc * (b[0] - a[0])) / d)
+
+def helper(B, fn, P, X):
+    if fn == "Mid": a, b = P; return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    if fn == "OnLine":
+        a, b = P; t = B.free(X[0], "line"); return (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+    if fn == "Foot": return _foot(*P)
+    if fn == "Reflect":
+        q, a, b = P; f = _foot(q, a, b); return (2 * f[0] - q[0], 2 * f[1] - q[1])
+    if fn == "ReflectPoint": q, c = P; return (2 * c[0] - q[0], 2 * c[1] - q[1])
+    if fn == "Rotate":
+        q, o = P; c, s = B.cs(X[0]); x, y = q[0] - o[0], q[1] - o[1]
+        return (o[0] + c * x - s * y, o[1] + s * x + c * y)
+    if fn == "Translate": q, a, b = P; return (q[0] + b[0] - a[0], q[1] + b[1] - a[1])
+    if fn == "PerpPoint": q, a, b = P; d = _vec(a, b); return (q[0] - d[1], q[1] + d[0])
+    if fn == "LL":
+        a, b, c, d = P; u, v, w = _vec(a, b), _vec(c, d), _vec(a, c)
+        k = _cross(w, v) / _cross(u, v); return (a[0] + k * u[0], a[1] + k * u[1])
+    if fn == "Circumcenter": return _circumcenter(*P)
+    if fn == "Orthocenter":
+        a, b, c = P; o = _circumcenter(a, b, c); return (a[0] + b[0] + c[0] - 2 * o[0], a[1] + b[1] + c[1] - 2 * o[1])
+    if fn == "Centroid": a, b, c = P; return ((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3)
+    if fn in ("Incenter", "Excenter"):
+        a, b, c = P; la, lb, lc = B.sqrt(_d2(b, c)), B.sqrt(_d2(c, a)), B.sqrt(_d2(a, b))
+        if fn == "Excenter": la = -la
+        s_ = la + lb + lc
+        return ((la * a[0] + lb * b[0] + lc * c[0]) / s_, (la * a[1] + lb * b[1] + lc * c[1]) / s_)
+    if fn == "Bisector":
+        a, b, c = P; u1, u2 = _vec(b, a), _vec(b, c); n1, n2 = B.sqrt(_dot(u1, u1)), B.sqrt(_dot(u2, u2))
+        return (b[0] + u1[0] / n1 + u2[0] / n2, b[1] + u1[1] / n1 + u2[1] / n2)
+    if fn == "OnCircle": return B.oncircle(P[0], P[1], X[0])
+    if fn == "LC": return _lc(B, *P)[int(round(float(X[0]))) if X else 0]
+    if fn == "LCOther":
+        a, b, o, r, kn = P
+        d = _vec(a, b); f = _vec(o, a); A2, B2 = _dot(d, d), 2 * _dot(f, d)
+        t1 = _dot(_vec(a, kn), d) / A2; t2 = -B2 / A2 - t1
+        return (a[0] + t2 * d[0], a[1] + t2 * d[1])
+    if fn == "CC": return _cc(B, *P)[int(round(float(X[0]))) if X else 0]
+    if fn == "CCOther":
+        o1, _, o2, _, kn = P; d = _vec(o1, o2); k = _dot(_vec(o1, kn), d) / _dot(d, d)
+        f = (o1[0] + k * d[0], o1[1] + k * d[1]); return (2 * f[0] - kn[0], 2 * f[1] - kn[1])
+    if fn == "Tangent":
+        q, o, r = P; m = ((q[0] + o[0]) / 2, (q[1] + o[1]) / 2)
+        return _cc(B, o, r, m, q)[int(round(float(X[0]))) if X else 0]
+    raise Unsupported("helper " + fn)
+
+# ------------------------------------------------------------------ reading the construction
+_NUM_FUNS = {"sqrt": math.sqrt, "sin": lambda d: math.sin(math.radians(d)), "cos": lambda d: math.cos(math.radians(d)),
+             "tan": lambda d: math.tan(math.radians(d)), "abs": abs, "float": float}
+
+def _numeric(node, nums):
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool): return node.value
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        v = _numeric(node.operand, nums); return -v if isinstance(node.op, ast.USub) else v
+    if isinstance(node, ast.BinOp):
+        x, y = _numeric(node.left, nums), _numeric(node.right, nums)
+        ops = {ast.Add: lambda: x + y, ast.Sub: lambda: x - y, ast.Mult: lambda: x * y, ast.Div: lambda: x / y, ast.Pow: lambda: x ** y}
+        if type(node.op) in ops: return ops[type(node.op)]()
+    if isinstance(node, ast.Name):
+        if node.id == "pi": return math.pi
+        if node.id in nums: return nums[node.id]
+    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and isinstance(node.slice, ast.Constant) \
+            and ("@" + node.value.id) in nums and node.slice.value in (0, 1):
+        return nums["@" + node.value.id](node.slice.value)       # a coordinate of a point used as a number
+    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "math" and isinstance(getattr(math, node.attr, None), float):
+        return getattr(math, node.attr)
+    if isinstance(node, ast.Call) and not node.keywords:
+        f = node.func
+        if isinstance(f, ast.Name) and f.id in _NUM_FUNS: return float(_NUM_FUNS[f.id](*[float(_numeric(a, nums)) for a in node.args]))
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "math" and callable(getattr(math, f.attr, None)):
+            return float(getattr(math, f.attr)(*[float(_numeric(a, nums)) for a in node.args]))
+    raise Unsupported("can't read the number " + ast.unparse(node)[:60])
+
+def read(construction):
+    out = []
+    for node in ast.parse(construction).body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            out.append((node.targets[0].id, node.value))
+        elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Tuple) and isinstance(node.value, ast.Tuple) \
+                and len(node.targets[0].elts) == len(node.value.elts) and all(isinstance(t, ast.Name) for t in node.targets[0].elts):
+            out.extend((t.id, v) for t, v in zip(node.targets[0].elts, node.value.elts))
+        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+            continue
+        else:
+            raise Unsupported("can't read: " + ast.unparse(node)[:80])
+    return out
+
+class Figure:
+    """The construction evaluated once in backend B: name -> (x, y)."""
+    def __init__(self, stmts, B):
+        self.B, self.P, self.nums, self.pts = B, {}, {}, {}
+        for name, node in stmts:
+            if self._is_point(node):
+                self.P[name] = self.ev(node)
+                self.nums["@" + name] = (lambda k, q=self.P[name], B=self.B: B.number(q[k]))
+            else: self.nums[name] = _numeric(node, self.nums)
+    def _is_point(self, node):
+        if isinstance(node, ast.Name): return node.id in self.P
+        if isinstance(node, ast.Call): return isinstance(node.func, ast.Name) and node.func.id in HELPERS
+        if isinstance(node, ast.BinOp): return self._is_point(node.left) or self._is_point(node.right)
+        if isinstance(node, ast.UnaryOp): return self._is_point(node.operand)
+        return False
+    def ev(self, node):
+        B = self.B
+        if isinstance(node, ast.Name):
+            if node.id not in self.P: raise Unsupported("unknown point " + node.id)
+            return self.P[node.id]
+        if isinstance(node, ast.BinOp):
+            lp, rp = self._is_point(node.left), self._is_point(node.right)
+            L = self.ev(node.left) if lp else B.const(_numeric(node.left, self.nums))
+            R = self.ev(node.right) if rp else B.const(_numeric(node.right, self.nums))
+            op = type(node.op)
+            if lp and rp and op in (ast.Add, ast.Sub):
+                return (L[0] + R[0], L[1] + R[1]) if op is ast.Add else (L[0] - R[0], L[1] - R[1])
+            if lp and not rp and op in (ast.Mult, ast.Div):
+                return (L[0] * R, L[1] * R) if op is ast.Mult else (L[0] / R, L[1] / R)
+            if rp and not lp and op is ast.Mult: return (R[0] * L, R[1] * L)
+            raise Unsupported("point arithmetic " + ast.unparse(node)[:60])
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            p = self.ev(node.operand); return (-p[0], -p[1])
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in HELPERS and not node.keywords):
+            raise Unsupported("can't read " + ast.unparse(node)[:60])
+        fn, args = node.func.id, node.args
+        if fn == "Pt":
+            x, y = float(_numeric(args[0], self.nums)), float(_numeric(args[1], self.nums))
+            key = (round(x, 12), round(y, 12))
+            if key not in self.pts: self.pts[key] = (B.free(x), B.free(y))
+            return self.pts[key]
+        k = _NPTS.get(fn, len(args))
+        P = [self.ev(a) for a in args[:k]]
+        X = [_numeric(a, self.nums) for a in args[k:]]
+        return helper(B, fn, P, X)
+
+# ------------------------------------------------------------------ predicates as polynomial conditions
+def _angle_deg(c):
+    return Fraction(c) if not isinstance(c, float) else Fraction(c).limit_denominator(10 ** 6)
+
+def pred_terms(B, name, P, consts):
+    """[(value, size)]: each value must vanish. Sizes scale the real tolerance."""
+    def z(v, size=1): return (v, size)
+    if name == "coll":
+        return [z(_cross(_vec(P[0], P[1]), _vec(P[0], q)), _sz(B, _d2(P[0], P[1]), _d2(P[0], q))) for q in P[2:]]
+    if name == "para": return [z(_cross(_vec(P[0], P[1]), _vec(P[2], P[3])), _sz(B, _d2(P[0], P[1]), _d2(P[2], P[3])))]
+    if name == "perp": return [z(_dot(_vec(P[0], P[1]), _vec(P[2], P[3])), _sz(B, _d2(P[0], P[1]), _d2(P[2], P[3])))]
+    if name == "cong": return [z(_d2(P[0], P[1]) - _d2(P[2], P[3]), _sz(B, _d2(P[0], P[1]) * _d2(P[0], P[1])))]
+    if name == "eqratio":
+        a, b = _d2(P[0], P[1]) * _d2(P[6], P[7]), _d2(P[2], P[3]) * _d2(P[4], P[5])
+        return [z(a - b, _sz(B, a * a))]
+    if name == "rconst":
+        r = Fraction(consts[0]); a = _d2(P[0], P[1]) * (r.denominator ** 2)
+        return [z(a - _d2(P[2], P[3]) * (r.numerator ** 2), _sz(B, a * a))]
+    if name == "eqangle":
+        u1, v1, u2, v2 = _vec(P[0], P[1]), _vec(P[2], P[3]), _vec(P[4], P[5]), _vec(P[6], P[7])
+        return [z(_cross(u1, v1) * _dot(u2, v2) - _dot(u1, v1) * _cross(u2, v2),
+                  _sz(B, _dot(u1, u1), _dot(v1, v1), _dot(u2, u2), _dot(v2, v2)))]
+    if name == "cyclic":
+        out = []; a = P[0]
+        def row(q):
+            x, y = q[0] - a[0], q[1] - a[1]; return (x * x + y * y, x, y)
+        r1, r2 = row(P[1]), row(P[2])
+        for q in P[3:]:
+            r3 = row(q)
+            det = r1[0] * (r2[1] * r3[2] - r2[2] * r3[1]) - r1[1] * (r2[0] * r3[2] - r2[2] * r3[0]) + r1[2] * (r2[0] * r3[1] - r2[1] * r3[0])
+            out.append(z(det, _sz(B, r1[0], r2[0], r3[0], r1[0])))
+        return out
+    if name == "cyclic_with_centers":
+        k = int(consts[0]); cs, on = P[:k], P[k:]
+        return [z(_d2(o, q) - _d2(o, on[0]), _sz(B, _d2(o, on[0]) * _d2(o, on[0]))) for o in cs for q in on[1:]]
+    if name in ("aconst", "s_angle"):
+        c, s = B.cs(_angle_deg(consts[0]))
+        u, v = _vec(P[0], P[1]), _vec(P[2], P[3])
+        return [z(_cross(v, u) * c - _dot(u, v) * s, _sz(B, _dot(u, u), _dot(v, v)))]
+    if name == "overlap": return [z(P[0][0] - P[1][0]), z(P[0][1] - P[1][1])]
+    raise Unsupported(name)
+
+def _sz(B, *xs):
+    if B.exact: return 1
+    out = Decimal(1)
+    for x in xs: out *= abs(x)
+    return out.sqrt() if out > 0 else Decimal(1)
+
+def _num_pred(name, P, consts):
+    """Real-only predicates (angle sums, sums and products of lengths) at 60 digits: (residual, size)."""
+    getcontext().prec = DPS
+    def ln(a, b): return _d2(a, b).sqrt()
+    def ang(a, b):
+        return Decimal(repr(math.degrees(math.atan2(float(b[1] - a[1]), float(b[0] - a[0]))) % 180.0))
+    if name == "distseq":
+        s = sum((_dec(c) * ln(P[2 * i], P[2 * i + 1]) for i, c in enumerate(consts)), Decimal(0))
+        return s, max(Decimal(1), max(ln(P[2 * i], P[2 * i + 1]) for i in range(len(consts))))
+    if name == "distmeq":
+        s = sum((_dec(c) * ln(P[2 * i], P[2 * i + 1]).ln() for i, c in enumerate(consts[:-1])), Decimal(0)) + _dec(consts[-1]).ln()
+        return s, Decimal(1)
+    if name == "angeq":
+        s = float(sum(float(c) * float(ang(P[2 * i], P[2 * i + 1])) for i, c in enumerate(consts[:-1])) + float(consts[-1])) % 180.0
+        return Decimal(repr(min(s, 180 - s) * 1e-30 if min(s, 180 - s) < 1e-9 else min(s, 180 - s))), Decimal(1)
+    raise Unsupported(name)
+
+def angle_value(P, a, b, c, d):
+    """dir(ab) - dir(cd) in degrees, mod 180, as a float."""
+    u, v = _vec(P[a], P[b]), _vec(P[c], P[d])
+    t = math.degrees(math.atan2(float(_cross(v, u)), float(_dot(u, v)))) % 180.0
+    return t
+
+# ------------------------------------------------------------------ the samples
+def parse_pred(t):
+    parts = t.replace(",", " ").split()
+    name, pts, consts = parts[0], [], []
+    for a in parts[1:]:
+        if a[0].isdigit() or a[0] == "-":
+            if "pi/" in a:
+                n, dd = a.split("pi/"); consts.append(Fraction(int(n or 1) * 180, int(dd)))
+            else: consts.append(Fraction(a))
+        else: pts.append(a)
+    return name, pts, consts
+
+class Samples:
+    """Random figures of one construction, kept for the goals and for lemma mining.
+    mod: list of (prime, {name: (M, M)}); real: list of {name: (Decimal, Decimal)}, real[0] = the drawn figure."""
+    def __init__(self, construction, n_mod=4, n_real=3, seed=7, seconds=3.0, fixed=frozenset()):
+        t0 = time.time()
+        self.stmts = read(construction)
+        self.fixed = fixed; self.kinds = []
+        self.rnd = random.Random(seed)
+        self.mod, self.real, self.sites, self.ks = [], [], {}, []
+        self.why_not_exact = None
+        self.degenerate = False
+        self.tol = Decimal(10) ** (-(DPS - 15))
+        tries = 0
+        pi = 0
+        def undecided():
+            # a square root site is settled once it has been a non-square at least once (its radicand is independent
+            # of the earlier ones) or a square 16 times in a row (its branch matters: see the top of the file)
+            return any(st[1] == 0 and st[0] - st[2] < 16 and st[2] < st[0] for st in self.sites.values())
+        while (len(self.mod) < n_mod or undecided()) and tries < 80 * max(n_mod, 4) and time.time() - t0 < seconds and self.why_not_exact is None:
+            tries += 1
+            p = PRIMES[pi % len(PRIMES)]
+            B = ModB(p, self.rnd, self.sites, fixed)
+            try:
+                F = Figure(self.stmts, B)
+            except Missing:
+                continue
+            except Degenerate:
+                continue
+            except Unsupported as e:
+                self.why_not_exact = str(e); break
+            if len(self.mod) < 2 * n_mod: self.mod.append((p, F.P)); self.ks.append(B.k); pi += 1
+        if self.why_not_exact is None:
+            for i, st in sorted(self.sites.items()):
+                reached, nonsq, zero = st
+                if zero == reached: continue
+                if nonsq == 0:
+                    self.why_not_exact = "a square root whose branch matters (square radicand)"; break
+            if self.why_not_exact is None and not self.mod:
+                self.why_not_exact = "no random figure could be built (the construction degenerates)"; self.degenerate = True
+            if self.why_not_exact is None and len(self.mod) < n_mod and len(self.mod) < 2:
+                self.why_not_exact = "too few random figures"
+        if self.why_not_exact: self.mod = []
+        tries = 0
+        while len(self.real) < n_real and tries < 30 * n_real and time.time() - t0 < seconds * 2:
+            tries += 1
+            B = DecB(self.rnd, 0 if not self.real else 0.06, fixed)
+            try:
+                F = Figure(self.stmts, B)
+            except (Missing, Degenerate, ZeroDivisionError, ArithmeticError):
+                if not self.real and tries == 1: self.drawn_failed = True
+                continue
+            self.real.append(F.P); self.kinds = B.kinds
+        self.seconds = time.time() - t0
+
+    def drawn(self):
+        """The same construction judged at the drawn figure only."""
+        D = object.__new__(Samples)
+        D.__dict__.update(self.__dict__)
+        D.mod, D.ks, D.real = [], [], self.real[:1]
+        D.tol = Decimal(10) ** -9        # the drawn figure is typed with ordinary decimals
+        return D
+
+    def error_bound(self, degs):
+        """Probability bound that a non-identity passed every exact sample."""
+        b = 1.0
+        for (p, _), k, n in zip(self.mod, self.ks, degs):
+            b *= min(1.0, (4.0 ** k) * max(n, 1) / float(p))
+        return b
+
+    def check(self, t, real_only=False):
+        """Verdict for one predicate string: dict(status=true|false|degenerate|unknown, exact, ...)."""
+        name, pts, consts = parse_pred(t)
+        allp = set(self.mod[0][1]) if self.mod else (set(self.real[0]) if self.real else set())
+        for x in pts:
+            if x not in allp: return {"status": "bad", "message": "unknown point " + x}
+        if name == "acompute": return self._acompute(pts)
+        # degenerate: two of the goal's points coincide identically (the statement says nothing)
+        if self._coincide(pts, name): return {"status": "degenerate", "exact": bool(self.mod), "message": "two of its points coincide in every figure"}
+        if self.mod and not real_only:
+            try:
+                degs, ok = [], True
+                for p, P in self.mod:
+                    M.P = p
+                    B = ModB(p, self.rnd, {})
+                    Q = {k: P[k] for k in pts}
+                    terms = pred_terms(B, name, [Q[k] for k in pts], consts)
+                    degs.append(max(v.n for v, _ in terms))
+                    if not all(v.v == 0 for v, _ in terms): ok = False; break
+                if ok:
+                    eb = self.error_bound(degs)
+                    if eb < 1e-12:
+                        return {"status": "true", "exact": True, "error": eb, "samples": len(self.mod)}
+                else:
+                    return {"status": "false", "exact": True}
+            except Unsupported:
+                pass
+        if not self.real: return {"status": "unknown", "exact": False, "message": "no real figure"}
+        worst, held = 0.0, []
+        for P in self.real:
+            getcontext().prec = DPS
+            Q = [P[k] for k in pts]
+            try:
+                terms = [_num_pred(name, Q, consts)] if name in ("distseq", "distmeq", "angeq") else pred_terms(DecB(self.rnd, 0), name, Q, consts)
+            except Unsupported as e:
+                return {"status": "unknown", "exact": False, "message": str(e)}
+            ok = True
+            for v, size in terms:
+                rel = abs(v) / (size if size > 1 else 1)
+                worst = max(worst, float(rel))
+                if rel > self.tol: ok = False
+            held.append(ok)
+        if all(held): return {"status": "true", "exact": False, "samples": len(held), "residual": worst}
+        if not held[0]: return {"status": "false", "exact": False, "drawn": False, "residual": worst}
+        return {"status": "false", "exact": False, "drawn": True, "residual": worst}
+
+    def _coincide(self, pts, name):
+        if name in ("overlap",): return False
+        S = self.mod or []
+        if not S: return False
+        p, P = S[0]
+        seen = {}
+        for x in pts:
+            key = (P[x][0].v, P[x][1].v)
+            if key in seen and seen[key] != x:
+                a, b = seen[key], x
+                if all(Q[a][0].v == Q[b][0].v and Q[a][1].v == Q[b][1].v for _, Q in S):
+                    if name in ("coll",) or True:
+                        # coll a b a is fine (trivial), anything else with a repeated point is degenerate
+                        return name != "coll"
+            seen[key] = x
+        return False
+
+    def _acompute(self, pts):
+        if not self.real: return {"status": "unknown", "exact": False}
+        vals = [angle_value(P, *pts) for P in self.real]
+        v0 = vals[0]
+        const = all(min(abs(v - v0), 180 - abs(v - v0)) < 1e-9 for v in vals)
+        if not const or len(vals) < 2:
+            return {"status": "false" if not const else "unknown", "exact": False, "value_deg": None, "drawn_deg": v0}
+        f = Fraction(v0).limit_denominator(1000)
+        if abs(float(f) - v0) > 1e-9: return {"status": "true", "exact": False, "value_deg": None, "drawn_deg": v0}
+        out = {"status": "true", "exact": False, "value_deg": str(f), "samples": len(vals)}
+        if f % 15 == 0 and self.mod:
+            r = self.check("aconst %s %s %s %s %s" % (pts[0], pts[1], pts[2], pts[3], f))
+            if r.get("status") == "true" and r.get("exact"): out.update(exact=True, error=r["error"])
+            elif r.get("status") == "false" and r.get("exact"): out = {"status": "false", "exact": True, "value_deg": None}
+        return out
+
+def settle(cons, facts, n_mod=4, seconds=3.0):
+    """Random figures in which the facts hold identically. When some facts hold only at the drawn coordinates (a
+    ratio typed as OnLine(a, b, 4/3), an isosceles triangle typed by its coordinates), free parameters are fixed at
+    their drawn values one at a time, those that make facts hold first, while at least one stays free; then every
+    fixed parameter that isn't needed is freed again. Returns (samples, fixed parameter indices, facts still failing)."""
+    S = Samples(cons, n_mod=n_mod, seconds=seconds)
+    if not S.real: return S, frozenset(), []
+    D = S.drawn()
+    facts = [f for f in facts if D.check(f)["status"] != "false"]
+    fails = lambda T: [f for f in facts if T.check(f)["status"] == "false"]
+    bad = fails(S)
+    if not bad: return S, frozenset(), []
+    kinds = S.kinds
+    n = len(kinds)
+    order = [i for i in range(n) if kinds[i] == "line"] + [i for i in range(n) if kinds[i] == "circle"] + \
+            [i for i in reversed(range(n)) if kinds[i] == "pt"]
+    fixed, best, t0 = set(), S, time.time()
+    while bad and time.time() - t0 < seconds * 2:
+        gain = None
+        for i in order:
+            if i in fixed or len(fixed) + 1 >= n: continue
+            T = Samples(cons, n_mod=2, n_real=2, seconds=seconds / 4, fixed=frozenset(fixed | {i}))
+            if not T.real: continue
+            b = fails(T)
+            if len(b) < len(bad) and (gain is None or len(b) < gain[1]):
+                gain = (i, len(b))
+                if not b: break
+        if gain is None: break
+        fixed.add(gain[0])
+        best = Samples(cons, n_mod=2, n_real=2, seconds=seconds / 4, fixed=frozenset(fixed)); bad = fails(best)
+    if bad:
+        P = project(S, facts)
+        if P is not None: return P, frozenset(), []
+        return S, frozenset(), fails(S)
+    for i in sorted(fixed):
+        T = Samples(cons, n_mod=2, n_real=2, seconds=seconds / 4, fixed=frozenset(fixed - {i}))
+        if T.real and not fails(T): fixed.discard(i)
+    fz = frozenset(fixed)
+    return Samples(cons, n_mod=n_mod, seconds=seconds, fixed=fz), fz, []
+
+def _solve(A, b):
+    """Least-norm solution of A x = b (rows <= columns) by Gaussian elimination on A A^T, in Decimal."""
+    m = len(A)
+    G = [[sum(A[i][k] * A[j][k] for k in range(len(A[0]))) for j in range(m)] + [b[i]] for i in range(m)]
+    for c in range(m):
+        piv = max(range(c, m), key=lambda r: abs(G[r][c]))
+        if abs(G[piv][c]) < Decimal(10) ** -(DPS - 5): G[piv][c] = Decimal(10) ** -(DPS - 5)
+        G[c], G[piv] = G[piv], G[c]
+        for r in range(m):
+            if r != c and G[r][c] != 0:
+                f = G[r][c] / G[c][c]
+                G[r] = [x - f * y for x, y in zip(G[r], G[c])]
+    y = [G[i][m] / G[i][i] for i in range(m)]
+    return [sum(A[i][k] * y[i] for i in range(m)) for k in range(len(A[0]))]
+
+def project(S, facts, n=3, seconds=3.0):
+    """For constructions typed as bare coordinates: real figures near the drawn one in which every fact holds (to 50
+    digits), found by moving all free parameters a little and projecting back onto the facts (Gauss-Newton, least
+    norm). The goal is then judged on these figures, numerically."""
+    t0 = time.time()
+    getcontext().prec = DPS
+    B0 = DecB(S.rnd, 0)
+    try: F0 = Figure(S.stmts, B0)
+    except Exception: return None
+    x0 = list(B0.used) if B0.used else None
+    if x0 is None:
+        B0 = DecB(S.rnd, 0, values=[]); F0 = Figure(S.stmts, B0); x0 = list(B0.used)
+    if not x0: return None
+    parsed = [parse_pred(f) for f in facts]
+    def resid(x):
+        B = DecB(S.rnd, 0, values=x); F = Figure(S.stmts, B); out = []
+        for name, pts, cs in parsed:
+            if name in ("distseq", "distmeq", "angeq", "acompute"): continue
+            out += [v for v, _ in pred_terms(B, name, [F.P[k] for k in pts], cs)]
+        return out, F.P
+    names = list(F0.P)
+    figs = []
+    for _ in range(4 * n):
+        if len(figs) >= n or time.time() - t0 > seconds: break
+        x = [v + _dec(S.rnd.uniform(-2e-3, 2e-3)) * (1 + abs(v)) for v in x0]
+        ok = False
+        try:
+            for it in range(12):
+                r, P = resid(x)
+                if not r: break
+                if max(abs(v) for v in r) < Decimal(10) ** -(DPS - 8): ok = True; break
+                h = Decimal(10) ** -25
+                J = [[None] * len(x) for _ in r]
+                for k in range(len(x)):
+                    xk = list(x); xk[k] += h
+                    rk, _ = resid(xk)
+                    for i in range(len(r)): J[i][k] = (rk[i] - r[i]) / h
+                dx = _solve(J, [-v for v in r])
+                x = [a + b for a, b in zip(x, dx)]
+        except Exception:
+            ok = False
+        if not ok: continue
+        # still the same kind of figure: no two points merged
+        if any(abs(P[a][0] - P[b][0]) + abs(P[a][1] - P[b][1]) < Decimal(10) ** -6 for i, a in enumerate(names) for b in names[i + 1:]
+               if abs(S.real[0][a][0] - S.real[0][b][0]) + abs(S.real[0][a][1] - S.real[0][b][1]) > Decimal(10) ** -6):
+            continue
+        figs.append(P)
+    if len(figs) < 2: return None
+    T = S.drawn()
+    T.real = figs
+    T.tol = Decimal(10) ** (-(DPS - 20))
+    T.why_not_exact = "the construction types the figure by its coordinates: checked on nearby figures where every fact holds (60 digits)"
+    T.projected = True
+    return T
+
+def describe_fixed(S, fixed):
+    return ["%s parameter %d" % (S.kinds[i] if i < len(S.kinds) else "?", i) for i in sorted(fixed)]
+
+def run_exact(job):
+    """job: construction, facts, goals [, aux]. Returns per-goal verdicts and whether the facts hold identically."""
+    t0 = time.time()
+    cons = job["construction"]
+    facts = [x.strip() for x in (job.get("facts") or "").replace(";", ",").replace("\n", ",").split(",") if x.strip()]
+    for ax in job.get("aux") or []:
+        cons += "\n" + ax["construction"]
+        facts += [x.strip() for x in (ax.get("facts") or "").split(",") if x.strip()]
+    try:
+        S, fixed, rigid0 = settle(cons, facts, int(job.get("samples", 4)), float(job.get("seconds", 3)))
+    except Unsupported as e:
+        return {"status": "not_applicable", "message": str(e)[:200]}
+    except SyntaxError as e:
+        return {"status": "not_applicable", "message": "syntax: %s" % e}
+    if not S.real:
+        return {"status": "bad_construction", "message": "the drawn figure can't be built", "seconds": round(time.time() - t0, 3)}
+    drawn = S.drawn()
+    false_drawn = [f for f in facts if drawn.check(f)["status"] == "false"]
+    if false_drawn:
+        return {"status": "facts_false", "message": "false in the figure: " + ", ".join(false_drawn[:5]), "seconds": round(time.time() - t0, 3)}
+    rigid = [f for f in facts if S.check(f)["status"] == "false"]
+    if rigid: S = drawn          # the construction only satisfies these at the drawn coordinates: judge there only
+    res = []
+    for g in job.get("goals") or []:
+        try:
+            r = S.check(g)
+        except Exception as e:
+            r = {"status": "unknown", "message": "%s: %s" % (type(e).__name__, e)}
+        r["pred"] = g
+        if rigid and r["status"] == "true":
+            r = {"pred": g, "status": "unknown", "exact": False, "value_deg": r.get("value_deg"),
+                 "message": "holds in the drawn figure only; the construction does not encode: " + ", ".join(rigid[:3])}
+        res.append(r)
+    return {"status": "done", "results": res, "rigid": rigid, "exact": bool(S.mod) and not rigid, "why_not_exact": S.why_not_exact,
+            "fixed": describe_fixed(S, fixed),
+            "seconds": round(time.time() - t0, 3)}
+</script>
+<script type="text/plain" data-pyfile="lemmas.py">
+# Lemma mining: every relation among the named points that holds in all random figures of the construction
+# (exact_check.py: integers mod a 127-bit prime, or 60-digit reals), minus what the facts give directly and what
+# DDAR derives from them, ranked. Then the lemmas are used:
+#   run_mine   the ranked lemmas (for Claude's prompts, as private facts) and auxiliary points ranked by how many
+#              relations they create (midpoints, feet, second intersections with mined circles, ...)
+#   run_chain  a synthetic proof through the lemmas: which of them make DDAR prove the goal, and which of those DDAR
+#              proves from the givens (possibly with an auxiliary point). Every lemma is true (checked exactly), so
+#              "goal from the givens and lemmas L1..Lk" is a certified plan even when some Li stays open.
+import time, itertools
+from decimal import Decimal
+import exact_check as X
+
+# ------------------------------------------------------------------ arithmetic on one sample
+class _Num:
+    """Field operations for one sample: integers mod p, or Decimals (keys rounded to 32 digits)."""
+    def __init__(self, p): self.p = p
+    def val(self, x): return x.v if self.p else x
+    def inv(self, x):
+        if self.p:
+            x %= self.p
+            if x == 0: raise ZeroDivisionError
+            return pow(x, -1, self.p)
+        if x == 0: raise ZeroDivisionError
+        return 1 / x
+    def key(self, x):
+        if self.p: return x % self.p
+        if abs(x) < Decimal(10) ** -40: return "0"
+        return format(x, ".32e")
+    def zero(self, x): return self.key(x) in (0, "0")
+
+def _samples(S):
+    """[(num, {name: (x, y)})] with plain values."""
+    out = []
+    if S.mod:
+        for p, P in S.mod[:3]:
+            out.append((_Num(p), {k: (v[0].v, v[1].v) for k, v in P.items()}))
+    else:
+        for P in S.real[1:3] or S.real[:1]:
+            out.append((_Num(None), dict(P)))
+    return out
+
+def _U(s): return s.upper()
+
+# ------------------------------------------------------------------ mining
+def mine(S, names, goal_pts, facts, seconds=4.0):
+    t0 = time.time()
+    SM = _samples(S)
+    # identical points (in every sample) are merged
+    rep, uniq = {}, []
+    for n in names:
+        k = tuple((num.key(P[n][0]), num.key(P[n][1])) for num, P in SM)
+        if k in rep: continue
+        rep[k] = n; uniq.append(n)
+    names = uniq
+    pkey = {tuple((num.key(P[n][0]), num.key(P[n][1])) for num, P in SM): n for n in names}
+    L = []        # lemma dicts
+    def add(kind, pred, text, pts, extra=0):
+        L.append({"kind": kind, "pred": pred, "text": text, "points": sorted(set(pts)), "w": extra})
+    # --- lines through two named points
+    lines = {}
+    for a, b in itertools.combinations(names, 2):
+        key = []
+        for num, P in SM:
+            (x1, y1), (x2, y2) = P[a], P[b]
+            A, B, C = y1 - y2, x2 - x1, x1 * y2 - x2 * y1
+            if not num.zero(A): i = num.inv(A); key.append((1, num.key(B * i), num.key(C * i)))
+            else: i = num.inv(B); key.append((0, 1, num.key(C * i)))
+        lines.setdefault(tuple(key), set()).update((a, b))
+    lines = [(k, frozenset(v)) for k, v in lines.items()]
+    for k, pts in lines:
+        if len(pts) >= 3:
+            ps = sorted(pts, key=names.index)
+            add("coll", "coll " + " ".join(ps), "%s are collinear" % ", ".join(map(_U, ps)), ps)
+    def two(pts):
+        ps = sorted(pts, key=names.index); return ps[0], ps[1]
+    # --- directions: parallel and perpendicular lines
+    def slope(k):
+        return tuple(("inf" if a == 0 else b) for a, b, c in k)   # line a x + b y + c = 0 normalised: direction by b
+    def perp_slope(k, SMx=SM):
+        out = []
+        for (num, _), (a, b, c) in zip(SMx, k):
+            # normal (a, b) = (1, b) or (0, 1); direction (-b, a). Perpendicular direction is the normal.
+            if a == 0: out.append(0 if not num.p else 0)        # horizontal normal... direction of (0,1)-normal line is (1,0): perp lines have b'=0
+            else:
+                # line with normal (1, b): its perpendiculars have normal (-b, 1) ~ (1, -1/b) or (0, 1) when b = 0
+                out.append("inf" if (b == 0 or b == "0") else num.key(-num.inv(b) if num.p else -1 / Decimal(b)))
+        return tuple(out)
+    by_dir = {}
+    for k, pts in lines: by_dir.setdefault(slope(k), []).append(pts)
+    for d, ls in by_dir.items():
+        if len(ls) >= 2:
+            for l1, l2 in itertools.combinations(ls, 2):
+                a, b = two(l1); c, d_ = two(l2)
+                add("para", "para %s %s %s %s" % (a, b, c, d_), "%s%s ∥ %s%s" % (_U(a), _U(b), _U(c), _U(d_)), [a, b, c, d_])
+    if SM[0][0].p:      # perpendiculars (exact samples only: the slope keys are residues)
+        seen = set()
+        for k, pts in lines:
+            pk = perp_slope(k)
+            for l2 in by_dir.get(pk, []):
+                pair = frozenset([pts, l2])
+                if pair in seen: continue
+                seen.add(pair)
+                a, b = two(pts); c, d_ = two(l2)
+                add("perp", "perp %s %s %s %s" % (a, b, c, d_), "%s%s ⊥ %s%s" % (_U(a), _U(b), _U(c), _U(d_)), [a, b, c, d_])
+    # --- circles: through three named points, or centred at a named point
+    circles = {}
+    def ckey(num, ox, oy, r2): return (num.key(ox), num.key(oy), num.key(r2))
+    for a, b, c in itertools.combinations(names, 3):
+        if time.time() - t0 > seconds: break
+        key = []
+        try:
+            for num, P in SM:
+                A, B, C = P[a], P[b], P[c]
+                d = 2 * (A[0] * (B[1] - C[1]) + B[0] * (C[1] - A[1]) + C[0] * (A[1] - B[1]))
+                i = num.inv(d)
+                sa, sb, sc = A[0] * A[0] + A[1] * A[1], B[0] * B[0] + B[1] * B[1], C[0] * C[0] + C[1] * C[1]
+                ox = (sa * (B[1] - C[1]) + sb * (C[1] - A[1]) + sc * (A[1] - B[1])) * i
+                oy = (sa * (C[0] - B[0]) + sb * (A[0] - C[0]) + sc * (B[0] - A[0])) * i
+                key.append(ckey(num, ox, oy, (A[0] - ox) * (A[0] - ox) + (A[1] - oy) * (A[1] - oy)))
+        except ZeroDivisionError:
+            continue
+        circles.setdefault(tuple(key), {"on": set(), "center": None})["on"].update((a, b, c))
+    for o in names:
+        for a in names:
+            if a == o: continue
+            key = tuple(ckey(num, P[o][0], P[o][1], (P[a][0] - P[o][0]) ** 2 + (P[a][1] - P[o][1]) ** 2) for num, P in SM)
+            c = circles.setdefault(key, {"on": set(), "center": None})
+            c["on"].add(a); c["center"] = o
+    for key, c in circles.items():
+        on = sorted(c["on"], key=names.index)
+        if c["center"] and len(on) >= 2:
+            o = c["center"]
+            for x, y in zip(on, on[1:]):
+                add("cong", "cong %s %s %s %s" % (o, x, o, y), "%s%s = %s%s" % (_U(o), _U(x), _U(o), _U(y)), [o, x, y])
+        if len(on) >= 4:
+            add("cyclic", "cyclic " + " ".join(on), "%s are concyclic" % ", ".join(map(_U, on)), on, 1)
+        if not c["center"] and len(on) >= 3:
+            # the centre of a mined circle is a named point? (then it was found above) otherwise remember for aux points
+            pass
+    circ_list = [(k, c) for k, c in circles.items() if len(c["on"]) >= 4 or (c["center"] and len(c["on"]) >= 2) or len(c["on"]) == 3]
+    # --- equal lengths (not from a common centre: those are above)
+    seg_len = {}
+    for a, b in itertools.combinations(names, 2):
+        key = tuple(num.key((P[a][0] - P[b][0]) ** 2 + (P[a][1] - P[b][1]) ** 2) for num, P in SM)
+        seg_len.setdefault(key, []).append((a, b))
+    for key, segs in seg_len.items():
+        if len(segs) < 2 or len(segs) > 8: continue
+        for (a, b), (c, d) in itertools.combinations(segs, 2):
+            if len({a, b, c, d}) == 3: continue          # shares an endpoint: the centre case above
+            add("cong", "cong %s %s %s %s" % (a, b, c, d), "%s%s = %s%s" % (_U(a), _U(b), _U(c), _U(d)), [a, b, c, d])
+    # --- midpoints
+    for a, b in itertools.combinations(names, 2):
+        k = []
+        for num, P in SM:
+            h = num.inv(2) if num.p else Decimal("0.5")
+            k.append((num.key((P[a][0] + P[b][0]) * h), num.key((P[a][1] + P[b][1]) * h)))
+        m = pkey.get(tuple(k))
+        if m and m not in (a, b):
+            add("midp", "coll %s %s %s, cong %s %s %s %s" % (a, m, b, a, m, m, b), "%s is the midpoint of %s%s" % (_U(m), _U(a), _U(b)), [a, b, m], 1)
+    # --- angles between lines (eqangle), only among lines that meet the goal's points (else far too many)
+    gl = [(k, pts) for k, pts in lines if pts & set(goal_pts)][:40]
+    ang = {}
+    for (k1, l1), (k2, l2) in itertools.permutations(gl, 2):
+        if slope(k1) == slope(k2): continue
+        a, b = two(l1); c, d = two(l2)
+        key = []
+        for num, P in SM:
+            u = (P[b][0] - P[a][0], P[b][1] - P[a][1]); v = (P[d][0] - P[c][0], P[d][1] - P[c][1])
+            cr, dt = v[0] * u[1] - v[1] * u[0], u[0] * v[0] + u[1] * v[1]
+            key.append("inf" if num.zero(dt) else num.key(cr * num.inv(dt)))
+        if all(x == "inf" for x in key): continue     # perpendicular: listed above
+        ang.setdefault(tuple(key), []).append((a, b, c, d))
+    lid = {}
+    for k, pts in lines: lid[two(pts)] = k
+    seen_eq = set()
+    for key, prs in ang.items():
+        if len(prs) < 2: continue
+        for (a, b, c, d), (e, f, g, h) in list(itertools.combinations(prs, 2))[:6]:
+            if {frozenset((a, b)), frozenset((c, d))} == {frozenset((e, f)), frozenset((g, h))}: continue
+            # one angle equality has 8 spellings (swap the sides, swap the angles, exchange the middle lines)
+            l1, l2, l3, l4 = lid.get((a, b)), lid.get((c, d)), lid.get((e, f)), lid.get((g, h))
+            forms = [(l1, l2, l3, l4), (l3, l4, l1, l2), (l2, l1, l4, l3), (l4, l3, l2, l1),
+                     (l1, l3, l2, l4), (l2, l4, l1, l3), (l3, l1, l4, l2), (l4, l2, l3, l1)]
+            canon = min(repr(f_) for f_ in forms)
+            if canon in seen_eq: continue
+            seen_eq.add(canon)
+            add("eqangle", "eqangle %s %s %s %s %s %s %s %s" % (a, b, c, d, e, f, g, h),
+                "∠(%s%s, %s%s) = ∠(%s%s, %s%s)" % tuple(map(_U, (a, b, c, d, e, f, g, h))), [a, b, c, d, e, f, g, h])
+    # --- tangency: line-circle and circle-circle, among the circles with 4+ points or a named centre
+    big = []
+    for key, c in circles.items():
+        if len(c["on"]) >= 4 or (c["center"] and len(c["on"]) >= 2) or set(c["on"]) <= set(goal_pts) | set(c["on"]) and len(c["on"]) == 3 and len(set(c["on"]) & set(goal_pts)) >= 2:
+            big.append((key, c))
+    big = big[:40]
+    def cname(c):
+        on = sorted(c["on"], key=names.index)
+        return ("(%s; %s)" % (_U(c["center"]), _U(on[0]))) if c["center"] else "(%s)" % "".join(map(_U, on[:3]))
+    for (k, pts) in lines:
+        if time.time() - t0 > seconds: break
+        for ck, c in big:
+            if len(pts & c["on"]) >= 2: continue
+            ok = True
+            for (num, P), (a, b, cc), (ox, oy, r2) in zip(SM, k, ck):
+                if not num.p: ok = False; break
+                a, b = (1, b) if a == 1 else (0, 1)
+                v = (a * ox + b * oy + cc) ** 2 - r2 * (a * a + b * b)
+                if v % num.p: ok = False; break
+            if ok:
+                x, y = two(pts)
+                touch = [t for t in pts if t in c["on"]]
+                pred = ("perp %s %s %s %s" % (c["center"], touch[0], x, y)) if (c["center"] and touch) else None
+                add("tangent", pred, "line %s%s is tangent to circle %s" % (_U(x), _U(y), cname(c)), list(pts) + sorted(c["on"]), 2)
+    for (k1, c1), (k2, c2) in itertools.combinations(big, 2):
+        if len(c1["on"] & c2["on"]) >= 2: continue
+        ok = True
+        for (num, P), (x1, y1, r1), (x2, y2, r2) in zip(SM, k1, k2):
+            if not num.p: ok = False; break
+            d2 = (x1 - x2) ** 2 + (y1 - y2) ** 2
+            if ((d2 - r1 - r2) ** 2 - 4 * r1 * r2) % num.p or d2 % num.p == 0: ok = False; break
+        if ok:
+            add("tangent", None, "circles %s and %s are tangent" % (cname(c1), cname(c2)), sorted(c1["on"]) + sorted(c2["on"]), 2)
+    # --- concurrency: three named lines through one point that is not named
+    meet = {}
+    gl2 = [(k, pts) for k, pts in lines][:80]
+    for (k1, l1), (k2, l2) in itertools.combinations(gl2, 2):
+        if l1 & l2 or time.time() - t0 > seconds: continue
+        key = []
+        try:
+            for (num, P), (a1, b1, c1), (a2, b2, c2) in zip(SM, k1, k2):
+                if not num.p: raise ZeroDivisionError
+                a1, b1 = (1, b1) if a1 == 1 else (0, 1); a2, b2 = (1, b2) if a2 == 1 else (0, 1)
+                det = a1 * b2 - a2 * b1; i = num.inv(det)
+                key.append((num.key((b1 * c2 - b2 * c1) * i), num.key((a2 * c1 - a1 * c2) * i)))
+        except ZeroDivisionError:
+            continue
+        key = tuple(key)
+        if key in pkey: continue
+        meet.setdefault(key, set()).update([l1, l2])
+    for key, ls in meet.items():
+        if len(ls) >= 3:
+            ls = sorted(ls, key=lambda l: sorted(names.index(x) for x in l))
+            txt = ", ".join("%s%s" % tuple(map(_U, two(l))) for l in ls[:4])
+            add("concur", None, "lines %s are concurrent" % txt, [x for l in ls[:4] for x in two(l)], 2)
+    return L, {"lines": lines, "circles": circles, "names": names, "pkey": pkey, "SM": SM}
+
+# ------------------------------------------------------------------ ranking and filtering
+KIND_W = {"cyclic": 5, "perp": 4, "coll": 4, "tangent": 4, "concur": 4, "para": 3, "cong": 3, "midp": 3, "eqangle": 2, "eqratio": 1}
+
+def _norm(pred):
+    """A canonical form of an AG predicate string (for comparing with the facts)."""
+    parts = pred.replace(",", " ").split()
+    n, pts = parts[0], parts[1:]
+    if n in ("coll", "cyclic"): return (n, frozenset(pts))
+    if n in ("para", "perp", "cong"):
+        return (n, frozenset([frozenset(pts[:2]), frozenset(pts[2:4])]))
+    return (n, tuple(pts))
+
+def rank(L, goal_pts, facts, known, from_goal=lambda p: False):
+    fset = set()
+    for f in facts:
+        try: fset.add(_norm(f))
+        except Exception: pass
+    out = []
+    for l in L:
+        if l["pred"] and all(_norm(x.strip()) in fset for x in l["pred"].split(",")): continue
+        g = len(set(l["points"]) & set(goal_pts))
+        st = "unknown" if not l["pred"] else ("known" if known(l["pred"]) else "goal" if from_goal(l["pred"]) else "new")
+        npts = len(set(l["points"]))
+        score = KIND_W.get(l["kind"], 1) + 1.5 * min(g, 3) - 0.5 * npts + l["w"] + (6 if st == "new" else 3 if st == "unknown" else 0)
+        out.append(dict(l, status=st, score=round(score, 2)))
+    out.sort(key=lambda x: -x["score"])
+    # not too many angle equalities: they come in families
+    res, neq = [], 0
+    for x in out:
+        if x["kind"] == "eqangle":
+            neq += 1
+            if neq > 8: continue
+        res.append(x)
+    return res
+
+def _job_names(job):
+    import re
+    names = list(job.get("points") or [])
+    for line in job["construction"].splitlines():
+        m = re.match(r"\s*(\w+)\s*=", line)
+        if m and m.group(1) not in names and m.group(1) in (job.get("points") or [m.group(1)]): names.append(m.group(1))
+    return names
+
+def _closure_for(job, extra_facts=(), seconds=8):
+    import ag_runner as ag
+    j = dict(job); j["facts"] = ", ".join([x for x in [job.get("facts", "")] + list(extra_facts) if x])
+    ctx, err = ag._prepare(j)
+    if err: return None, None, err
+    ddar, n2p, _ = ag._closure(ctx["names"], ctx["P"], ctx["preds"], seconds)
+    return ddar, n2p, None
+
+def _follows(ddar, n2p, pred):
+    import ag_runner as ag
+    try:
+        return all(bool(ag._check(ddar, n2p, x.strip())[0]) for x in pred.split(",") if x.strip())
+    except Exception:
+        return False
+
+def run_mine(job):
+    """job: construction, points, facts, goals (or goal) [, aux, seconds, max_lemmas]."""
+    t0 = time.time()
+    goals = job.get("goals") or ([job["goal"]] if job.get("goal") else [])
+    cons = job["construction"]
+    facts = [x.strip() for x in (job.get("facts") or "").replace(";", ",").split(",") if x.strip()]
+    pts = list(job.get("points") or [])
+    for ax in job.get("aux") or []:
+        cons += "\n" + ax["construction"]; facts += [x.strip() for x in (ax.get("facts") or "").split(",") if x.strip()]
+        pts += [p for p in ax.get("points", []) if p not in pts]
+    try:
+        S, fixed, rigid = X.settle(cons, facts, 4, 3.0)
+    except Exception as e:
+        return {"status": "not_applicable", "message": "%s" % e}
+    if not S.real or rigid:
+        return {"status": "not_applicable", "message": "the facts hold only in the drawn figure" if rigid else "no figure"}
+    goal_pts = sorted({p for g in goals for p in X.parse_pred(g)[1]})
+    names = [p for p in pts if p in S.real[0]]
+    L, geo = mine(S, names, goal_pts, facts, float(job.get("seconds", 4)))
+    t1 = time.time()
+    base = dict(job, construction=cons, points=pts, facts=", ".join(facts))
+    ddar, n2p, err = _closure_for(base, seconds=float(job.get("closure_seconds", 8)))
+    known = (lambda p: _follows(ddar, n2p, p)) if ddar else (lambda p: False)
+    # relations that follow from the givens and the goal(s) restate the goal: not stepping stones
+    gd, gn, _ = _closure_for(base, goals, seconds=float(job.get("closure_seconds", 8))) if goals else (None, None, None)
+    from_goal = (lambda p: _follows(gd, gn, p)) if gd else (lambda p: False)
+    R = rank(L, goal_pts, facts, known, from_goal)
+    new = [x for x in R if x["status"] not in ("known", "goal")]
+    mx = int(job.get("max_lemmas", 40))
+    aux = aux_candidates(geo, goal_pts, new[:mx], int(job.get("max_aux", 12)))
+    return {"status": "done", "exact": bool(S.mod), "lemmas": new[:mx], "known": len(R) - len(new), "total": len(R),
+            "aux": aux, "seconds": round(time.time() - t0, 2), "mine_seconds": round(t1 - t0, 2)}
+
+# ------------------------------------------------------------------ auxiliary points from the mined structure
+def aux_candidates(geo, goal_pts, lemmas, limit=12):
+    """Standard points (midpoints, feet, second intersections with the mined circles, intersections of mined lines,
+    centres of mined circles, concurrency points), ranked by how many new relations they create with the figure
+    and how many of them involve the points of the goal and of the hard lemmas."""
+    names, SM, lines, circles, pkey = geo["names"], geo["SM"], geo["lines"], geo["circles"], geo["pkey"]
+    hot = set(goal_pts)
+    for l in lemmas[:10]: hot.update(l["points"])
+    cands = []
+    def c(kind, cons, facts, why, base):
+        cands.append({"kind": kind, "construction": cons, "facts": facts, "why": why, "base": base})
+    def two(pts):
+        ps = sorted(pts, key=names.index); return ps[0], ps[1]
+    seglist = [(a, b) for a, b in itertools.combinations([n for n in names if n in hot], 2)]
+    for a, b in seglist:
+        c("mid", "X = Mid(%s, %s)" % (a, b), "coll %s X %s, cong %s X X %s" % (a, b, a, b), "midpoint of %s%s" % (_U(a), _U(b)), [a, b])
+    for p in names:
+        if p not in hot: continue
+        for k, pts in lines:
+            if p in pts or not (pts & hot): continue
+            a, b = two(pts)
+            c("foot", "X = Foot(%s, %s, %s)" % (p, a, b), "coll %s %s X, perp %s X %s %s" % (a, b, p, a, b), "foot of the perpendicular from %s to %s%s" % (_U(p), _U(a), _U(b)), [p, a, b])
+    for key, cc in circles.items():
+        on = sorted(cc["on"], key=names.index)
+        if len(on) < 3 and not cc["center"]: continue
+        if not (set(on) & hot): continue
+        ctr = cc["center"] or "Circumcenter(%s, %s, %s)" % tuple(on[:3])
+        if not cc["center"] and len(on) >= 4:
+            c("center", "X = Circumcenter(%s, %s, %s)" % tuple(on[:3]), "cong X %s X %s, cong X %s X %s" % (on[0], on[1], on[0], on[2]), "centre of circle (%s)" % "".join(map(_U, on[:3])), on[:3])
+        for k, pts in lines:
+            inter = pts & set(on)
+            if len(inter) != 1 or not (pts & hot): continue
+            p = next(iter(inter)); q = next(x for x in sorted(pts, key=names.index) if x != p)
+            cf = ("cyclic %s %s %s X" % tuple(on[:3])) if not cc["center"] else "cong %s X %s %s" % (cc["center"], cc["center"], p)
+            c("lc", "X = LCOther(%s, %s, %s, %s, %s)" % (p, q, ctr, p, p), "coll %s %s X, %s" % (p, q, cf),
+              "second intersection of line %s%s with circle %s" % (_U(p), _U(q), "(%s)" % "".join(map(_U, on[:3])) if not cc["center"] else "(%s)" % _U(cc["center"])), [p, q] + on[:3])
+    hl = [(k, pts) for k, pts in lines if pts & hot]
+    for (k1, l1), (k2, l2) in itertools.combinations(hl[:30], 2):
+        if l1 & l2: continue
+        a, b = two(l1); cc_, d = two(l2)
+        c("inter", "X = LL(%s, %s, %s, %s)" % (a, b, cc_, d), "coll %s %s X, coll %s %s X" % (a, b, cc_, d), "intersection of %s%s and %s%s" % (_U(a), _U(b), _U(cc_), _U(d)), [a, b, cc_, d])
+    for p in [n for n in names if n in hot][:6]:
+        for q in names:
+            if q != p:
+                c("refl", "X = ReflectPoint(%s, %s)" % (p, q), "coll %s %s X, cong %s %s %s X" % (p, q, p, q, q), "reflection of %s in %s" % (_U(p), _U(q)), [p, q])
+    # score: relations of X with the figure, evaluated on the exact samples
+    import exact_check as E
+    out = []
+    seen = set()
+    for cd in cands[:900]:
+        try:
+            score, why = _aux_score(cd, geo, hot)
+        except Exception:
+            continue
+        if score is None or score[1] in seen: continue
+        seen.add(score[1])
+        out.append(dict(cd, score=score[0], relations=why))
+    out.sort(key=lambda x: -x["score"])
+    return [{k: v for k, v in x.items() if k != "base"} for x in out[:limit]]
+
+def _aux_score(cd, geo, hot):
+    names, SM, lines, circles, pkey = geo["names"], geo["SM"], geo["lines"], geo["circles"], geo["pkey"]
+    import ast as _a
+    import exact_check as E
+    # evaluate X in each sample from the named points
+    node = _a.parse(cd["construction"]).body[0].value
+    xs = []
+    for num, P in SM:
+        if num.p:
+            E.M.P = num.p
+            B = E.ModB(num.p, None, {})
+            F = object.__new__(E.Figure); F.B = B; F.P = {k: (E.M(v[0], 1, 0), E.M(v[1], 1, 0)) for k, v in P.items()}; F.nums = {}; F.pts = {}
+            try: x = F.ev(node)
+            except E.Missing: return None, None
+            xs.append((x[0].v, x[1].v))
+        else:
+            B = E.DecB(None, 0)
+            F = object.__new__(E.Figure); F.B = B; F.P = dict(P); F.nums = {}; F.pts = {}
+            x = F.ev(node); xs.append(x)
+    key = tuple((num.key(x[0]), num.key(x[1])) for (num, _), x in zip(SM, xs))
+    if key in pkey: return None, None            # an existing point
+    rel = []
+    sc = 0.0
+    # on lines through two named points (other than its defining ones)
+    base = set(cd["base"])
+    for k, pts in lines:
+        if len(pts & base) >= 2: continue
+        ok = True
+        for (num, P), (a, b, c), x in zip(SM, k, xs):
+            a, b = (1, b) if a == 1 else (0, 1)
+            if not num.zero(a * x[0] + b * x[1] + c): ok = False; break
+        if ok:
+            w = 2 + (1 if pts & hot else 0); sc += w; rel.append("on line " + "".join(map(_U, sorted(pts)[:3])))
+    for k, cc in circles.items():
+        if len(cc["on"]) < 3 and not cc["center"]: continue
+        if len(cc["on"] & base) >= 3 or (cc["center"] and cc["center"] in base): continue
+        ok = True
+        for (num, P), (ox, oy, r2), x in zip(SM, k, xs):
+            if not num.zero((x[0] - (ox if num.p is None else ox)) ** 2 + (x[1] - oy) ** 2 - r2): ok = False; break
+        if ok:
+            w = 3 + (1 if cc["on"] & hot else 0); sc += w; rel.append("on circle " + "".join(map(_U, sorted(cc["on"])[:4])))
+    return (sc, key), rel[:6]
+
+# ------------------------------------------------------------------ a synthetic proof through the lemmas
+def run_chain(job):
+    """For one goal: mine, then find lemmas that let DDAR prove the goal, and prove those from the givens.
+    Returns steps [{lemma, by: ddar | aux | open}] and status: synthetic (every step by DDAR, maybe with an auxiliary
+    point), lemmas (the goal follows from exactly-verified lemmas, some still open), none."""
+    t0 = time.time()
+    budget = float(job.get("seconds", 30))
+    goal = job.get("goal") or (job.get("goals") or [None])[0]
+    m = run_mine(dict(job, goals=[goal]))
+    if m.get("status") != "done": return m
+    lem = [l for l in m["lemmas"] if l["pred"] and l["status"] == "new"]
+    base = dict(job)
+    def proves(extra, sec=6):
+        d, n2p, err = _closure_for(base, extra, seconds=sec)
+        return bool(d) and _follows(d, n2p, goal)
+    out = {"status": "none", "goal": goal, "lemmas": m["lemmas"][:20], "aux": m["aux"][:8], "steps": [], "mine_seconds": m["seconds"]}
+    if proves([]):
+        out.update(status="synthetic", steps=[], seconds=round(time.time() - t0, 2)); return out
+    # the shortest prefix of the ranked lemmas that proves the goal (doubling, then bisection)
+    preds = [l["pred"] for l in lem][:48]
+    k, hit = 1, None
+    while k <= len(preds) and time.time() - t0 < budget * 0.5:
+        if proves(preds[:k]): hit = k; break
+        k *= 2
+    if hit is None and preds and time.time() - t0 < budget * 0.5 and proves(preds): hit = len(preds)
+    if hit is None:
+        out["seconds"] = round(time.time() - t0, 2); return out
+    lo = hit // 2 if hit > 1 else 0
+    while hit - lo > 1 and time.time() - t0 < budget * 0.6:
+        mid = (lo + hit) // 2
+        if proves(preds[:mid]): hit = mid
+        else: lo = mid
+    used = preds[:hit]
+    for p in list(used):                      # drop the ones not needed
+        if time.time() - t0 > budget * 0.75: break
+        rest = [x for x in used if x != p]
+        if rest and proves(rest): used = rest
+    # prove the lemmas in order from the givens and the lemmas before them; open ones may need an auxiliary point
+    steps, have = [], []
+    for p in used:
+        if time.time() - t0 > budget: steps.append({"lemma": p, "by": "open"}); have.append(p); continue
+        d, n2p, err = _closure_for(base, have, seconds=6)
+        if d and _follows(d, n2p, p):
+            steps.append({"lemma": p, "by": "ddar"}); have.append(p); continue
+        got = None
+        for a in m["aux"][:6]:
+            if time.time() - t0 > budget: break
+            nm = next(n for n in ("x1", "x2", "x3", "x4", "x5") if n not in (job.get("points") or []))
+            ax = {"construction": a["construction"].replace("X", nm),
+                  "points": [nm], "facts": a["facts"].replace("X", nm)}
+            d, n2p, err = _closure_for(dict(base, aux=list(base.get("aux") or []) + [ax]), have, seconds=5)
+            if d and _follows(d, n2p, p): got = dict(ax, why=a["why"]); break
+        if not got and time.time() - t0 < budget - 3:
+            # the general auxiliary-point search of ag_runner, on this lemma as its goal
+            import ag_runner as ag
+            j = dict(base, goal=p.split(",")[0].strip(), facts=", ".join([base.get("facts", "")] + have), mode="auto",
+                     seconds=min(10.0, budget - (time.time() - t0)), max_candidates=120)
+            try:
+                r = ag.run_auto(j)
+                if r.get("status") == "proven" and all(_follows(*_closure_for(dict(base, aux=list(base.get("aux") or []) + r["aux"]), have, seconds=5)[:2], q)
+                                                       for q in [p]):
+                    got = dict(r["aux"][0])
+            except Exception:
+                pass
+        steps.append({"lemma": p, "by": "aux", "aux": got} if got else {"lemma": p, "by": "open"})
+        have.append(p)
+    txt = {l["pred"]: l["text"] for l in lem}
+    for s_ in steps: s_["text"] = txt.get(s_["lemma"], s_["lemma"])
+    out["steps"] = steps
+    out["status"] = "synthetic" if all(s_["by"] != "open" for s_ in steps) else "lemmas"
+    out["seconds"] = round(time.time() - t0, 2)
+    return out
+</script>
 <script type="text/plain" data-pyfile="ag_runner.py">
 # Bridge between Math Path Tutor and the AlphaGeometry 2 symbolic engine (DDAR).
 # Claude writes a construction (coordinates come from these helpers), the facts and
@@ -3742,11 +4998,24 @@ def run_pstring(job):
     budget_closure(ddar, job.get("closure_seconds", 120))
     return {"status": "proven" if ddar.check_pred(problem.goal) else "not_proven", "seconds": round(time.time() - t0, 2)}
 
+# ---------- exact random verification and lemma mining (exact_check.py, lemmas.py) ----------
+def _exact(job):
+    import exact_check
+    return exact_check.run_exact(job)
+
+def _mine(job):
+    import lemmas
+    return lemmas.run_mine(job)
+
+def _chain(job):
+    import lemmas
+    return lemmas.run_chain(job)
+
 def run_json(s):
     try:
         job = json.loads(s)
         mode = job.get("mode", "prove")
-        fn = {"prove": run, "auto": run_auto, "claims": run_claims, "pstring": run_pstring}[mode]
+        fn = {"prove": run, "auto": run_auto, "claims": run_claims, "pstring": run_pstring, "exact": _exact, "mine": _mine, "chain": _chain}[mode]
         return json.dumps(fn(job))
     except Exception as e:
         return json.dumps({"status": "error", "message": "%s: %s" % (type(e).__name__, e)})
@@ -11968,7 +13237,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   // counted and shown; a download only "times out" when NO data has arrived for a while (slow connections
   // keep going), a stalled file is retried, and finished files are kept in the browser's Cache Storage so
   // later visits load from disk. A second worker is opened only when files come from that cache.
-  const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "ag_runner.py"];
+  const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "exact_check.py", "lemmas.py", "ag_runner.py"];
   const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "solver.py"];
   const ENGINE_MB = { geo: 28, alg: 18 };       // approximate download for each stage (first visit only, uncompressed)
   const STALL_MS = 90000;                        // no bytes and no step for this long → give up and report it

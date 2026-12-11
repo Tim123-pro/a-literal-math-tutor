@@ -18,7 +18,7 @@
   // counted and shown; a download only "times out" when NO data has arrived for a while (slow connections
   // keep going), a stalled file is retried, and finished files are kept in the browser's Cache Storage so
   // later visits load from disk. A second worker is opened only when files come from that cache.
-  const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "ag_runner.py"];
+  const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "exact_check.py", "lemmas.py", "ag_runner.py"];
   const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "solver.py"];
   const ENGINE_MB = { geo: 28, alg: 18 };       // approximate download for each stage (first visit only, uncompressed)
   const STALL_MS = 90000;                        // no bytes and no step for this long → give up and report it

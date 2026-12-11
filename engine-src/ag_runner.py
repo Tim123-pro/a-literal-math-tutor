@@ -541,11 +541,24 @@ def run_pstring(job):
     budget_closure(ddar, job.get("closure_seconds", 120))
     return {"status": "proven" if ddar.check_pred(problem.goal) else "not_proven", "seconds": round(time.time() - t0, 2)}
 
+# ---------- exact random verification and lemma mining (exact_check.py, lemmas.py) ----------
+def _exact(job):
+    import exact_check
+    return exact_check.run_exact(job)
+
+def _mine(job):
+    import lemmas
+    return lemmas.run_mine(job)
+
+def _chain(job):
+    import lemmas
+    return lemmas.run_chain(job)
+
 def run_json(s):
     try:
         job = json.loads(s)
         mode = job.get("mode", "prove")
-        fn = {"prove": run, "auto": run_auto, "claims": run_claims, "pstring": run_pstring}[mode]
+        fn = {"prove": run, "auto": run_auto, "claims": run_claims, "pstring": run_pstring, "exact": _exact, "mine": _mine, "chain": _chain}[mode]
         return json.dumps(fn(job))
     except Exception as e:
         return json.dumps({"status": "error", "message": "%s: %s" % (type(e).__name__, e)})
