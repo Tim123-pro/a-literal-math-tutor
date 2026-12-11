@@ -231,18 +231,44 @@
       if (isSel(R)) renderGeometryPanel(R);
     };
     refresh();
+    // 1b) exact random verification (exact_check.py): the construction rebuilt at random parameters in exact arithmetic
+    //     (integers mod a 127-bit prime) or at 60 digits; a goal true there is certain (error bound < 1e-30), a goal
+    //     false there is not a theorem of this construction. Then lemma mining (lemmas.py) on the same figures.
+    const synthetic = (g) => g.status === "proven" && !["exact", "coords"].includes(g.method);
+    const wantSynth = (g) => (R.pure ? !synthetic(g) : g.status !== "proven");
+    runStatus(R, "Checking every part exactly at random figures…");
+    const ex = await AG.run(Object.assign(base(), { mode: "exact", goals: goals.map((g) => g.pred) }), 60000).catch(() => null);
+    if (signal.aborted) throw { code: "cancelled" };
+    if (ex && ex.status === "done") {
+      R.ag.exact = { exact: !!ex.exact, why: ex.why_not_exact || "", rigid: ex.rigid || [], seconds: ex.seconds };
+      (ex.results || []).forEach((x, i) => {
+        const g = goals[i];
+        if (!g) return;
+        g.exact = { status: x.status, exact: !!x.exact, error: x.error || null, value_deg: x.value_deg || null };
+        if (x.status === "true" && g.status !== "proven") {
+          if (x.exact && (!/^acompute\b/.test(g.pred) || x.value_deg)) { g.status = "proven"; g.method = "exact"; if (x.value_deg) g.value_deg = x.value_deg; }
+          else g.verified = true;
+        }
+        if (x.status === "false") g.exactFalse = true;
+      });
+      refresh();
+    }
+    runStatus(R, "Looking for the lemmas that hold in the figure…");
+    const mined = await AG.run(Object.assign(base(), { mode: "mine", goals: goals.map((g) => g.pred), seconds: 3, closure_seconds: R.quick ? 4 : 8, max_lemmas: 14, max_aux: 6 }), 90000).catch(() => null);
+    if (signal.aborted) throw { code: "cancelled" };
+    if (mined && mined.status === "done") { R.ag.lemmas = mined.lemmas || []; R.ag.mineAux = mined.aux || []; R.ag.lemmaSeconds = mined.seconds; }
     // After an auxiliary point is found for one goal, re-check the others with it (it often helps them too).
     const recheck = async () => {
-      const open = goals.filter((g) => g.status !== "proven");
+      const open = goals.filter(wantSynth);
       if (!open.length || !R.ag.aux.length) return;
       const r = await AG.run(Object.assign(base(), { mode: "claims", claims: open.map((g) => g.pred), aux: R.ag.aux }));
       if (r.status !== "checked") return;
-      open.forEach((g, i) => { if (r.results[i] === "follows") { g.status = "proven"; g.aux = R.ag.aux.slice(); if (r.values && r.values[i]) g.value_deg = r.values[i]; } });
+      open.forEach((g, i) => { if (r.results[i] === "follows") { g.status = "proven"; delete g.method; g.aux = R.ag.aux.slice(); if (r.values && r.values[i]) g.value_deg = r.values[i]; } });
       if (r.coords) R.ag.coords = r.coords;
     };
     const addAux = (list, g, r) => {
       list.forEach((a) => { if (!R.ag.aux.some((x) => x.construction === a.construction)) R.ag.aux.push(Object.assign({}, a, { forPart: g.part })); });
-      g.status = "proven"; g.aux = R.ag.aux.slice();
+      g.status = "proven"; g.aux = R.ag.aux.slice(); delete g.method;
       if (r.value_deg) g.value_deg = r.value_deg;
       if (r.coords) R.ag.coords = r.coords;
     };
@@ -278,18 +304,28 @@
       await Promise.race([ALG.start().catch(() => {}), new Promise((res) => setTimeout(res, 20000))]);
       if (signal.aborted) throw { code: "cancelled" };
     }
-    for (const g of openGoals()) {
-      if (g.status === "proven") continue;
+    for (const g of goals.filter(wantSynth)) {
+      if (!wantSynth(g)) continue;
       runStatus(R, "Part " + (g.part || "?") + " isn't proved from the givens alone. The engine is trying standard auxiliary points…");
-      const end = Date.now() + 1000 * Math.max(15, Math.round(budget / Math.max(1, openGoals().length)));
+      // first the points the lemma miner ranked highest (they create the most coincidences in the figure)
+      for (const a of (R.ag.mineAux || []).slice(0, 4)) {
+        if (!wantSynth(g)) break;
+        const nm = ["x1", "x2", "x3", "x4"].find((n) => !form.points.includes(n) && !R.ag.aux.some((q) => q.points.includes(n)));
+        if (!nm) break;
+        const c = { construction: a.construction.replace(/X/g, nm), points: [nm], facts: a.facts.replace(/X/g, nm), why: a.why, auto: true, draw: "" };
+        const r = await AG.run(Object.assign(base(), { goal: g.pred, aux: R.ag.aux.concat([c]), closure_seconds: 8 }), 60000).catch(() => null);
+        if (signal.aborted) throw { code: "cancelled" };
+        if (r && r.status === "proven") { addAux([c], g, r); await recheck(); refresh(); }
+      }
+      const end = Date.now() + 1000 * Math.max(15, Math.round(budget / Math.max(1, goals.filter(wantSynth).length)));
       let start = 0, tried = 0, slice = 1.5, r = null;
-      while (g.status !== "proven") {
+      while (wantSynth(g)) {
         const left = (end - Date.now()) / 1000;
         if (left < 1) break;
         r = await AG.run(Object.assign(base(), { goal: g.pred, mode: "auto", aux: R.ag.aux, start, seconds: Math.min(slice, left), limit: left }), 200000);
         if (signal.aborted) throw { code: "cancelled" };
         tried += r.tried || 0;
-        if (r.status === "proven") { if (g.status !== "proven") { addAux(r.aux, g, r); await recheck(); } break; }
+        if (r.status === "proven") { if (wantSynth(g)) { addAux(r.aux, g, r); await recheck(); } break; }
         if (r.status !== "not_proven" || r.next == null || r.next >= (r.candidates || 0)) break;
         // short slices while the coordinate check is pending (on a first visit it shares this worker, and may still be
         // loading between slices), longer ones after it has answered
@@ -301,11 +337,26 @@
     }
     // wait for the coordinate check only while it can still settle something
     if (!bashDone && openGoals().length) { runStatus(R, "Finishing the exact coordinate check…"); await bashP; refresh(); }
+    // 2c) a synthetic proof through the mined lemmas (lemmas.py run_chain): which lemmas make DDAR prove the goal, and
+    //     which of those DDAR proves from the givens (maybe with an auxiliary point). For the pure-geometry option and
+    //     Deep thinking, where a synthetic route matters most.
+    if (R.pure || R.mode === "deep") {
+      for (const g of goals.filter(wantSynth)) {
+        runStatus(R, "Part " + (g.part || "?") + ": looking for a synthetic route through the lemmas…");
+        const ch = await AG.run(Object.assign(base(), { mode: "chain", goal: g.pred, aux: R.ag.aux, seconds: R.quick ? 12 : 25 }), 120000).catch(() => null);
+        if (signal.aborted) throw { code: "cancelled" };
+        if (ch && (ch.status === "synthetic" || ch.status === "lemmas")) {
+          g.chain = { status: ch.status, steps: ch.steps || [] };
+          if (ch.status === "synthetic" && (g.status !== "proven" || g.method)) { g.status = "proven"; g.method = "chain"; }
+        }
+        refresh();
+      }
+    }
     // 3) Claude proposes auxiliary points only for goals nothing has settled yet (saves tokens)
     let rounds = R.quick ? 0 : 1;
     const tried = [];
-    for (const g of openGoals().filter((q) => !q.verified)) {
-      for (let round = 1; g.status !== "proven" && rounds > 0 && round <= 2; round++) {
+    for (const g of goals.filter((q) => wantSynth(q) && !q.verified && !(q.chain && q.chain.status === "synthetic"))) {
+      for (let round = 1; wantSynth(g) && rounds > 0 && round <= 2; round++) {
         rounds--;
         runStatus(R, "Part " + (g.part || "?") + " needs auxiliary points. Claude proposes constructions, the engine tests each one…");
         const gform = Object.assign({}, form, { goal: g.pred, plain: form.plain + " (now: part " + (g.part || "?") + ", " + (g.say || g.pred) + ")" });
@@ -347,10 +398,25 @@
       const head = "- Part " + (g.part || "?") + ": " + (g.say ? g.say + " (" + g.pred + ")" : g.pred) + " → ";
       if (g.status === "proven" && g.value_deg) lines.push(head + "the engine CERTIFIED the directed angle = " + g.value_deg + "° (mod 180°); your answer must match it (the undirected angle is that value or 180° minus it; decide from the figure).");
       else if (g.status === "proven" && g.method === "coords") lines.push(head + "PROVEN TRUE by an exact coordinate computation (no synthetic proof found by the engine). Write a synthetic proof the student can follow; coordinates are a last resort.");
+      else if (g.status === "proven" && g.method === "exact") lines.push(head + "CERTAINLY TRUE: the figure was rebuilt at random positions in exact arithmetic and the statement held every time (no synthetic proof found by the engine yet). Write a synthetic proof the student can follow; the lemmas below are the stepping stones.");
+      else if (g.status === "proven" && g.method === "chain") lines.push(head + "PROVEN synthetically by the engine through the lemmas listed under 'Synthetic route'.");
       else if (g.status === "proven") lines.push(head + "PROVEN" + (g.aux && g.aux.length ? " with the auxiliary point(s) " + g.aux.map((a) => a.points.join(", ")).join("; ") : " from the givens alone") + ".");
       else if (g.verified) lines.push(head + "TRUE: confirmed at random figures to 22+ digits (no symbolic proof yet). Prove it with care.");
+      else if (g.exactFalse) lines.push(head + "FALSE in general figures of this construction (it held only in the drawn one): the translation or the statement is suspect; check the problem's hypotheses carefully.");
       else lines.push(head + "NOT PROVEN by the engine within its search (this does not make it false; prove it with extra care).");
+      if (g.chain && (g.chain.steps || []).length) {
+        lines.push("  Synthetic route for part " + (g.part || "?") + (g.chain.status === "synthetic" ? " (every step checked by the deduction engine)" : " (the goal follows from these lemmas by the deduction engine; steps marked OPEN still need your own proof)") + ":");
+        g.chain.steps.forEach((st, i) => lines.push("   " + (i + 1) + ". " + st.text + " (" + st.lemma + ") — " + (st.by === "ddar" ? "follows from the givens and the steps before" : st.by === "aux" ? "follows with the auxiliary point " + ((st.aux && st.aux.why) || (st.aux && st.aux.construction) || "") : "OPEN: true (checked exactly) but not derived by the engine")));
+        lines.push("   then the goal follows.");
+      }
     });
+    if ((ag.lemmas || []).length) {
+      lines.push("LEMMAS THAT HOLD IN THIS FIGURE (found by testing every relation among the points at random exact figures; all are TRUE, none follows directly from the givens by the deduction engine; private stepping stones for you, never mention how they were found; a lemma you use still needs its own proof in the solution):");
+      ag.lemmas.slice(0, 12).forEach((l) => lines.push("- " + l.text + (l.pred ? " (" + l.pred + ")" : "")));
+    }
+    if ((ag.mineAux || []).length) {
+      lines.push("Auxiliary points that create the most coincidences in this figure (may unlock the lemmas): " + ag.mineAux.slice(0, 3).map((a) => a.why + (a.relations && a.relations.length ? " [" + a.relations.slice(0, 3).join("; ") + "]" : "")).join(" · ") + ".");
+    }
     (ag.aux || []).forEach((a) => lines.push("Auxiliary " + a.points.join(", ") + ": " + a.facts + (a.why ? " — " + a.why : "") + (a.forPart ? " (found for part " + a.forPart + ")" : "")));
     if ((ag.aux || []).length) lines.push("These auxiliary points show that a proof exists; use them only if they give the SHORTEST proof. A transformation or a classical lemma that avoids extra points is better.");
     if ((ag.skipped || []).length) lines.push("Parts the geometry engine could not express (handled separately): " + ag.skipped.map((x) => (x.part || "?") + ") " + (x.why || "")).join("; ") + ".");

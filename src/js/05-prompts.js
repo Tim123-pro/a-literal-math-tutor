@@ -38,6 +38,34 @@
     ctx.examStyle = ctx.keyStyle || ctx.examGeo;
     ctx.alt = !ctx.keyStyle && !fast && R.mode !== "deep" && !!R.alt;   // the answer key has ONE solution
     ctx.examPoints = ctx.examStyle && R.examPoints !== false;
+    ctx.pure = !!R.pure;
+  }
+  // "Lời giải: hình học thuần" (pure geometry, 2.1.0): the SOLUTION must be synthetic. The engines still use algebra,
+  // coordinates and random exact checks internally to know what is true and to find the route; that is never shown.
+  function pureRules(ctx) {
+    if (!ctx || !ctx.pure) return "";
+    return "PURE GEOMETRY (the student asked for it): the solution must be SYNTHETIC. FORBIDDEN in the solution: coordinates of any kind (Cartesian, barycentric, trilinear, 'choose a coordinate system'), vectors (\\vec, \\overrightarrow, dot products), complex numbers, and any algebraic or trigonometric computation that replaces the geometric argument. ALLOWED: angle chasing, congruent and similar triangles, cyclic quadrilaterals, power of a point, radical axes, Menelaus, Ceva, Ptolemy, metric relations of lengths and ratios, transformations (homothety, reflection, rotation, inversion, spiral similarity), classical named lemmas. A step that uses a forbidden method is a breach even when it is correct.";
+  }
+  const PURE_BREACH = [
+    [/(?:hệ\s+(?:trục\s+)?tọa\s+độ|hệ\s+(?:trục\s+)?toạ\s+độ|tọa\s+độ|toạ\s+độ|\bOxy\b|coordinate|barycentric|tỉ\s+cự|trilinear)/i, ["toạ độ", "coordinates"]],
+    [/(?:vectơ|véc[\s-]?tơ|\bvectors?\b|\\vec\s*\{|\\overrightarrow|tích\s+vô\s+hướng|dot\s+product)/i, ["vectơ", "vectors"]],
+    [/(?:số\s+phức|complex\s+numbers?|\bcomplex\s+plane|mặt\s+phẳng\s+phức)/i, ["số phức", "complex numbers"]]
+  ];
+  // the forbidden method a solution uses, as a word in the run's language, or "" (a "không dùng toạ độ" line is not one)
+  function pureBreach(text, vi) {
+    const t = String(text || "").replace(/(?:không|chẳng|without|no|not|never)\s+(?:dùng|sử dụng|cần|use|using|any)?\s*/gi, "\u0000");
+    for (const [re, w] of PURE_BREACH) {
+      const m = t.match(new RegExp(re.source, "gi")) || [];
+      const idx = []; let k = 0;
+      for (const x of m) { const at = t.indexOf(x, k); k = at + 1; if (t[at - 1] !== "\u0000") idx.push(at); }
+      if (idx.length) return vi ? w[0] : w[1];
+    }
+    return "";
+  }
+  function pureFallbackLine(R, method) {
+    return /Vietnamese/.test((R.ctx && R.ctx.lang) || "") || (typeof uiVi === "function" && uiVi() && !R.ctx.lang)
+      ? "> Chưa tìm được lời giải hình học thuần; dưới đây là lời giải đã kiểm chứng bằng " + method + "."
+      : "> No pure-geometry solution was found yet; below is the verified solution, which uses " + method + ".";
   }
   // The answer-key style sets the PRESENTATION only, never the knowledge (owner's correction, 11 Dec 2026): the methods are
   // limited only by "What you already know" / the selected documents; with both empty there are NO LIMITS (up to IMO level).
@@ -346,6 +374,7 @@
       ctx.examStyle ? "\n" + examStyleBlock(ctx) + "\n" : "",
       BREVITY,
       ...(ctx.keyStyle ? [keyRules(ctx)] : []),
+      pureRules(ctx),
       NO_TOOL_TALK,
       NO_FILLER,
       "Write in " + ctx.lang + '. Begin directly with "## Problem".'

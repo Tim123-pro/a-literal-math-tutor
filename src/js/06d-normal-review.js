@@ -31,7 +31,7 @@
     return [
       "SEVERITY of each flag:",
       "- critical: a false statement, a wrong computation, a wrong or incomplete final answer, or a logical error that breaks the argument;",
-      "- major: the argument needs something that is missing (a case, a domain condition, a root to reject, a justification of a non-obvious step or of the configuration)" + (noLimits(ctx) ? "" : ", or a method beyond what the student knows used without saying so") + (ctx.keyStyle ? ", or a breach of the answer-key rules that changes the content (a second method, remarks or notes after the solution)" : "") + ";",
+      "- major: the argument needs something that is missing (a case, a domain condition, a root to reject, a justification of a non-obvious step or of the configuration)" + (noLimits(ctx) ? "" : ", or a method beyond what the student knows used without saying so") + (ctx.keyStyle ? ", or a breach of the answer-key rules that changes the content (a second method, remarks or notes after the solution)" : "") + (ctx.pure ? ", or a coordinate, vector or complex-number step in a solution that must be pure geometry" : "") + ";",
       "- minor: wording, layout or order of lines, a reason that could be more precise, a step that could be clearer, a remark about an engine or a tool (removed automatically): the argument still stands." + (ctx.examStyle ? " The layout of the lines and the answer-key phrases is minor: a formatting pass rewrites it." : ""),
       "Flag only real problems you can point to; taste is not a flag.",
       "",
@@ -118,6 +118,7 @@
       "2. MISSING CASES: domain conditions, extraneous or lost roots, ± cases, signs, boundary and equality cases, degenerate or other configurations of a figure, both directions of an 'if and only if', every part of the question answered with exactly what is asked (not an easier or nearby statement), a hidden assumption, a crux waved through in a sentence. Your own list of cases helps.",
       knows,
       ctx.keyStyle ? "4. THE PRESENTATION: check " + keyPresentation() + ". A second method or remarks after the solution is major; the layout of the lines, the phrases and a mention of an engine or a tool are minor (a formatting pass rewrites them)." : "",
+      ctx.pure ? "5. PURE GEOMETRY: the student asked for a synthetic solution. A step that uses coordinates, vectors or complex numbers (or an algebraic or trigonometric computation that replaces the geometric argument) is MAJOR, even when it is correct; quote it." : "",
       "Review only: do NOT fix or rewrite the solution. You review alone and never see the other reviewer's verdict.",
       "",
       "PROBLEM:", ctx.problemRaw || "(given as a photo; use the restatement in the solution)",
@@ -294,6 +295,7 @@
       "",
       ctx.examStyle ? "Keep the exam-style write-up of ## Solution (" + (ctx.examGeo !== false ? "figure block first, then " : "") + "parts a), b), … one statement per line with reasons in brackets, brace systems, \\tag numbers)." : "",
       keyRules(ctx),
+      pureRules(ctx),
       NO_TOOL_TALK,
       NO_FILLER,
       "OUTPUT the complete corrected solution only, starting with its first '## ' heading (the same sections: ## Problem, ## Answer, ## Solution" + (ctx.alt ? ", ## Another solution if present" : "") + (ctx.stuck ? ", ## Your sticking point" : "") + ", ## Key ideas used). Write in " + ctx.lang + "."

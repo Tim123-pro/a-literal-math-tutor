@@ -909,6 +909,10 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <option value="detail" data-i18n="presentDetail">Detailed explanation</option>
       </select>
     </div>
+    <label class="toggle pure" for="pureGeo">
+      <input type="checkbox" id="pureGeo">
+      <span data-i18n="pureGeo">Pure geometry (no coordinates, vectors, complex numbers)</span>
+    </label>
 
     <div class="field">
       <div class="label-row">
@@ -8994,7 +8998,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     issuesBox: q("#issuesBox"), checksBox: q("#checksBox"), toolLog: q("#toolLog"), toolBlock: q("#toolBlock"),
     startBox: q("#startBox"), startText: q("#startText"), rawBox: q("#rawBox"),
     quiz: q("#quiz"), score: q("#score"),
-    geoPanel: q("#geoPanel"), geoBody: q("#geoBody"), useAG: q("#useAG"), examStyle: q("#examStyle"), examPoints: q("#examPoints"), presentSel: q("#presentSel"),
+    geoPanel: q("#geoPanel"), geoBody: q("#geoBody"), useAG: q("#useAG"), examStyle: q("#examStyle"), examPoints: q("#examPoints"), presentSel: q("#presentSel"), pureGeo: q("#pureGeo"),
     attemptText: q("#attemptText"), attemptBtn: q("#attemptBtn"), attemptStatus: q("#attemptStatus"), attemptPhoto: q("#attemptPhoto"), attemptPhotoName: q("#attemptPhotoName"),
     attemptPhotoLbl: q("#attemptPhotoLbl"), coachBox: q("#coachBox"), studyMode: q("#studyMode"), coachIntro: q("#coachIntro"), pdfBtn: q("#pdfBtn"), walkBtn: q("#walkBtn"), pathBtn: q("#pathBtn"), solTools: q("#solTools"), modeSel: q("#modeSel"), saveUsage: q("#saveUsage"), autoPath: q("#autoPath"), altSolution: q("#altSolution"),
     selfTestBtn: q("#selfTestBtn"), selfTestSum: q("#selfTestSum"), selfTestList: q("#selfTestList"), algPanel: q("#algPanel"), algBody: q("#algBody"),
@@ -9629,6 +9633,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function setRunBadge(R, kind, text) { R.badge = { kind, text }; if (isSel(R)) setBadge(kind, text); }
   function setRunSolution(R, text, final) {
     text = stripToolTalk(cleanFiller(text));
+    // pure geometry asked for, but the final solution still uses another method: say so in one line, never silently
+    if (final && R.ctx.pure) {
+      const m = pureBreach(text, /Vietnamese/.test(R.ctx.lang || ""));
+      R.pureFound = !m;
+      if (m && text.indexOf("> Chưa tìm được lời giải hình học thuần") < 0 && text.indexOf("> No pure-geometry solution") < 0) text = pureFallbackLine(R, m) + "\n\n" + text;
+    }
     R.ctx.solution = text;
     R.solutionFinal = !!final;
     if (isSel(R)) { updateSolTools(R); setMD(el.solution, text, false, solOpts(R)); if (final) { attachSolutionPractice(R); renderCoach(R); applyStudyVeil(R); renderWalk(R); renderGuide(R); } }
@@ -10089,7 +10099,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const v = R.view;
     return {
       id: R.id, title: R.title, createdAt: R.createdAt, updatedAt: Date.now(), status: R.status, appVersion: APP_VERSION,
-      model: R.model, useWeb: R.useWeb, mode: R.mode || "normal", fast: R.fast ? fastRecord(R.fast) : null, deep: R.mode === "deep" && R.deep ? deepRecord(R.deep) : null, normal: (R.mode || "normal") === "normal" && R.normal ? normalRecord(R.normal) : null, quick: !!R.quick, saveUsage: R.saveUsage !== false, examStyle: R.examStyle !== false, examPoints: R.examPoints !== false, alt: !!R.alt, present: R.present || "detail",
+      model: R.model, useWeb: R.useWeb, mode: R.mode || "normal", fast: R.fast ? fastRecord(R.fast) : null, deep: R.mode === "deep" && R.deep ? deepRecord(R.deep) : null, normal: (R.mode || "normal") === "normal" && R.normal ? normalRecord(R.normal) : null, quick: !!R.quick, saveUsage: R.saveUsage !== false, examStyle: R.examStyle !== false, examPoints: R.examPoints !== false, alt: !!R.alt, present: R.present || "detail", pure: !!R.pure,
       ctx: { problem: R.ctx.problem, problemRaw: R.ctx.problemRaw, bg: R.ctx.bg, mats: R.ctx.mats || null, stuck: R.ctx.stuck, lang: R.ctx.lang, solution: R.ctx.solution, profile: R.ctx.profile, profileText: R.ctx.profileText, kind: R.ctx.kind || "", agText: R.ctx.agText || "", algText: R.ctx.algText || "", solverText: R.ctx.solverText || "", stepsText: R.ctx.stepsText || "", claimsText: R.ctx.claimsText || "", examStyle: !!R.ctx.examStyle, examPoints: !!R.ctx.examPoints, keyStyle: !!R.ctx.keyStyle, examGeo: R.ctx.examGeo !== false },
       solutionFinal: !!R.solutionFinal,
       badge: R.badge, solMeta: R.solMeta, checks: R.checks, issues: R.issues, issuesLabel: R.issuesLabel, checkSummary: R.checkSummary,
@@ -10109,7 +10119,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
   function problemKey(R) {
     const norm = String(R.ctx.problem || "").toLowerCase().replace(/\s+/g, " ").replace(/\s*([=+\-*/(),.;:$\\{}^_])\s*/g, "$1").trim();
-    return hashStr([norm, R.ctx.lang, R.model, R.useWeb ? 1 : 0, R.examStyle === false ? 0 : 1, R.mode === "fast" ? "fast" : R.mode === "deep" ? "deep" : R.quick ? 1 : 0, R.alt ? 1 : 0, String(R.ctx.bg || "").toLowerCase().trim(), String(R.ctx.stuck || "").trim(), (R.ctx.mats && R.ctx.mats.key) || "", noBackground(R.ctx) ? "nolimit" : ""].concat(R.present === "key" ? ["key"] : []).join("|"));
+    return hashStr([norm, R.ctx.lang, R.model, R.useWeb ? 1 : 0, R.examStyle === false ? 0 : 1, R.mode === "fast" ? "fast" : R.mode === "deep" ? "deep" : R.quick ? 1 : 0, R.alt ? 1 : 0, String(R.ctx.bg || "").toLowerCase().trim(), String(R.ctx.stuck || "").trim(), (R.ctx.mats && R.ctx.mats.key) || "", noBackground(R.ctx) ? "nolimit" : ""].concat(R.present === "key" ? ["key"] : []).concat(R.pure ? ["pure"] : []).join("|"));
   }
   function summaryOf(R) {
     return {
@@ -10147,7 +10157,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (R.alg && R.alg.status === "working") R.alg = { status: "model_failed", message: "The engine run was interrupted." };
     R.useAG = rec.useAG !== false;
     R.mode = rec.mode || "normal"; R.fast = rec.fast || null; R.deep = rec.deep || null; R.normal = rec.normal || null;
-    R.quick = !!rec.quick; R.saveUsage = rec.saveUsage !== false; R.examStyle = rec.examStyle !== false; R.examPoints = rec.examPoints !== false; R.alt = !!rec.alt; R.present = rec.present === "key" ? "key" : "detail";
+    R.quick = !!rec.quick; R.saveUsage = rec.saveUsage !== false; R.examStyle = rec.examStyle !== false; R.examPoints = rec.examPoints !== false; R.alt = !!rec.alt; R.present = rec.present === "key" ? "key" : "detail"; R.pure = !!rec.pure;
     R.coach = rec.coach || null;
     R.solver = rec.solver || null;
     R.steps = rec.steps || null; R.stepRepairs = rec.stepRepairs || 0; R.pathDeferred = !!rec.pathDeferred;
@@ -10792,6 +10802,34 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     ctx.examStyle = ctx.keyStyle || ctx.examGeo;
     ctx.alt = !ctx.keyStyle && !fast && R.mode !== "deep" && !!R.alt;   // the answer key has ONE solution
     ctx.examPoints = ctx.examStyle && R.examPoints !== false;
+    ctx.pure = !!R.pure;
+  }
+  // "Lời giải: hình học thuần" (pure geometry, 2.1.0): the SOLUTION must be synthetic. The engines still use algebra,
+  // coordinates and random exact checks internally to know what is true and to find the route; that is never shown.
+  function pureRules(ctx) {
+    if (!ctx || !ctx.pure) return "";
+    return "PURE GEOMETRY (the student asked for it): the solution must be SYNTHETIC. FORBIDDEN in the solution: coordinates of any kind (Cartesian, barycentric, trilinear, 'choose a coordinate system'), vectors (\\vec, \\overrightarrow, dot products), complex numbers, and any algebraic or trigonometric computation that replaces the geometric argument. ALLOWED: angle chasing, congruent and similar triangles, cyclic quadrilaterals, power of a point, radical axes, Menelaus, Ceva, Ptolemy, metric relations of lengths and ratios, transformations (homothety, reflection, rotation, inversion, spiral similarity), classical named lemmas. A step that uses a forbidden method is a breach even when it is correct.";
+  }
+  const PURE_BREACH = [
+    [/(?:hệ\s+(?:trục\s+)?tọa\s+độ|hệ\s+(?:trục\s+)?toạ\s+độ|tọa\s+độ|toạ\s+độ|\bOxy\b|coordinate|barycentric|tỉ\s+cự|trilinear)/i, ["toạ độ", "coordinates"]],
+    [/(?:vectơ|véc[\s-]?tơ|\bvectors?\b|\\vec\s*\{|\\overrightarrow|tích\s+vô\s+hướng|dot\s+product)/i, ["vectơ", "vectors"]],
+    [/(?:số\s+phức|complex\s+numbers?|\bcomplex\s+plane|mặt\s+phẳng\s+phức)/i, ["số phức", "complex numbers"]]
+  ];
+  // the forbidden method a solution uses, as a word in the run's language, or "" (a "không dùng toạ độ" line is not one)
+  function pureBreach(text, vi) {
+    const t = String(text || "").replace(/(?:không|chẳng|without|no|not|never)\s+(?:dùng|sử dụng|cần|use|using|any)?\s*/gi, "\u0000");
+    for (const [re, w] of PURE_BREACH) {
+      const m = t.match(new RegExp(re.source, "gi")) || [];
+      const idx = []; let k = 0;
+      for (const x of m) { const at = t.indexOf(x, k); k = at + 1; if (t[at - 1] !== "\u0000") idx.push(at); }
+      if (idx.length) return vi ? w[0] : w[1];
+    }
+    return "";
+  }
+  function pureFallbackLine(R, method) {
+    return /Vietnamese/.test((R.ctx && R.ctx.lang) || "") || (typeof uiVi === "function" && uiVi() && !R.ctx.lang)
+      ? "> Chưa tìm được lời giải hình học thuần; dưới đây là lời giải đã kiểm chứng bằng " + method + "."
+      : "> No pure-geometry solution was found yet; below is the verified solution, which uses " + method + ".";
   }
   // The answer-key style sets the PRESENTATION only, never the knowledge (owner's correction, 11 Dec 2026): the methods are
   // limited only by "What you already know" / the selected documents; with both empty there are NO LIMITS (up to IMO level).
@@ -11100,6 +11138,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       ctx.examStyle ? "\n" + examStyleBlock(ctx) + "\n" : "",
       BREVITY,
       ...(ctx.keyStyle ? [keyRules(ctx)] : []),
+      pureRules(ctx),
       NO_TOOL_TALK,
       NO_FILLER,
       "Write in " + ctx.lang + '. Begin directly with "## Problem".'
@@ -11419,6 +11458,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         ? "Use the most effective and suitable method, at any level (see NO LIMITS); every method counts as known."
         : "Build the solution only from what the student knows (profile" + (ctx.matsDigest ? " and their materials" : "") + ") with their curriculum's methods, names and notation. If the problem truly needs something beyond that, use it anyway and mark it as new in <methods>.",
       ctx.keyStyle ? "\n" + examStyleBlock(ctx) + "\n\n" + keyRules(ctx) : "",
+      pureRules(ctx),
       "",
       "OUTPUT exactly these tags, in this order, and nothing else:",
       "<problem>the problem restated precisely in one or two lines</problem>",
@@ -11926,7 +11966,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       noLimits(ctx)
         ? "NO LIMITS: every method counts as known (fits \"known\"); order the approaches from the shortest and clearest."
         : "Order them: first the approaches built ONLY from what the student knows (fits \"known\"), the most elegant first; then at most two that need an idea beyond it (fits \"new: <the idea, and the grade or chapter that teaches it>\").",
-      "At least one approach must be a SURE ROUTE: a computational method that always works for this kind of problem, even if long (geometry: coordinates, complex numbers, barycentric or trigonometric computation; algebra: a substitution then SOS, a case split or a direct computation); put \"sure route\" in its family.",
+      ctx.pure
+        ? pureRules(ctx) + " So EVERY approach here must be synthetic (no coordinate, vector or complex-number family). The SURE ROUTE is the synthetic route through the engine's verified lemmas and its synthetic route when they are listed above (prove each lemma, then conclude); put \"sure route\" in its family."
+        : "At least one approach must be a SURE ROUTE: a computational method that always works for this kind of problem, even if long (geometry: coordinates, complex numbers, barycentric or trigonometric computation; algebra: a substitution then SOS, a case split or a direct computation); put \"sure route\" in its family.",
       "Then choose 3 or 4 of them to try, best first: the most likely to give a VERIFIED solution first (a sure route among the first two), and the most different from each other" + (noLimits(ctx) ? "." : ", \"known\" ones first (at most one \"new\" one, and only if it is much shorter or the only sure route)."),
       "",
       "OUTPUT exactly these tags and nothing else:",
@@ -12021,6 +12063,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "WRITE-UP: the shortest complete, rigorous solution along this approach. Every line states a new fact; routine algebra goes in one line; well-known results of the student's curriculum are quoted by name, not re-proved; never restate the givens. Every step that isn't immediate still gets its reason.",
       ctx.examStyle ? "\n" + examStyleBlock(ctx) + "\n" : "",
       keyRules(ctx),
+      pureRules(ctx),
       NO_TOOL_TALK,
       "If this approach truly cannot work, write only <dead_end>why, in one or two sentences</dead_end>.",
       tasks.length ? "\nENGINE TASKS (the algebra engine checks your final answer against these):\n" + deepTaskList(tasks) : "",
@@ -12101,6 +12144,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "- [Critical Error] a false statement, a wrong computation, a logical fallacy, or a missing case that breaks the argument;",
       "- [Justification Gap] a claim that may be true but is not adequately justified (a step skipped, a hypothesis of a theorem not checked, a configuration assumed)" + (R.ctx.keyStyle ? ";" : "."),
       R.ctx.keyStyle ? "- [Presentation] a breach of " + keyPresentation() + "." : "",
+      R.ctx.pure ? "- [Method] the student asked for a PURE GEOMETRY solution: a step that uses coordinates, vectors or complex numbers (or a computation replacing the geometric argument) is a breach, even when it is correct." : "",
       "",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
       "",
@@ -12112,7 +12156,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       "OUTPUT exactly these tags, the verdict first:",
       "<verdict>PASS when there is no issue at all, otherwise FAIL</verdict>",
-      "<issues>one line per issue: '- [Critical Error] step n: \"the quoted text\" — why' or '- [Justification Gap] step n: \"…\" — what is missing'" + (R.ctx.keyStyle ? " or '- [Presentation] \"…\" — what breaks the answer-key style'" : "") + "; or the single word None</issues>",
+      "<issues>one line per issue: '- [Critical Error] step n: \"the quoted text\" — why' or '- [Justification Gap] step n: \"…\" — what is missing'" + (R.ctx.keyStyle ? " or '- [Presentation] \"…\" — what breaks the answer-key style'" : "") + (R.ctx.pure ? " or '- [Method] step n: \"…\" — the non-synthetic method used'" : "") + "; or the single word None</issues>",
       "",
       PROOF_RUBRIC,
       SCORE_TAG,
@@ -12161,6 +12205,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       ctx.examStyle ? "Keep the exam-style layout (" + (ctx.examGeo ? "figure block first, then " : "") + "the parts line by line with reasons in brackets)." : "",
       keyRules(ctx),
+      pureRules(ctx),
       "OUTPUT the corrected solution with the same tags in the same order (<idea>, <answer>, <solution>, <methods>" + (deepTasks(R).length ? ", <claim>" : "") + (ctx.stuck ? ", <stuck>" : "") + ", <checks>) and nothing else. " + NO_TOOL_TALK + " " + NO_FILLER + " Write in " + ctx.lang + "."
     ].join("\n");
   }
@@ -12273,6 +12318,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       RULES,
       ctx.examStyle ? "\nKeep the exam-style layout (" + (ctx.examGeo ? "figure block first, then " : "") + "the parts line by line with reasons in brackets).\n" : "",
       keyRules(ctx),
+      pureRules(ctx),
       NO_TOOL_TALK,
       "OUTPUT up to 3 blocks, nothing else:",
       "<rewrite><change>what you changed, in one line</change><idea>…</idea><answer>…</answer><solution>…</solution><methods>…</methods>" + (deepTasks(R).length ? "<claim>…</claim>" : "") + "<checks>[…]</checks></rewrite>",
@@ -12777,7 +12823,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     return [
       "SEVERITY of each flag:",
       "- critical: a false statement, a wrong computation, a wrong or incomplete final answer, or a logical error that breaks the argument;",
-      "- major: the argument needs something that is missing (a case, a domain condition, a root to reject, a justification of a non-obvious step or of the configuration)" + (noLimits(ctx) ? "" : ", or a method beyond what the student knows used without saying so") + (ctx.keyStyle ? ", or a breach of the answer-key rules that changes the content (a second method, remarks or notes after the solution)" : "") + ";",
+      "- major: the argument needs something that is missing (a case, a domain condition, a root to reject, a justification of a non-obvious step or of the configuration)" + (noLimits(ctx) ? "" : ", or a method beyond what the student knows used without saying so") + (ctx.keyStyle ? ", or a breach of the answer-key rules that changes the content (a second method, remarks or notes after the solution)" : "") + (ctx.pure ? ", or a coordinate, vector or complex-number step in a solution that must be pure geometry" : "") + ";",
       "- minor: wording, layout or order of lines, a reason that could be more precise, a step that could be clearer, a remark about an engine or a tool (removed automatically): the argument still stands." + (ctx.examStyle ? " The layout of the lines and the answer-key phrases is minor: a formatting pass rewrites it." : ""),
       "Flag only real problems you can point to; taste is not a flag.",
       "",
@@ -12864,6 +12910,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "2. MISSING CASES: domain conditions, extraneous or lost roots, ± cases, signs, boundary and equality cases, degenerate or other configurations of a figure, both directions of an 'if and only if', every part of the question answered with exactly what is asked (not an easier or nearby statement), a hidden assumption, a crux waved through in a sentence. Your own list of cases helps.",
       knows,
       ctx.keyStyle ? "4. THE PRESENTATION: check " + keyPresentation() + ". A second method or remarks after the solution is major; the layout of the lines, the phrases and a mention of an engine or a tool are minor (a formatting pass rewrites them)." : "",
+      ctx.pure ? "5. PURE GEOMETRY: the student asked for a synthetic solution. A step that uses coordinates, vectors or complex numbers (or an algebraic or trigonometric computation that replaces the geometric argument) is MAJOR, even when it is correct; quote it." : "",
       "Review only: do NOT fix or rewrite the solution. You review alone and never see the other reviewer's verdict.",
       "",
       "PROBLEM:", ctx.problemRaw || "(given as a photo; use the restatement in the solution)",
@@ -13040,6 +13087,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       ctx.examStyle ? "Keep the exam-style write-up of ## Solution (" + (ctx.examGeo !== false ? "figure block first, then " : "") + "parts a), b), … one statement per line with reasons in brackets, brace systems, \\tag numbers)." : "",
       keyRules(ctx),
+      pureRules(ctx),
       NO_TOOL_TALK,
       NO_FILLER,
       "OUTPUT the complete corrected solution only, starting with its first '## ' heading (the same sections: ## Problem, ## Answer, ## Solution" + (ctx.alt ? ", ## Another solution if present" : "") + (ctx.stuck ? ", ## Your sticking point" : "") + ", ## Key ideas used). Write in " + ctx.lang + "."
@@ -16474,18 +16522,44 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (isSel(R)) renderGeometryPanel(R);
     };
     refresh();
+    // 1b) exact random verification (exact_check.py): the construction rebuilt at random parameters in exact arithmetic
+    //     (integers mod a 127-bit prime) or at 60 digits; a goal true there is certain (error bound < 1e-30), a goal
+    //     false there is not a theorem of this construction. Then lemma mining (lemmas.py) on the same figures.
+    const synthetic = (g) => g.status === "proven" && !["exact", "coords"].includes(g.method);
+    const wantSynth = (g) => (R.pure ? !synthetic(g) : g.status !== "proven");
+    runStatus(R, "Checking every part exactly at random figures…");
+    const ex = await AG.run(Object.assign(base(), { mode: "exact", goals: goals.map((g) => g.pred) }), 60000).catch(() => null);
+    if (signal.aborted) throw { code: "cancelled" };
+    if (ex && ex.status === "done") {
+      R.ag.exact = { exact: !!ex.exact, why: ex.why_not_exact || "", rigid: ex.rigid || [], seconds: ex.seconds };
+      (ex.results || []).forEach((x, i) => {
+        const g = goals[i];
+        if (!g) return;
+        g.exact = { status: x.status, exact: !!x.exact, error: x.error || null, value_deg: x.value_deg || null };
+        if (x.status === "true" && g.status !== "proven") {
+          if (x.exact && (!/^acompute\b/.test(g.pred) || x.value_deg)) { g.status = "proven"; g.method = "exact"; if (x.value_deg) g.value_deg = x.value_deg; }
+          else g.verified = true;
+        }
+        if (x.status === "false") g.exactFalse = true;
+      });
+      refresh();
+    }
+    runStatus(R, "Looking for the lemmas that hold in the figure…");
+    const mined = await AG.run(Object.assign(base(), { mode: "mine", goals: goals.map((g) => g.pred), seconds: 3, closure_seconds: R.quick ? 4 : 8, max_lemmas: 14, max_aux: 6 }), 90000).catch(() => null);
+    if (signal.aborted) throw { code: "cancelled" };
+    if (mined && mined.status === "done") { R.ag.lemmas = mined.lemmas || []; R.ag.mineAux = mined.aux || []; R.ag.lemmaSeconds = mined.seconds; }
     // After an auxiliary point is found for one goal, re-check the others with it (it often helps them too).
     const recheck = async () => {
-      const open = goals.filter((g) => g.status !== "proven");
+      const open = goals.filter(wantSynth);
       if (!open.length || !R.ag.aux.length) return;
       const r = await AG.run(Object.assign(base(), { mode: "claims", claims: open.map((g) => g.pred), aux: R.ag.aux }));
       if (r.status !== "checked") return;
-      open.forEach((g, i) => { if (r.results[i] === "follows") { g.status = "proven"; g.aux = R.ag.aux.slice(); if (r.values && r.values[i]) g.value_deg = r.values[i]; } });
+      open.forEach((g, i) => { if (r.results[i] === "follows") { g.status = "proven"; delete g.method; g.aux = R.ag.aux.slice(); if (r.values && r.values[i]) g.value_deg = r.values[i]; } });
       if (r.coords) R.ag.coords = r.coords;
     };
     const addAux = (list, g, r) => {
       list.forEach((a) => { if (!R.ag.aux.some((x) => x.construction === a.construction)) R.ag.aux.push(Object.assign({}, a, { forPart: g.part })); });
-      g.status = "proven"; g.aux = R.ag.aux.slice();
+      g.status = "proven"; g.aux = R.ag.aux.slice(); delete g.method;
       if (r.value_deg) g.value_deg = r.value_deg;
       if (r.coords) R.ag.coords = r.coords;
     };
@@ -16521,18 +16595,28 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       await Promise.race([ALG.start().catch(() => {}), new Promise((res) => setTimeout(res, 20000))]);
       if (signal.aborted) throw { code: "cancelled" };
     }
-    for (const g of openGoals()) {
-      if (g.status === "proven") continue;
+    for (const g of goals.filter(wantSynth)) {
+      if (!wantSynth(g)) continue;
       runStatus(R, "Part " + (g.part || "?") + " isn't proved from the givens alone. The engine is trying standard auxiliary points…");
-      const end = Date.now() + 1000 * Math.max(15, Math.round(budget / Math.max(1, openGoals().length)));
+      // first the points the lemma miner ranked highest (they create the most coincidences in the figure)
+      for (const a of (R.ag.mineAux || []).slice(0, 4)) {
+        if (!wantSynth(g)) break;
+        const nm = ["x1", "x2", "x3", "x4"].find((n) => !form.points.includes(n) && !R.ag.aux.some((q) => q.points.includes(n)));
+        if (!nm) break;
+        const c = { construction: a.construction.replace(/X/g, nm), points: [nm], facts: a.facts.replace(/X/g, nm), why: a.why, auto: true, draw: "" };
+        const r = await AG.run(Object.assign(base(), { goal: g.pred, aux: R.ag.aux.concat([c]), closure_seconds: 8 }), 60000).catch(() => null);
+        if (signal.aborted) throw { code: "cancelled" };
+        if (r && r.status === "proven") { addAux([c], g, r); await recheck(); refresh(); }
+      }
+      const end = Date.now() + 1000 * Math.max(15, Math.round(budget / Math.max(1, goals.filter(wantSynth).length)));
       let start = 0, tried = 0, slice = 1.5, r = null;
-      while (g.status !== "proven") {
+      while (wantSynth(g)) {
         const left = (end - Date.now()) / 1000;
         if (left < 1) break;
         r = await AG.run(Object.assign(base(), { goal: g.pred, mode: "auto", aux: R.ag.aux, start, seconds: Math.min(slice, left), limit: left }), 200000);
         if (signal.aborted) throw { code: "cancelled" };
         tried += r.tried || 0;
-        if (r.status === "proven") { if (g.status !== "proven") { addAux(r.aux, g, r); await recheck(); } break; }
+        if (r.status === "proven") { if (wantSynth(g)) { addAux(r.aux, g, r); await recheck(); } break; }
         if (r.status !== "not_proven" || r.next == null || r.next >= (r.candidates || 0)) break;
         // short slices while the coordinate check is pending (on a first visit it shares this worker, and may still be
         // loading between slices), longer ones after it has answered
@@ -16544,11 +16628,26 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     }
     // wait for the coordinate check only while it can still settle something
     if (!bashDone && openGoals().length) { runStatus(R, "Finishing the exact coordinate check…"); await bashP; refresh(); }
+    // 2c) a synthetic proof through the mined lemmas (lemmas.py run_chain): which lemmas make DDAR prove the goal, and
+    //     which of those DDAR proves from the givens (maybe with an auxiliary point). For the pure-geometry option and
+    //     Deep thinking, where a synthetic route matters most.
+    if (R.pure || R.mode === "deep") {
+      for (const g of goals.filter(wantSynth)) {
+        runStatus(R, "Part " + (g.part || "?") + ": looking for a synthetic route through the lemmas…");
+        const ch = await AG.run(Object.assign(base(), { mode: "chain", goal: g.pred, aux: R.ag.aux, seconds: R.quick ? 12 : 25 }), 120000).catch(() => null);
+        if (signal.aborted) throw { code: "cancelled" };
+        if (ch && (ch.status === "synthetic" || ch.status === "lemmas")) {
+          g.chain = { status: ch.status, steps: ch.steps || [] };
+          if (ch.status === "synthetic" && (g.status !== "proven" || g.method)) { g.status = "proven"; g.method = "chain"; }
+        }
+        refresh();
+      }
+    }
     // 3) Claude proposes auxiliary points only for goals nothing has settled yet (saves tokens)
     let rounds = R.quick ? 0 : 1;
     const tried = [];
-    for (const g of openGoals().filter((q) => !q.verified)) {
-      for (let round = 1; g.status !== "proven" && rounds > 0 && round <= 2; round++) {
+    for (const g of goals.filter((q) => wantSynth(q) && !q.verified && !(q.chain && q.chain.status === "synthetic"))) {
+      for (let round = 1; wantSynth(g) && rounds > 0 && round <= 2; round++) {
         rounds--;
         runStatus(R, "Part " + (g.part || "?") + " needs auxiliary points. Claude proposes constructions, the engine tests each one…");
         const gform = Object.assign({}, form, { goal: g.pred, plain: form.plain + " (now: part " + (g.part || "?") + ", " + (g.say || g.pred) + ")" });
@@ -16590,10 +16689,25 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const head = "- Part " + (g.part || "?") + ": " + (g.say ? g.say + " (" + g.pred + ")" : g.pred) + " → ";
       if (g.status === "proven" && g.value_deg) lines.push(head + "the engine CERTIFIED the directed angle = " + g.value_deg + "° (mod 180°); your answer must match it (the undirected angle is that value or 180° minus it; decide from the figure).");
       else if (g.status === "proven" && g.method === "coords") lines.push(head + "PROVEN TRUE by an exact coordinate computation (no synthetic proof found by the engine). Write a synthetic proof the student can follow; coordinates are a last resort.");
+      else if (g.status === "proven" && g.method === "exact") lines.push(head + "CERTAINLY TRUE: the figure was rebuilt at random positions in exact arithmetic and the statement held every time (no synthetic proof found by the engine yet). Write a synthetic proof the student can follow; the lemmas below are the stepping stones.");
+      else if (g.status === "proven" && g.method === "chain") lines.push(head + "PROVEN synthetically by the engine through the lemmas listed under 'Synthetic route'.");
       else if (g.status === "proven") lines.push(head + "PROVEN" + (g.aux && g.aux.length ? " with the auxiliary point(s) " + g.aux.map((a) => a.points.join(", ")).join("; ") : " from the givens alone") + ".");
       else if (g.verified) lines.push(head + "TRUE: confirmed at random figures to 22+ digits (no symbolic proof yet). Prove it with care.");
+      else if (g.exactFalse) lines.push(head + "FALSE in general figures of this construction (it held only in the drawn one): the translation or the statement is suspect; check the problem's hypotheses carefully.");
       else lines.push(head + "NOT PROVEN by the engine within its search (this does not make it false; prove it with extra care).");
+      if (g.chain && (g.chain.steps || []).length) {
+        lines.push("  Synthetic route for part " + (g.part || "?") + (g.chain.status === "synthetic" ? " (every step checked by the deduction engine)" : " (the goal follows from these lemmas by the deduction engine; steps marked OPEN still need your own proof)") + ":");
+        g.chain.steps.forEach((st, i) => lines.push("   " + (i + 1) + ". " + st.text + " (" + st.lemma + ") — " + (st.by === "ddar" ? "follows from the givens and the steps before" : st.by === "aux" ? "follows with the auxiliary point " + ((st.aux && st.aux.why) || (st.aux && st.aux.construction) || "") : "OPEN: true (checked exactly) but not derived by the engine")));
+        lines.push("   then the goal follows.");
+      }
     });
+    if ((ag.lemmas || []).length) {
+      lines.push("LEMMAS THAT HOLD IN THIS FIGURE (found by testing every relation among the points at random exact figures; all are TRUE, none follows directly from the givens by the deduction engine; private stepping stones for you, never mention how they were found; a lemma you use still needs its own proof in the solution):");
+      ag.lemmas.slice(0, 12).forEach((l) => lines.push("- " + l.text + (l.pred ? " (" + l.pred + ")" : "")));
+    }
+    if ((ag.mineAux || []).length) {
+      lines.push("Auxiliary points that create the most coincidences in this figure (may unlock the lemmas): " + ag.mineAux.slice(0, 3).map((a) => a.why + (a.relations && a.relations.length ? " [" + a.relations.slice(0, 3).join("; ") + "]" : "")).join(" · ") + ".");
+    }
     (ag.aux || []).forEach((a) => lines.push("Auxiliary " + a.points.join(", ") + ": " + a.facts + (a.why ? " — " + a.why : "") + (a.forPart ? " (found for part " + a.forPart + ")" : "")));
     if ((ag.aux || []).length) lines.push("These auxiliary points show that a proof exists; use them only if they give the SHORTEST proof. A transformation or a classical lemma that avoids extra points is better.");
     if ((ag.skipped || []).length) lines.push("Parts the geometry engine could not express (handled separately): " + ag.skipped.map((x) => (x.part || "?") + ") " + (x.why || "")).join("; ") + ".");
@@ -17018,7 +17132,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         li.innerHTML = '<span class="badge"></span> <span class="md"></span>';
         li.querySelector(".badge").className = "badge " + (ok ? "ok" : "bad");
         li.querySelector(".badge").className = "badge " + (ok ? "ok" : g.verified ? "" : "bad");
-        li.querySelector(".badge").textContent = ok ? (g.value_deg ? "Angle = " + g.value_deg + "°" : g.method === "coords" ? "Proved (coordinates)" : g.aux && g.aux.length ? "Proved (aux)" : "Proved") : g.verified ? "True (30-digit check)" : "Not proved";
+        li.querySelector(".badge").textContent = ok ? (g.value_deg ? "Angle = " + g.value_deg + "°" : g.method === "coords" ? "Proved (coordinates)" : g.method === "exact" ? "True (exact check)" : g.method === "chain" ? "Proved (lemmas)" : g.aux && g.aux.length ? "Proved (aux)" : "Proved") : g.verified ? "True (30-digit check)" : "Not proved";
         setMD(li.querySelector(".md"), (g.part ? "**" + g.part + ")** " : "") + (g.say || "") + " `" + g.pred + "`", true);
         ul.appendChild(li);
       });
@@ -17032,6 +17146,20 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       body.appendChild(box);
     }
     if ((ag.goals || []).some((g) => g.method === "coords")) say("Where AlphaGeometry 2 found no synthetic proof, the algebra engine proved the statement exactly with symbolic coordinates (marked “Proved (coordinates)”). The written solution still gives a proof by reasoning.");
+    if ((ag.goals || []).some((g) => g.method === "exact")) say("“True (exact check)”: the figure was rebuilt at random positions in exact arithmetic (integers modulo a large prime) and the statement held every time; a false statement would pass with probability below 10⁻³⁰. No synthetic proof was found by the engine; the written solution gives one.");
+    if ((ag.goals || []).some((g) => g.exactFalse)) say("A part marked “Not proved” failed at random figures of this construction: it held only in the drawn figure, so the translation (or the statement) is suspect.");
+    if ((ag.lemmas || []).length) {
+      const box = document.createElement("div");
+      box.className = "geo-claims";
+      box.innerHTML = '<p class="label">Lemmas found in the figure (true at every random figure, not immediate from the givens)</p><ul></ul>';
+      const ul = box.querySelector("ul");
+      ag.lemmas.slice(0, 8).forEach((l) => { const li = document.createElement("li"); li.className = "md"; setMD(li, l.text + (l.pred ? " `" + l.pred + "`" : ""), true); ul.appendChild(li); });
+      body.appendChild(box);
+    }
+    (ag.goals || []).filter((g) => g.chain && (g.chain.steps || []).length).forEach((g) => {
+      say("**Synthetic route" + (g.part ? " for part " + g.part : "") + "** (" + (g.chain.status === "synthetic" ? "every step derived by the engine" : "steps marked open are true but not derived") + "): " +
+        g.chain.steps.map((st, i) => (i + 1) + ". " + st.text + (st.by === "open" ? " (open)" : st.by === "aux" ? " (with an auxiliary point)" : "")).join("; ") + "; then the goal.");
+    });
     if ((ag.goals || []).some((g) => g.verified && g.status !== "proven")) say("“True (30-digit check)”: the statement holds at random figures to more than 22 digits, which makes it almost certainly true, but no proof was found.");
     if (ag.timeLimited) say("The figure is large, so the engine stopped at its time limit. Parts marked “Not proved” may still be true; the written proof covers them.");
     if (ag.status === "partial") say("The engine proved the parts marked above. The solution builds on them and proves the rest by hand.");
@@ -18193,7 +18321,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const fast = mode === "fast";
     const created = problems.map((p, i) => {
       // Fast mode keeps Quick mode's short engine limits (R.quick) and runs its own pipeline (runFast)
-      const R = newRun({ title: p.title || shortTitle(p.text), model: MODEL, mode, useWeb: el.useWeb.checked && !fast, useAG: el.useAG.checked, quick: fast, saveUsage: el.saveUsage.checked, examStyle: el.examStyle.checked, examPoints: el.examPoints.checked, present: el.presentSel.value === "key" ? "key" : "detail", alt: el.altSolution.checked && !fast && mode !== "deep", createdAt: t0 + i });
+      const R = newRun({ title: p.title || shortTitle(p.text), model: MODEL, mode, useWeb: el.useWeb.checked && !fast, useAG: el.useAG.checked, quick: fast, saveUsage: el.saveUsage.checked, examStyle: el.examStyle.checked, examPoints: el.examPoints.checked, present: el.presentSel.value === "key" ? "key" : "detail", pure: !!(el.pureGeo && el.pureGeo.checked), alt: el.altSolution.checked && !fast && mode !== "deep", createdAt: t0 + i });
       Object.assign(R.ctx, { problem: p.text, problemRaw: p.text, bg, stuck, lang, kind: p.kind || "", level: p.level || "", mats: "mats" in opts ? opts.mats : matsSnapshot() });
       // token saver: the same problem with the same settings was already solved and checked → reuse it
       if (!opts.fresh) {
@@ -18861,6 +18989,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     modeDeep: "🧠 Suy nghĩ sâu", modeDeepNote: "Giải chắc trước theo đường của chế độ Bình thường (kèm chương trình SymPy), chỉ khi chưa đạt mới thử cách khác, rồi làm đẹp lời giải đã đúng. Thường tốn khoảng 1–2 lượt Bình thường; tối đa 24 lượt gọi.",
     modeGeoHint: "Bài hình học thường giải tốt hơn ở chế độ Bình thường.",
     presentLabel: "Cách trình bày lời giải", presentKey: "Đáp án thi vào lớp 10", presentDetail: "Giải thích chi tiết",
+    pureGeo: "Lời giải: hình học thuần (không toạ độ, vectơ, số phức)",
     checkTitle: "Kiểm chứng", checkIssues: "Lỗi người kiểm tra tìm thấy", checkDone: "Những gì đã được kiểm tra", checkTools: "Phép thử bằng số chạy trong trình duyệt", checkSources: "Nguồn trên web",
     matsAdd: "Thêm tài liệu của bạn",
     matsHint: "Sách giáo khoa, đề cương hay vở ghi (PDF, Word, ảnh, văn bản). Bài sẽ được giải bằng chính những gì tài liệu dạy. PDF đánh máy và tệp Word được đọc miễn phí; ảnh và trang quét do Claude đọc."
@@ -19222,7 +19351,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     try { if (t === "system") localStorage.removeItem("mpt-theme"); else localStorage.setItem("mpt-theme", t); } catch (e) {}
   });
   // Web search and Save usage are remembered on this device.
-  [["useWeb", "mpt-use-web"], ["saveUsage", "mpt-save-usage"], ["autoPath", "mpt-auto-path"], ["altSolution", "mpt-alt-solution"], ["examStyle", "mpt-exam-style"], ["examPoints", "mpt-exam-points-2"]].forEach(([k, key]) => {
+  [["useWeb", "mpt-use-web"], ["saveUsage", "mpt-save-usage"], ["autoPath", "mpt-auto-path"], ["altSolution", "mpt-alt-solution"], ["examStyle", "mpt-exam-style"], ["examPoints", "mpt-exam-points-2"], ["pureGeo", "mpt-pure-geo"]].forEach(([k, key]) => {
     try { const v = localStorage.getItem(key); if (v === "1" || v === "0") el[k].checked = v === "1"; } catch (e) {}
     el[k].addEventListener("change", () => { try { localStorage.setItem(key, el[k].checked ? "1" : "0"); } catch (e) {} });
   });

@@ -31,7 +31,7 @@
         li.innerHTML = '<span class="badge"></span> <span class="md"></span>';
         li.querySelector(".badge").className = "badge " + (ok ? "ok" : "bad");
         li.querySelector(".badge").className = "badge " + (ok ? "ok" : g.verified ? "" : "bad");
-        li.querySelector(".badge").textContent = ok ? (g.value_deg ? "Angle = " + g.value_deg + "°" : g.method === "coords" ? "Proved (coordinates)" : g.aux && g.aux.length ? "Proved (aux)" : "Proved") : g.verified ? "True (30-digit check)" : "Not proved";
+        li.querySelector(".badge").textContent = ok ? (g.value_deg ? "Angle = " + g.value_deg + "°" : g.method === "coords" ? "Proved (coordinates)" : g.method === "exact" ? "True (exact check)" : g.method === "chain" ? "Proved (lemmas)" : g.aux && g.aux.length ? "Proved (aux)" : "Proved") : g.verified ? "True (30-digit check)" : "Not proved";
         setMD(li.querySelector(".md"), (g.part ? "**" + g.part + ")** " : "") + (g.say || "") + " `" + g.pred + "`", true);
         ul.appendChild(li);
       });
@@ -45,6 +45,20 @@
       body.appendChild(box);
     }
     if ((ag.goals || []).some((g) => g.method === "coords")) say("Where AlphaGeometry 2 found no synthetic proof, the algebra engine proved the statement exactly with symbolic coordinates (marked “Proved (coordinates)”). The written solution still gives a proof by reasoning.");
+    if ((ag.goals || []).some((g) => g.method === "exact")) say("“True (exact check)”: the figure was rebuilt at random positions in exact arithmetic (integers modulo a large prime) and the statement held every time; a false statement would pass with probability below 10⁻³⁰. No synthetic proof was found by the engine; the written solution gives one.");
+    if ((ag.goals || []).some((g) => g.exactFalse)) say("A part marked “Not proved” failed at random figures of this construction: it held only in the drawn figure, so the translation (or the statement) is suspect.");
+    if ((ag.lemmas || []).length) {
+      const box = document.createElement("div");
+      box.className = "geo-claims";
+      box.innerHTML = '<p class="label">Lemmas found in the figure (true at every random figure, not immediate from the givens)</p><ul></ul>';
+      const ul = box.querySelector("ul");
+      ag.lemmas.slice(0, 8).forEach((l) => { const li = document.createElement("li"); li.className = "md"; setMD(li, l.text + (l.pred ? " `" + l.pred + "`" : ""), true); ul.appendChild(li); });
+      body.appendChild(box);
+    }
+    (ag.goals || []).filter((g) => g.chain && (g.chain.steps || []).length).forEach((g) => {
+      say("**Synthetic route" + (g.part ? " for part " + g.part : "") + "** (" + (g.chain.status === "synthetic" ? "every step derived by the engine" : "steps marked open are true but not derived") + "): " +
+        g.chain.steps.map((st, i) => (i + 1) + ". " + st.text + (st.by === "open" ? " (open)" : st.by === "aux" ? " (with an auxiliary point)" : "")).join("; ") + "; then the goal.");
+    });
     if ((ag.goals || []).some((g) => g.verified && g.status !== "proven")) say("“True (30-digit check)”: the statement holds at random figures to more than 22 digits, which makes it almost certainly true, but no proof was found.");
     if (ag.timeLimited) say("The figure is large, so the engine stopped at its time limit. Parts marked “Not proved” may still be true; the written proof covers them.");
     if (ag.status === "partial") say("The engine proved the parts marked above. The solution builds on them and proves the rest by hand.");

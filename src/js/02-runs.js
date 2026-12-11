@@ -328,6 +328,12 @@
   function setRunBadge(R, kind, text) { R.badge = { kind, text }; if (isSel(R)) setBadge(kind, text); }
   function setRunSolution(R, text, final) {
     text = stripToolTalk(cleanFiller(text));
+    // pure geometry asked for, but the final solution still uses another method: say so in one line, never silently
+    if (final && R.ctx.pure) {
+      const m = pureBreach(text, /Vietnamese/.test(R.ctx.lang || ""));
+      R.pureFound = !m;
+      if (m && text.indexOf("> Chưa tìm được lời giải hình học thuần") < 0 && text.indexOf("> No pure-geometry solution") < 0) text = pureFallbackLine(R, m) + "\n\n" + text;
+    }
     R.ctx.solution = text;
     R.solutionFinal = !!final;
     if (isSel(R)) { updateSolTools(R); setMD(el.solution, text, false, solOpts(R)); if (final) { attachSolutionPractice(R); renderCoach(R); applyStudyVeil(R); renderWalk(R); renderGuide(R); } }

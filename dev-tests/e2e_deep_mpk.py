@@ -117,7 +117,14 @@ if __name__ == "__main__":
     check("solved: the correct (coordinates / homothety / inversion) solution, verified → " + R["badge"], R["coord"] and not R["gap"] and dr.get("outcome") in ("verified", "fixed"))
     check("solved at attempt 1 (Normal's path): no planner, no approaches", len(dr.get("attempts") or []) == 1 and not any("You plan solutions" in c["prompt"] for c in C))
     progs = (dr.get("tir") or {}).get("programs") or []
-    check("the computing program ran in the real engine and found both parts true: " + str(progs), progs and progs[0]["status"] == "ok" and progs[0]["answer"] == "True")
+    ag = R["record"].get("ag") or {}
+    ex = [g.get("method") for g in (ag.get("goals") or [])]
+    # since 2.1.0 the exact random checker certifies both parts in the geometry stage, so the SymPy programs are not
+    # needed (Deep skips them when the engines have certified the problem); before, a program checked both parts
+    check("both parts certified: by the exact checker in the geometry stage " + str(ex) + ", or by the computing program " + str(progs),
+          (ex and all(m in ("exact", "chain") or m is None for m in ex) and ag.get("status") == "proven" and "exact" in ex) or (progs and progs[0]["status"] == "ok" and progs[0]["answer"] == "True"))
+    ctxag = ((R["record"].get("ctx") or {}).get("agText") or "")
+    check("the mined lemmas reach the prompts (IJ ⊥ AG among them)", "LEMMAS THAT HOLD IN THIS FIGURE" in ctxag and ("perp a g i j" in ctxag or "perp i j a g" in ctxag or "perp a g j i" in ctxag))
     check("far fewer calls than the 40-call cap of v1 (%d)" % R["calls"], R["calls"] <= 14)
     check("no page errors " + str(R["errors"]), not R["errors"])
     print("ALL PASS" if ok else "SOME FAILED")
