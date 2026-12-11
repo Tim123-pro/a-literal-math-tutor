@@ -97,6 +97,7 @@
       ctx.agText ? ctx.agText + "\n" : "",
       ctx.algText ? ctx.algText + "\n" : "",
       ctx.solverText ? ctx.solverText + "\nIf the solution's final answer disagrees with an EXACT solver result above, that is a critical error unless the solver's task mistranslates the problem.\n" : "",
+      ctx.tirText ? ctx.tirText + "\n" : "",
       ctx.claimsText ? ctx.claimsText + "\n" : "",
       ctx.stepsText ? ctx.stepsText + "\n" : "ENGINE STEP CHECK: no claim of this solution could be checked by the engines.\n",
       RULES,
@@ -109,14 +110,14 @@
   function normalReviewBPrompt(ctx, solution, own) {
     const knows = noLimits(ctx)
       ? "3. THE METHOD: the student set NO LIMITS (nothing in \"What you already know\", no documents), so any method is allowed. Check that every idea beyond standard school mathematics is named and explained well enough to follow (" + NO_LIMITS + ")"
-      : ctx.keyStyle
-      ? "3. THE ANSWER-KEY RULES AND WHAT THE STUDENT KNOWS: (a) list every theorem, formula, method, term or notation the solution uses beyond " + keyKnowledgeShort(ctx) + ", quoting the line: nothing beyond it is acceptable unless the solution proves it from what is allowed (major). (b) It must be exactly ONE solution written like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM): no second method and no remarks (major); one statement per line with reasons in brackets, the answer-key phrases, each part ending with 'Vậy …', and no mention of an engine, a tool, a numeric test or a source (minor)."
+
       : "3. WITHIN WHAT THE STUDENT KNOWS: list every theorem, formula, method, term or notation the solution uses that the student has NOT learnt (according to the profile" + (ctx.matsDigest ? " and their materials" : "") + "), quoting the line. It is acceptable ONLY when the solution names it clearly as beyond what they have learnt and it is truly needed: used silently or without need, it is major." + (ctx.matsDigest ? " A step beyond the materials that is named but not marked 'Ngoài tài liệu:' / 'Beyond your materials:' is minor." : "");
     return [
       "You are reviewer B of 2. You solved this problem yourself before seeing the solution below (YOUR OWN SOLUTION). Another reviewer checks every computation step by step; you check:",
       "1. THE ANSWER: compare the solution's final answer with yours. If they differ, find out who is right, using the exact engine results below when there are any. Your own solution may be the wrong one: a difference is a flag only when you can quote the error in the solution.",
       "2. MISSING CASES: domain conditions, extraneous or lost roots, ± cases, signs, boundary and equality cases, degenerate or other configurations of a figure, both directions of an 'if and only if', every part of the question answered with exactly what is asked (not an easier or nearby statement), a hidden assumption, a crux waved through in a sentence. Your own list of cases helps.",
       knows,
+      ctx.keyStyle ? "4. THE PRESENTATION: check " + keyPresentation() + ". A second method or remarks after the solution is major; the layout of the lines, the phrases and a mention of an engine or a tool are minor (a formatting pass rewrites them)." : "",
       "Review only: do NOT fix or rewrite the solution. You review alone and never see the other reviewer's verdict.",
       "",
       "PROBLEM:", ctx.problemRaw || "(given as a photo; use the restatement in the solution)",
@@ -126,6 +127,7 @@
       own ? "YOUR OWN SOLUTION (written before you saw the one above):\nAnswer: " + own.answer + "\nCases: " + (own.cases || "None") + "\n" + own.sketch + "\n"
         : "YOUR OWN SOLUTION: it couldn't be written in time. Work out the answer and the cases yourself before you read the solution above, then compare.\n",
       ctx.solverText ? ctx.solverText + "\n" : "",
+      ctx.tirText ? ctx.tirText + "\n" : "",
       ctx.stepsText ? ctx.stepsText + "\n" : "",
       profileBlock(ctx, false),
       RULES,
@@ -252,7 +254,7 @@
     normalShow(R, false);
     const issues = flags.map((f) => "[" + f.severity + "] (reviewer " + f.who + ")" + (f.where ? " " + f.where + ":" : "") + " " + f.issue);
     try {
-      const res = await nAsk(R, metaVerifyPrompt(ctx, { who: "Two independent reviewers", solution, issues, context: [ctx.solverText, ctx.stepsText] }), modelOptsFor(R, { effort: "high", signal }));
+      const res = await nAsk(R, metaVerifyPrompt(ctx, { who: "Two independent reviewers", solution, issues, context: [ctx.solverText, ctx.tirText, ctx.stepsText] }), modelOptsFor(R, { effort: "high", signal }));
       const M = metaParse(res.text);
       if (!M.read) { rd.meta.status = "unreadable"; normalShow(R, false); return; }
       flags.forEach((f, i) => {

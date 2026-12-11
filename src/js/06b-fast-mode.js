@@ -50,7 +50,7 @@
       "",
       noLimits(ctx)
         ? "Use the most effective and suitable method, at any level (see NO LIMITS); every method counts as known."
-        : "Build the solution only from what the student knows (" + (noBackground(ctx) ? "the grade-9 knowledge limit" : "profile" + (ctx.matsDigest ? " and their materials" : "")) + ") with their curriculum's methods, names and notation. " + (ctx.keyStyle ? "A fact beyond it is proved in the solution from what is allowed; only if that is truly impossible, use it and mark it as new in <methods>." : "If the problem truly needs something beyond that, use it anyway and mark it as new in <methods>."),
+        : "Build the solution only from what the student knows (profile" + (ctx.matsDigest ? " and their materials" : "") + ") with their curriculum's methods, names and notation. If the problem truly needs something beyond that, use it anyway and mark it as new in <methods>.",
       ctx.keyStyle ? "\n" + examStyleBlock(ctx) + "\n\n" + keyRules(ctx) : "",
       "",
       "OUTPUT exactly these tags, in this order, and nothing else:",
@@ -125,12 +125,12 @@
     if (P.answer) out.push("", "## Answer", P.answer);
     if (P.steps) {
       out.push("", "## Solution");
-      const extra = R.ctx.keyStyle ? [] : P.methods.filter((m) => m.isNew);   // the answer key has no remarks: a new idea is marked under Key ideas used
+      const extra = R.ctx.keyStyle || noLimits(R.ctx) ? [] : P.methods.filter((m) => m.isNew);   // the answer key has no remarks: a new idea is marked under Key ideas used
       if (extra.length) out.push("> **" + fastL(R, "Ngoài những gì bạn đã học", "Beyond what you've learnt") + ":** " + extra.map((m) => m.name + (m.why ? " (" + m.why + ")" : "")).join("; "), "");
       out.push(P.steps);
     }
     if (P.stuck) out.push("", "## Your sticking point", P.stuck);
-    if (P.stepsDone && P.methods.length) out.push("", "## Key ideas used", P.methods.map((m) => "- **" + m.name + "**" + (m.isNew ? " (" + fastL(R, "ngoài những gì bạn đã học", "beyond what you've learnt") + ")" : "")).join("\n"));
+    if (P.stepsDone && P.methods.length) out.push("", "## Key ideas used", P.methods.map((m) => "- **" + m.name + "**" + (m.isNew && !noLimits(R.ctx) ? " (" + fastL(R, "ngoài những gì bạn đã học", "beyond what you've learnt") + ")" : "")).join("\n"));
     return cleanFiller(out.join("\n"));
   }
 

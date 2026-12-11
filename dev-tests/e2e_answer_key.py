@@ -8,13 +8,14 @@ Run:   python3 e2e_answer_key.py          (about 1 minute)
 Checks
 - selector: "Đáp án thi vào lớp 10" is the default in Vietnamese, "Detailed explanation" in English; an explicit
   choice is remembered and no longer follows the language; the checking panel is called "Kiểm chứng" in Vietnamese
-- Normal, answer key, empty background (reviewer B checks the answer-key rules and grade 9): the solve call asks for ONE answer-key solution at grade 9 (no NO LIMITS, no
-  second method, no note on sources, no engine talk); the checker checks the style and the grade-9 limit; the
+- The style limits the PRESENTATION only, never the knowledge (owner's correction, 11 Dec 2026): no grade-9 limit anywhere
+- Normal, answer key, empty background: the solve call asks for ONE answer-key solution with NO LIMITS on methods (no
+  second method, no note on sources, no engine talk); reviewer B checks the presentation, never a method; the
   answer-key rewrite uses the algebra example; the solution shows no engine, tool or numeric check (they are removed
-  if they slip through); the default profile is grade 9 with no profile call; the History key differs from Detailed
-- Normal, answer key, background given: a profile call, and the knowledge limit is the profile's, not grade 9
+  if they slip through); the default profile is "no limits" with no profile call; the History key differs from Detailed
+- Normal, answer key, background given: a profile call, and the knowledge limit is the profile's
 - Normal, detailed explanation: numbered steps, NO LIMITS, the second method when asked; still no engine talk
-- Fast, answer key: the one call asks for answer-key lines at grade 9; a method beyond it is only under Key ideas used
+- Fast, answer key: the one call asks for answer-key lines with NO LIMITS
 - Deep thinking, answer key: every solving call gets the style; the verifier and reviewer 3 check it; ONE solution
   (no "Other ways"); what the engines checked is only under Kiểm chứng
 """
@@ -110,13 +111,13 @@ with sync_playwright() as p:
     C = solve(pg, "Giải phương trình sqrt(x + 3) = x - 3.")
     sp = of(C, "You are an outstanding, careful mathematics teacher")[0]["prompt"]
     check("normal/key: the solve call asks for the answer key", "official answer key (đáp án, hướng dẫn chấm)" in sp and "Exactly ONE solution" in sp and "ANSWER-KEY STYLE (Cách trình bày" in sp)
-    check("normal/key: grade 9 by default, no NO LIMITS", "KNOWLEDGE LIMIT: Vietnamese grade-9" in sp and "derivatives (đạo hàm)" in sp and "NO LIMITS" not in sp)
+    check("normal/key: presentation only, NO LIMITS on methods (no grade-9 limit)", "NO LIMITS" in sp and "PRESENTATION ONLY" in sp and "inversion" in sp and "grade-9" not in sp and "KNOWLEDGE LIMIT" not in sp)
     check("normal/key: no second method, no note on sources", "## Another solution" not in sp and "## Note on sources" not in sp)
     check("normal/key: never mention engines or numeric checks", "NEVER mention in the solution any engine" in sp and "numeric check from rule 8 is not written here" in sp)
-    check("normal/key: no profile call (grade-9 default profile)", not any(c["route"] == "profile" for c in C))
+    check("normal/key: no profile call (no-limits default profile)", not any(c["route"] == "profile" for c in C))
     vp = [c for c in C if c["route"] == "reviewB"][0]["prompt"]
     ap = [c for c in C if c["route"] == "reviewA"][0]["prompt"]
-    check("normal/key: reviewer B checks the answer-key rules and grade 9", "THE ANSWER-KEY RULES AND WHAT THE STUDENT KNOWS" in vp and "exactly ONE solution" in vp and "KNOWLEDGE LIMIT: Vietnamese grade-9" in vp)
+    check("normal/key: reviewer B checks the presentation, never a method", "4. THE PRESENTATION" in vp and "exactly ONE solution" in vp and "never the methods" in vp and "NO LIMITS" in vp and "grade-9" not in vp and "grade 9" not in vp)
     check("normal/key: reviewer A checks every reason in brackets", "every reason in brackets is correct" in ap and "ANSWER-KEY RULES" not in ap)
     fp = of(C, "Rewrite the solution below into the exact layout")
     check("normal/key: the answer-key rewrite uses the algebra example", len(fp) == 1 and "Giải phương trình $x^2 - 5x + 6 = 0$" in fp[0]["prompt"] and "Keep exactly ONE solution" in fp[0]["prompt"] and "hai đỉnh kề" not in fp[0]["prompt"])
@@ -124,7 +125,7 @@ with sync_playwright() as p:
     print("   solution:", md.replace("\n", " | ")[:700])
     check("normal/key: the rewritten answer key is shown", "MARK-KEYED" in sol and "Vậy tập nghiệm" in sol and "Điều kiện xác định" in sol)
     check("normal/key: no engine, tool or numeric check in the solution", not any(w in md for w in TOOLS))
-    check("normal/key: the run is saved as answer key, grade-9 profile", r.get("present") == "key" and r.get("ctx", {}).get("keyStyle") is True and "lớp 9" in (r.get("ctx", {}).get("profile") or {}).get("summary", ""))
+    check("normal/key: the run is saved as answer key, no-limits profile", r.get("present") == "key" and r.get("ctx", {}).get("keyStyle") is True and "không giới hạn" in (r.get("ctx", {}).get("profile") or {}).get("summary", ""))
     check("normal/key: one statement per line on screen", pg.evaluate("document.querySelector('#solution').classList.contains('exam')"))
     key_key = r.get("key")
 
@@ -132,7 +133,7 @@ with sync_playwright() as p:
     fresh(pg, URL)
     C = solve(pg, "Giải phương trình sqrt(x + 3) = x - 3.", bg="Lớp 11 (Việt Nam)")
     sp = of(C, "You are an outstanding, careful mathematics teacher")[0]["prompt"]
-    check("normal/key + background: a profile call, the profile's limit replaces grade 9", any(c["route"] == "profile" for c in C) and "KNOWLEDGE LIMIT (answer-key style): use only what the profile says" in sp and "KNOWLEDGE LIMIT: Vietnamese grade-9" not in sp)
+    check("normal/key + background: a profile call, the profile's limit (and only it)", any(c["route"] == "profile" for c in C) and "STUDENT PROFILE" in sp and "limited only by what the student knows" in sp and "NO LIMITS" not in sp and "grade-9" not in sp)
 
     # ---- Normal, detailed explanation ----
     fresh(pg, URL, present="detail")
@@ -150,10 +151,10 @@ with sync_playwright() as p:
     fresh(pg, URL)
     C = solve(pg, "Giải phương trình sqrt(x + 3) = x - 3.", mode="fast", wait_s=40)
     fp = of(C, "FAST MODE")[0]["prompt"]
-    check("fast/key: one call, answer-key lines at grade 9", len(of(C, "FAST MODE")) == 1 and "<steps>the solution in the answer-key style" in fp and "KNOWLEDGE LIMIT: Vietnamese grade-9" in fp and "NO LIMITS" not in fp and "NEVER mention in the solution any engine" in fp)
+    check("fast/key: one call, answer-key lines with NO LIMITS", len(of(C, "FAST MODE")) == 1 and "<steps>the solution in the answer-key style" in fp and "NO LIMITS" in fp and "grade-9" not in fp and "NEVER mention in the solution any engine" in fp)
     md = latest(pg).get("ctx", {}).get("solution", ""); sol = solution_part(md)
     print("   fast:", md.replace("\n", " | ")[:500])
-    check("fast/key: the solution is the answer key, the new method only under Key ideas used", "MARK-FAST" in sol and "Ngoài những gì bạn đã học" not in sol and "Đạo hàm** (ngoài những gì bạn đã học)" in md)
+    check("fast/key: the solution is the answer key; with NO LIMITS no method is labelled beyond what you know", "MARK-FAST" in sol and "Đạo hàm" in md and "ngoài những gì bạn đã học" not in md.lower())
 
     # ---- Deep thinking, answer key ----
     fresh(pg, DEEP_URL)

@@ -8340,7 +8340,6 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 
   // the profile when none was worked out: no limits (empty background, no documents), or the student's own words
   function defaultProfile(ctx) {
-    if (noBackground(ctx) && ctx.keyStyle) return { summary: uiL("Phần “Những gì bạn đã học” đang trống, nên bài được giải bằng kiến thức lớp 9 (THCS), như đáp án thi vào lớp 10.", "“What you already know” is empty, so the problem is solved with grade-9 mathematics (THCS), like the grade-10 entrance exam answer key."), knows: uiL("- Kiến thức Toán lớp 9 (THCS): căn thức, hằng đẳng thức, phương trình bậc hai và định lí Vi-ét, hệ phương trình, hàm số $y = ax + b$ và $y = ax^2$, bất đẳng thức Cô-si, hình học phẳng THCS (tam giác đồng dạng, hệ thức lượng, đường tròn, tứ giác nội tiếp)", "- Grade-9 mathematics (THCS): roots, identities, quadratic equations and Vieta, systems, the functions y = ax + b and y = ax², AM–GM, THCS plane geometry (similar triangles, right-triangle relations, circles, cyclic quadrilaterals)"), gaps: uiL("- Đạo hàm, vectơ, tọa độ, định lí sin và côsin, dấu tam thức bậc hai, mũ và lôgarit (chưa học)", "- Derivatives, vectors, coordinates, the laws of sines and cosines, the sign of a quadratic trinomial, exponentials and logarithms (not learnt yet)"), conventions: "", assumed: uiL("Học sinh lớp 9 ở Việt Nam (mặc định của cách trình bày Đáp án thi vào lớp 10)", "A grade-9 student in Vietnam (the default of the grade-10 answer-key style)") };
     if (noBackground(ctx)) return { summary: uiL("Phần “Những gì bạn đã học” đang trống, nên bài được giải bằng cách hiệu quả và phù hợp nhất, không giới hạn kiến thức.", "“What you already know” is empty, so the problem is solved the most effective and suitable way, with no limit on methods."), knows: "- Any mathematics, at any level (no limits set)", gaps: "", conventions: "", assumed: "Nothing" };
     return { summary: ctx.bg ? "Based on what you wrote: " + ctx.bg.slice(0, 160) : "No background given, so I assume a strong high-school student.", knows: ctx.bg ? "- " + ctx.bg : "", gaps: "", conventions: "", assumed: "" };
   }
@@ -9523,19 +9522,17 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     ctx.alt = !ctx.keyStyle && !fast && R.mode !== "deep" && !!R.alt;   // the answer key has ONE solution
     ctx.examPoints = ctx.examStyle && R.examPoints !== false;
   }
-  // Grade 9 is the default knowledge of the answer-key style, unless "What you already know" (or the documents) say otherwise.
-  const GRADE9 = [
-    "KNOWLEDGE LIMIT: Vietnamese grade-9 mathematics (THCS), the level of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM). Allowed: numbers and divisibility; square and cube roots; algebraic identities and factorisation; linear and quadratic equations (discriminant, Vi-ét) and equations reducible to them (đặt ẩn phụ); systems of two equations; linear inequalities; the functions y = ax + b and y = ax² and their graphs; word problems solved by equations; the elementary inequalities of THCS ((a − b)² ≥ 0, Cô-si / AM-GM, Bu-nhi-a-cốp-xki / Cauchy-Schwarz); plane geometry of THCS (congruent and similar triangles, Ta-lét, Py-ta-go, metric relations and trigonometric ratios in a right triangle, circles, tangents, inscribed angles, cyclic quadrilaterals).",
-    "NOT allowed: derivatives (đạo hàm), limits, integrals, studying a function with a derivative or a variation table, vectors, coordinates or complex numbers for a geometry problem not set in coordinates, the laws of sines and cosines and trigonometric formulas beyond the ratios of an acute angle, the sign theorem of the quadratic trinomial (dấu tam thức bậc hai) quoted as a theorem, exponentials and logarithms, Jensen, Schur, convexity. A fact beyond grade 9 that the solution needs is proved inside the solution from grade-9 facts, as official answer keys do."
-  ].join("\n");
-  const KEY_KNOWLEDGE = "KNOWLEDGE LIMIT (answer-key style): use only what the profile says this student knows (it replaces the grade-9 default). A fact beyond it is proved inside the solution from what they know, as official answer keys do; never quote it as known.";
-  function keyKnowledgeShort(ctx) {
-    return noBackground(ctx) ? "grade 9 (THCS): no derivatives, limits, vectors, coordinates for synthetic geometry, laws of sines/cosines, dấu tam thức bậc hai as a theorem, logarithms, Jensen or convexity" : "what the student profile says they know";
+  // The answer-key style sets the PRESENTATION only, never the knowledge (owner's correction, 11 Dec 2026): the methods are
+  // limited only by "What you already know" / the selected documents; with both empty there are NO LIMITS (up to IMO level).
+  function keyPresentation() {
+    return "the answer-key presentation: exactly ONE solution written like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM), one statement per line with its reason in brackets, the answer-key phrases ('Ta có …', 'Áp dụng …', 'Suy ra …', 'Dấu “=” xảy ra khi …', each part ending with 'Vậy …'), no second method, no remarks or notes, and no mention of an engine, a tool, a numeric test or a source. The style limits the PRESENTATION only, never the methods: a method is never a breach of this style";
   }
   // what every solving call is told in the answer-key style (on top of the write-up rules of examStyleBlock)
   function keyRules(ctx) {
     if (!ctx.keyStyle) return "";
-    return "ANSWER-KEY STYLE (Cách trình bày: Đáp án thi vào lớp 10): exactly ONE solution, written like the official answer key (no second method, no 'Cách 2', no remarks or notes); stay within the knowledge limit (" + keyKnowledgeShort(ctx) + ") and never shorten the solution with a tool beyond it; nothing about how the solution was checked.";
+    return "ANSWER-KEY STYLE (Cách trình bày: Đáp án thi vào lớp 10) = PRESENTATION ONLY: exactly ONE solution, written like the official answer key (no second method, no 'Cách 2', no remarks or notes; terse lines 'Ta có …', 'Áp dụng …', 'Suy ra …', each with its reason; equality cases stated; 'Vậy …'); nothing about how the solution was checked. The style never limits the knowledge: " + (noLimits(ctx)
+      ? "the student set NO LIMITS, so use the most effective method at any level, up to olympiad/IMO tools (coordinates, complex numbers, vectors, trigonometry, inversion, projective geometry, calculus …), and write it in this answer-key prose."
+      : "the methods are limited only by what the student knows (above); when the problem truly needs more, use it and name it in <methods> / Key ideas used.");
   }
 
   const EXPLAIN = [
@@ -9557,19 +9554,19 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function noBackground(ctx) { return !String((ctx && ctx.bg) || "").trim() && !(ctx && ctx.matsDigest && ctx.mats); }
   const NO_LIMITS = "NO LIMITS: the student gave no background and no documents, so nothing is off limits. Use the most effective and suitable method for this problem, at any level (the clearest correct method, and the shortest when it is just as clear), and explain each idea it needs so the student can follow.";
 
-  // no limits: nothing in "What you already know", no documents, and not the answer-key style (whose default is grade 9)
-  function noLimits(ctx) { return noBackground(ctx) && !(ctx && ctx.keyStyle); }
+  // no limits: nothing in "What you already know" and no documents, in EVERY presentation style (the answer-key style
+  // limits the presentation, not the knowledge)
+  function noLimits(ctx) { return noBackground(ctx); }
 
   function profileBlock(ctx, withExcerpts) {
     if (noLimits(ctx)) return ["STUDENT BACKGROUND: Not given.", "", NO_LIMITS].join("\n");
-    if (noBackground(ctx)) return ["STUDENT BACKGROUND: Not given, so the answer-key style's default applies: a grade-9 student in Vietnam taking the grade-10 entrance exam.", "", GRADE9].join("\n");
     return [
       "STUDENT BACKGROUND (their own words):", ctx.bg || "Not given.",
       "",
       "STUDENT PROFILE (worked out from the background and their curriculum):", ctx.profileText || "Not available; assume a strong high-school student.",
       "",
       materialsBlock(ctx, withExcerpts)
-    ].concat(ctx.keyStyle ? [KEY_KNOWLEDGE] : []).join("\n");
+    ].join("\n");
   }
 
   function queryPrompt(problem, bg, hasImage) {
@@ -9811,8 +9808,6 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       noLimits(ctx)
         ? "TASK: Solve the problem completely and rigorously, following the rigor rules. Use the most effective and suitable method for this problem, with no limit on level (see NO LIMITS). Re-check every step before writing the final answer."
-        : ctx.keyStyle
-        ? "TASK: Solve the problem completely and rigorously, following the rigor rules, as the official answer key would: only with what the knowledge limit above allows, in the curriculum's methods, names and notation. A fact beyond it is proved in the solution from what is allowed. Re-check every step before writing the final answer."
         : "TASK: Solve the problem completely and rigorously, following the rigor rules. Build the solution from what the student knows (profile) and use their curriculum's methods, names and notation. If the problem truly needs a tool they have not learned, use it anyway and name it in bold; a learning path will build it from their background afterwards. Re-check every step before writing the final answer.",
       ctx.matsDigest ? "The student's own materials come first: follow MATERIALS FIRST above (cite them; mark anything beyond them)." : "",
       research ? "Compare your final answer with any answer in the web research. If they disagree, find out which is right." : "",
@@ -10151,7 +10146,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       noLimits(ctx)
         ? "Use the most effective and suitable method, at any level (see NO LIMITS); every method counts as known."
-        : "Build the solution only from what the student knows (" + (noBackground(ctx) ? "the grade-9 knowledge limit" : "profile" + (ctx.matsDigest ? " and their materials" : "")) + ") with their curriculum's methods, names and notation. " + (ctx.keyStyle ? "A fact beyond it is proved in the solution from what is allowed; only if that is truly impossible, use it and mark it as new in <methods>." : "If the problem truly needs something beyond that, use it anyway and mark it as new in <methods>."),
+        : "Build the solution only from what the student knows (profile" + (ctx.matsDigest ? " and their materials" : "") + ") with their curriculum's methods, names and notation. If the problem truly needs something beyond that, use it anyway and mark it as new in <methods>.",
       ctx.keyStyle ? "\n" + examStyleBlock(ctx) + "\n\n" + keyRules(ctx) : "",
       "",
       "OUTPUT exactly these tags, in this order, and nothing else:",
@@ -10226,12 +10221,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (P.answer) out.push("", "## Answer", P.answer);
     if (P.steps) {
       out.push("", "## Solution");
-      const extra = R.ctx.keyStyle ? [] : P.methods.filter((m) => m.isNew);   // the answer key has no remarks: a new idea is marked under Key ideas used
+      const extra = R.ctx.keyStyle || noLimits(R.ctx) ? [] : P.methods.filter((m) => m.isNew);   // the answer key has no remarks: a new idea is marked under Key ideas used
       if (extra.length) out.push("> **" + fastL(R, "Ngoài những gì bạn đã học", "Beyond what you've learnt") + ":** " + extra.map((m) => m.name + (m.why ? " (" + m.why + ")" : "")).join("; "), "");
       out.push(P.steps);
     }
     if (P.stuck) out.push("", "## Your sticking point", P.stuck);
-    if (P.stepsDone && P.methods.length) out.push("", "## Key ideas used", P.methods.map((m) => "- **" + m.name + "**" + (m.isNew ? " (" + fastL(R, "ngoài những gì bạn đã học", "beyond what you've learnt") + ")" : "")).join("\n"));
+    if (P.stepsDone && P.methods.length) out.push("", "## Key ideas used", P.methods.map((m) => "- **" + m.name + "**" + (m.isNew && !noLimits(R.ctx) ? " (" + fastL(R, "ngoài những gì bạn đã học", "beyond what you've learnt") + ")" : "")).join("\n"));
     return cleanFiller(out.join("\n"));
   }
 
@@ -10624,7 +10619,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function deepKnown(ctx) {
     return noLimits(ctx)
       ? "NO LIMITS: every method counts as known. Use the most effective and suitable one, and explain each idea it needs."
-      : "Build the solution only from what the student knows (" + (noBackground(ctx) ? "the grade-9 knowledge limit" : "profile" + (ctx.matsDigest ? " and their materials" : "")) + "), with their curriculum's methods, names and notation." + (ctx.keyStyle ? " A fact beyond it is proved in the solution from what is allowed." : "");
+      : "Build the solution only from what the student knows (profile" + (ctx.matsDigest ? " and their materials" : "") + "), with their curriculum's methods, names and notation.";
   }
   function deepTaskList(tasks) {
     return tasks.map((t, i) => "- " + (t.part ? t.part + ") " : (tasks.length > 1 ? "task " + (i + 1) + ": " : "")) + "[" + t.kind + "] " + (t.plain || t.goal || "") + (t.goal ? "  (" + t.goal + ")" : "")).join("\n");
@@ -10832,8 +10827,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "Label every issue exactly as one of:",
       "- [Critical Error] a false statement, a wrong computation, a logical fallacy, or a missing case that breaks the argument;",
       "- [Justification Gap] a claim that may be true but is not adequately justified (a step skipped, a hypothesis of a theorem not checked, a configuration assumed)" + (R.ctx.keyStyle ? ";" : "."),
-      R.ctx.keyStyle ? "- [Presentation] a breach of the answer-key style: more than ONE solution, remarks, numbered steps or bullets instead of answer-key lines, a mention of an engine, a tool, a numeric test or a source, or a method beyond " + keyKnowledgeShort(R.ctx) + "." : "",
-      R.ctx.keyStyle && noBackground(R.ctx) ? GRADE9 : "",
+      R.ctx.keyStyle ? "- [Presentation] a breach of " + keyPresentation() + "." : "",
       "",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
       "",
@@ -11090,9 +11084,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       known: [
         noLimits(ctx)
           ? "You are reviewer 3 of 5: THE STUDENT'S KNOWLEDGE. The student set NO LIMITS (nothing in \"What you already know\", no documents), so any method is allowed. Check instead that every idea beyond standard school mathematics is named and explained well enough to follow, and that the method is effective and suitable (" + NO_LIMITS + ")"
-          : ctx.keyStyle
-          ? "You are reviewer 3 of 5: THE ANSWER-KEY STYLE AND WHAT THE STUDENT KNOWS. (a) List every theorem, formula, method, term or notation the solution uses beyond " + keyKnowledgeShort(ctx) + ", quoting the line: here nothing beyond it is acceptable unless the solution proves it from what is allowed. (b) Check that it reads like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM): exactly ONE solution, one statement per line with reasons in brackets, the answer-key phrases, each part ending with 'Vậy …'; no second method, no remarks, no numbered steps or bullets, and no mention of an engine, a tool, a numeric test or a source. Flag each breach as [Beyond what they know] or [Presentation]."
+
           : "You are reviewer 3 of 5: WITHIN WHAT THE STUDENT KNOWS. List every theorem, formula, method, term or notation the solution uses that the student has NOT learnt (according to the profile" + (ctx.matsDigest ? " and their materials" : "") + "), quoting the line. Something beyond it is acceptable ONLY when the solution says so clearly (names the idea as new / beyond what they have learnt) and it is truly needed; flag it when it is used silently or isn't needed.",
+        ctx.keyStyle ? "Also check " + keyPresentation() + ". Flag a breach as [Presentation]." : "",
         profileBlock(ctx, false)
       ],
       elegance: [
@@ -11632,6 +11626,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       ctx.agText ? ctx.agText + "\n" : "",
       ctx.algText ? ctx.algText + "\n" : "",
       ctx.solverText ? ctx.solverText + "\nIf the solution's final answer disagrees with an EXACT solver result above, that is a critical error unless the solver's task mistranslates the problem.\n" : "",
+      ctx.tirText ? ctx.tirText + "\n" : "",
       ctx.claimsText ? ctx.claimsText + "\n" : "",
       ctx.stepsText ? ctx.stepsText + "\n" : "ENGINE STEP CHECK: no claim of this solution could be checked by the engines.\n",
       RULES,
@@ -11644,14 +11639,14 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function normalReviewBPrompt(ctx, solution, own) {
     const knows = noLimits(ctx)
       ? "3. THE METHOD: the student set NO LIMITS (nothing in \"What you already know\", no documents), so any method is allowed. Check that every idea beyond standard school mathematics is named and explained well enough to follow (" + NO_LIMITS + ")"
-      : ctx.keyStyle
-      ? "3. THE ANSWER-KEY RULES AND WHAT THE STUDENT KNOWS: (a) list every theorem, formula, method, term or notation the solution uses beyond " + keyKnowledgeShort(ctx) + ", quoting the line: nothing beyond it is acceptable unless the solution proves it from what is allowed (major). (b) It must be exactly ONE solution written like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM): no second method and no remarks (major); one statement per line with reasons in brackets, the answer-key phrases, each part ending with 'Vậy …', and no mention of an engine, a tool, a numeric test or a source (minor)."
+
       : "3. WITHIN WHAT THE STUDENT KNOWS: list every theorem, formula, method, term or notation the solution uses that the student has NOT learnt (according to the profile" + (ctx.matsDigest ? " and their materials" : "") + "), quoting the line. It is acceptable ONLY when the solution names it clearly as beyond what they have learnt and it is truly needed: used silently or without need, it is major." + (ctx.matsDigest ? " A step beyond the materials that is named but not marked 'Ngoài tài liệu:' / 'Beyond your materials:' is minor." : "");
     return [
       "You are reviewer B of 2. You solved this problem yourself before seeing the solution below (YOUR OWN SOLUTION). Another reviewer checks every computation step by step; you check:",
       "1. THE ANSWER: compare the solution's final answer with yours. If they differ, find out who is right, using the exact engine results below when there are any. Your own solution may be the wrong one: a difference is a flag only when you can quote the error in the solution.",
       "2. MISSING CASES: domain conditions, extraneous or lost roots, ± cases, signs, boundary and equality cases, degenerate or other configurations of a figure, both directions of an 'if and only if', every part of the question answered with exactly what is asked (not an easier or nearby statement), a hidden assumption, a crux waved through in a sentence. Your own list of cases helps.",
       knows,
+      ctx.keyStyle ? "4. THE PRESENTATION: check " + keyPresentation() + ". A second method or remarks after the solution is major; the layout of the lines, the phrases and a mention of an engine or a tool are minor (a formatting pass rewrites them)." : "",
       "Review only: do NOT fix or rewrite the solution. You review alone and never see the other reviewer's verdict.",
       "",
       "PROBLEM:", ctx.problemRaw || "(given as a photo; use the restatement in the solution)",
@@ -11661,6 +11656,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       own ? "YOUR OWN SOLUTION (written before you saw the one above):\nAnswer: " + own.answer + "\nCases: " + (own.cases || "None") + "\n" + own.sketch + "\n"
         : "YOUR OWN SOLUTION: it couldn't be written in time. Work out the answer and the cases yourself before you read the solution above, then compare.\n",
       ctx.solverText ? ctx.solverText + "\n" : "",
+      ctx.tirText ? ctx.tirText + "\n" : "",
       ctx.stepsText ? ctx.stepsText + "\n" : "",
       profileBlock(ctx, false),
       RULES,
@@ -11787,7 +11783,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     normalShow(R, false);
     const issues = flags.map((f) => "[" + f.severity + "] (reviewer " + f.who + ")" + (f.where ? " " + f.where + ":" : "") + " " + f.issue);
     try {
-      const res = await nAsk(R, metaVerifyPrompt(ctx, { who: "Two independent reviewers", solution, issues, context: [ctx.solverText, ctx.stepsText] }), modelOptsFor(R, { effort: "high", signal }));
+      const res = await nAsk(R, metaVerifyPrompt(ctx, { who: "Two independent reviewers", solution, issues, context: [ctx.solverText, ctx.tirText, ctx.stepsText] }), modelOptsFor(R, { effort: "high", signal }));
       const M = metaParse(res.text);
       if (!M.read) { rd.meta.status = "unreadable"; normalShow(R, false); return; }
       flags.forEach((f, i) => {
@@ -11979,7 +11975,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "THE SOLUTION:", o.solution,
       "",
       (o.context || []).filter(Boolean).join("\n\n"),
-      noLimits(ctx) ? "The student set NO LIMITS: any method is allowed if it is named and explained." : ctx.keyStyle ? "The solution must stay within " + keyKnowledgeShort(ctx) + " and read like the official answer key (ONE solution, no remarks, no mention of an engine or a tool)." : "WHAT THE STUDENT KNOWS:\n" + String(ctx.profileText || ctx.bg || "").slice(0, 2500),
+      noLimits(ctx) ? "The student set NO LIMITS: any method is allowed if it is named and explained." : "WHAT THE STUDENT KNOWS:\n" + String(ctx.profileText || ctx.bg || "").slice(0, 2500),
+      ctx.keyStyle ? "PRESENTATION (answer-key style): " + keyPresentation() + "." : "",
       "",
       "THE ISSUES:",
       o.issues.map((s, i) => (i + 1) + ". " + s).join("\n"),

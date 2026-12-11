@@ -79,7 +79,7 @@
   function deepKnown(ctx) {
     return noLimits(ctx)
       ? "NO LIMITS: every method counts as known. Use the most effective and suitable one, and explain each idea it needs."
-      : "Build the solution only from what the student knows (" + (noBackground(ctx) ? "the grade-9 knowledge limit" : "profile" + (ctx.matsDigest ? " and their materials" : "")) + "), with their curriculum's methods, names and notation." + (ctx.keyStyle ? " A fact beyond it is proved in the solution from what is allowed." : "");
+      : "Build the solution only from what the student knows (profile" + (ctx.matsDigest ? " and their materials" : "") + "), with their curriculum's methods, names and notation.";
   }
   function deepTaskList(tasks) {
     return tasks.map((t, i) => "- " + (t.part ? t.part + ") " : (tasks.length > 1 ? "task " + (i + 1) + ": " : "")) + "[" + t.kind + "] " + (t.plain || t.goal || "") + (t.goal ? "  (" + t.goal + ")" : "")).join("\n");
@@ -287,8 +287,7 @@
       "Label every issue exactly as one of:",
       "- [Critical Error] a false statement, a wrong computation, a logical fallacy, or a missing case that breaks the argument;",
       "- [Justification Gap] a claim that may be true but is not adequately justified (a step skipped, a hypothesis of a theorem not checked, a configuration assumed)" + (R.ctx.keyStyle ? ";" : "."),
-      R.ctx.keyStyle ? "- [Presentation] a breach of the answer-key style: more than ONE solution, remarks, numbered steps or bullets instead of answer-key lines, a mention of an engine, a tool, a numeric test or a source, or a method beyond " + keyKnowledgeShort(R.ctx) + "." : "",
-      R.ctx.keyStyle && noBackground(R.ctx) ? GRADE9 : "",
+      R.ctx.keyStyle ? "- [Presentation] a breach of " + keyPresentation() + "." : "",
       "",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
       "",
@@ -545,9 +544,9 @@
       known: [
         noLimits(ctx)
           ? "You are reviewer 3 of 5: THE STUDENT'S KNOWLEDGE. The student set NO LIMITS (nothing in \"What you already know\", no documents), so any method is allowed. Check instead that every idea beyond standard school mathematics is named and explained well enough to follow, and that the method is effective and suitable (" + NO_LIMITS + ")"
-          : ctx.keyStyle
-          ? "You are reviewer 3 of 5: THE ANSWER-KEY STYLE AND WHAT THE STUDENT KNOWS. (a) List every theorem, formula, method, term or notation the solution uses beyond " + keyKnowledgeShort(ctx) + ", quoting the line: here nothing beyond it is acceptable unless the solution proves it from what is allowed. (b) Check that it reads like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM): exactly ONE solution, one statement per line with reasons in brackets, the answer-key phrases, each part ending with 'Vậy …'; no second method, no remarks, no numbered steps or bullets, and no mention of an engine, a tool, a numeric test or a source. Flag each breach as [Beyond what they know] or [Presentation]."
+
           : "You are reviewer 3 of 5: WITHIN WHAT THE STUDENT KNOWS. List every theorem, formula, method, term or notation the solution uses that the student has NOT learnt (according to the profile" + (ctx.matsDigest ? " and their materials" : "") + "), quoting the line. Something beyond it is acceptable ONLY when the solution says so clearly (names the idea as new / beyond what they have learnt) and it is truly needed; flag it when it is used silently or isn't needed.",
+        ctx.keyStyle ? "Also check " + keyPresentation() + ". Flag a breach as [Presentation]." : "",
         profileBlock(ctx, false)
       ],
       elegance: [

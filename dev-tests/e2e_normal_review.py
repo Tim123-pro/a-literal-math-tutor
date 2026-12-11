@@ -21,7 +21,7 @@ Checks
 - still blocked after the one repair → "Not fully verified", the open problem listed under "Still open"; flags written
   as lines instead of JSON are read too
 - a reviewer that can't be read → "Not fully verified" (amber), never "Verified"
-- Vietnamese answer key: Vietnamese badge; B checks the answer-key rules and grade 9; empty background in detail
+- Vietnamese answer key: Vietnamese badge; B checks the answer-key presentation (never a method: the style is not a knowledge limit); empty background in detail
   style → B is told NO LIMITS; a filled background → B checks what the student knows from the profile
 - Stop during the reviewers stops the run and makes no more calls
 """
@@ -219,7 +219,7 @@ with sync_playwright() as p:
     C = solve(pg, "NORMOK: Giải phương trình sqrt(x + 3) = x - 3.")
     Bp = [c for c in C if short(c["route"]) == "B"][0]["prompt"]
     check("key: Vietnamese badge " + badge(pg), badge(pg) == "Đã kiểm · 2 người kiểm duyệt đều đạt")
-    check("key: B checks the answer-key rules at grade 9", "THE ANSWER-KEY RULES AND WHAT THE STUDENT KNOWS" in Bp and "KNOWLEDGE LIMIT: Vietnamese grade-9" in Bp)
+    check("key: B checks the answer-key presentation, with NO LIMITS on methods", "4. THE PRESENTATION" in Bp and "never the methods" in Bp and "NO LIMITS" in Bp and "grade-9" not in Bp)
     check("key: the checking panel is in Vietnamese", "Người kiểm duyệt A" in pg.text_content("#checksBox") and "Máy kiểm từng bước" in pg.text_content("#checksBox"))
     fresh(pg, URL)
     C = solve(pg, "NORMOK: Solve sqrt(x + 3) = x - 3 (no limits).")
