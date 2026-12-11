@@ -333,11 +333,11 @@ add("c13", "power", "The common chord is perpendicular to the line of centres",
     "o1 = Pt(0.0, 0.0)\np = Pt(0.3, 0.9)\no2 = Pt(1.3, 0.2)\nq = CCOther(o1, p, o2, p, p)", "o1 p o2 q",
     "cong o1 q o1 p, cong o2 q o2 p", ["perp p q o1 o2"], ["true"])
 add("c14", "trap", "Incircle touch point at the midpoint of BC only because this triangle is isosceles",
-    TS + "m = Mid(b, c)", "a b c i d e f m", FI + ", coll b m c, cong b m m c", ["cong b d d c"], ["trap"])
+    TS, "a b c i d e f", FI, ["cong b d d c"], ["trap"])
 add("c15", "trap", "AD perpendicular to BC (D the touch point) only because this triangle is isosceles",
     TS, "a b c i d e f", FI, ["perp a d b c"], ["trap"])
-add("c16", "trap", "Gergonne point on the median only because this triangle is isosceles",
-    TS + "g = LL(a, d, b, e)\nm = Mid(b, c)", "a b c i d e f g m", FI + ", coll a d g, coll b e g, coll b m c, cong b m m c", ["coll a g m"], ["trap"])
+add("c16", "trap", "AI passes through the touch point D only because this triangle is isosceles",
+    TS, "a b c i d e f", FI, ["coll a i d"], ["trap"])
 add("c17", "trap", "The common chord bisects the segment of centres only because these radii are equal",
     "o1 = Pt(0.0, 0.0)\np = Pt(0.6, 0.8)\no2 = Pt(1.2, 0.0)\nq = CCOther(o1, p, o2, p, p)\nm = Mid(o1, o2)", "o1 p o2 q m",
     "cong o1 q o1 p, cong o2 q o2 p, coll o1 m o2, cong o1 m m o2", ["coll p q m"], ["trap"])

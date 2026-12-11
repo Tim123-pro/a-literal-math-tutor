@@ -1867,7 +1867,7 @@
   "id": "c14",
   "level": "trap",
   "title": "Incircle touch point at the midpoint of BC only because this triangle is isosceles",
-  "construction": "a = Pt(0.0, 1.4)\nb = Pt(-1.0, 0.0)\nc = Pt(1.0, 0.0)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\nm = Mid(b, c)",
+  "construction": "a = Pt(0.0, 1.4)\nb = Pt(-1.0, 0.0)\nc = Pt(1.0, 0.0)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)",
   "points": [
    "a",
    "b",
@@ -1875,10 +1875,9 @@
    "i",
    "d",
    "e",
-   "f",
-   "m"
+   "f"
   ],
-  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, coll b m c, cong b m m c",
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b",
   "goals": [
    "cong b d d c"
   ],
@@ -1911,8 +1910,8 @@
  {
   "id": "c16",
   "level": "trap",
-  "title": "Gergonne point on the median only because this triangle is isosceles",
-  "construction": "a = Pt(0.0, 1.4)\nb = Pt(-1.0, 0.0)\nc = Pt(1.0, 0.0)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\ng = LL(a, d, b, e)\nm = Mid(b, c)",
+  "title": "AI passes through the touch point D only because this triangle is isosceles",
+  "construction": "a = Pt(0.0, 1.4)\nb = Pt(-1.0, 0.0)\nc = Pt(1.0, 0.0)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)",
   "points": [
    "a",
    "b",
@@ -1920,13 +1919,11 @@
    "i",
    "d",
    "e",
-   "f",
-   "g",
-   "m"
+   "f"
   ],
-  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b, coll a d g, coll b e g, coll b m c, cong b m m c",
+  "facts": "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b",
   "goals": [
-   "coll a g m"
+   "coll a i d"
   ],
   "expect": [
    "trap"
