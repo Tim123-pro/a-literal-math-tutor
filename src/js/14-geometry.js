@@ -251,13 +251,13 @@
     //    identity check when every step is rational), the figure's lemmas mined and checked, auxiliary points
     //    ranked by what they unlock. Goals it certifies skip the coordinate prover; the rest of the stage looks for
     //    a synthetic proof (lemma by lemma, then the auxiliary-point search).
+    let genP = null;
     if (openGoals().length) {
       runStatus(R, "Checking every part exactly at random figures and collecting the figure's lemmas…");
       ALG.start();
-      const gen = await Promise.race([
-        ALG.run(Object.assign(base(), { mode: "general", goals: goals.map((g) => g.pred), open: openGoals().map((g) => g.pred), seconds: R.quick ? 6 : 12 }), 90000),
-        new Promise((res) => setTimeout(() => res(null), R.quick ? 30000 : 45000))
-      ]);
+      genP = ALG.run(Object.assign(base(), { mode: "general", goals: goals.map((g) => g.pred), open: openGoals().map((g) => g.pred), seconds: R.quick ? 6 : 12 }), 90000);
+      // on a first visit the algebra engine may still be loading: wait at most 25 s here, use a later answer at the end
+      const gen = await Promise.race([genP, new Promise((res) => setTimeout(() => res(null), R.quick ? 20000 : 25000))]);
       if (signal.aborted) throw { code: "cancelled" };
       applyGeneral(R, goals, gen);
       refresh();
@@ -380,6 +380,11 @@
         refresh();
       }
     }
+    // a general-engine answer that came late (first visit): still used to certify what is left
+    if (genP && R.ag.general && R.ag.general.status === "timeout" && openGoals().length) {
+      const late = await Promise.race([genP, new Promise((res) => setTimeout(() => res(null), 15000))]);
+      if (late) { applyGeneral(R, goals, late); refresh(); }
+    }
     // goals no synthetic or coordinate proof reached, certified by the exact identity check
     goals.forEach((g) => { if (g.status !== "proven" && certified(g)) { g.status = "proven"; g.method = g.chain ? "chain_identity" : "identity"; } });
     refresh();
@@ -432,6 +437,7 @@
   }
   function finishGeometry(R) {
     R.ctx.agText = agSummaryForPrompts(R.ag);
+    R.ctx.agHints = agHintsForPrompts(R.ag);
     if (isSel(R)) renderGeometryPanel(R);
     saveRunSoon(R);
   }
@@ -463,6 +469,12 @@
     return lines.join("\n");
   }
 
+  // the route and the verified facts alone, for the repair prompts (the full engine report is in the solving prompts)
+  function agHintsForPrompts(ag) {
+    if (!ag || !ag.goals || !(ag.lemmas || []).length) return "";
+    const route = ag.goals.filter((g) => g.chain && g.chain.assume.length).map((g) => "ROUTE for part " + (g.part || "?") + ": " + (g.chain.aux.length ? "with the auxiliary point " + g.chain.aux.map((a) => a.points.join(", ").toUpperCase() + " = " + (a.why || a.facts)).join("; ") + ", " : "") + "it follows (angle chasing, similar triangles, power of a point) from: " + g.chain.assume.map(predSay).join("; ") + " (true).");
+    return route.concat(lemmaLines(ag, 8)).join("\n");
+  }
   // the mined lemmas as private facts for the prompts: the ones that do not follow from the givens first
   function lemmaLines(ag, max) {
     const L = (ag && ag.lemmas) || [];

@@ -5,7 +5,7 @@ The mock reproduces what went wrong: a solving prompt that limits the methods to
 #65) gets a synthetic attempt with a gap (MARK-GAP: "J, K, E, F concyclic" asserted without a reason), which every
 verifier and reviewer flags; a prompt with NO LIMITS gets yesterday's working solution (MARK-COORD: coordinates with
 origin I, the homothety at J, power of a point, inversion at I). The geometry translation is the eval set's h11, so the
-real AlphaGeometry/coordinate engines run on it (both goals stay open, as in the eval set). The computing assistant's
+real AlphaGeometry/coordinate engines run on it (open for every engine before 2.1.0; since 2.1.0 both goals are certified exactly, and Deep then skips its programs). The computing assistant's
 program (mpk_program.py) runs in the real engine and checks both parts on 3 random figures.
 
 Run:  python3 e2e_deep_mpk.py                 the new page (/home/claude/math-path-tutor.html)
@@ -117,7 +117,12 @@ if __name__ == "__main__":
     check("solved: the correct (coordinates / homothety / inversion) solution, verified → " + R["badge"], R["coord"] and not R["gap"] and dr.get("outcome") in ("verified", "fixed"))
     check("solved at attempt 1 (Normal's path): no planner, no approaches", len(dr.get("attempts") or []) == 1 and not any("You plan solutions" in c["prompt"] for c in C))
     progs = (dr.get("tir") or {}).get("programs") or []
-    check("the computing program ran in the real engine and found both parts true: " + str(progs), progs and progs[0]["status"] == "ok" and progs[0]["answer"] == "True")
+    goals = ((R["record"].get("ag") or {}).get("goals") or [])
+    certified = len(goals) == 2 and all(g.get("status") == "proven" for g in goals)
+    # since 2.1.0 the engines certify both parts (exact identity check), and Deep skips its programs when the engines
+    # have settled everything; before, the program had to run and check both parts
+    check("both parts settled: the engines certified them (%s), or the computing program found both true: %s" % ([g.get("method") for g in goals], progs),
+          certified or (progs and progs[0]["status"] == "ok" and progs[0]["answer"] == "True"))
     check("far fewer calls than the 40-call cap of v1 (%d)" % R["calls"], R["calls"] <= 14)
     check("no page errors " + str(R["errors"]), not R["errors"])
     print("ALL PASS" if ok else "SOME FAILED")

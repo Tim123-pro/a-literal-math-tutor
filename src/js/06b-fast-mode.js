@@ -80,6 +80,7 @@
       profileBlock(ctx, false),
       "YOUR SOLUTION:", draftText,
       "",
+      ctx.agHints ? ctx.agHints + "\n" : "",
       "WHAT THE ENGINE FOUND (it substitutes back exactly; if you still disagree, re-check whether your <task> translates the problem correctly):", issues.join("\n"),
       "",
       RULES,

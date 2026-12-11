@@ -99,6 +99,7 @@ if __name__ == "__main__":
         check("reviewers A and B treat coordinates as a breach", revA and revB and all("PURE GEOMETRY WAS REQUIRED" in c for c in revA + revB))
         rep = [c for c in C if "Your solution below was checked by exact engines and two independent reviewers" in c]
         check("the repair prompt has the pure-geometry rule", rep and all("PURE GEOMETRY (the student asked for it)" in c for c in rep))
+        check("the repair prompt gets the route and the verified facts", rep and all("ROUTE for part a" in c and "FACTS ABOUT THIS FIGURE" in c for c in rep))
         fmt = [c for c in C if "Rewrite the solution below into the exact layout" in c]
         check("the exam-format rewrite keeps it synthetic", not fmt or all("Keep the solution's synthetic method" in c for c in fmt))
         check("final solution is the synthetic one, no fallback line", "MARK-SYNTH" in sol and "Chưa tìm được lời giải hình học thuần" not in sol)

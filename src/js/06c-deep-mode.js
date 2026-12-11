@@ -343,6 +343,7 @@
       "",
       "YOUR SOLUTION:", C.raw || deepText(R, C),
       "",
+      ctx.agHints ? ctx.agHints + "\n" : "",
       "THE ISSUES (an issue marked (engine) was found by an exact engine check: it is real; if you still disagree, re-check whether the engine task translates the problem correctly):",
       issues.join("\n"),
       "",

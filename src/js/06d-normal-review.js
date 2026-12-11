@@ -287,6 +287,7 @@
       "",
       "SOLUTION:", solution,
       "",
+      ctx.agHints ? ctx.agHints + "\n" : "",
       "THE PROBLEMS (one marked (engine) comes from an exact engine check: it is real; if you still disagree, re-check whether the engine's task translates the problem correctly):",
       issues.map((f) => "- [" + f.severity + "]" + (f.engine ? " (engine)" : "") + (f.where ? " " + f.where + ":" : "") + " " + f.issue).join("\n"),
       "",

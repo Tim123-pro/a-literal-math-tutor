@@ -1,6 +1,6 @@
 # Geometry engines: eval set
 
-75 problems, 98 goals, for the geometry engines, easy to IMO, each written the way Claude writes it for the engines
+92 problems, 123 goals (98 until 2.1.0, plus 25 in the `general` level and its traps), for the geometry engines, easy to IMO, each written the way Claude writes it for the engines
 (`agFormalizePrompt` in `src/js/14-geometry.js`): a construction with the helpers of `engine-src/ag_runner.py`, the
 point list, the facts and the goals in the AlphaGeometry 2 language. Claude's translation step is not part of it (it
 needs the artifact runtime), so the set measures the engines themselves: their speed, and whether what they claim is true.
@@ -12,7 +12,8 @@ needs the artifact runtime), so the set measures the engines themselves: their s
 | vn (4) | Vietnamese grade-10 entrance exam style (Sở GD TP.HCM): two tangents and a secant, three altitudes, semicircle with tangents, bisector meeting the circumcircle (multi-part) |
 | hard (12) | IMO 2000 P1, 2005 P1, 2008 P1, 2010 P4, 2013 P4, 2014 P4, 2015 P4, 2018 P1, two olympiad lemmas; since 11 Dec (Deep v2) Mai Phú Khang's incircle problem, both parts, twice: as Claude writes it (h11) and incircle-first with the touch points on the circle (h12, no square roots). All four goals are still OPEN for every engine (ours: the auxiliary search tries 43 points, the coordinate prover times out; Newclid + yuclid and yuclid with metric reasoning: not proven); Deep v2 solves it through Claude, its SymPy programs and the reviewers (dev-tests/e2e_deep_mpk.py) |
 | metric (20, added 11 Dec) | lengths and ratios, grade 9–10 and olympiad: Pythagoras (3-4-5, rectangle diagonal, chord distance, tangent length, median to the hypotenuse, isosceles height), the right-triangle relations (AH² = BH·HC, AB² = BH·BC, AH·BC = AB·AC, a Vietnamese entrance-exam BH/HC/AH part), midline, centroid 2:1, Thales, the angle bisector theorem with a given ratio, power of a point (tangent–secant, chords), a 30-60-90 triangle. A length "as a number" is a ratio to a given segment (`rconst`) |
-| trap (9) | goals true in the drawn figure only because of the chosen coordinates (isosceles, concyclic, right angle, parallel, equilateral, a 45° angle; since 11 Dec also Pythagoras without the right angle, AH² = BH·HC without it, a chord distance that holds only for this chord), not consequences of the facts: any "proven" is a soundness bug |
+| general (12, added 11 Dec, 2.1.0) | incircle and excircle tangent lengths, touch points symmetric about the midpoint, power of a point (two secants, two chords, tangent squared), radical axis (equal tangents, the radical centre), homothety at A (the diametrically opposite point of D, MI ∥ AX), tangents OM·OP = r², the circle on AI, Spieker centre on GI |
+| trap (9 + 4) | goals true in the drawn figure only because of the chosen coordinates (isosceles, concyclic, right angle, parallel, equilateral, a 45° angle; since 11 Dec also Pythagoras without the right angle, AH² = BH·HC without it, a chord distance that holds only for this chord), not consequences of the facts: any "proven" is a soundness bug |
 | reject (4) | translation mistakes the numeric check must catch: a false goal, a false fact, a wrong length ratio |
 
 | File | What it is |
@@ -22,6 +23,7 @@ needs the artifact runtime), so the set measures the engines themselves: their s
 | `grade.py` | Grades result files. `python3 grade.py --check` verifies `problems.json` itself: facts hold in the figure; each `true` goal holds there and in 6 figures with the free points moved; each `trap` holds in the figure but fails once they move |
 | `pipeline.py` | The app's engine sequence for one problem, without Claude: DDAR on all goals, then the coordinate prover (second worker) at the same time as the automatic auxiliary-point search, as `geometryStage` runs them |
 | `run_native.py` | Runs the set natively (CPython 3.13 with the app's numpy and SymPy), every engine job in a fresh process. `--bash-all` runs the coordinate prover alone on every goal |
+| `run_exact.py` | The exact checker (`engine-src/exact_check.py`) alone on every goal: true goals true, traps and false goals false, angles right |
 | `run_newclid.py` | Runs the set through Newclid natively, for comparison (not part of the app; see "Newclid" below) |
 | `run_browser.py`, `bench.html` | Run the set in real Chrome through two copies of the app's own engine worker and Pyodide 0.29.5 from `pyodide/`: the numbers students get |
 
@@ -50,6 +52,39 @@ python3 run_browser.py engine-new /tmp/chrome.json && python3 grade.py /tmp/chro
 
 `--quick` gives Quick mode's budgets. `--only m08,h04` runs some problems. `--flow v1` runs the app's sequence as it was
 before the sliced auxiliary-point search (use it for engines from before that change).
+
+## Results (11 Dec 2026, 2.1.0): the general geometry engine
+
+`pipeline.py` follows the app since 2.1.0 (`--flow general`, the default): after DDAR, one algebra-engine call
+(`mode: general`: the exact check of every goal, lemma mining, auxiliary points ranked by what they unlock); goals
+certified exactly skip the coordinate prover; per open goal the auxiliary-point search runs, and after its first 3 s
+the lemma chain (`ag_runner` mode `chain`); a certified goal only gets the chain unless `--pure` (the pure-geometry
+option); what is still open but certified counts as proven ("identity"). Old = main 2.0.0 (bbf9585) with
+`--flow sliced`. Chrome, Pyodide 0.29.5:
+
+| | Old | New |
+|---|---|---|
+| right, the 98 goals | 94 (h11, h12 open) | **98** |
+| right, the 25 new goals | 25 | 25 |
+| open, wrong, **WRONG** | 4, 0, 0 | 0, 0, 0 |
+| Total, 98 goals | 122.1 s | **86.1 s** |
+| Total, 25 new goals | 17.1 s | 13.6 s |
+| Slowest problem | 48.8 s (h11, open) | 34.8 s (h11, proven) |
+| Mai Phú Khang h11 / h12 | 48.8 s / 48.8 s, both parts open | 34.8 s / 30.9 s, a) reduced to IJ ⊥ DH with D′ and certified, b) certified |
+| Traps (t06, g13–g16) | 2.2–3.7 s, not proven | 0.08–0.13 s, rejected as "fails when the figure moves" |
+
+Natively: 98 goals 94 → 98 right, 127.4 s → 74.0 s, slowest 49.1 s → 24.3 s. Slower than before: g08 (1.9 s → 9.0 s
+in Chrome) and h01 (3.3 s → 8.2 s): the chain looks for a route for a goal the coordinate prover or a later auxiliary
+point settles; certified goals cost at most the chain's 12 s (6 s in Quick).
+
+The exact checker alone (`run_exact.py`): 123/123 decided right in 0.8 s natively (98 goals: 0.7 s), every goal under
+0.1 s; 83 goals by exact checks modulo 2^127 − 1 (true ones as identities) (including h11/h12, error bound below 10^-90), the rest with
+60-digit figures; rigid problems typed as numbers are checked at the drawing only.
+
+Mai Phú Khang, what the engines know now: both goals TRUE (exact, 0.07 s); mined lemma IJ ⊥ AG (and IJ ⊥ DH);
+with the auxiliary point D′ = second intersection of DH with the incircle, DDAR proves part a) from that lemma
+(JD = JD′, J, K, D, D′ concyclic, power of H); the lemma itself and part b) have no synthetic proof from the engines
+(the auxiliary-point search tried 83 points on the lemma), so they are certified algebraically.
 
 ## Results (11 Dec 2026): the angle bisector theorem in DDAR, and the metric problems
 

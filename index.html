@@ -10123,7 +10123,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     return {
       id: R.id, title: R.title, createdAt: R.createdAt, updatedAt: Date.now(), status: R.status, appVersion: APP_VERSION,
       model: R.model, useWeb: R.useWeb, mode: R.mode || "normal", fast: R.fast ? fastRecord(R.fast) : null, deep: R.mode === "deep" && R.deep ? deepRecord(R.deep) : null, normal: (R.mode || "normal") === "normal" && R.normal ? normalRecord(R.normal) : null, quick: !!R.quick, saveUsage: R.saveUsage !== false, examStyle: R.examStyle !== false, examPoints: R.examPoints !== false, alt: !!R.alt, present: R.present || "detail", pure: !!R.pure, pureMissed: R.pureMissed || "",
-      ctx: { problem: R.ctx.problem, problemRaw: R.ctx.problemRaw, bg: R.ctx.bg, mats: R.ctx.mats || null, stuck: R.ctx.stuck, lang: R.ctx.lang, solution: R.ctx.solution, profile: R.ctx.profile, profileText: R.ctx.profileText, kind: R.ctx.kind || "", agText: R.ctx.agText || "", algText: R.ctx.algText || "", solverText: R.ctx.solverText || "", stepsText: R.ctx.stepsText || "", claimsText: R.ctx.claimsText || "", examStyle: !!R.ctx.examStyle, examPoints: !!R.ctx.examPoints, keyStyle: !!R.ctx.keyStyle, examGeo: R.ctx.examGeo !== false },
+      ctx: { problem: R.ctx.problem, problemRaw: R.ctx.problemRaw, bg: R.ctx.bg, mats: R.ctx.mats || null, stuck: R.ctx.stuck, lang: R.ctx.lang, solution: R.ctx.solution, profile: R.ctx.profile, profileText: R.ctx.profileText, kind: R.ctx.kind || "", agText: R.ctx.agText || "", agHints: R.ctx.agHints || "", algText: R.ctx.algText || "", solverText: R.ctx.solverText || "", stepsText: R.ctx.stepsText || "", claimsText: R.ctx.claimsText || "", examStyle: !!R.ctx.examStyle, examPoints: !!R.ctx.examPoints, keyStyle: !!R.ctx.keyStyle, examGeo: R.ctx.examGeo !== false },
       solutionFinal: !!R.solutionFinal,
       badge: R.badge, solMeta: R.solMeta, checks: R.checks, issues: R.issues, issuesLabel: R.issuesLabel, checkSummary: R.checkSummary,
       sources: R.sources, toolLog: R.toolLog.slice(-60), statusText: R.statusText, statusError: R.statusError,
@@ -11509,6 +11509,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       profileBlock(ctx, false),
       "YOUR SOLUTION:", draftText,
       "",
+      ctx.agHints ? ctx.agHints + "\n" : "",
       "WHAT THE ENGINE FOUND (it substitutes back exactly; if you still disagree, re-check whether your <task> translates the problem correctly):", issues.join("\n"),
       "",
       RULES,
@@ -12217,6 +12218,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       "YOUR SOLUTION:", C.raw || deepText(R, C),
       "",
+      ctx.agHints ? ctx.agHints + "\n" : "",
       "THE ISSUES (an issue marked (engine) was found by an exact engine check: it is real; if you still disagree, re-check whether the engine task translates the problem correctly):",
       issues.join("\n"),
       "",
@@ -13101,6 +13103,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       "SOLUTION:", solution,
       "",
+      ctx.agHints ? ctx.agHints + "\n" : "",
       "THE PROBLEMS (one marked (engine) comes from an exact engine check: it is real; if you still disagree, re-check whether the engine's task translates the problem correctly):",
       issues.map((f) => "- [" + f.severity + "]" + (f.engine ? " (engine)" : "") + (f.where ? " " + f.where + ":" : "") + " " + f.issue).join("\n"),
       "",
@@ -16566,13 +16569,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     //    identity check when every step is rational), the figure's lemmas mined and checked, auxiliary points
     //    ranked by what they unlock. Goals it certifies skip the coordinate prover; the rest of the stage looks for
     //    a synthetic proof (lemma by lemma, then the auxiliary-point search).
+    let genP = null;
     if (openGoals().length) {
       runStatus(R, "Checking every part exactly at random figures and collecting the figure's lemmas…");
       ALG.start();
-      const gen = await Promise.race([
-        ALG.run(Object.assign(base(), { mode: "general", goals: goals.map((g) => g.pred), open: openGoals().map((g) => g.pred), seconds: R.quick ? 6 : 12 }), 90000),
-        new Promise((res) => setTimeout(() => res(null), R.quick ? 30000 : 45000))
-      ]);
+      genP = ALG.run(Object.assign(base(), { mode: "general", goals: goals.map((g) => g.pred), open: openGoals().map((g) => g.pred), seconds: R.quick ? 6 : 12 }), 90000);
+      // on a first visit the algebra engine may still be loading: wait at most 25 s here, use a later answer at the end
+      const gen = await Promise.race([genP, new Promise((res) => setTimeout(() => res(null), R.quick ? 20000 : 25000))]);
       if (signal.aborted) throw { code: "cancelled" };
       applyGeneral(R, goals, gen);
       refresh();
@@ -16695,6 +16698,11 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         refresh();
       }
     }
+    // a general-engine answer that came late (first visit): still used to certify what is left
+    if (genP && R.ag.general && R.ag.general.status === "timeout" && openGoals().length) {
+      const late = await Promise.race([genP, new Promise((res) => setTimeout(() => res(null), 15000))]);
+      if (late) { applyGeneral(R, goals, late); refresh(); }
+    }
     // goals no synthetic or coordinate proof reached, certified by the exact identity check
     goals.forEach((g) => { if (g.status !== "proven" && certified(g)) { g.status = "proven"; g.method = g.chain ? "chain_identity" : "identity"; } });
     refresh();
@@ -16747,6 +16755,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   function finishGeometry(R) {
     R.ctx.agText = agSummaryForPrompts(R.ag);
+    R.ctx.agHints = agHintsForPrompts(R.ag);
     if (isSel(R)) renderGeometryPanel(R);
     saveRunSoon(R);
   }
@@ -16778,6 +16787,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     return lines.join("\n");
   }
 
+  // the route and the verified facts alone, for the repair prompts (the full engine report is in the solving prompts)
+  function agHintsForPrompts(ag) {
+    if (!ag || !ag.goals || !(ag.lemmas || []).length) return "";
+    const route = ag.goals.filter((g) => g.chain && g.chain.assume.length).map((g) => "ROUTE for part " + (g.part || "?") + ": " + (g.chain.aux.length ? "with the auxiliary point " + g.chain.aux.map((a) => a.points.join(", ").toUpperCase() + " = " + (a.why || a.facts)).join("; ") + ", " : "") + "it follows (angle chasing, similar triangles, power of a point) from: " + g.chain.assume.map(predSay).join("; ") + " (true).");
+    return route.concat(lemmaLines(ag, 8)).join("\n");
+  }
   // the mined lemmas as private facts for the prompts: the ones that do not follow from the givens first
   function lemmaLines(ag, max) {
     const L = (ag && ag.lemmas) || [];
