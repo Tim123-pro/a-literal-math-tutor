@@ -362,6 +362,8 @@
     document.documentElement.lang = uiVi() ? "vi" : "en";
     syncPresent();
     document.querySelectorAll("[data-i18n]").forEach((n) => uiSet(n, "text", n.dataset.i18n));
+    const av = document.getElementById("appVersion");
+    if (av) av.textContent = "Math Path Tutor " + APP_VERSION + " · " + (uiVi() ? "Suy nghĩ sâu v2" : "Deep thinking v2");
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));
     document.querySelectorAll("[data-i18n-title]").forEach((n) => uiSet(n, "title", n.dataset.i18nTitle));   // e.g. the modes' notes (a tooltip, no line)

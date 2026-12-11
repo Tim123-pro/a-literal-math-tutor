@@ -1017,6 +1017,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
+      <p class="footnote" id="appVersion">Math Path Tutor 2.0.0 · Deep thinking v2</p>
     </div>
 
     <div class="preview" id="preview" hidden>
@@ -7650,6 +7651,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
+  const APP_VERSION = "2.0.0";   // shown in Settings; see CHANGELOG.md (major: Deep thinking v2, the answer-key style is presentation only)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -8817,7 +8819,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function toRecord(R) {
     const v = R.view;
     return {
-      id: R.id, title: R.title, createdAt: R.createdAt, updatedAt: Date.now(), status: R.status,
+      id: R.id, title: R.title, createdAt: R.createdAt, updatedAt: Date.now(), status: R.status, appVersion: APP_VERSION,
       model: R.model, useWeb: R.useWeb, mode: R.mode || "normal", fast: R.fast ? fastRecord(R.fast) : null, deep: R.mode === "deep" && R.deep ? deepRecord(R.deep) : null, normal: (R.mode || "normal") === "normal" && R.normal ? normalRecord(R.normal) : null, quick: !!R.quick, saveUsage: R.saveUsage !== false, examStyle: R.examStyle !== false, examPoints: R.examPoints !== false, alt: !!R.alt, present: R.present || "detail",
       ctx: { problem: R.ctx.problem, problemRaw: R.ctx.problemRaw, bg: R.ctx.bg, mats: R.ctx.mats || null, stuck: R.ctx.stuck, lang: R.ctx.lang, solution: R.ctx.solution, profile: R.ctx.profile, profileText: R.ctx.profileText, kind: R.ctx.kind || "", agText: R.ctx.agText || "", algText: R.ctx.algText || "", solverText: R.ctx.solverText || "", stepsText: R.ctx.stepsText || "", claimsText: R.ctx.claimsText || "", examStyle: !!R.ctx.examStyle, examPoints: !!R.ctx.examPoints, keyStyle: !!R.ctx.keyStyle, examGeo: R.ctx.examGeo !== false },
       solutionFinal: !!R.solutionFinal,
@@ -17612,6 +17614,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     document.documentElement.lang = uiVi() ? "vi" : "en";
     syncPresent();
     document.querySelectorAll("[data-i18n]").forEach((n) => uiSet(n, "text", n.dataset.i18n));
+    const av = document.getElementById("appVersion");
+    if (av) av.textContent = "Math Path Tutor " + APP_VERSION + " · " + (uiVi() ? "Suy nghĩ sâu v2" : "Deep thinking v2");
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));
     document.querySelectorAll("[data-i18n-title]").forEach((n) => uiSet(n, "title", n.dataset.i18nTitle));   // e.g. the modes' notes (a tooltip, no line)

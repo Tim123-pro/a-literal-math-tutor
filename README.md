@@ -8,6 +8,7 @@ Live version (Claude artifact): https://claude.ai/artifact/8kMqhLxt2Zdn2LEhnPxSV
 
 | Path | What it is |
 |---|---|
+| `CHANGELOG.md` | What changed in each version (the app shows its version under Settings) |
 | `index.html` | The built app, ready to publish: one self-contained page. **Don't edit it by hand** — it is assembled from `src/` and `engine-src/` by `tools/build.py`. |
 | `src/page.html` | The page template: the HTML of every page, with `{{include:…}}` markers where the styles, scripts, engines and data go |
 | `src/styles.css` | All the styles |
@@ -32,7 +33,7 @@ Live version (Claude artifact): https://claude.ai/artifact/8kMqhLxt2Zdn2LEhnPxSV
 | `05-prompts.js` | Main prompts and the exam-format pass |
 | `06-pipeline-stages.js` | The stages of a run |
 | `06b-fast-mode.js` | Fast mode: one call, checked by the engines |
-| `06c-deep-mode.js` | Deep thinking: several approaches, the most elegant one, 5 reviewers and a final confirmation |
+| `06c-deep-mode.js` | Deep thinking v2: solve first along Normal mode's path (with Claude's own SymPy programs, NuminaMath-style), other approaches only if that isn't verified, then make the verified solution elegant; a per-problem token budget |
 | `06d-normal-review.js` | Normal mode's check: engines first, then 2 independent reviewers, one repair, "not fully verified" if still blocked |
 | `06e-meta-verify.js` | DeepSeekMath-V2-style checking shared by Normal and Deep: the 0 / 0.5 / 1 score a reviewer gives after listing its flags, and the meta-verifier that rules whether a reviewer's flag is real and as serious as it says before it may block |
 | `07-engine-loader.js` | Loading Pyodide and the engines in a worker (shared download, cache, time limits) |
