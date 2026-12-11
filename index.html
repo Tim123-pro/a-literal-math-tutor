@@ -8947,7 +8947,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.0.0";   // shown in Settings; see CHANGELOG.md (major: Deep thinking v2, the answer-key style is presentation only)
+  const APP_VERSION = "2.1.0";   // shown in Settings; see CHANGELOG.md (2.1.0: the general geometry engine and the pure-geometry option)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -10841,7 +10841,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function pureBreach(text) {
     const t = String(text || "");
     if (/số phức|complex numbers?\b|mặt phẳng phức|complex plane|\\bar\s*\{?\s*z|\bz_[A-Za-z]\b/i.test(t)) return "complex";
-    if (/hệ (?:trục )?to[ạa] độ|to[ạa] độ (?:của|các điểm|hoá|hóa)|coordinate (?:system|geometry|bash)|cartesian|barycentric|tọa độ tỉ cự|toạ độ tỉ cự|\bOxy\b|\b[A-Z]\s*\(\s*-?\d[\d.,]*\s*[;,]\s*-?\d[\d.]*\s*\)/i.test(t)) return "coordinates";
+    if (/hệ (?:trục )?(?:t(?:oạ|ọa|oa) độ)|t(?:oạ|ọa|oa) độ (?:của|các điểm|hoá|hóa|gốc)|(?:theo|bằng|phương pháp) t(?:oạ|ọa|oa) độ|coordinate (?:system|geometry|bash)|cartesian|barycentric|t(?:oạ|ọa|oa) độ tỉ cự|\bOxy\b|\b[A-Z]\s*\(\s*-?\d[\d.,]*\s*[;,]\s*-?\d[\d.]*\s*\)/i.test(t)) return "coordinates";
     const vec = (t.match(/\\(?:overrightarrow|vec)\b/g) || []).length;
     if (/tích vô hướng|dot product|phương pháp vect|vector method/i.test(t) || vec >= 4) return "vectors";
     return "";
@@ -16621,7 +16621,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const short = certified(g) && !R.pure;
       const r = await AG.run(Object.assign(base(), { mode: "chain", goals: [g.pred], lemmas: R.ag.lemmas.map((l) => l.pred), aux: R.ag.aux,
         prefer: ((R.ag.auxSuggest || {})[g.pred] || []).map((a) => ({ construction: a.construction, points: a.points, facts: a.facts, why: a.why })),
-        centers: R.ag.centers || {}, max_aux: R.quick ? 6 : 10, seconds: R.quick ? (short ? 6 : 10) : (short ? 12 : 20), lemma_seconds: R.quick ? 3 : 6 }), 150000);
+        centers: R.ag.centers || {}, max_aux: R.quick ? 6 : 10, seconds: R.quick ? (short ? 6 : 10) : (short ? 12 : 20), lemma_seconds: short || R.quick ? 3 : 6 }), 150000);
       if (signal.aborted) throw { code: "cancelled" };
       applyChain(R, g, r);
       refresh();
@@ -19085,7 +19085,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     syncPresent();
     document.querySelectorAll("[data-i18n]").forEach((n) => uiSet(n, "text", n.dataset.i18n));
     const av = document.getElementById("appVersion");
-    if (av) av.textContent = "Math Path Tutor " + APP_VERSION + " · " + (uiVi() ? "Suy nghĩ sâu v2" : "Deep thinking v2");
+    if (av) av.textContent = "Math Path Tutor " + APP_VERSION + " · " + (uiVi() ? "Bộ máy hình học tổng quát" : "General geometry engine");
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));
     document.querySelectorAll("[data-i18n-title]").forEach((n) => uiSet(n, "title", n.dataset.i18nTitle));   // e.g. the modes' notes (a tooltip, no line)

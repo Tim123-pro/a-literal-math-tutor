@@ -54,7 +54,7 @@
   function pureBreach(text) {
     const t = String(text || "");
     if (/số phức|complex numbers?\b|mặt phẳng phức|complex plane|\\bar\s*\{?\s*z|\bz_[A-Za-z]\b/i.test(t)) return "complex";
-    if (/hệ (?:trục )?to[ạa] độ|to[ạa] độ (?:của|các điểm|hoá|hóa)|coordinate (?:system|geometry|bash)|cartesian|barycentric|tọa độ tỉ cự|toạ độ tỉ cự|\bOxy\b|\b[A-Z]\s*\(\s*-?\d[\d.,]*\s*[;,]\s*-?\d[\d.]*\s*\)/i.test(t)) return "coordinates";
+    if (/hệ (?:trục )?(?:t(?:oạ|ọa|oa) độ)|t(?:oạ|ọa|oa) độ (?:của|các điểm|hoá|hóa|gốc)|(?:theo|bằng|phương pháp) t(?:oạ|ọa|oa) độ|coordinate (?:system|geometry|bash)|cartesian|barycentric|t(?:oạ|ọa|oa) độ tỉ cự|\bOxy\b|\b[A-Z]\s*\(\s*-?\d[\d.,]*\s*[;,]\s*-?\d[\d.]*\s*\)/i.test(t)) return "coordinates";
     const vec = (t.match(/\\(?:overrightarrow|vec)\b/g) || []).length;
     if (/tích vô hướng|dot product|phương pháp vect|vector method/i.test(t) || vec >= 4) return "vectors";
     return "";

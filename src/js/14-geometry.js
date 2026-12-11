@@ -306,7 +306,7 @@
       const short = certified(g) && !R.pure;
       const r = await AG.run(Object.assign(base(), { mode: "chain", goals: [g.pred], lemmas: R.ag.lemmas.map((l) => l.pred), aux: R.ag.aux,
         prefer: ((R.ag.auxSuggest || {})[g.pred] || []).map((a) => ({ construction: a.construction, points: a.points, facts: a.facts, why: a.why })),
-        centers: R.ag.centers || {}, max_aux: R.quick ? 6 : 10, seconds: R.quick ? (short ? 6 : 10) : (short ? 12 : 20), lemma_seconds: R.quick ? 3 : 6 }), 150000);
+        centers: R.ag.centers || {}, max_aux: R.quick ? 6 : 10, seconds: R.quick ? (short ? 6 : 10) : (short ? 12 : 20), lemma_seconds: short || R.quick ? 3 : 6 }), 150000);
       if (signal.aborted) throw { code: "cancelled" };
       applyChain(R, g, r);
       refresh();

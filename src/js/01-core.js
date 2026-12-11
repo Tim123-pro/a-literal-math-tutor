@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.0.0";   // shown in Settings; see CHANGELOG.md (major: Deep thinking v2, the answer-key style is presentation only)
+  const APP_VERSION = "2.1.0";   // shown in Settings; see CHANGELOG.md (2.1.0: the general geometry engine and the pure-geometry option)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },

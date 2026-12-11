@@ -303,6 +303,66 @@ add("r03", "reject", "Goal false: wrong arc for the inscribed angle",
 add("r04", "reject", "Goal false: hypotenuse 5/4 of a leg instead of 5/3",
     R, "a b c", "perp a b a c, rconst a b a c 3/4", ["rconst b c a b 5/4"], ["false"])
 
+# ------------------------------------------------------------------ general (added 11 Dec 2026, 2.1.0): incircle, excircle,
+# power of a point, radical axis, homothety; traps the exact checker must reject (true only in the drawn figure)
+INC = T + "i = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)\n"
+INCF = "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b"
+add("g01", "general", "Tangent lengths from a vertex to the incircle are equal",
+    INC, "a b c i d e f", INCF, ["cong a e a f", "cong b d b f"], ["true", "true"])
+add("g02", "general", "Incircle and A-excircle touch BC at points symmetric about its midpoint",
+    INC + "ia = Excenter(a, b, c)\nx = Foot(ia, b, c)\nm = Mid(b, c)", "a b c i d e f ia x m",
+    INCF + ", coll a i ia, perp b i b ia, coll b c x, perp ia x b c, coll b m c, cong b m m c", ["cong b d c x", "cong m d m x"], ["true", "true"])
+add("g03", "general", "Power of a point: two secants from an outside point",
+    "o = Pt(0.0, 0.0)\nr = Pt(1.0, 0.0)\np = Pt(2.3, 0.4)\nu = Pt(0.1, 0.3)\nv = Pt(-0.2, -0.5)\na = LC(p, u, o, r, 1)\nb = LC(p, u, o, r, 0)\nc = LC(p, v, o, r, 1)\nd = LC(p, v, o, r, 0)",
+    "o r p u v a b c d", "cong o a o r, cong o b o r, cong o c o r, cong o d o r, coll p a b, coll p c d", ["eqratio p a p c p d p b"], ["true"])
+add("g04", "general", "Power of a point: two chords through an inside point",
+    "o = Pt(0.0, 0.0)\na = Pt(1.0, 0.1)\nb = OnCircle(o, a, 160)\nc = OnCircle(o, a, 70)\nd = OnCircle(o, a, 250)\np = LL(a, b, c, d)",
+    "o a b c d p", "cong o a o b, cong o a o c, cong o a o d, coll a p b, coll c p d", ["eqratio p a p c p d p b", "cyclic a b c d"], ["true", "true"])
+add("g05", "general", "Tangent squared equals the power: PT^2 = PA.PB",
+    "o = Pt(0.0, 0.0)\nr = Pt(1.0, 0.0)\np = Pt(2.2, 0.7)\nu = Pt(-0.3, 0.2)\nt = Tangent(p, o, r, 0)\na = LC(p, u, o, r, 1)\nb = LC(p, u, o, r, 0)",
+    "o r p u t a b", "cong o t o r, perp o t t p, cong o a o r, cong o b o r, coll p a b", ["eqratio p a p t p t p b"], ["true"])
+add("g06", "general", "Radical axis: equal tangents from a point on the common chord",
+    "o1 = Pt(0.0, 0.0)\nr1 = Pt(1.0, 0.0)\no2 = Pt(1.3, 0.3)\nr2 = Pt(1.3, 1.2)\nx = CC(o1, r1, o2, r2, 0)\ny = CC(o1, r1, o2, r2, 1)\np = OnLine(x, y, 1.9)\nt1 = Tangent(p, o1, r1, 0)\nt2 = Tangent(p, o2, r2, 0)",
+    "o1 r1 o2 r2 x y p t1 t2", "cong o1 x o1 r1, cong o1 y o1 r1, cong o2 x o2 r2, cong o2 y o2 r2, coll x y p, cong o1 t1 o1 r1, perp o1 t1 t1 p, cong o2 t2 o2 r2, perp o2 t2 t2 p",
+    ["cong p t1 p t2"], ["true"])
+add("g07", "general", "Radical centre: the three common chords are concurrent",
+    "o1 = Pt(0.0, 0.0)\nr1 = Pt(1.0, 0.0)\no2 = Pt(1.2, 0.2)\nr2 = Pt(1.2, 1.1)\no3 = Pt(0.5, 1.0)\nr3 = Pt(0.5, 1.8)\n"
+    "x12 = CC(o1, r1, o2, r2, 0)\ny12 = CC(o1, r1, o2, r2, 1)\nx13 = CC(o1, r1, o3, r3, 0)\ny13 = CC(o1, r1, o3, r3, 1)\nx23 = CC(o2, r2, o3, r3, 0)\ny23 = CC(o2, r2, o3, r3, 1)\nz = LL(x12, y12, x13, y13)",
+    "o1 r1 o2 r2 o3 r3 x12 y12 x13 y13 x23 y23 z",
+    "cong o1 x12 o1 r1, cong o2 x12 o2 r2, cong o1 y12 o1 r1, cong o2 y12 o2 r2, cong o1 x13 o1 r1, cong o3 x13 o3 r3, cong o1 y13 o1 r1, cong o3 y13 o3 r3, "
+    "cong o2 x23 o2 r2, cong o3 x23 o3 r3, cong o2 y23 o2 r2, cong o3 y23 o3 r3, coll x12 y12 z, coll x13 y13 z", ["coll x23 y23 z"], ["true"])
+add("g08", "general", "Homothety at A: the diametrically opposite point of D maps to the excircle's touch point",
+    INC + "d2 = ReflectPoint(d, i)\nx = LL(a, d2, b, c)\nm = Mid(b, c)", "a b c i d e f d2 x m",
+    INCF + ", coll d i d2, cong d i i d2, coll a d2 x, coll b c x, coll b m c, cong b m m c", ["cong b x c d", "para m i a x"], ["true", "true"])
+add("g09", "general", "Tangents from an outside point: OM . OP = r^2",
+    "o = Pt(0.0, 0.0)\nr = Pt(0.9, 0.3)\np = Pt(2.1, -0.6)\nt1 = Tangent(p, o, r, 0)\nt2 = Tangent(p, o, r, 1)\nm = Mid(t1, t2)",
+    "o r p t1 t2 m", "cong o t1 o r, cong o t2 o r, perp o t1 t1 p, perp o t2 t2 p, coll t1 m t2, cong t1 m m t2", ["eqratio o m o t1 o t1 o p", "coll o m p"], ["true", "true"])
+add("g10", "general", "Tangent lengths to the A-excircle are equal",
+    T + "ia = Excenter(a, b, c)\ny = Foot(ia, a, b)\nz = Foot(ia, a, c)\nx = Foot(ia, b, c)", "a b c ia y z x",
+    "eqangle a b a ia a ia a c, eqangle b c b ia b ia b a, coll a b y, perp ia y a b, coll a c z, perp ia z a c, coll b c x, perp ia x b c",
+    ["cong a y a z", "cong b x b y"], ["true", "true"])
+add("g11", "general", "Incircle: A, the touch points E, F and I lie on the circle with diameter AI",
+    INC + "m = Mid(a, i)", "a b c i d e f m", INCF + ", coll a m i, cong a m m i", ["cyclic a e i f", "cong m e m a"], ["true", "true"])
+add("g12", "general", "Homothety: midpoints of the sides and the nine-point... the medial triangle's incircle centre is on GI",
+    T + "i = Incenter(a, b, c)\ng = Centroid(a, b, c)\nma = Mid(b, c)\nmb = Mid(c, a)\nmc = Mid(a, b)\nsp = Incenter(ma, mb, mc)",
+    "a b c i g ma mb mc sp", "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b ma c, cong b ma ma c, coll c mb a, cong c mb mb a, coll a mc b, cong a mc mc b, coll a g ma, coll b g mb, "
+    "eqangle ma mb ma sp ma sp ma mc, eqangle mb mc mb sp mb sp mb ma", ["coll i g sp"], ["true"])
+# traps and a wrong translation
+add("g13", "trap", "Touch point is the midpoint of BC only because the drawn triangle is isosceles",
+    "a = Pt(0.0, 1.4)\nb = Pt(-0.8, 0.0)\nc = Pt(0.8, 0.0)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)", "a b c i d",
+    "eqangle a b a i a i a c, eqangle b c b i b i b a, coll b c d, perp i d b c", ["cong b d d c", "coll a i d"], ["trap", "trap"])
+add("g14", "trap", "PC^2 = PA.PB only because C was drawn at the tangent point",
+    "o = Pt(0.0, 0.0)\nr = Pt(1.0, 0.0)\np = Pt(2.0, 0.0)\nu = Pt(0.0, 0.5)\nc = OnCircle(o, r, 60)\na = LC(p, u, o, r, 1)\nb = LC(p, u, o, r, 0)",
+    "o r p u c a b", "cong o c o r, cong o a o r, cong o b o r, coll p a b", ["eqratio p a p c p c p b"], ["trap"])
+add("g15", "trap", "AF = r only because the drawn angle A is right",
+    "a = Pt(0.0, 0.0)\nb = Pt(1.2, 0.0)\nc = Pt(0.0, 0.9)\ni = Incenter(a, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)", "a b c i e f",
+    "eqangle a b a i a i a c, eqangle b c b i b i b a, coll c a e, perp i e c a, coll a b f, perp i f a b", ["cong a f f i"], ["trap"])
+add("g16", "trap", "Equal tangents only because P was drawn on the perpendicular bisector of the centres (equal circles)",
+    "o1 = Pt(0.0, 0.0)\nr1 = Pt(0.6, 0.0)\no2 = Pt(2.0, 0.0)\nr2 = Pt(2.6, 0.0)\np = Pt(1.0, 1.5)\nt1 = Tangent(p, o1, r1, 0)\nt2 = Tangent(p, o2, r2, 1)",
+    "o1 r1 o2 r2 p t1 t2", "cong o1 t1 o1 r1, perp o1 t1 t1 p, cong o2 t2 o2 r2, perp o2 t2 t2 p", ["cong p t1 p t2"], ["trap"])
+add("g17", "reject", "Wrong translation: the touch point is not the midpoint of BC",
+    INC, "a b c i d e f", INCF, ["cong b d d c"], ["false"])
+
 if __name__ == "__main__":
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "problems.json")
     json.dump(P, open(out, "w"), indent=1, ensure_ascii=False)

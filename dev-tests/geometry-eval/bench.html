@@ -9,7 +9,7 @@
 // Query: ?engine=DIR (engine .py files, relative to the server root) &worker=URL (worker source from 07-engine-loader.js)
 const qs = new URLSearchParams(location.search);
 const ENGINE = qs.get("engine");
-const FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "ag_runner.py", "guard.py", "alg_runner.py", "bash_engine.py", "solver.py"];
+const FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "ag_runner.py", "guard.py", "alg_runner.py", "bash_engine.py", "solver.py", "exact_check.py", "lemma_mine.py"];
 const log = (m) => { document.getElementById("log").textContent += "\n" + m; };
 window.__ready = false; window.__load = null;
 let files = null, src = null;
@@ -38,7 +38,7 @@ window.start = (module, job) => { window.__bgres = null; window.__bg = window.ru
 window.join = () => window.__bg;
 (async () => {
   files = {};
-  for (const f of FILES) files[f] = await (await fetch(ENGINE + "/" + f)).text();
+  for (const f of FILES) { const r = await fetch(ENGINE + "/" + f); if (r.ok) files[f] = await r.text(); }   // engines before 2.1.0 have no exact_check.py / lemma_mine.py
   src = await (await fetch(qs.get("worker"))).text();
   const t0 = performance.now();
   await boot(0);

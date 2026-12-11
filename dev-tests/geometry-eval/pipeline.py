@@ -105,7 +105,7 @@ def run_problem(p, eng, quick=False, flow=None, pure=False):
         tc = time.time()
         short = certified(g) and not pure
         r, s = eng.call("ag_runner", dict(base, mode="chain", goals=[g["pred"]], lemmas=lemmas, aux=aux, prefer=prefer(g), centers=centers,
-                                          max_aux=6 if quick else 10, seconds=(6 if short else 10) if quick else (12 if short else 20), lemma_seconds=3 if quick else 6))
+                                          max_aux=6 if quick else 10, seconds=(6 if short else 10) if quick else (12 if short else 20), lemma_seconds=3 if (quick or short) else 6))
         out["stages"]["chain"] += round(time.time() - tc, 3)
         x = (r.get("goals") or [None])[0] if r.get("status") == "done" else None
         if not x: return
