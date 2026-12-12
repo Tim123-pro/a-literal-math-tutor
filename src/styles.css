@@ -132,6 +132,18 @@ label.ghost.filebtn:hover { border-color: var(--accent); color: var(--accent); }
 .gw-concl { background: var(--mark-soft); border-radius: 8px; padding: 8px 10px; }
 .gw-feedback, .gw-note { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; }
 @media (max-width: 720px) { .gw-q td:nth-child(3) { display: none; } }
+/* phone fit: no grading box grows past the screen; the class table scrolls in its own box, names stay in view */
+.gw-sec, .gw-student, .gw-part, .gw-feedback, .gw-note { grid-template-columns: minmax(0, 1fr); }
+.gw-sec > *, .gw-student > *, .gw-part > * { min-width: 0; }
+.gw-sec .coach-actions { flex-wrap: wrap; }
+.gw-sec input[type=text] { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; min-width: 0; }
+.gw-sec input[type=text]:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.gw-sec .gw-q input[type=text], .gw-key input[type=text] { padding: 4px 6px; border-radius: 8px; }
+#gwStName { flex: 1 1 180px; }
+.gw-class-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.gw-class { width: 100%; }
+.gw-class td { white-space: nowrap; }
+.gw-class th:first-child, .gw-class td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); white-space: normal; min-width: 7.5em; max-width: 11em; box-shadow: 1px 0 0 var(--line); }
 /* the original pages next to the editable transcript */
 .gw-compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
 .gw-compare.no-pages { grid-template-columns: minmax(0, 1fr); }
@@ -427,6 +439,10 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
 .chat-foot .row { display: flex; gap: 8px; align-items: center; }
 .chat-foot .row .tip { flex: 1; font-size: 0.78rem; color: var(--muted); }
 body.chat-open .chat-launch { display: none; }
+/* on a phone the help button slides away while scrolling down, so it never sits on the content being read */
+.chat-launch { transition: transform 0.2s ease, opacity 0.2s ease; }
+.chat-launch.tucked { transform: translateY(90px); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .chat-launch { transition: none; } }
 @media (min-width: 1280px) { body.chat-open .wrap, body.chat-open .top { margin-left: max(20px, calc((100vw - 440px - 820px) / 2)); margin-right: 440px; } }
 
 /* Background profile, theorem overview, step pages */

@@ -1388,7 +1388,8 @@
           tr.appendChild(gwEl("td", "gi-mark", st.result ? fmtMark(st.result.total, gwVi()) + "/" + fmtMark(st.result.max, gwVi()) : st.busy ? (st.stage || "…") : st.error ? "!" : ""));
           tb.appendChild(tr);
         });
-        s3.appendChild(tb);
+        const tbBox = gwEl("div", "gw-class-scroll"); tbBox.appendChild(tb); s3.appendChild(tbBox);
+        requestAnimationFrame(() => { if (typeof markScrollers === "function" && tbBox.isConnected) markScrollers(s3); });   // faded right edge while more columns are off screen
         if (graded.length) {
           const avg = graded.reduce((a, x) => a + x.result.total, 0) / graded.length;
           const ex = gwEl("div", "coach-actions"); ex.appendChild(gwEl("span", "footnote", gwL("Điểm trung bình: ", "Class average: ") + fmtMark(Math.round(avg * 100) / 100, gwVi()) + " / " + fmtMark(gwTotalMax(T0), gwVi())));

@@ -68,7 +68,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
   }
   // Anything still wider than its box scrolls sideways, with a faded right edge until you reach the end.
   function markScrollers(root) {
-    (root || document).querySelectorAll('.md table, mjx-container[display="true"], mjx-container.mjx-wide').forEach(function (b) {
+    (root || document).querySelectorAll('.md table, .gw-class-scroll, mjx-container[display="true"], mjx-container.mjx-wide').forEach(function (b) {
       var over = b.scrollWidth > b.clientWidth + 1;
       b.classList.toggle("scrolls", over);
       var update = function () { b.classList.toggle("at-end", b.scrollLeft + b.clientWidth >= b.scrollWidth - 2); };
