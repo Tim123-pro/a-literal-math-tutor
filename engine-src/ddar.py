@@ -126,6 +126,98 @@ class DDAR:
     self.dist_mul_cache = dict(self.pair_to_dist_mul)
     self.direction_cache = dict(self.pair_to_dir)
 
+  def add_points(self, points):
+    """Add new, numerically distinct points while retaining existing state."""
+    existing_names = {point.name for point in self.points}
+    for point in points:
+      if not isinstance(point, AGPoint):
+        raise TypeError("DDAR points must be AGPoint instances")
+      if point.name in existing_names:
+        raise ValueError("Duplicate point name: " + point.name)
+      if any(ng.distance(point.value, old.value) < ng.ATOM
+             for old in self.points):
+        raise ValueError("New point coincides with an existing point: " + point.name)
+      existing_names.add(point.name)
+
+    for point in points:
+      for other in self.points:
+        if ng.distance(point.value, other.value) < ng.ATOM:
+          raise ValueError("New points must be pairwise distinct")
+        num_line = NumLine.through(point.value, other.value)
+        direction = self.elim_angle.new_var(
+            num_line.direction(), f'd({point} {other})'
+        )
+        line = FormalLine([point, other], (point, other), direction, num_line)
+        self.pair_to_dir[point, other] = direction
+        self.pair_to_dir[other, point] = direction
+        self.pair_to_line[point, other] = line
+        self.pair_to_line[other, point] = line
+        self.lines.add(line)
+
+        dist = ng.distance(point.value, other.value)
+        dm = self.elim_dist_mul.new_var(dist, f'log(|{point} {other}|)')
+        da = self.elim_dist_add.new_var(dist, f'|{point} {other}|')
+        self.pair_to_dist_mul[point, other] = dm
+        self.pair_to_dist_mul[other, point] = dm
+        self.pair_to_dist_add[point, other] = da
+        self.pair_to_dist_add[other, point] = da
+        self.dist_mul_cache[point, other] = dm
+        self.dist_mul_cache[other, point] = dm
+        self.direction_cache[point, other] = direction
+        self.direction_cache[other, point] = direction
+      self.point_subst[point] = point
+      self.points.append(point)
+
+
+  def clone(self):
+    """Return an independent deduction state over the same immutable points.
+
+    Elimination variables and numerical primitives are identity-bearing objects,
+    so they are deliberately shared. Mutable elimination cores, containers, and
+    formal incidence objects are copied while preserving their cross-references.
+    """
+    res = object.__new__(DDAR)
+    res.points = list(self.points)
+    res.elim_dist_mul = self.elim_dist_mul.clone()
+    res.elim_dist_add = self.elim_dist_add.clone()
+    res.elim_angle = self.elim_angle.clone()
+    res.point_subst = dict(self.point_subst)
+
+    line_map = {
+        line: FormalLine(list(line.points), line.main_pair, line.direction, line.value)
+        for line in self.lines
+    }
+    res.lines = set(line_map.values())
+    res.pair_to_line = {
+        pair: line_map[line] for pair, line in self.pair_to_line.items()
+    }
+
+    circle_map = {
+        circle: FormalCircle(
+            None if circle.defining_points is None else list(circle.defining_points),
+            list(circle.points), list(circle.centers), circle.value
+        )
+        for circle in itertools.chain(self.circles, self.last_small_circles)
+    }
+    res.circles = {circle_map[circle] for circle in self.circles}
+    res.last_small_circles = [
+        circle_map[circle] for circle in self.last_small_circles
+    ]
+    res.triple_to_circle = {
+        triple: circle_map[circle]
+        for triple, circle in self.triple_to_circle.items()
+    }
+
+    # Pair expressions refer to the same identity-bearing ElimVars. Their
+    # operations are functional; copy the maps and mutable caches themselves.
+    res.pair_to_dist_mul = dict(self.pair_to_dist_mul)
+    res.pair_to_dist_add = dict(self.pair_to_dist_add)
+    res.pair_to_dir = dict(self.pair_to_dir)
+    res.known_similar = set(self.known_similar)
+    res.dist_mul_cache = dict(self.dist_mul_cache)
+    res.direction_cache = dict(self.direction_cache)
+    return res
+
   def num_identical(self, a, b):
     return (a, b) not in self.pair_to_dist_mul
 
@@ -490,6 +582,42 @@ class DDAR:
               changed = self.elim_dist_mul.force_one(rat) or changed
             else:
               changed = self.elim_angle.force_zero(ang) or changed
+    return changed
+
+  def search_power_of_point(self):
+    """Apply the secant-secant power theorem for known circles."""
+    changed = False
+    for circle in list(self.circles):
+      circle_points = set(circle.points)
+      for p in self.points:
+        if guard.expired():
+          return changed
+        secants = []
+        for line in self.lines:
+          if p not in line.points:
+            continue
+          on_circle = [
+              x for x in line.points
+              if x in circle_points and not self.num_identical(x, p)
+          ]
+          for a, b in itertools.combinations(on_circle, 2):
+            if not self.num_identical(a, b):
+              secants.append((line, a, b))
+        for i, (line1, a, b) in enumerate(secants):
+          for line2, c, d in secants[i + 1:]:
+            if line1 is line2:
+              continue
+            if any(self.num_identical(x, y)
+                   for x, y in ((a, c), (a, d), (b, c), (b, d))):
+              continue
+            relation = (
+                self.get_dist_mul(p, a) * self.get_dist_mul(p, b)
+                / (self.get_dist_mul(p, c) * self.get_dist_mul(p, d))
+            )
+            if abs(relation.value - 1.0) > 1e-8:
+              continue
+            if not self.elim_dist_mul.simplify(relation).is_one():
+              changed = self.elim_dist_mul.force_one(relation) or changed
     return changed
 
   def search_concyclic(self):
