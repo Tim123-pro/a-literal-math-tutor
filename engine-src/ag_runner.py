@@ -2,6 +2,7 @@
 # Claude writes a construction (coordinates come from these helpers), the facts and
 # the goal in the AlphaGeometry 2 language. We check every fact numerically, then run DDAR.
 import json, math, time
+import guard
 import numpy as np
 from fractions import Fraction
 from parse import AGProblem, AGPredicate
@@ -228,23 +229,28 @@ def _parse_checked(t, P):
     return pr
 
 def budget_closure(ddar, seconds):
-    """DDAR's deduction closure with a time budget, checked between deduction steps.
-    Stopping early is sound: every fact found is still derived; the goal may just stay unproven.
-    Returns True if the closure finished."""
-    deadline = time.time() + max(1.0, float(seconds))
-    changed = True
-    while changed:
-        if time.time() > deadline: return False
-        ddar.update_cache()
-        changed = False
-        for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False),
-                              ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
-            if time.time() > deadline: return False
-            fn = getattr(ddar, name)
-            c = fn(verbose=False) if name == "search_similar" else fn()
-            changed = changed or c
-            if c and refresh: ddar.update_cache()
-    return True
+    """Run DDAR under a hard deadline, including checks inside expensive searches.
+
+    A timeout only stops further deduction. Facts already inserted into DDAR remain
+    valid; the caller must treat an incomplete closure as unproven.
+    """
+    try:
+        with guard.budget(max(1.0, float(seconds))):
+            changed = True
+            while changed:
+                if guard.expired(): return False
+                ddar.update_cache()
+                changed = False
+                for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False),
+                                      ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
+                    if guard.expired(): return False
+                    fn = getattr(ddar, name)
+                    c = fn(verbose=False) if name == "search_similar" else fn()
+                    changed = changed or c
+                    if c and refresh: ddar.update_cache()
+            return True
+    except guard.Deadline:
+        return False
 
 def _closure(names, P, preds, seconds=40):
     steps = ["%s@%r_%r = " % (n, float(P[n][0]), float(P[n][1])) for n in names]
