@@ -36,6 +36,21 @@ class DDARCloneTest(unittest.TestCase):
       self.assertIsNot(copied, circle)
       self.assertIn(copied, clone.circles)
 
+  def test_power_of_point_infers_secant_product(self):
+    a = AGPoint("A", np.array([1.0, 0.0]))
+    b = AGPoint("B", np.array([-1.0, 0.0]))
+    c = AGPoint("C", np.array([0.0, 1.0]))
+    d = AGPoint("D", np.array([0.0, -1.0]))
+    p = AGPoint("P", np.array([0.0, 0.0]))
+    ddar = DDAR([a, b, c, d, p])
+    ddar.force_concyclic([a, b, c, d], ())
+    ddar.force_collinear([a, p, b])
+    ddar.force_collinear([c, p, d])
+    self.assertTrue(ddar.search_power_of_point())
+    relation = (ddar.get_dist_mul(p, a) * ddar.get_dist_mul(p, b)
+                / (ddar.get_dist_mul(p, c) * ddar.get_dist_mul(p, d)))
+    self.assertTrue(ddar.elim_dist_mul.simplify(relation).is_one())
+
   def test_add_points_preserves_existing_state_and_initialises_new_pairs(self):
     clone = self.ddar.clone()
     e = AGPoint("E", np.array([2.0, 2.0]))

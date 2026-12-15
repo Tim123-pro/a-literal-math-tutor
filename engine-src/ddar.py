@@ -584,6 +584,42 @@ class DDAR:
               changed = self.elim_angle.force_zero(ang) or changed
     return changed
 
+  def search_power_of_point(self):
+    """Apply the secant-secant power theorem for known circles."""
+    changed = False
+    for circle in list(self.circles):
+      circle_points = set(circle.points)
+      for p in self.points:
+        if guard.expired():
+          return changed
+        secants = []
+        for line in self.lines:
+          if p not in line.points:
+            continue
+          on_circle = [
+              x for x in line.points
+              if x in circle_points and not self.num_identical(x, p)
+          ]
+          for a, b in itertools.combinations(on_circle, 2):
+            if not self.num_identical(a, b):
+              secants.append((line, a, b))
+        for i, (line1, a, b) in enumerate(secants):
+          for line2, c, d in secants[i + 1:]:
+            if line1 is line2:
+              continue
+            if any(self.num_identical(x, y)
+                   for x, y in ((a, c), (a, d), (b, c), (b, d))):
+              continue
+            relation = (
+                self.get_dist_mul(p, a) * self.get_dist_mul(p, b)
+                / (self.get_dist_mul(p, c) * self.get_dist_mul(p, d))
+            )
+            if abs(relation.value - 1.0) > 1e-8:
+              continue
+            if not self.elim_dist_mul.simplify(relation).is_one():
+              changed = self.elim_dist_mul.force_one(relation) or changed
+    return changed
+
   def search_concyclic(self):
     """Looks for cyclic quadrilaterals, and infers appropriate facts."""
     changed = False
