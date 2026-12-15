@@ -51,7 +51,10 @@ class RunAutoDeadlineTests(unittest.TestCase):
     def test_short_limit_does_not_start_a_candidate(self):
         self.job["limit"] = 0.5
         prepare, candidates, rank = self._patch_search()
-        with prepare, candidates, rank, patch.object(ag_runner, "budget_closure") as closure:
+        with (prepare, candidates, rank,
+              patch.object(ag_runner.DDAR, "clone", autospec=True, side_effect=real_clone) as clone,
+              patch.object(ag_runner, "budget_closure", side_effect=record_budget),
+              patch.object(ag_runner, "_check", return_value=(False, AGPredicate("coll", [], [])))):
             result = ag_runner.run_auto(self.job)
         self.assertEqual(result["status"], "not_proven")
         self.assertEqual(result["tried"], 0)
