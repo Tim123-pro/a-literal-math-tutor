@@ -1,0 +1,47 @@
+"""Regression tests for DDAR state cloning."""
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "engine-src"))
+
+import numpy as np
+from parse import AGPoint, AGPredicate
+from ddar import DDAR
+
+
+class DDARCloneTest(unittest.TestCase):
+  def setUp(self):
+    self.a = AGPoint("A", np.array([0.0, 0.0]))
+    self.b = AGPoint("B", np.array([1.0, 0.0]))
+    self.c = AGPoint("C", np.array([0.0, 1.0]))
+    self.d = AGPoint("D", np.array([1.0, 1.0]))
+    self.ddar = DDAR([self.a, self.b, self.c, self.d])
+
+  def test_line_aliases_are_preserved_and_isolated(self):
+    self.ddar.force_collinear([self.a, self.b, self.c])
+    clone = self.ddar.clone()
+    line = clone.pair_to_line[self.a, self.b]
+    self.assertIs(line, clone.pair_to_line[self.b, self.a])
+    self.assertIn(line, clone.lines)
+    self.assertIsNot(line, self.ddar.pair_to_line[self.a, self.b])
+    self.assertIsNot(clone.lines, self.ddar.lines)
+
+  def test_circle_aliases_are_preserved_and_isolated(self):
+    self.ddar.force_concyclic([self.a, self.b, self.c, self.d], ())
+    clone = self.ddar.clone()
+    self.assertEqual(len(clone.circles), len(self.ddar.circles))
+    for triple, circle in self.ddar.triple_to_circle.items():
+      copied = clone.triple_to_circle[triple]
+      self.assertIsNot(copied, circle)
+      self.assertIn(copied, clone.circles)
+
+  def test_elimination_state_is_independent(self):
+    clone = self.ddar.clone()
+    self.assertIsNot(clone.elim_dist_mul.core, self.ddar.elim_dist_mul.core)
+    clone.force_pred(AGPredicate("cong", [self.a, self.b, self.a, self.c], []))
+    self.assertEqual(self.ddar.elim_dist_mul.core.instantiated, {})
+
+
+if __name__ == "__main__":
+  unittest.main()
