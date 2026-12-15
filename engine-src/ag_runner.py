@@ -280,7 +280,15 @@ def run(job):
         return {"status": "bad_input", "message": "goal: %s" % e}
     if not goal_num:
         return {"status": "goal_false", "message": "The goal is false in the constructed figure, so the translation is probably wrong.", "coords": ctx["coords"]}
-    ddar, n2p, pstring = _closure(ctx["names"], P, ctx["preds"], job.get("closure_seconds", 40))
+    closure_seconds = float(job.get("closure_seconds", 40))
+    deadline = job.get("_deadline")
+    if deadline is not None:
+        remaining = float(deadline) - time.monotonic()
+        if remaining < 1.0:
+            return {"status": "not_proven", "coords": ctx["coords"],
+                    "seconds": round(time.time() - t0, 2), "complete": False}
+        closure_seconds = min(closure_seconds, remaining)
+    ddar, n2p, pstring = _closure(ctx["names"], P, ctx["preds"], closure_seconds)
     res, g = _check(ddar, n2p, job["goal"])
     out = {"coords": ctx["coords"], "seconds": round(time.time() - t0, 2), "pstring": pstring + " ? " + job["goal"].strip(), "complete": ddar.complete}
     if g.name == "acompute":
@@ -480,8 +488,10 @@ def run_auto(job):
     so short slices don't cut a long closure short. The ranked candidates of the last figure are kept, so later
     slices don't rank them again."""
     t0 = time.time()
-    budget = float(job.get("seconds", 40))
-    limit = max(budget, float(job.get("limit", budget)))
+    deadline_start = time.monotonic()
+    budget = max(0.0, float(job.get("seconds", 40)))
+    limit = max(0.0, float(job.get("limit", budget)))
+    deadline = deadline_start + limit
     ctx, err = _prepare(job)
     if err: return err
     P = ctx["P"]
@@ -496,10 +506,19 @@ def run_auto(job):
     start = max(0, int(job.get("start", 0)))
     nxt = start
     for c in cands[start:]:
-        if time.time() - t0 > budget: break
+        elapsed = time.monotonic() - deadline_start
+        if elapsed >= budget:
+            break
+        remaining = deadline - time.monotonic()
+        # budget_closure has a one-second minimum. Do not start work that cannot
+        # receive that minimum without exceeding the caller's absolute deadline.
+        if remaining < 1.0:
+            break
         nxt += 1
-        sub = dict(job); sub["aux"] = list(job.get("aux") or []) + [{"construction": c["construction"], "points": c["points"], "facts": c["facts"]}]
-        sub["closure_seconds"] = max(2.0, min(15.0, limit - (time.time() - t0)))
+        sub = dict(job)
+        sub["aux"] = list(job.get("aux") or []) + [{"construction": c["construction"], "points": c["points"], "facts": c["facts"]}]
+        sub["_deadline"] = deadline
+        sub["closure_seconds"] = min(15.0, remaining)
         r = run(sub)
         if r.get("status") in ("bad_construction", "facts_false", "bad_input"): continue
         tried += 1
