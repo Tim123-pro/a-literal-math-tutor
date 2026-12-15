@@ -28,6 +28,10 @@ jobs:
           node --check /tmp/app.js
       - name: the Python engines compile
         run: python3 -m py_compile engine-src/*.py
+      - name: run DDAR deadline regression tests
+        run: |
+          python3 -m pip install numpy
+          python3 dev-tests/test_auto_budget.py
       - name: no archives in pyodide/ (the artifact review refuses them; see tools/unpack_pyodide.py)
         run: |
           python3 - <<'PY'
