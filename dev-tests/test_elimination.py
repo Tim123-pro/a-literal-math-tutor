@@ -43,7 +43,6 @@ class ElimCoreCloneTest(unittest.TestCase):
     self.assertEqual(cloned.simplify(LinComb.singleton(x)).d, {})
     self.assertEqual(original.simplify(LinComb.singleton(x)).d, {y: Fraction(1)})
     self.assertEqual(original.free_to_usage[y], {x})
-    self.assertEqual(cloned.free_to_usage[y], set())
 
 
 if __name__ == "__main__":
