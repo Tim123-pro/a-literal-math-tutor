@@ -511,6 +511,13 @@ def run_auto(job):
     base_n2p = {p.name: p for p in base_problem.points}
     for pred in base_problem.preds:
         base_ddar.force_pred(pred)
+    base_remaining = min(15.0, deadline - time.monotonic(),
+                         budget - (time.monotonic() - deadline_start))
+    if base_remaining < 1.0:
+        return {"status": "not_proven", "tried": 0, "candidates": len(cands),
+                "next": max(0, int(job.get("start", 0))),
+                "seconds": round(time.time() - t0, 2)}
+    base_complete = budget_closure(base_ddar, base_remaining)
 
     tried = 0
     start = max(0, int(job.get("start", 0)))
