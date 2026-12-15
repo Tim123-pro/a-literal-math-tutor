@@ -19,6 +19,7 @@ import collections
 import fractions
 import itertools
 
+import guard
 import elimination as el
 import numericals as ng
 from parse import AGPoint
@@ -382,6 +383,8 @@ class DDAR:
         if not encountered:
           continue
         for c in self.points:
+          if guard.expired():
+            return False  # No facts have been committed yet in this search.
           if self.num_identical(a, c):
             continue
           if self.num_identical(b, c):
@@ -467,6 +470,8 @@ class DDAR:
             continue
           db, dc = ng.distance(d.value, b.value), ng.distance(d.value, c.value)
           for a in apexes:
+            if guard.expired():
+              return changed
             # the relation must hold in the figure (cheap, and rare): test that first
             ab, ac = ng.distance(a.value, b.value), ng.distance(a.value, c.value)
             if abs(db * ac - dc * ab) > 1e-9 * max(1.0, db * ac):
@@ -495,6 +500,8 @@ class DDAR:
         ang_to_points_centers = DefaultDict(lambda: ([], []))
         on_line = []
         for c in self.points:
+          if guard.expired():
+            return changed
           if self.num_identical(a, c):
             continue
           if self.num_identical(b, c):
@@ -538,6 +545,8 @@ class DDAR:
     for a in self.points:
       dist_to_points = dict()
       for b in self.points:
+        if guard.expired():
+          return changed
         if self.num_identical(a, b):
           continue
         dist = self.get_dist_mul(a, b)
@@ -638,6 +647,8 @@ class DDAR:
     mul_to_add = dict()
     add_to_mul = dict()
     for a, b in itertools.combinations(self.points, 2):
+      if guard.expired():
+        return changed
       if self.num_identical(a, b):
         continue
       mul = self.get_dist_mul(a, b)
@@ -678,7 +689,11 @@ class DDAR:
       dist_to_src = dict()
       arc_to_src = dict()
       for a in circle.points:
+        if guard.expired():
+          return changed
         for b in circle.points:
+          if guard.expired():
+            return changed
           if ng.orientation(a.value, b.value, circle.value.center) != 1:
             continue
           arc, _ = self.get_arc(circle, a, b)
