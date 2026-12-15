@@ -23,7 +23,7 @@ jobs:
           python3 - <<'PY'
           import re
           page = open("index.html", encoding="utf-8").read()
-          open("/tmp/app.js", "w", encoding="utf-8").write("\\n;\\n".join(re.findall(r"<script>(.*?)</script>", page, re.S)))
+          open("/tmp/app.js", "w", encoding="utf-8").write("\n;\n".join(re.findall(r"<script>(.*?)</script>", page, re.S)))
           PY
           node --check /tmp/app.js
       - name: the Python engines compile
