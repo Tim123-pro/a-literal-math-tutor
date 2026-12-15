@@ -19,7 +19,9 @@ class DDARCloneTest(unittest.TestCase):
     self.ddar = DDAR([self.a, self.b, self.c, self.d])
 
   def test_line_aliases_are_preserved_and_isolated(self):
-    self.ddar.force_collinear([self.a, self.b, AGPoint("E", np.array([2.0, 0.0]))])
+    e = AGPoint("E", np.array([2.0, 0.0]))
+    self.ddar.add_points([e])
+    self.ddar.force_collinear([self.a, self.b, e])
     clone = self.ddar.clone()
     line = clone.pair_to_line[self.a, self.b]
     self.assertIs(line, clone.pair_to_line[self.b, self.a])
