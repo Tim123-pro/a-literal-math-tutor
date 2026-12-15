@@ -4487,7 +4487,8 @@ def run_chain(job):
     out["seconds"] = round(time.time() - t0, 2)
     return out
 </script>
-<script type="text/plain" data-pyfile="ag_runner.py"># Bridge between Math Path Tutor and the AlphaGeometry 2 symbolic engine (DDAR).
+<script type="text/plain" data-pyfile="ag_runner.py">
+# Bridge between Math Path Tutor and the AlphaGeometry 2 symbolic engine (DDAR).
 # Claude writes a construction (coordinates come from these helpers), the facts and
 # the goal in the AlphaGeometry 2 language. We check every fact numerically, then run DDAR.
 import json, math, time
