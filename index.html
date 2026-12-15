@@ -2100,6 +2100,7 @@ import collections
 import fractions
 import itertools
 
+import guard
 import elimination as el
 import numericals as ng
 from parse import AGPoint
@@ -2463,6 +2464,8 @@ class DDAR:
         if not encountered:
           continue
         for c in self.points:
+          if guard.expired():
+            return False  # No facts have been committed yet in this search.
           if self.num_identical(a, c):
             continue
           if self.num_identical(b, c):
@@ -2548,6 +2551,8 @@ class DDAR:
             continue
           db, dc = ng.distance(d.value, b.value), ng.distance(d.value, c.value)
           for a in apexes:
+            if guard.expired():
+              return changed
             # the relation must hold in the figure (cheap, and rare): test that first
             ab, ac = ng.distance(a.value, b.value), ng.distance(a.value, c.value)
             if abs(db * ac - dc * ab) > 1e-9 * max(1.0, db * ac):
@@ -2576,6 +2581,8 @@ class DDAR:
         ang_to_points_centers = DefaultDict(lambda: ([], []))
         on_line = []
         for c in self.points:
+          if guard.expired():
+            return changed
           if self.num_identical(a, c):
             continue
           if self.num_identical(b, c):
@@ -2619,6 +2626,8 @@ class DDAR:
     for a in self.points:
       dist_to_points = dict()
       for b in self.points:
+        if guard.expired():
+          return changed
         if self.num_identical(a, b):
           continue
         dist = self.get_dist_mul(a, b)
@@ -2719,6 +2728,8 @@ class DDAR:
     mul_to_add = dict()
     add_to_mul = dict()
     for a, b in itertools.combinations(self.points, 2):
+      if guard.expired():
+        return changed
       if self.num_identical(a, b):
         continue
       mul = self.get_dist_mul(a, b)
@@ -2759,7 +2770,11 @@ class DDAR:
       dist_to_src = dict()
       arc_to_src = dict()
       for a in circle.points:
+        if guard.expired():
+          return changed
         for b in circle.points:
+          if guard.expired():
+            return changed
           if ng.orientation(a.value, b.value, circle.value.center) != 1:
             continue
           arc, _ = self.get_arc(circle, a, b)
@@ -4477,6 +4492,7 @@ def run_chain(job):
 # Claude writes a construction (coordinates come from these helpers), the facts and
 # the goal in the AlphaGeometry 2 language. We check every fact numerically, then run DDAR.
 import json, math, time
+import guard
 import numpy as np
 from fractions import Fraction
 from parse import AGProblem, AGPredicate
@@ -4703,23 +4719,28 @@ def _parse_checked(t, P):
     return pr
 
 def budget_closure(ddar, seconds):
-    """DDAR's deduction closure with a time budget, checked between deduction steps.
-    Stopping early is sound: every fact found is still derived; the goal may just stay unproven.
-    Returns True if the closure finished."""
-    deadline = time.time() + max(1.0, float(seconds))
-    changed = True
-    while changed:
-        if time.time() > deadline: return False
-        ddar.update_cache()
-        changed = False
-        for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False),
-                              ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
-            if time.time() > deadline: return False
-            fn = getattr(ddar, name)
-            c = fn(verbose=False) if name == "search_similar" else fn()
-            changed = changed or c
-            if c and refresh: ddar.update_cache()
-    return True
+    """Run DDAR under a hard deadline, including checks inside expensive searches.
+
+    A timeout only stops further deduction. Facts already inserted into DDAR remain
+    valid; the caller must treat an incomplete closure as unproven.
+    """
+    try:
+        with guard.budget(max(1.0, float(seconds))):
+            changed = True
+            while changed:
+                if guard.expired(): return False
+                ddar.update_cache()
+                changed = False
+                for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False),
+                                      ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
+                    if guard.expired(): return False
+                    fn = getattr(ddar, name)
+                    c = fn(verbose=False) if name == "search_similar" else fn()
+                    changed = changed or c
+                    if c and refresh: ddar.update_cache()
+            return True
+    except guard.Deadline:
+        return False
 
 def _closure(names, P, preds, seconds=40):
     steps = ["%s@%r_%r = " % (n, float(P[n][0]), float(P[n][1])) for n in names]
