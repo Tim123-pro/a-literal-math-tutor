@@ -502,6 +502,16 @@ def run_auto(job):
         goal_pts = [str(x) for x in AGPredicate.parse(job["goal"]).points]
         cands = _rank(cands[:2500], P, goal_pts)[: int(job.get("max_candidates", 400))]
         _AUTO_CACHE.clear(); _AUTO_CACHE[key] = cands
+    # Build the base deduction state once. Each candidate receives an isolated
+    # clone, so assumptions introduced by one auxiliary construction cannot leak
+    # into the next candidate.
+    base_steps = ["%s@%r_%r = " % (n, float(P[n][0]), float(P[n][1])) for n in ctx["names"]]
+    base_problem = AGProblem.parse("; ".join(base_steps) + ", ".join(ctx["preds"]))
+    base_ddar = DDAR(base_problem.points)
+    base_n2p = {p.name: p for p in base_problem.points}
+    for pred in base_problem.preds:
+        base_ddar.force_pred(pred)
+
     tried = 0
     start = max(0, int(job.get("start", 0)))
     nxt = start
@@ -515,13 +525,37 @@ def run_auto(job):
         if remaining < 1.0:
             break
         nxt += 1
-        sub = dict(job)
-        sub["aux"] = list(job.get("aux") or []) + [{"construction": c["construction"], "points": c["points"], "facts": c["facts"]}]
-        sub["_deadline"] = deadline
-        sub["closure_seconds"] = min(15.0, remaining)
-        r = run(sub)
-        if r.get("status") in ("bad_construction", "facts_false", "bad_input"): continue
+        env = dict(HELPERS)
+        env.update(P)
+        try:
+            exec(c["construction"], env)
+            candidate_value = _p(env[c["name"]])
+            if any(_len(candidate_value, P[n]) < 1e-9 for n in P):
+                continue
+            candidate_point = AGPoint(c["name"], candidate_value)
+            candidate_preds = [_parse_checked(t, dict(P, **{c["name"]: candidate_value}))
+                               for t in _split_preds(c["facts"])]
+            if not all(numeric_holds(pred, dict(P, **{c["name"]: candidate_value}))
+                       for pred in candidate_preds):
+                continue
+            candidate_ddar = base_ddar.clone()
+            candidate_ddar.add_points([candidate_point])
+            candidate_n2p = dict(base_n2p)
+            candidate_n2p[c["name"]] = candidate_point
+            for pred in candidate_preds:
+                candidate_ddar.force_pred(pred.replace_points(candidate_n2p))
+        except Exception:
+            continue
+        complete = budget_closure(candidate_ddar, min(15.0, remaining))
         tried += 1
+        goal_pred = _parse_checked(job["goal"], dict(P, **{c["name"]: candidate_value}))
+        result, goal = _check(candidate_ddar, candidate_n2p, job["goal"])
+        coords = dict(ctx["coords"])
+        coords[c["name"]] = [float(candidate_value[0]), float(candidate_value[1])]
+        r = {"status": "proven" if result else "not_proven", "coords": coords,
+             "complete": complete}
+        if goal.name == "acompute" and result is not None:
+            r["value_deg"] = str(Fraction(result) * 180)
         if r.get("status") == "proven":
             import re
             nice = next(n for n in ("h", "h1", "h2", "h3", "k", "k1", "q1", "q2") if n not in P and n not in HELPERS)
