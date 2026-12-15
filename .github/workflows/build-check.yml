@@ -34,6 +34,8 @@ jobs:
           python3 dev-tests/test_auto_budget.py
       - name: run elimination regression tests
         run: python3 dev-tests/test_elimination.py
+      - name: run DDAR clone and geometry regression tests
+        run: python3 dev-tests/test_ddar_clone.py
       - name: no archives in pyodide/ (the artifact review refuses them; see tools/unpack_pyodide.py)
         run: |
           python3 - <<'PY'
