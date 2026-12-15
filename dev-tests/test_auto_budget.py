@@ -69,10 +69,10 @@ class RunAutoDeadlineTests(unittest.TestCase):
             durations.append(seconds)
             return False
 
-        with prepare, candidates, rank, \\
-             patch.object(ag_runner.DDAR, "clone", autospec=True, side_effect=real_clone) as clone, \\
-             patch.object(ag_runner, "budget_closure", side_effect=record_budget), \\
-             patch.object(ag_runner, "_check", return_value=(False, AGPredicate("coll", [], []))):
+        with (prepare, candidates, rank,
+              patch.object(ag_runner.DDAR, "clone", autospec=True, side_effect=real_clone) as clone,
+              patch.object(ag_runner, "budget_closure", side_effect=record_budget),
+              patch.object(ag_runner, "_check", return_value=(False, AGPredicate("coll", [], [])))):
             result = ag_runner.run_auto(self.job)
 
         self.assertEqual(result["status"], "not_proven")
