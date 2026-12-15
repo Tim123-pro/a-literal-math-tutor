@@ -78,9 +78,7 @@ class RunAutoDeadlineTests(unittest.TestCase):
         self.assertEqual(result["status"], "not_proven")
         self.assertEqual(result["tried"], 1)
         clone.assert_called_once()
-        self.assertEqual(len(durations), 1)
-        self.assertGreater(durations[0], 0)
-        self.assertLessEqual(durations[0], 5)
+        self.assertEqual(len(durations), 2)  # base closure, then candidate closure\n        self.assertTrue(all(value > 0 for value in durations))\n        self.assertTrue(all(value <= 5 for value in durations))
 
 
 if __name__ == "__main__":
