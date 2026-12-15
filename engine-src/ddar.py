@@ -126,6 +126,49 @@ class DDAR:
     self.dist_mul_cache = dict(self.pair_to_dist_mul)
     self.direction_cache = dict(self.pair_to_dir)
 
+  def add_points(self, points):
+    """Add new, numerically distinct points while retaining existing state."""
+    existing_names = {point.name for point in self.points}
+    for point in points:
+      if not isinstance(point, AGPoint):
+        raise TypeError("DDAR points must be AGPoint instances")
+      if point.name in existing_names:
+        raise ValueError("Duplicate point name: " + point.name)
+      if any(ng.distance(point.value, old.value) < ng.ATOM
+             for old in self.points):
+        raise ValueError("New point coincides with an existing point: " + point.name)
+      existing_names.add(point.name)
+
+    for point in points:
+      for other in self.points:
+        if ng.distance(point.value, other.value) < ng.ATOM:
+          raise ValueError("New points must be pairwise distinct")
+        num_line = NumLine.through(point.value, other.value)
+        direction = self.elim_angle.new_var(
+            num_line.direction(), f'd({point} {other})'
+        )
+        line = FormalLine([point, other], (point, other), direction, num_line)
+        self.pair_to_dir[point, other] = direction
+        self.pair_to_dir[other, point] = direction
+        self.pair_to_line[point, other] = line
+        self.pair_to_line[other, point] = line
+        self.lines.add(line)
+
+        dist = ng.distance(point.value, other.value)
+        dm = self.elim_dist_mul.new_var(dist, f'log(|{point} {other}|)')
+        da = self.elim_dist_add.new_var(dist, f'|{point} {other}|')
+        self.pair_to_dist_mul[point, other] = dm
+        self.pair_to_dist_mul[other, point] = dm
+        self.pair_to_dist_add[point, other] = da
+        self.pair_to_dist_add[other, point] = da
+        self.dist_mul_cache[point, other] = dm
+        self.dist_mul_cache[other, point] = dm
+        self.direction_cache[point, other] = direction
+        self.direction_cache[other, point] = direction
+      self.point_subst[point] = point
+      self.points.append(point)
+
+
   def clone(self):
     """Return an independent deduction state over the same immutable points.
 

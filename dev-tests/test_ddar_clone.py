@@ -36,6 +36,26 @@ class DDARCloneTest(unittest.TestCase):
       self.assertIsNot(copied, circle)
       self.assertIn(copied, clone.circles)
 
+  def test_add_points_preserves_existing_state_and_initialises_new_pairs(self):
+    clone = self.ddar.clone()
+    e = AGPoint("E", np.array([2.0, 2.0]))
+    old_line = clone.pair_to_line[self.a, self.b]
+    clone.add_points([e])
+    self.assertIs(clone.pair_to_line[self.a, self.b], old_line)
+    self.assertIs(clone.pair_to_line[e, self.a], clone.pair_to_line[self.a, e])
+    self.assertIn(e, clone.points)
+    self.assertIn((e, self.a), clone.pair_to_dist_mul)
+    self.assertIn((e, self.a), clone.pair_to_dist_add)
+    self.assertIn((e, self.a), clone.pair_to_dir)
+    self.assertNotIn(e, self.ddar.points)
+
+  def test_add_points_rejects_duplicate_names_and_coincident_points(self):
+    clone = self.ddar.clone()
+    with self.assertRaises(ValueError):
+      clone.add_points([AGPoint("A", np.array([3.0, 3.0]))])
+    with self.assertRaises(ValueError):
+      clone.add_points([AGPoint("E", self.a.value.copy())])
+
   def test_elimination_state_is_independent(self):
     clone = self.ddar.clone()
     self.assertIsNot(clone.elim_dist_mul.core, self.ddar.elim_dist_mul.core)
