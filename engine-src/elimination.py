@@ -101,7 +101,7 @@ class LinComb:
       x = str(x)
       if c == 1:
         parts.append(x)
-      elif c == 1:
+      elif c == -1:
         parts.append(f"-{x}")
       elif c.denominator == 1:
         parts.append(f"{c.numerator}*{x}")
@@ -133,13 +133,11 @@ class ElimCore:
 
   def simplify(self, comb: LinComb) -> LinComb:
     updates = list(comb.d.items())
-    denom = 1
     for v, coef in updates:
       eq = self.instantiated.get(v)
       if eq is None:
         continue
       comb.iadd_mul(eq, coef)
-      denom = math.lcm(denom, coef.denominator)
     return comb
 
   def add_constraint(self, added_eq: LinComb) -> bool:
