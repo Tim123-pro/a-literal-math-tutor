@@ -1,12 +1,13 @@
-"""Regression tests for the linear-combination representation."""
+"""Regression tests for linear combinations and elimination cloning."""
 
 import pathlib
 import sys
 import unittest
+from fractions import Fraction
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "engine-src"))
 
-from elimination import ElimLHS, LinComb
+from elimination import ElimCore, ElimLHS, LinComb
 
 
 class LinCombStringTest(unittest.TestCase):
@@ -20,8 +21,28 @@ class LinCombStringTest(unittest.TestCase):
 
   def test_non_unit_negative_coefficient_is_preserved(self):
     x = ElimLHS(1, "x")
-    from fractions import Fraction
     self.assertEqual(str(LinComb({x: Fraction(-3, 2)})), "-3/2*x")
+
+
+class ElimCoreCloneTest(unittest.TestCase):
+  def test_clone_is_independent_and_preserves_usage_index(self):
+    x = ElimLHS(1, "x")
+    y = ElimLHS(2, "y")
+
+    original = ElimCore()
+    self.assertTrue(original.add_constraint(LinComb({x: 1, y: -1})))
+    self.assertEqual(original.free_to_usage[y], {x})
+
+    cloned = original.clone()
+    self.assertIsNot(cloned.instantiated[x], original.instantiated[x])
+    self.assertIsNot(cloned.free_to_usage[y], original.free_to_usage[y])
+
+    # Eliminate y only in the clone. This must update its dependent equation
+    # without mutating the original core or its reverse-usage index.
+    self.assertTrue(cloned.add_constraint(LinComb({y: 1})))
+    self.assertEqual(cloned.simplify(LinComb.singleton(x)).d, {})
+    self.assertEqual(original.simplify(LinComb.singleton(x)).d, {y: Fraction(1)})
+    self.assertEqual(original.free_to_usage[y], {x})
 
 
 if __name__ == "__main__":
