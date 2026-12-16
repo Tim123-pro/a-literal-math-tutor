@@ -14911,6 +14911,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const inner = gwEl("div", "gw-tx-inner");
     const mirror = gwEl("div", "gw-tx-mirror"); mirror.setAttribute("aria-hidden", "true");
     const ta = gwEl("textarea"); ta.id = "gwSt-" + st.id; ta.value = st.transcript || ""; ta.spellcheck = false;
+    ta.disabled = !!st.busy || !!(GW.report && GW.report.busy);
     ta.setAttribute("aria-label", gwL("Bài làm đã đọc", "The work as read"));
     const draw = () => {
       mirror.textContent = "";
@@ -14923,7 +14924,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       });
     };
     draw();
-    ta.addEventListener("input", () => { st.transcript = ta.value; if (st.addressed) st.addressed = gwAddressed(st, [{ addressed_to_grader: st.addressed.filter((x) => x.text && st.transcript.includes(x.text.slice(0, 40))) }]); gwSaveTest(); draw(); });
+    ta.addEventListener("input", () => { st.transcript = ta.value; if (st.addressed) st.addressed = gwAddressed(st, [{ addressed_to_grader: st.addressed.filter((x) => x.text && st.transcript.includes(x.text.slice(0, 40))) }]); gwSaveTest(); draw(); gwUpdateGradeFreshness(st); });
     sc.addEventListener("scroll", () => { GW.scroll["t" + st.id] = sc.scrollTop; });
     inner.appendChild(mirror); inner.appendChild(ta); sc.appendChild(inner); box.appendChild(sc);
     // keep the scroll positions across redraws (grading in the background redraws the page)
@@ -15089,6 +15090,46 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     return g;
   }
   function gwHash(text) { let h = 5381; const t = String(text || ""); for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + ":" + t.length; }
+  function gwGradeTranscriptKey(st) { return gwHash(gwNumber(st && st.transcript)); }
+  function gwGradeIsStale(st) {
+    return !!(st && st.result && st.gradedTranscriptKey && st.gradedTranscriptKey !== gwGradeTranscriptKey(st));
+  }
+  function gwGradeVersionUnknown(st) { return !!(st && st.result && !st.gradedTranscriptKey); }
+  function gwConfirmGradeVersions(list, format) {
+    const stale = (list || []).filter(gwGradeIsStale).length;
+    const unknown = (list || []).filter(gwGradeVersionUnknown).length;
+    if (!stale && !unknown) return true;
+    const en = [];
+    const vi = [];
+    if (stale) {
+      en.push(stale + " grade(s) are based on a transcript that has since changed");
+      vi.push(stale + " bài đã thay đổi bản chép sau khi chấm");
+    }
+    if (unknown) {
+      en.push(unknown + " older grade(s) have no recorded transcript version, so their match cannot be confirmed");
+      vi.push(unknown + " bài cũ không lưu phiên bản bản chép lúc chấm nên chưa thể xác nhận điểm có khớp hay không");
+    }
+    return confirm(gwL(
+      vi.join("; ") + ". Tệp " + format + " vẫn sẽ dùng điểm cũ. Cô có muốn tiếp tục không?",
+      en.join("; ") + ". The " + format + " will still include the existing marks. Continue?"
+    ));
+  }
+  function gwGradeFreshnessText(st) {
+    return gwGradeIsStale(st) ? gwL("Bài làm đã đổi — cần chấm lại", "Work changed — regrade")
+      : gwGradeVersionUnknown(st) ? gwL("Chưa lưu phiên bản bài làm", "Transcript version not recorded")
+      : "";
+  }
+  function gwUpdateGradeFreshness(st) {
+    const label = gwGradeFreshnessText(st);
+    const bad = gwGradeIsStale(st);
+    ["gwGradeVersion-" + st.id, "gwClassVersion-" + st.id].forEach((id) => {
+      const el = q("#" + id);
+      if (!el) return;
+      el.hidden = !label;
+      el.textContent = label;
+      el.className = "badge " + (bad ? "bad" : "fixed");
+    });
+  }
   function gwRetotal(g) {
     (g.questions || []).forEach((Q) => { Q.score = q4((Q.parts || []).reduce((a, P) => a + P.awarded, 0)); Q.max = (Q.parts || []).reduce((a, P) => a + P.max, 0); });
     g.total = q4((g.questions || []).reduce((a, Q) => a + Q.score, 0));
@@ -15137,6 +15178,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         st.transcript = r.text; st.unclear = r.unclear;
       }
       if (!String(st.transcript || "").trim()) throw new Error(gwL("Chưa có bài làm.", "No work to grade."));
+      // Bind the result to the exact transcript version used to create the grading prompt.
+      const gradedTranscriptKey = gwGradeTranscriptKey(st);
       const R0 = gwR(test, st);
       // the step check depends only on the paper and the reference solutions: run it once per version of them
       const stepsKey = gwHash(gwNumber(st.transcript) + "\n" + R0.ctx.solution);
@@ -15154,6 +15197,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const got = (await Promise.all(twice ? [one(), one()] : [one()])).filter(Boolean);
       if (!got.length) throw { code: "bad_output" };
       st.result = got.length === 2 ? gwCompare(got[0], got[1]) : got[0];
+      st.gradedTranscriptKey = gradedTranscriptKey;
       st.addressed = gwAddressed(st, got);
       if (twice && got.length < 2) st.result.doubleNote = gwL("Lần chấm thứ hai không thành công; chỉ có một kết quả.", "The second grading failed; only one result.");
       st.at = Date.now(); st.history = st.history || [];
@@ -15188,6 +15232,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (!fb.trim() || !st.result) return;
     st.busy = true; st.error = ""; st.stage = gwL("Đang chấm lại theo góp ý của cô…", "Regrading with your feedback…"); gwRender();
     try {
+      const gradedTranscriptKey = gwGradeTranscriptKey(st);
       const R0 = gwR(test, st);
       const before = st.result.total;
       const res = await sample(gwFeedbackPrompt(test, st, fb), modelOptsFor(R0, { effort: "medium", cache: false }));
@@ -15196,6 +15241,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       st.history = (st.history || []).concat([{ at: Date.now(), feedback: fb, before, after: null }]);
       const said = g.addressed_to_grader;
       st.result = gwNormalise(test, gwKeepMissing(g, st.result));
+      st.gradedTranscriptKey = gradedTranscriptKey;
       st.addressed = gwAddressed(st, [{ addressed_to_grader: said }, { addressed_to_grader: st.addressed }]);
       st.history[st.history.length - 1].after = st.result.total;
       const P = gwProf(test);
@@ -15356,6 +15402,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   async function gwExport() {
     const T0 = GW.test; if (!T0) return;
+    if (!gwConfirmGradeVersions((T0.students || []).filter((st) => st.result), "CSV")) return;
     const qs = T0.questions.map((Q) => Q.label || "Q" + Q.q);
     const vi = gwCsvStyle() === "vi", sep = vi ? ";" : ",";
     // numbers go out bare, with the decimal mark Excel expects; everything else is quoted
@@ -15623,6 +15670,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (!T0 || !list.length) return;
     const flagged = list.filter((st) => gwFlags(st)).length;
     if (flagged && !confirm(gwL(flagged + " bài còn ý chấm hai lần lệch nhau chưa quyết định (⚑). Phiếu sẽ dùng điểm của lần chấm thứ nhất. Vẫn tạo phiếu?", flagged + " paper(s) still have parts where the two gradings differ (⚑). The report will use the first grading's marks. Make it anyway?"))) return;
+    if (!gwConfirmGradeVersions(list, "PDF")) return;
     const label = btn ? btn.textContent : "";
     const step = (t) => { if (btn) btn.textContent = t; };
     if (btn) btn.disabled = true;
@@ -15862,6 +15910,11 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         const hr = gwEl("tr"); [gwL("Học sinh", "Student")].concat(T0.questions.map((Q) => Q.label || "Q" + Q.q), [gwL("Tổng", "Total")]).forEach((h) => hr.appendChild(gwEl("th", "", h))); tb.appendChild(hr);
         T0.students.forEach((st) => {
           const tr = gwEl("tr"); const a = gwEl("td"); a.appendChild(gwBtn(st.name, "textbtn", () => { GW.open = GW.open === st.id ? null : st.id; gwRender(); }));
+          const versionLabel = gwGradeFreshnessText(st);
+          const versionBadge = gwEl("span", "badge " + (gwGradeIsStale(st) ? "bad" : "fixed"), versionLabel);
+          versionBadge.id = "gwClassVersion-" + st.id; versionBadge.hidden = !versionLabel;
+          versionBadge.title = gwL("Điểm hiện tại có thể không khớp với bản bài làm đang hiển thị.", "The displayed grade may not match the current transcript.");
+          a.appendChild(versionBadge);
           if ((st.addressed || []).length) { const w = gwEl("span", "badge bad", "⚠"); w.title = gwL("Bài có chữ nhắm vào người chấm — xem thẻ học sinh", "The paper has text aimed at the grader — see the student's card"); a.appendChild(w); }
           const nf = gwFlags(st); if (nf) { const fl = gwEl("span", "badge bad", "⚑ " + nf); fl.title = gwL("Ý cần cô quyết định (hai lần chấm lệch nhau)", "Parts for you to decide (the two gradings differ)"); a.appendChild(fl); }
           tr.appendChild(a);
@@ -15901,7 +15954,11 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const box = gwEl("div", "card gw-student");
     const h = gwEl("div", "geo-head"); h.appendChild(gwEl("h3", "", st.name + (st.result ? " — " + fmtMark(st.result.total, vi) + "/" + fmtMark(st.result.max, vi) : "")));
     const bb = gwEl("span", "badge " + (st.busy ? "" : st.error ? "bad" : st.result ? "ok" : ""), st.busy ? (st.stage || gwL("Đang chấm…", "Grading…")) : st.error ? gwL("Lỗi", "Error") : st.result ? gwL("Đã chấm", "Graded") : "");
-    h.appendChild(bb); box.appendChild(h);
+    h.appendChild(bb);
+    const versionLabel = gwGradeFreshnessText(st);
+    const versionBadge = gwEl("span", "badge " + (gwGradeIsStale(st) ? "bad" : "fixed"), versionLabel);
+    versionBadge.id = "gwGradeVersion-" + st.id; versionBadge.hidden = !versionLabel;
+    h.appendChild(versionBadge); box.appendChild(h);
     if (st.usage && st.usage.calls) box.appendChild(gwEl("p", "footnote", gwUsageText(st.usage, gwL("Dùng Claude cho bài này: ", "Claude usage for this paper: "))));
     if ((st.addressed || []).length) {
       const w = gwEl("div", "gw-flag gw-addressed"); w.setAttribute("role", "alert");
@@ -15923,7 +15980,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       : (st.pagesLost ? st.pagesLost + gwL(" ảnh trang không lưu được. ", " page image(s) couldn't be saved. ") : "") +
         gwL("Dòng tô màu có chỗ máy đọc chưa chắc ([?] hoặc [a|b]). Bấm L7… ở phần lỗi để tới dòng đó. Ảnh lưu ", "Highlighted lines have a doubtful reading ([?] or [a|b]). Click L7… in the mistakes to go to that line. Images are kept ") +
         (GwImg.where() === "account" ? gwL("trong tài khoản Claude của cô.", "in your Claude account.") : gwL("trong trình duyệt này.", "in this browser."))));
-    const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy));
+    const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy || !!(GW.report && GW.report.busy)));
     tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { if (!confirm(gwL("Xóa " + (st.name || "học sinh này") + " cùng bài làm, điểm và lời phê? Không thể hoàn tác.", "Remove " + (st.name || "this student") + " and their graded paper, marks and comments? This can't be undone."))) return; T0.students = T0.students.filter((x) => x.id !== st.id); gwDropPages(T0.id, st); gwSaveTest(); gwRender(); }));
     td.appendChild(tr); box.appendChild(td);
     const r = st.result; if (!r) return box;
