@@ -1515,6 +1515,57 @@ def _constant_linear_recurrence(body, offsets, symbols):
         return None
 
 
+def _integer_digits(value):
+    n = abs(int(value))
+    if n == 0:
+        return 1
+    digits = int((n.bit_length() - 1) * math.log10(2)) + 1
+    while n >= 10 ** digits:
+        digits += 1
+    while n < 10 ** (digits - 1):
+        digits -= 1
+    return digits
+
+
+def _integer_preview(value, limit=400):
+    n = abs(int(value))
+    digits = _integer_digits(n)
+    sign = "-" if int(value) < 0 else ""
+    if digits <= limit:
+        return sign + str(n), digits
+    prefix = n // (10 ** (digits - limit))
+    return sign + str(prefix) + "…", digits
+
+
+def _exact_preview(value, limit=400):
+    value = sp.sympify(value)
+    if value.is_Integer:
+        return _integer_preview(value, limit)
+    if value.is_Rational:
+        numerator, nd = _integer_preview(value.p, limit)
+        denominator, dd = _integer_preview(value.q, limit)
+        return numerator + "/" + denominator, {"numerator": nd, "denominator": dd}
+    try:
+        text = str(value)
+        return text[:limit], len(text)
+    except ValueError:
+        return "exact value omitted; see the recurrence matrix expression", None
+
+
+def _matrix_recurrence_latex(coeffs, constant, initial, start, target):
+    order = len(coeffs)
+    matrix = sp.zeros(order + 1)
+    for j, coefficient in enumerate(coeffs):
+        matrix[0, j] = coefficient
+    matrix[0, order] = constant
+    for row in range(1, order):
+        matrix[row, row - 1] = 1
+    matrix[order, order] = 1
+    state = sp.Matrix([initial[start - 1 - j] for j in range(order)] + [1])
+    exponent = target - start + 1
+    return r"\\left(" + sp.latex(matrix) + r"^{" + str(exponent) + r"}" + sp.latex(state) + r"\\right)_1"
+
+
 def _matrix_recurrence_value(coeffs, constant, initial, start, target):
     """Evaluate a constant-coefficient recurrence by exact binary matrix powering."""
     order = len(coeffs)
@@ -1657,11 +1708,23 @@ def sequence(task, R, budget_s):
         if target in terms:
             R.set(status="value_exact", answer_latex=_latex(terms[target]), value=str(terms[target])[:400])
         elif far is not None:
+            preview, digits = _exact_preview(far)
             if matrix_far is not None:
-                R.set(status="value_exact", answer_latex=_latex(far), value=str(far)[:400],
-                      evidence="computed by exact rational matrix exponentiation")
+                large = (
+                    (isinstance(digits, int) and digits > 3500)
+                    or (isinstance(digits, dict) and max(digits.values()) > 3500)
+                )
+                if large:
+                    formula = _matrix_recurrence_latex(coeffs, constant, init, start, target)
+                    R.set(status="value_exact", answer_latex=formula, value=preview,
+                          value_digits=digits, matrix_expression=formula,
+                          evidence="computed by exact rational matrix exponentiation")
+                else:
+                    R.set(status="value_exact", answer_latex=_latex(far), value=preview,
+                          value_digits=digits, evidence="computed by exact rational matrix exponentiation")
             else:
-                R.set(status="value_exact", answer_latex=_latex(far), value=str(far)[:400], evidence=R.out["cycle_evidence"])
+                R.set(status="value_exact", answer_latex=_latex(far), value=preview,
+                      value_digits=digits, evidence=R.out["cycle_evidence"])
         elif R.out.get("period"):
             p = R.out["period"]; idx = first + ((target - first) % p)
             R.set(status="value_exact", answer_latex=_latex(terms[idx]), evidence="period %d" % p)
