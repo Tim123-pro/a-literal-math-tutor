@@ -5,7 +5,7 @@ import json, math, time
 import guard
 import numpy as np
 from fractions import Fraction
-from parse import AGProblem, AGPredicate
+from parse import AGPoint, AGProblem, AGPredicate
 from ddar import DDAR
 
 TOL = 1e-7
