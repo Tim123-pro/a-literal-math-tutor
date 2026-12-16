@@ -1295,6 +1295,13 @@
       } finally { clearTimeout(slow); }
     }
     const T0 = GW.test, P = gwCurProf(), busy = GW.busy;
+    if (!GW.blurSaveBound) {
+      root.addEventListener("focusout", (event) => {
+        const target = event.target;
+        if (target && /^(TEXTAREA|INPUT|SELECT)$/.test(target.tagName) && gwPending.size) gwFlush();
+      });
+      GW.blurSaveBound = true;
+    }
     const focusId = document.activeElement && document.activeElement.id;
     // keep what the teacher is typing across redraws (grading runs in the background and redraws the page)
     const keep = {};
@@ -1333,6 +1340,9 @@
     top.appendChild(rl0); top.appendChild(rf);
     root.appendChild(top);
     const sn = gwEl("p", "footnote store-note"); root.appendChild(sn); renderStoreNote();
+    const saveStatus = gwEl("p", "footnote", gwSaveStatusText());
+    saveStatus.id = "gwSaveStatus"; saveStatus.setAttribute("role", "status"); saveStatus.setAttribute("aria-live", "polite");
+    root.appendChild(saveStatus);
     // 1. learning beforehand
     const s1 = gwEl("section", "card gw-sec");
     s1.appendChild(gwEl("h3", "", gwL("1. Máy học cách cô chấm (trước khi chấm)", "1. Learn how you grade (beforehand)")));
