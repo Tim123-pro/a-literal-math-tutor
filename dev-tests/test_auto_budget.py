@@ -112,6 +112,32 @@ class RunAutoDeadlineTests(unittest.TestCase):
                 parsed = [ag_runner._parse_checked(fact, coords) for fact in facts]
                 self.assertTrue(all(ag_runner.numeric_holds(pred, coords) for pred in parsed), item)
 
+    def test_run_auto_reuses_base_closure_across_slices(self):
+        prepare, _, _ = self._patch_search()
+        second = {
+            "construction": "h2 = ReflectPoint(a, b)", "points": ["h2"],
+            "facts": "coll a b h2", "name": "h2", "kind": "refl", "why": "reflection",
+        }
+        first = dict(self.candidate)
+        first["_value"] = [1.0, 0.0]
+        second["_value"] = [4.0, 0.0]
+        calls = []
+        def record_budget(_ddar, seconds):
+            calls.append(seconds)
+            return True
+        with (prepare,
+              patch.object(ag_runner, "candidates", return_value=[first, second]),
+              patch.object(ag_runner, "_rank", side_effect=lambda c, *_: c),
+              patch.object(ag_runner, "budget_closure", side_effect=record_budget),
+              patch.object(ag_runner, "_check", return_value=(False, AGPredicate("coll", [], [])))):
+            first_result = ag_runner.run_auto(dict(self.job, seconds=5, limit=5, start=0))
+            second_result = ag_runner.run_auto(dict(self.job, seconds=5, limit=5, start=1))
+        self.assertEqual(first_result["tried"], 1)
+        self.assertEqual(second_result["tried"], 1)
+        # One base closure plus one closure for each candidate; the base is not
+        # recomputed when the app requests the next search slice.
+        self.assertEqual(len(calls), 3)
+
     def test_candidate_uses_clone_and_respects_absolute_deadline(self):
         prepare, candidates, rank = self._patch_search()
         durations = []
