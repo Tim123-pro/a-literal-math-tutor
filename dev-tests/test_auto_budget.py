@@ -62,6 +62,26 @@ class RunAutoDeadlineTests(unittest.TestCase):
         self.assertTrue(all("Tangent(p, o, a," in item["construction"] for item in tangents))
         self.assertTrue(all("perp o " in item["facts"] for item in tangents))
 
+    def test_triangle_candidates_have_numerically_valid_facts(self):
+        points = {
+            "a": np.array([0.0, 0.0]),
+            "b": np.array([4.0, 0.0]),
+            "c": np.array([1.0, 3.0]),
+        }
+        found = ag_runner.candidates({"goal": "perp a b b c"}, points, ["cyclic a b c"])
+        for kind in ("orth", "inc", "bis"):
+            selected = [item for item in found if item["kind"] == kind]
+            self.assertTrue(selected, "missing candidate kind " + kind)
+            for item in selected:
+                env = dict(ag_runner.HELPERS)
+                env.update(points)
+                exec(item["construction"], env)
+                coords = dict(points)
+                coords[item["name"]] = ag_runner._p(env[item["name"]])
+                facts = ag_runner._split_preds(item["facts"])
+                parsed = [ag_runner._parse_checked(fact, coords) for fact in facts]
+                self.assertTrue(all(ag_runner.numeric_holds(pred, coords) for pred in parsed), item)
+
     def test_candidate_uses_clone_and_respects_absolute_deadline(self):
         prepare, candidates, rank = self._patch_search()
         durations = []
