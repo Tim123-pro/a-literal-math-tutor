@@ -1563,7 +1563,7 @@ def _matrix_recurrence_latex(coeffs, constant, initial, start, target):
     matrix[order, order] = 1
     state = sp.Matrix([initial[start - 1 - j] for j in range(order)] + [1])
     exponent = target - start + 1
-    return r"\\left(" + sp.latex(matrix) + r"^{" + str(exponent) + r"}" + sp.latex(state) + r"\\right)_1"
+    return r"\left(" + sp.latex(matrix) + r"^{" + str(exponent) + r"}" + sp.latex(state) + r"\right)_1"
 
 
 def _matrix_recurrence_value(coeffs, constant, initial, start, target):
