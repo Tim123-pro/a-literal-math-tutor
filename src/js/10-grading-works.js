@@ -8,7 +8,7 @@
   //  · in-process learning: her feedback regrades the paper and becomes a rule for the next ones
   // =====================================================================================================
   let gwStoreReady; const gwStoreP = new Promise((r) => { gwStoreReady = r; });
-  const GW = { ws: null, test: null, loaded: false, busy: "", note: "", files: { test: [], key: [], graded: [], student: [] }, txOpen: new Set(), scroll: {}, hit: null };
+  const GW = { ws: null, test: null, loaded: false, busy: "", note: "", saveStatus: "saved", saveError: "", savePromise: Promise.resolve(), blurSaveBound: false, files: { test: [], key: [], graded: [], student: [] }, txOpen: new Set(), scroll: {}, hit: null };
   const gwVi = () => uiVi();
   const gwL = (vi, en) => (gwVi() ? vi : en);
   const gwLang = () => LANGS[el.lang.value] || "English";
@@ -93,11 +93,36 @@
   const gwWritten = new Map();   // record key → the JSON last written
   const gwPending = new Map();   // test id → test waiting to be saved
   const gwStKey = (tid, sid) => "gw-st-" + tid + "-" + sid;
+  function gwSaveStatusText() {
+    if (GW.saveStatus === "pending") return gwL("Có thay đổi chưa lưu…", "Unsaved changes…");
+    if (GW.saveStatus === "saving") return gwL("Đang lưu…", "Saving…");
+    if (GW.saveStatus === "error") return gwL("Không lưu được thay đổi. Hãy giữ trang mở và thử lưu lại.", "Couldn't save changes. Keep this page open and retry.");
+    return gwL("Đã lưu mọi thay đổi.", "All changes saved.");
+  }
+  function gwUpdateSaveStatus() {
+    const el = q("#gwSaveStatus");
+    if (!el) return;
+    el.textContent = gwSaveStatusText();
+    el.className = "footnote" + (GW.saveStatus === "error" ? " coach-err" : "");
+    if (GW.saveStatus === "error") {
+      const retry = gwBtn(gwL("Thử lưu lại", "Retry save"), "textbtn", () => gwFlush());
+      el.appendChild(document.createTextNode(" "));
+      el.appendChild(retry);
+    }
+  }
+  function gwHasUnsavedChanges() {
+    return gwPending.size > 0 || GW.saveStatus === "pending" || GW.saveStatus === "saving" || GW.saveStatus === "error";
+  }
   function gwPut(key, obj) {
     const json = JSON.stringify(obj);
     if (gwWritten.get(key) === json) return Promise.resolve();
     gwWritten.set(key, json);
-    return Store.setKV(key, obj).then((ok) => { if (!ok && gwWritten.get(key) === json) gwWritten.delete(key); });
+    return Store.setKV(key, obj).then((ok) => {
+      if (!ok) {
+        if (gwWritten.get(key) === json) gwWritten.delete(key);
+        throw new Error("Could not save " + key);
+      }
+    });
   }
   function gwStudentRecord(st) {
     const rec = JSON.parse(JSON.stringify(st, (k, v) => (k === "blobs" || k === "busy" || k === "stage" || k === "pagesSaving" ? undefined : v)));
@@ -144,21 +169,46 @@
   function gwFlush() {
     clearTimeout(GW.saveTimer); GW.saveTimer = null;
     const tests = [...gwPending.values()]; gwPending.clear();
+    if (!tests.length) return GW.savePromise || Promise.resolve(true);
     tests.forEach((T0) => {
       const i = GW.ws.tests.findIndex((t) => t.id === T0.id);
       const sum = { id: T0.id, title: T0.title || gwL("Bài kiểm tra", "Test"), at: i >= 0 ? GW.ws.tests[i].at : Date.now(), n: (T0.students || []).length };
       if (i >= 0) GW.ws.tests[i] = sum; else GW.ws.tests.unshift(sum);
     });
-    if (tests.length) gwSaveWs();
-    return Promise.all(tests.map(gwWriteTest));
+    GW.saveStatus = "saving"; GW.saveError = ""; gwUpdateSaveStatus();
+    const previous = GW.savePromise || Promise.resolve();
+    const write = () => Promise.all(tests.map(gwWriteTest)).then(() => gwSaveWs());
+    const current = previous.catch(() => {}).then(write);
+    const tracked = current.then(() => {
+      if (gwPending.size) {
+        GW.saveStatus = "pending"; gwUpdateSaveStatus();
+        GW.saveTimer = setTimeout(gwFlush, 0);
+      } else {
+        GW.saveStatus = "saved"; GW.saveError = ""; gwUpdateSaveStatus();
+      }
+      return true;
+    }).catch((error) => {
+      tests.forEach((T0) => { if (!gwPending.has(T0.id)) gwPending.set(T0.id, T0); });
+      GW.saveStatus = "error"; GW.saveError = (error && error.message) || String(error || "save failed");
+      gwUpdateSaveStatus();
+      return false;
+    });
+    GW.savePromise = tracked;
+    return tracked;
   }
   // Saves the test the work belongs to (work that finishes later passes its own test: the one on screen may be another).
   function gwSaveTest(test) {
     const T0 = test || GW.test; if (!T0) return;
     gwPending.set(T0.id, T0);
+    GW.saveStatus = "pending"; GW.saveError = ""; gwUpdateSaveStatus();
     clearTimeout(GW.saveTimer); GW.saveTimer = setTimeout(gwFlush, 700);
   }
   window.addEventListener("pagehide", () => { if (gwPending.size) gwFlush(); });
+  window.addEventListener("beforeunload", (event) => {
+    if (!gwHasUnsavedChanges()) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && gwPending.size) gwFlush(); });
   async function gwDeleteTest(id) {
     const T0 = GW.test && GW.test.id === id ? GW.test : await gwLoadTest(id);
