@@ -2732,7 +2732,8 @@ class DDAR:
             if guard.expired():
               return changed
             if (self.num_identical(external, tangent_point)
-                or external in circle.points):
+                or any(self.num_identical(external, point)
+                       for point in circle_points)):
               continue
             if (external, tangent_point) not in self.pair_to_line:
               continue
