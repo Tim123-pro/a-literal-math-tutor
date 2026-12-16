@@ -2712,6 +2712,52 @@ class DDAR:
               changed = self.elim_dist_mul.force_one(relation) or changed
     return changed
 
+  def search_tangent_chord(self):
+    """Use the tangent--chord theorem when a radius and tangent are known."""
+    changed = False
+    for circle in list(self.circles):
+      if guard.expired():
+        return changed
+      if not circle.centers or len(circle.points) < 3:
+        continue
+      circle_points = list(circle.points)
+      for center in circle.centers:
+        for tangent_point in circle_points:
+          if guard.expired():
+            return changed
+          if self.num_identical(center, tangent_point):
+            continue
+          radius_dir = self.pair_to_dir[center, tangent_point]
+          for external in self.points:
+            if guard.expired():
+              return changed
+            if (self.num_identical(external, tangent_point)
+                or external in circle.points):
+              continue
+            if (external, tangent_point) not in self.pair_to_line:
+              continue
+            tangent_dir = self.pair_to_dir[external, tangent_point]
+            perpendicular = (
+                radius_dir - tangent_dir - self.elim_angle.const(1, 2)
+            )
+            if not self.elim_angle.simplify(perpendicular).is_zero():
+              continue
+            for b, c in itertools.combinations(circle_points, 2):
+              if (self.num_identical(b, tangent_point)
+                  or self.num_identical(c, tangent_point)
+                  or self.num_identical(b, c)):
+                continue
+              tangent_chord = (
+                  self.pair_to_dir[tangent_point, b] - tangent_dir
+              )
+              inscribed = (
+                  self.pair_to_dir[c, b] - self.pair_to_dir[c, tangent_point]
+              )
+              changed = self.elim_angle.force_zero(
+                  tangent_chord - inscribed
+              ) or changed
+    return changed
+
   def search_concyclic(self):
     """Looks for cyclic quadrilaterals, and infers appropriate facts."""
     changed = False
@@ -4626,8 +4672,7 @@ def run_chain(job):
     out["seconds"] = round(time.time() - t0, 2)
     return out
 </script>
-<script type="text/plain" data-pyfile="ag_runner.py">
-# Bridge between Math Path Tutor and the AlphaGeometry 2 symbolic engine (DDAR).
+<script type="text/plain" data-pyfile="ag_runner.py"># Bridge between Math Path Tutor and the AlphaGeometry 2 symbolic engine (DDAR).
 # Claude writes a construction (coordinates come from these helpers), the facts and
 # the goal in the AlphaGeometry 2 language. We check every fact numerically, then run DDAR.
 import json, math, time
@@ -4871,7 +4916,7 @@ def budget_closure(ddar, seconds):
                 ddar.update_cache()
                 changed = False
                 for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False), ("search_power_of_point", False),
-                                      ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
+                                      ("search_tangent_chord", False), ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
                     if guard.expired(): return False
                     fn = getattr(ddar, name)
                     c = fn(verbose=False) if name == "search_similar" else fn()
@@ -5016,6 +5061,17 @@ def candidates(job, P, preds_txt):
             for b in names:
                 if b in (a, o): continue
                 add("lc", lambda n, a=a, b=b, o=o: "%s = LCOther(%s, %s, %s, %s, %s)" % (n, a, b, o, a, a), lambda n, a=a, b=b, o=o: "coll %s %s %s, cong %s %s %s %s" % (a, b, n, o, n, o, a), "Second intersection of line %s%s with the circle centred %s" % (U(a), U(b), U(o)))
+        radius_point = on[0]
+        radius = float(np.linalg.norm(P[radius_point] - P[o]))
+        for p in names:
+            if p == o or p in on:
+                continue
+            if float(np.linalg.norm(P[p] - P[o])) <= radius + 1e-9:
+                continue
+            for k in (0, 1):
+                add("tangent", lambda n, p=p, o=o, r=radius_point, k=k: "%s = Tangent(%s, %s, %s, %d)" % (n, p, o, r, k),
+                    lambda n, p=p, o=o, r=radius_point: "cong %s %s %s %s, perp %s %s %s %s" % (o, n, o, r, o, n, p, n),
+                    "Touch point of a tangent from %s to the circle centred %s" % (U(p), U(o)))
     for p in pts_order[:4]:
         for c in names:
             if c != p:
@@ -5023,7 +5079,7 @@ def candidates(job, P, preds_txt):
     # interleave kinds so the budget spreads over different ideas
     by = {}
     for c in out: by.setdefault(c["kind"], []).append(c)
-    order = ["mid", "foot", "inter", "circ", "para", "lc", "refl"]
+    order = ["mid", "foot", "inter", "circ", "para", "lc", "tangent", "refl"]
     mixed, i = [], 0
     while any(by.get(k) for k in order):
         for k in order:
@@ -5104,6 +5160,7 @@ def _draw_for(c):
     if k == "circ": return "circle %s %s; seg %s %s" % (h, args[0], h, args[0])
     if k == "para": return "seg %s %s; seg %s %s" % (h, args[0], h, args[2])
     if k == "lc": return "seg %s %s" % (args[0], h)
+    if k == "tangent": return "seg %s %s; seg %s %s; circle %s %s" % (args[0], h, args[1], h, args[1], args[2])
     if k == "refl": return "seg %s %s" % (args[0], h)
     return ""
 
@@ -5124,7 +5181,7 @@ def run_auto(job):
     ctx, err = _prepare(job)
     if err: return err
     P = ctx["P"]
-    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or []], sort_keys=True)
+    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or [], int(job.get("max_candidates", 400))], sort_keys=True)
     cands = _AUTO_CACHE.get(key)
     if cands is None:
         cands = candidates(job, P, ctx["preds"])
