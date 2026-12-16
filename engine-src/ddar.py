@@ -631,6 +631,52 @@ class DDAR:
               changed = self.elim_dist_mul.force_one(relation) or changed
     return changed
 
+  def search_tangent_chord(self):
+    """Use the tangent--chord theorem when a radius and tangent are known."""
+    changed = False
+    for circle in list(self.circles):
+      if guard.expired():
+        return changed
+      if not circle.centers or len(circle.points) < 3:
+        continue
+      circle_points = list(circle.points)
+      for center in circle.centers:
+        for tangent_point in circle_points:
+          if guard.expired():
+            return changed
+          if self.num_identical(center, tangent_point):
+            continue
+          radius_dir = self.pair_to_dir[center, tangent_point]
+          for external in self.points:
+            if guard.expired():
+              return changed
+            if (self.num_identical(external, tangent_point)
+                or external in circle.points):
+              continue
+            if (external, tangent_point) not in self.pair_to_line:
+              continue
+            tangent_dir = self.pair_to_dir[external, tangent_point]
+            perpendicular = (
+                radius_dir - tangent_dir - self.elim_angle.const(1, 2)
+            )
+            if not self.elim_angle.simplify(perpendicular).is_zero():
+              continue
+            for b, c in itertools.combinations(circle_points, 2):
+              if (self.num_identical(b, tangent_point)
+                  or self.num_identical(c, tangent_point)
+                  or self.num_identical(b, c)):
+                continue
+              tangent_chord = (
+                  self.pair_to_dir[tangent_point, b] - tangent_dir
+              )
+              inscribed = (
+                  self.pair_to_dir[c, b] - self.pair_to_dir[c, tangent_point]
+              )
+              changed = self.elim_angle.force_zero(
+                  tangent_chord - inscribed
+              ) or changed
+    return changed
+
   def search_concyclic(self):
     """Looks for cyclic quadrilaterals, and infers appropriate facts."""
     changed = False
