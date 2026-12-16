@@ -87,6 +87,23 @@ class DDARCloneTest(unittest.TestCase):
                 / (ddar.get_dist_mul(p, c) * ddar.get_dist_mul(p, d)))
     self.assertTrue(ddar.elim_dist_mul.simplify(relation).is_one())
 
+  def test_tangent_chord_theorem_is_deduced(self):
+    o = AGPoint("O", np.array([0.0, 0.0]))
+    a = AGPoint("A", np.array([1.0, 0.0]))
+    b = AGPoint("B", np.array([0.0, 1.0]))
+    c = AGPoint("C", np.array([-1.0, 0.0]))
+    p = AGPoint("P", np.array([1.0, 1.0]))
+    ddar = DDAR([o, a, b, c, p])
+    ddar.force_concyclic([a, b, c], [o])
+    ddar.force_collinear([a, p])
+    ddar.force_pred(AGPredicate("perp", [o, a, p, a], []))
+    self.assertTrue(ddar.search_tangent_chord())
+    angle = (
+        ddar.pair_to_dir[a, b] - ddar.pair_to_dir[p, a]
+        - ddar.pair_to_dir[c, b] + ddar.pair_to_dir[c, a]
+    )
+    self.assertTrue(ddar.elim_angle.simplify(angle).is_zero())
+
   def test_elimination_state_is_independent(self):
     clone = self.ddar.clone()
     self.assertIsNot(clone.elim_dist_mul.core, self.ddar.elim_dist_mul.core)

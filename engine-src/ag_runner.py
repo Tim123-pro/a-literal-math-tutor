@@ -242,7 +242,7 @@ def budget_closure(ddar, seconds):
                 ddar.update_cache()
                 changed = False
                 for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False), ("search_power_of_point", False),
-                                      ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
+                                      ("search_tangent_chord", False), ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
                     if guard.expired(): return False
                     fn = getattr(ddar, name)
                     c = fn(verbose=False) if name == "search_similar" else fn()
@@ -382,11 +382,42 @@ def candidates(job, P, preds_txt):
                     if abs(_cross(P[b] - P[a], P[c] - P[a])) < 1e-9: continue
                     add("circ", lambda n, a=a, b=b, c=c: "%s = Circumcenter(%s, %s, %s)" % (n, a, b, c), lambda n, a=a, b=b, c=c: "cong %s %s %s %s, cong %s %s %s %s" % (n, a, n, b, n, b, n, c), "Circumcentre of triangle %s%s%s" % (U(a), U(b), U(c)))
                     add("para", lambda n, a=a, b=b, c=c: "%s = Translate(%s, %s, %s)" % (n, a, b, c), lambda n, a=a, b=b, c=c: "para %s %s %s %s, para %s %s %s %s" % (n, a, c, b, n, c, a, b), "Fourth vertex of the parallelogram %s%s%s" % (U(b), U(a), U(c)))
+                    add("orth", lambda n, a=a, b=b, c=c: "%s = Orthocenter(%s, %s, %s)" % (n, a, b, c),
+                        lambda n, a=a, b=b, c=c: "perp %s %s %s %s, perp %s %s %s %s" % (a, n, b, c, b, n, a, c),
+                        "Orthocentre of triangle %s%s%s" % (U(a), U(b), U(c)))
+                    add("inc", lambda n, a=a, b=b, c=c: "%s = Incenter(%s, %s, %s)" % (n, a, b, c),
+                        lambda n, a=a, b=b, c=c: "eqangle %s %s %s %s %s %s %s %s, eqangle %s %s %s %s %s %s %s %s, eqangle %s %s %s %s %s %s %s %s" % (a, b, a, n, a, n, a, c, b, a, b, n, b, n, b, c, c, a, c, n, c, n, c, b),
+                        "Incentre of triangle %s%s%s" % (U(a), U(b), U(c)))
+                    for vertex, side1, side2 in ((a, b, c), (b, a, c), (c, a, b)):
+                        add("bis", lambda n, vertex=vertex, side1=side1, side2=side2: "%s = Bisector(%s, %s, %s)" % (n, side1, vertex, side2),
+                            lambda n, vertex=vertex, side1=side1, side2=side2: "eqangle %s %s %s %s %s %s %s %s" % (vertex, side1, vertex, n, vertex, n, vertex, side2),
+                            "Internal angle bisector at %s in triangle %s%s%s" % (U(vertex), U(a), U(b), U(c)))
     for o, on in centers.items():
         for a in on:
             for b in names:
                 if b in (a, o): continue
                 add("lc", lambda n, a=a, b=b, o=o: "%s = LCOther(%s, %s, %s, %s, %s)" % (n, a, b, o, a, a), lambda n, a=a, b=b, o=o: "coll %s %s %s, cong %s %s %s %s" % (a, b, n, o, n, o, a), "Second intersection of line %s%s with the circle centred %s" % (U(a), U(b), U(o)))
+        radius_point = on[0]
+        radius = float(np.linalg.norm(P[radius_point] - P[o]))
+        for p in names:
+            if p == o or p in on:
+                continue
+            if float(np.linalg.norm(P[p] - P[o])) <= radius + 1e-9:
+                continue
+            for k in (0, 1):
+                add("tangent", lambda n, p=p, o=o, r=radius_point, k=k: "%s = Tangent(%s, %s, %s, %d)" % (n, p, o, r, k),
+                    lambda n, p=p, o=o, r=radius_point: "cong %s %s %s %s, perp %s %s %s %s" % (o, n, o, r, o, n, p, n),
+                    "Touch point of a tangent from %s to the circle centred %s" % (U(p), U(o)))
+    centred = sorted(centers.items())
+    for i, (o1, on1) in enumerate(centred):
+        for o2, on2 in centred[i + 1:]:
+            if o1 == o2:
+                continue
+            r1, r2 = on1[0], on2[0]
+            for k in (0, 1):
+                add("cc", lambda n, o1=o1, r1=r1, o2=o2, r2=r2, k=k: "%s = CC(%s, %s, %s, %s, %d)" % (n, o1, r1, o2, r2, k),
+                    lambda n, o1=o1, r1=r1, o2=o2, r2=r2: "cong %s %s %s %s, cong %s %s %s %s" % (o1, n, o1, r1, o2, n, o2, r2),
+                    "Intersection of circles centred %s and %s" % (U(o1), U(o2)))
     for p in pts_order[:4]:
         for c in names:
             if c != p:
@@ -394,7 +425,7 @@ def candidates(job, P, preds_txt):
     # interleave kinds so the budget spreads over different ideas
     by = {}
     for c in out: by.setdefault(c["kind"], []).append(c)
-    order = ["mid", "foot", "inter", "circ", "para", "lc", "refl"]
+    order = ["mid", "foot", "inter", "circ", "orth", "inc", "bis", "para", "lc", "tangent", "cc", "refl"]
     mixed, i = [], 0
     while any(by.get(k) for k in order):
         for k in order:
@@ -459,6 +490,9 @@ def _rank(cands, P, goal_pts):
             score += float(np.sum((cx < tol * scale * scale) & nz)) + float(np.sum((dt < tol * scale * scale) & nz))
         if len(CO):
             score += 3.0 * float(np.sum(np.abs(np.linalg.norm(CO - h, axis=1) - CR) < tol * scale))
+        # Keep the numeric construction result with the ranked candidate.
+        # run_auto can then avoid executing the same helper a second time.
+        c["_value"] = h.tolist()
         ranked.append((-score, idx, c))
     ranked.sort(key=lambda t: (t[0], t[1]))
     return [c for _, _, c in ranked]
@@ -473,8 +507,12 @@ def _draw_for(c):
     if k == "foot": return "seg %s %s; seg %s %s" % (args[0], h, args[1], h)
     if k == "inter": return "seg %s %s; seg %s %s" % (args[0], h, args[2], h)
     if k == "circ": return "circle %s %s; seg %s %s" % (h, args[0], h, args[0])
+    if k in ("orth", "inc"): return "seg %s %s; seg %s %s; seg %s %s" % (args[0], h, args[1], h, args[2], h)
+    if k == "bis": return "seg %s %s" % (args[1], h)
     if k == "para": return "seg %s %s; seg %s %s" % (h, args[0], h, args[2])
     if k == "lc": return "seg %s %s" % (args[0], h)
+    if k == "tangent": return "seg %s %s; seg %s %s; circle %s %s" % (args[0], h, args[1], h, args[1], args[2])
+    if k == "cc": return "circle %s %s; circle %s %s; seg %s %s; seg %s %s" % (args[0], args[1], args[2], args[3], args[0], h, args[2], h)
     if k == "refl": return "seg %s %s" % (args[0], h)
     return ""
 
@@ -495,29 +533,39 @@ def run_auto(job):
     ctx, err = _prepare(job)
     if err: return err
     P = ctx["P"]
-    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or []], sort_keys=True)
-    cands = _AUTO_CACHE.get(key)
-    if cands is None:
+    geometry_key = [(name, float(P[name][0]), float(P[name][1])) for name in ctx["names"]]
+    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or [], geometry_key, int(job.get("max_candidates", 400))], sort_keys=True)
+    cache = _AUTO_CACHE.get(key)
+    if cache is None:
         cands = candidates(job, P, ctx["preds"])
         goal_pts = [str(x) for x in AGPredicate.parse(job["goal"]).points]
         cands = _rank(cands[:2500], P, goal_pts)[: int(job.get("max_candidates", 400))]
-        _AUTO_CACHE.clear(); _AUTO_CACHE[key] = cands
-    # Build the base deduction state once. Each candidate receives an isolated
-    # clone, so assumptions introduced by one auxiliary construction cannot leak
-    # into the next candidate.
-    base_steps = ["%s@%r_%r = " % (n, float(P[n][0]), float(P[n][1])) for n in ctx["names"]]
-    base_problem = AGProblem.parse("; ".join(base_steps) + ", ".join(ctx["preds"]))
-    base_ddar = DDAR(base_problem.points)
-    base_n2p = {p.name: p for p in base_problem.points}
-    for pred in base_problem.preds:
-        base_ddar.force_pred(pred)
-    base_remaining = min(15.0, deadline - time.monotonic(),
-                         budget - (time.monotonic() - deadline_start))
-    if base_remaining < 1.0:
-        return {"status": "not_proven", "tried": 0, "candidates": len(cands),
-                "next": max(0, int(job.get("start", 0))),
-                "seconds": round(time.time() - t0, 2)}
-    base_complete = budget_closure(base_ddar, base_remaining)
+        cache = {"candidates": cands, "base_ddar": None,
+                 "base_n2p": None, "base_complete": False}
+        _AUTO_CACHE.clear(); _AUTO_CACHE[key] = cache
+    cands = cache["candidates"]
+
+    # Keep the base state across run_auto slices. A later slice can continue an
+    # incomplete closure; once complete, it is not repeated. Candidate branches
+    # always clone this read-only base state.
+    if cache["base_ddar"] is None:
+        base_steps = ["%s@%r_%r = " % (n, float(P[n][0]), float(P[n][1])) for n in ctx["names"]]
+        base_problem = AGProblem.parse("; ".join(base_steps) + ", ".join(ctx["preds"]))
+        cache["base_ddar"] = DDAR(base_problem.points)
+        cache["base_n2p"] = {p.name: p for p in base_problem.points}
+        for pred in base_problem.preds:
+            cache["base_ddar"].force_pred(pred)
+    base_ddar = cache["base_ddar"]
+    base_n2p = cache["base_n2p"]
+    if not cache["base_complete"]:
+        base_remaining = min(15.0, deadline - time.monotonic(),
+                             budget - (time.monotonic() - deadline_start))
+        if base_remaining < 1.0:
+            return {"status": "not_proven", "tried": 0, "candidates": len(cands),
+                    "next": max(0, int(job.get("start", 0))),
+                    "seconds": round(time.time() - t0, 2)}
+        cache["base_complete"] = budget_closure(base_ddar, base_remaining)
+    base_complete = cache["base_complete"]
 
     tried = 0
     start = max(0, int(job.get("start", 0)))
@@ -535,8 +583,11 @@ def run_auto(job):
         env = dict(HELPERS)
         env.update(P)
         try:
-            exec(c["construction"], env)
-            candidate_value = _p(env[c["name"]])
+            if c.get("_value") is not None:
+                candidate_value = np.asarray(c["_value"], dtype=float)
+            else:
+                exec(c["construction"], env)
+                candidate_value = _p(env[c["name"]])
             if any(_len(candidate_value, P[n]) < 1e-9 for n in P):
                 continue
             candidate_point = AGPoint(c["name"], candidate_value)
