@@ -128,6 +128,7 @@ class DDAR:
 
   def add_points(self, points):
     """Add new, numerically distinct points while retaining existing state."""
+    points = list(points)
     existing_names = {point.name for point in self.points}
     for point in points:
       if not isinstance(point, AGPoint):
@@ -138,11 +139,13 @@ class DDAR:
              for old in self.points):
         raise ValueError("New point coincides with an existing point: " + point.name)
       existing_names.add(point.name)
+    for a, b in itertools.combinations(points, 2):
+      if ng.distance(a.value, b.value) < ng.ATOM:
+        raise ValueError("New points must be pairwise distinct")
 
+    # Validate the whole batch before mutating any of the deduction state.
     for point in points:
       for other in self.points:
-        if ng.distance(point.value, other.value) < ng.ATOM:
-          raise ValueError("New points must be pairwise distinct")
         num_line = NumLine.through(point.value, other.value)
         direction = self.elim_angle.new_var(
             num_line.direction(), f'd({point} {other})'
@@ -594,6 +597,8 @@ class DDAR:
           return changed
         secants = []
         for line in self.lines:
+          if guard.expired():
+            return changed
           if p not in line.points:
             continue
           on_circle = [
@@ -601,10 +606,16 @@ class DDAR:
               if x in circle_points and not self.num_identical(x, p)
           ]
           for a, b in itertools.combinations(on_circle, 2):
+            if guard.expired():
+              return changed
             if not self.num_identical(a, b):
               secants.append((line, a, b))
         for i, (line1, a, b) in enumerate(secants):
+          if guard.expired():
+            return changed
           for line2, c, d in secants[i + 1:]:
+            if guard.expired():
+              return changed
             if line1 is line2:
               continue
             if any(self.num_identical(x, y)
