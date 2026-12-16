@@ -8,7 +8,7 @@
   //  · in-process learning: her feedback regrades the paper and becomes a rule for the next ones
   // =====================================================================================================
   let gwStoreReady; const gwStoreP = new Promise((r) => { gwStoreReady = r; });
-  const GW = { ws: null, test: null, loaded: false, busy: "", note: "", files: { test: [], key: [], graded: [], student: [] }, txOpen: new Set(), scroll: {}, hit: null };
+  const GW = { ws: null, test: null, loaded: false, busy: "", note: "", report: { busy: false, progress: "", kind: "", studentId: null }, files: { test: [], key: [], graded: [], student: [] }, txOpen: new Set(), scroll: {}, hit: null };
   const gwVi = () => uiVi();
   const gwL = (vi, en) => (gwVi() ? vi : en);
   const gwLang = () => LANGS[el.lang.value] || "English";
@@ -1147,14 +1147,26 @@
     const sl = document.createElement("div"); sl.textContent = vi ? "Giáo viên chấm" : "Graded by"; sig.appendChild(sl);
     return sheet;
   }
-  async function gwReportPdf(list, btn) {
+  async function gwReportPdf(list, kind) {
     const T0 = GW.test, vi = gwVi();
-    if (!T0 || !list.length) return;
+    if (!T0 || !list.length || GW.report.busy) return;
     const flagged = list.filter((st) => gwFlags(st)).length;
     if (flagged && !confirm(gwL(flagged + " bài còn ý chấm hai lần lệch nhau chưa quyết định (⚑). Phiếu sẽ dùng điểm của lần chấm thứ nhất. Vẫn tạo phiếu?", flagged + " paper(s) still have parts where the two gradings differ (⚑). The report will use the first grading's marks. Make it anyway?"))) return;
-    const label = btn ? btn.textContent : "";
-    const step = (t) => { if (btn) btn.textContent = t; };
-    if (btn) btn.disabled = true;
+    GW.report = {
+      busy: true,
+      progress: gwL("Đang chuẩn bị…", "Preparing…"),
+      kind: kind === "class" ? "class" : "student",
+      studentId: kind === "student" && list.length === 1 ? list[0].id : null
+    };
+    gwRender();
+    const step = (t) => {
+      GW.report.progress = t;
+      const status = q("#gwReportProgress");
+      if (status) status.textContent = t;
+      const active = GW.report.kind === "class" ? q("#gwReportAll") :
+        (GW.report.studentId ? q("#gwReportStudent-" + GW.report.studentId) : null);
+      if (active) active.textContent = t;
+    };
     const o = gwReportOpts();
     let sheet = null;
     try {
@@ -1183,7 +1195,7 @@
       GW.note = gwL("Không tạo được PDF: ", "Couldn't make the PDF: ") + ((e && e.message) || e);
     }
     if (sheet) sheet.remove();
-    if (btn) { btn.disabled = false; btn.textContent = label; }
+    GW.report = { busy: false, progress: "", kind: "", studentId: null };
     gwRender();
   }
   function gwReportOptions() {
@@ -1394,8 +1406,19 @@
           const avg = graded.reduce((a, x) => a + x.result.total, 0) / graded.length;
           const ex = gwEl("div", "coach-actions"); ex.appendChild(gwEl("span", "footnote", gwL("Điểm trung bình: ", "Class average: ") + fmtMark(Math.round(avg * 100) / 100, gwVi()) + " / " + fmtMark(gwTotalMax(T0), gwVi())));
           ex.appendChild(gwEl("span", "grow")); ex.appendChild(gwCsvPicker()); ex.appendChild(gwBtn(gwL("Tải bảng điểm (CSV)", "Download marks (CSV)"), "ghost small", gwExport));
-          const allBtn = gwBtn(gwL("Phiếu nhận xét cả lớp (PDF)", "All reports (PDF)"), "ghost small", () => gwReportPdf(T0.students.filter((x) => x.result), allBtn), (T0.students || []).some((x) => x.busy));
+          const allBtn = gwBtn(
+            GW.report.busy && GW.report.kind === "class" ? GW.report.progress : gwL("Phiếu nhận xét cả lớp (PDF)", "All reports (PDF)"),
+            "ghost small",
+            () => gwReportPdf(T0.students.filter((x) => x.result), "class"),
+            GW.report.busy || (T0.students || []).some((x) => x.busy)
+          );
+          allBtn.id = "gwReportAll";
           ex.appendChild(allBtn); s3.appendChild(ex);
+          if (GW.report.busy) {
+            const progress = gwEl("p", "footnote coach-status", GW.report.progress);
+            progress.id = "gwReportProgress"; progress.setAttribute("role", "status"); progress.setAttribute("aria-live", "polite");
+            s3.appendChild(progress);
+          }
           s3.appendChild(gwReportOptions());
         }
         // usage for this test: setup + every paper, and the average per graded paper
@@ -1447,7 +1470,13 @@
     td.appendChild(tr); box.appendChild(td);
     const r = st.result; if (!r) return box;
     const rr = gwEl("div", "coach-actions"); rr.appendChild(gwEl("span", "grow"));
-    const rb = gwBtn(gwL("Phiếu nhận xét (PDF)", "Report (PDF)"), "ghost small", () => gwReportPdf([st], rb), st.busy);
+    const rb = gwBtn(
+      GW.report.busy && GW.report.kind === "student" && GW.report.studentId === st.id ? GW.report.progress : gwL("Phiếu nhận xét (PDF)", "Report (PDF)"),
+      "ghost small",
+      () => gwReportPdf([st], "student"),
+      st.busy || GW.report.busy
+    );
+    rb.id = "gwReportStudent-" + st.id;
     rr.appendChild(rb); box.appendChild(rr);
     if (r.overall) { const o = gwEl("div", "md"); setMD(o, r.overall); box.appendChild(o); }
     if (r.doubleNote) box.appendChild(gwEl("p", "footnote coach-err", r.doubleNote));
