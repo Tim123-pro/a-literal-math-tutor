@@ -37,14 +37,32 @@ class SequenceMatrixTests(unittest.TestCase):
             result,
             6.0,
         )
-        expected = [1, 1]
+        previous, current = 1, 1
         for _ in range(2, 10001):
-            expected.append(2 * expected[-1] + expected[-2])
-        expected = expected[-1]
+            previous, current = current, 2 * current + previous
+        expected = current
         self.assertEqual(result.out["status"], "value_exact")
         self.assertTrue(result.out["matrix_exponentiation"])
         self.assertEqual(result.out["value"], str(expected)[:400])
         self.assertTrue(any(name == "exact matrix exponentiation" for name, _, _ in result.methods))
+
+    def test_huge_exact_term_uses_compact_matrix_expression(self):
+        result = Result()
+        solver.sequence(
+            {
+                "recurrence": "a(n) = 2*a(n-1) + a(n-2)",
+                "initial": {"a(0)": 1, "a(1)": 1},
+                "goal": "a(30000)",
+            },
+            result,
+            6.0,
+        )
+        self.assertEqual(result.out["status"], "value_exact")
+        self.assertTrue(result.out["matrix_exponentiation"])
+        self.assertGreater(result.out["value_digits"], 4000)
+        self.assertTrue(result.out["value"].endswith("…"))
+        self.assertIn(r"\left(", result.out["matrix_expression"])
+        self.assertIn(r"\right)_1", result.out["matrix_expression"])
 
     def test_affine_constant_recurrence_is_supported(self):
         result = Result()
