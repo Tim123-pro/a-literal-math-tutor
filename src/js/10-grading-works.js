@@ -1589,7 +1589,38 @@
           });
           pd.appendChild(ml);
         }
-        if (Pp.corrected) { const cv = gwEl("details", "fold"); cv.appendChild(gwEl("summary", "", gwL("Bản sửa theo đúng hướng của học sinh", "Corrected version along the student's route"))); const d = gwEl("div", "md pr-model"); setMD(d, Pp.corrected); cv.appendChild(d); pd.appendChild(cv); }
+        if (Pp.corrected) {
+          const cv = gwEl("details", "fold");
+          cv.appendChild(gwEl("summary", "", gwL("Bản sửa theo đúng hướng của học sinh", "Corrected version along the student's route")));
+          const d = gwEl("div", "md pr-model"); setMD(d, Pp.corrected); cv.appendChild(d);
+          const ck = Pp.correctedCheck;
+          if (ck) {
+            const good = ck.status === "engine_checked";
+            cv.appendChild(gwEl("span", "badge " + (good ? "ok" : "fixed"),
+              good ? gwL("Engine đã kiểm tra", "Engine-checked") : gwL("Chưa xác minh đầy đủ", "Not fully verified")));
+            if (!good && ck.note) cv.appendChild(gwEl("p", "footnote coach-err", gwL(
+              "Không nên coi bản sửa này là đã được chứng minh: " + ck.note,
+              "Do not treat this correction as proven: " + ck.note
+            )));
+            if (ck.retried) cv.appendChild(gwEl("p", "footnote",
+              gwL("Engine phát hiện lỗi và đã yêu cầu sửa lại một lần.", "The engines found an error and requested one repair attempt.")));
+            if ((ck.steps || []).length) {
+              const det = gwEl("details", "fold");
+              det.appendChild(gwEl("summary", "", gwL("Xem kết quả kiểm từng bước", "See the step-by-step engine check")));
+              const ul = gwEl("ul", "geo-claims"), W = gwLabels(vi).STEP;
+              ck.steps.forEach((x) => {
+                const li = gwEl("li");
+                li.appendChild(gwEl("span", "badge " + ({ proven: "ok", general: "ok", false: "bad", numeric: "fixed", unchecked: "fixed", config: "fixed", figure: "fixed" }[x.status] || ""),
+                  W[x.status] || x.status));
+                const msg = gwEl("span", "md");
+                setMD(msg, (x.say || "") + (x.note ? "  \n_" + (vi ? viNote(x.note) : x.note) + "_" : ""), true);
+                li.appendChild(msg); ul.appendChild(li);
+              });
+              det.appendChild(ul); cv.appendChild(det);
+            }
+          }
+          pd.appendChild(cv);
+        }
         qs.appendChild(pd);
       });
       const c = Q.conclusion || {};
