@@ -122,9 +122,6 @@ class RunAutoDeadlineTests(unittest.TestCase):
         first["_value"] = [1.0, 0.0]
         second["_value"] = [4.0, 0.0]
         calls = []
-        def record_budget(_ddar, seconds):
-            calls.append(seconds)
-            return True
         clock = [0.0]
         def monotonic():
             return clock[0]
@@ -146,6 +143,15 @@ class RunAutoDeadlineTests(unittest.TestCase):
         # One base closure plus one closure for each candidate; the base is not
         # recomputed when the app requests the next search slice.
         self.assertEqual(len(calls), 3)
+
+    def test_rank_caches_candidate_coordinates(self):
+        candidate = {
+            "construction": "h = Mid(a, b)", "name": "h",
+            "facts": "coll a h b", "kind": "mid", "why": "midpoint",
+        }
+        ranked = ag_runner._rank([candidate], self.ctx["P"], ["a", "b"])
+        self.assertEqual(len(ranked), 1)
+        self.assertEqual(ranked[0]["_value"], [1.0, 0.0])
 
     def test_candidate_cache_key_includes_geometry_coordinates(self):
         moved = {
