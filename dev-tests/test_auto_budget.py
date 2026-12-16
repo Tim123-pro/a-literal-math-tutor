@@ -59,8 +59,38 @@ class RunAutoDeadlineTests(unittest.TestCase):
         found = ag_runner.candidates({"goal": "perp o a p a"}, points, preds)
         tangents = [item for item in found if item["kind"] == "tangent"]
         self.assertEqual(len(tangents), 2)
-        self.assertTrue(all("Tangent(p, o, a," in item["construction"] for item in tangents))
-        self.assertTrue(all("perp o " in item["facts"] for item in tangents))
+        for item in tangents:
+            env = dict(ag_runner.HELPERS)
+            env.update(points)
+            exec(item["construction"], env)
+            coords = dict(points)
+            coords[item["name"]] = ag_runner._p(env[item["name"]])
+            parsed = [ag_runner._parse_checked(fact, coords)
+                      for fact in ag_runner._split_preds(item["facts"])]
+            self.assertTrue(all(ag_runner.numeric_holds(pred, coords) for pred in parsed), item)
+
+    def test_circle_intersection_candidates_have_valid_facts(self):
+        points = {
+            "o1": np.array([0.0, 0.0]),
+            "a": np.array([2.0, 0.0]),
+            "b": np.array([0.0, 2.0]),
+            "o2": np.array([3.0, 0.0]),
+            "c": np.array([3.0, 2.0]),
+            "d": np.array([1.0, 0.0]),
+        }
+        preds = ["cong o1 a o1 b", "cong o2 c o2 d"]
+        found = ag_runner.candidates({"goal": "perp o1 a o2 c"}, points, preds)
+        intersections = [item for item in found if item["kind"] == "cc"]
+        self.assertTrue(intersections)
+        for item in intersections:
+            env = dict(ag_runner.HELPERS)
+            env.update(points)
+            exec(item["construction"], env)
+            coords = dict(points)
+            coords[item["name"]] = ag_runner._p(env[item["name"]])
+            parsed = [ag_runner._parse_checked(fact, coords)
+                      for fact in ag_runner._split_preds(item["facts"])]
+            self.assertTrue(all(ag_runner.numeric_holds(pred, coords) for pred in parsed), item)
 
     def test_triangle_candidates_have_numerically_valid_facts(self):
         points = {
