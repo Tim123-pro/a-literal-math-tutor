@@ -452,7 +452,7 @@
       });
     };
     draw();
-    ta.addEventListener("input", () => { st.transcript = ta.value; if (st.addressed) st.addressed = gwAddressed(st, [{ addressed_to_grader: st.addressed.filter((x) => x.text && st.transcript.includes(x.text.slice(0, 40))) }]); gwSaveTest(); draw(); });
+    ta.addEventListener("input", () => { st.transcript = ta.value; if (st.addressed) st.addressed = gwAddressed(st, [{ addressed_to_grader: st.addressed.filter((x) => x.text && st.transcript.includes(x.text.slice(0, 40))) }]); gwSaveTest(); draw(); gwUpdateGradeFreshness(st); });
     sc.addEventListener("scroll", () => { GW.scroll["t" + st.id] = sc.scrollTop; });
     inner.appendChild(mirror); inner.appendChild(ta); sc.appendChild(inner); box.appendChild(sc);
     // keep the scroll positions across redraws (grading in the background redraws the page)
@@ -618,6 +618,27 @@
     return g;
   }
   function gwHash(text) { let h = 5381; const t = String(text || ""); for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + ":" + t.length; }
+  function gwGradeTranscriptKey(st) { return gwHash(gwNumber(st && st.transcript)); }
+  function gwGradeIsStale(st) {
+    return !!(st && st.result && st.gradedTranscriptKey && st.gradedTranscriptKey !== gwGradeTranscriptKey(st));
+  }
+  function gwGradeVersionUnknown(st) { return !!(st && st.result && !st.gradedTranscriptKey); }
+  function gwGradeFreshnessText(st) {
+    return gwGradeIsStale(st) ? gwL("Bài làm đã đổi — cần chấm lại", "Work changed — regrade")
+      : gwGradeVersionUnknown(st) ? gwL("Chưa lưu phiên bản bài làm", "Transcript version not recorded")
+      : "";
+  }
+  function gwUpdateGradeFreshness(st) {
+    const label = gwGradeFreshnessText(st);
+    const bad = gwGradeIsStale(st);
+    ["gwGradeVersion-" + st.id, "gwClassVersion-" + st.id].forEach((id) => {
+      const el = q("#" + id);
+      if (!el) return;
+      el.hidden = !label;
+      el.textContent = label;
+      el.className = "badge " + (bad ? "bad" : "fixed");
+    });
+  }
   function gwRetotal(g) {
     (g.questions || []).forEach((Q) => { Q.score = q4((Q.parts || []).reduce((a, P) => a + P.awarded, 0)); Q.max = (Q.parts || []).reduce((a, P) => a + P.max, 0); });
     g.total = q4((g.questions || []).reduce((a, Q) => a + Q.score, 0));
@@ -666,6 +687,8 @@
         st.transcript = r.text; st.unclear = r.unclear;
       }
       if (!String(st.transcript || "").trim()) throw new Error(gwL("Chưa có bài làm.", "No work to grade."));
+      // Bind the result to the exact transcript version used to create the grading prompt.
+      const gradedTranscriptKey = gwGradeTranscriptKey(st);
       const R0 = gwR(test, st);
       // the step check depends only on the paper and the reference solutions: run it once per version of them
       const stepsKey = gwHash(gwNumber(st.transcript) + "\n" + R0.ctx.solution);
@@ -683,6 +706,7 @@
       const got = (await Promise.all(twice ? [one(), one()] : [one()])).filter(Boolean);
       if (!got.length) throw { code: "bad_output" };
       st.result = got.length === 2 ? gwCompare(got[0], got[1]) : got[0];
+      st.gradedTranscriptKey = gradedTranscriptKey;
       st.addressed = gwAddressed(st, got);
       if (twice && got.length < 2) st.result.doubleNote = gwL("Lần chấm thứ hai không thành công; chỉ có một kết quả.", "The second grading failed; only one result.");
       st.at = Date.now(); st.history = st.history || [];
@@ -717,6 +741,7 @@
     if (!fb.trim() || !st.result) return;
     st.busy = true; st.error = ""; st.stage = gwL("Đang chấm lại theo góp ý của cô…", "Regrading with your feedback…"); gwRender();
     try {
+      const gradedTranscriptKey = gwGradeTranscriptKey(st);
       const R0 = gwR(test, st);
       const before = st.result.total;
       const res = await sample(gwFeedbackPrompt(test, st, fb), modelOptsFor(R0, { effort: "medium", cache: false }));
@@ -725,6 +750,7 @@
       st.history = (st.history || []).concat([{ at: Date.now(), feedback: fb, before, after: null }]);
       const said = g.addressed_to_grader;
       st.result = gwNormalise(test, gwKeepMissing(g, st.result));
+      st.gradedTranscriptKey = gradedTranscriptKey;
       st.addressed = gwAddressed(st, [{ addressed_to_grader: said }, { addressed_to_grader: st.addressed }]);
       st.history[st.history.length - 1].after = st.result.total;
       const P = gwProf(test);
