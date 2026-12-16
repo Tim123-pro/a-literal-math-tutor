@@ -268,6 +268,10 @@ def _cert_covers_domain(expr, subs, syms, vs, dom, deadline):
         solutions = sp.solve(equations, vs, dict=True, simplify=False)
         if len(solutions) != 1 or any(v not in solutions[0] for v in vs):
             return False
+        for parameter in used:
+            reconstructed = sp.cancel(subs[parameter].subs(solutions[0]))
+            if sp.simplify(reconstructed - parameter) != 0:
+                return False
         bounds = []
         for name, sym in syms.items():
             if sym not in used:
