@@ -42,6 +42,10 @@ def main():
     current = read("index.html") if os.path.exists(target) else None
     if "--check" in sys.argv:
         if current != out:
+            i = next((i for i, (a, b) in enumerate(zip(current or "", out)) if a != b), min(len(current or ""), len(out)))
+            print("DEBUG current=%d expected=%d first_diff=%d" % (len(current or ""), len(out), i))
+            print("DEBUG current=%r" % (current[max(0, i-80):i+120] if current else None))
+            print("DEBUG expected=%r" % out[max(0, i-80):i+120])
             sys.exit("index.html is out of date: edit the files in src/ and engine-src/, then run python3 tools/build.py")
         print("index.html is up to date")
         return
