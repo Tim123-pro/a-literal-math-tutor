@@ -5,7 +5,7 @@
 #  - finds and certifies exact values,
 #  - searches inequalities numerically for the minimum, equality case or a counterexample,
 #  - fits the curve traced by a moving point.
-import json, math, random, time
+import json, math, random, time, itertools
 import numpy as np
 import sympy as sp
 
