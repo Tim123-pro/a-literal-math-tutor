@@ -33,7 +33,9 @@ jobs:
           python3 -m pip install numpy
           python3 dev-tests/test_auto_budget.py
       - name: run exact algebra certificate regression tests
-        run: python3 dev-tests/test_alg_exact.py
+        run: |
+          python3 -m pip install sympy mpmath
+          python3 dev-tests/test_alg_exact.py
       - name: run exact recurrence matrix regression tests
         run: python3 dev-tests/test_sequence_matrix.py
       - name: run elimination regression tests
