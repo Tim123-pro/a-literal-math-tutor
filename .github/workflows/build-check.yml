@@ -26,6 +26,8 @@ jobs:
           open("/tmp/app.js", "w", encoding="utf-8").write("\n;\n".join(re.findall(r"<script>(.*?)</script>", page, re.S)))
           PY
           node --check /tmp/app.js
+      - name: run grader correction verification regressions
+        run: node dev-tests/test_gw_corrections.js
       - name: the Python engines compile
         run: python3 -m py_compile engine-src/*.py
       - name: run DDAR deadline regression tests
