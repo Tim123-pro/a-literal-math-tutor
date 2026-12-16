@@ -623,6 +623,25 @@
     return !!(st && st.result && st.gradedTranscriptKey && st.gradedTranscriptKey !== gwGradeTranscriptKey(st));
   }
   function gwGradeVersionUnknown(st) { return !!(st && st.result && !st.gradedTranscriptKey); }
+  function gwConfirmGradeVersions(list, format) {
+    const stale = (list || []).filter(gwGradeIsStale).length;
+    const unknown = (list || []).filter(gwGradeVersionUnknown).length;
+    if (!stale && !unknown) return true;
+    const en = [];
+    const vi = [];
+    if (stale) {
+      en.push(stale + " grade(s) are based on a transcript that has since changed");
+      vi.push(stale + " bài đã thay đổi bản chép sau khi chấm");
+    }
+    if (unknown) {
+      en.push(unknown + " older grade(s) have no recorded transcript version, so their match cannot be confirmed");
+      vi.push(unknown + " bài cũ không lưu phiên bản bản chép lúc chấm nên chưa thể xác nhận điểm có khớp hay không");
+    }
+    return confirm(gwL(
+      vi.join("; ") + ". Tệp " + format + " vẫn sẽ dùng điểm cũ. Cô có muốn tiếp tục không?",
+      en.join("; ") + ". The " + format + " will still include the existing marks. Continue?"
+    ));
+  }
   function gwGradeFreshnessText(st) {
     return gwGradeIsStale(st) ? gwL("Bài làm đã đổi — cần chấm lại", "Work changed — regrade")
       : gwGradeVersionUnknown(st) ? gwL("Chưa lưu phiên bản bài làm", "Transcript version not recorded")
@@ -911,6 +930,7 @@
   }
   async function gwExport() {
     const T0 = GW.test; if (!T0) return;
+    if (!gwConfirmGradeVersions((T0.students || []).filter((st) => st.result), "CSV")) return;
     const qs = T0.questions.map((Q) => Q.label || "Q" + Q.q);
     const vi = gwCsvStyle() === "vi", sep = vi ? ";" : ",";
     // numbers go out bare, with the decimal mark Excel expects; everything else is quoted
@@ -1178,6 +1198,7 @@
     if (!T0 || !list.length) return;
     const flagged = list.filter((st) => gwFlags(st)).length;
     if (flagged && !confirm(gwL(flagged + " bài còn ý chấm hai lần lệch nhau chưa quyết định (⚑). Phiếu sẽ dùng điểm của lần chấm thứ nhất. Vẫn tạo phiếu?", flagged + " paper(s) still have parts where the two gradings differ (⚑). The report will use the first grading's marks. Make it anyway?"))) return;
+    if (!gwConfirmGradeVersions(list, "PDF")) return;
     const label = btn ? btn.textContent : "";
     const step = (t) => { if (btn) btn.textContent = t; };
     if (btn) btn.disabled = true;
