@@ -27,12 +27,13 @@ const context = {
   },
   Store: {
     setKV: async (key, value) => {
+      const snapshot = JSON.parse(JSON.stringify(value));
       if (delayNext && key === delayNext.key) {
         const d = delayNext; delayNext = null;
         await d.promise;
       }
       if (failNext) { failNext = false; return false; }
-      writes.push([key, JSON.parse(JSON.stringify(value))]);
+      writes.push([key, snapshot]);
       return true;
     },
     delKV: async () => true,
@@ -58,7 +59,7 @@ const context = {
   globalThis: null
 };
 context.globalThis = context;
-vm.runInNewContext(helpers + "\nglobalThis.saveTest = gwSaveTest; globalThis.flush = gwFlush; globalThis.hasUnsaved = gwHasUnsavedChanges;", context);
+vm.runInNewContext(helpers + "\nglobalThis.saveTest = gwSaveTest; globalThis.flush = gwFlush; globalThis.hasUnsaved = gwHasUnsavedChanges; globalThis.pending = gwPending;", context);
 
 async function testDebouncedSaveAndBlurCanFlushImmediately() {
   const test = { id: "t1", title: "First", students: [{ id: "s1", name: "A", transcript: "x=1" }] };
@@ -96,7 +97,7 @@ async function testNewerEditCannotBeOverwrittenByOlderInFlightSave() {
   context.saveTest(test);
   release();
   await first;
-  if (!context.gwPending.has("t3")) throw new Error("newer edit was incorrectly cleared by the older save");
+  if (!context.pending.has("t3")) throw new Error("newer edit was incorrectly cleared by the older save");
   await context.flush();
   const saved = writes.filter(([key]) => key === "gw-test-t3").slice(-1)[0];
   if (!saved || saved[1].title !== "After") throw new Error("newer edit was overwritten by an older save");
