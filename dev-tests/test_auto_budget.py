@@ -125,10 +125,19 @@ class RunAutoDeadlineTests(unittest.TestCase):
         def record_budget(_ddar, seconds):
             calls.append(seconds)
             return True
+        clock = [0.0]
+        def monotonic():
+            return clock[0]
+        def record_budget(_ddar, seconds):
+            calls.append(seconds)
+            if len(calls) == 2:
+                clock[0] = 5.1
+            return True
         with (prepare,
               patch.object(ag_runner, "candidates", return_value=[first, second]),
               patch.object(ag_runner, "_rank", side_effect=lambda c, *_: c),
               patch.object(ag_runner, "budget_closure", side_effect=record_budget),
+              patch.object(ag_runner.time, "monotonic", side_effect=monotonic),
               patch.object(ag_runner, "_check", return_value=(False, AGPredicate("coll", [], [])))):
             first_result = ag_runner.run_auto(dict(self.job, seconds=5, limit=5, start=0))
             second_result = ag_runner.run_auto(dict(self.job, seconds=5, limit=5, start=1))
@@ -137,6 +146,20 @@ class RunAutoDeadlineTests(unittest.TestCase):
         # One base closure plus one closure for each candidate; the base is not
         # recomputed when the app requests the next search slice.
         self.assertEqual(len(calls), 3)
+
+    def test_candidate_cache_key_includes_geometry_coordinates(self):
+        moved = {
+            **self.ctx,
+            "P": {"a": np.array([0.0, 0.0]), "b": np.array([3.0, 0.0])},
+            "coords": {"a": [0.0, 0.0], "b": [3.0, 0.0]},
+        }
+        with (patch.object(ag_runner, "_prepare", side_effect=[(self.ctx, None), (moved, None)]),
+              patch.object(ag_runner, "candidates", return_value=[]) as candidates,
+              patch.object(ag_runner, "_rank", side_effect=lambda c, *_: c),
+              patch.object(ag_runner, "budget_closure", return_value=True)):
+            ag_runner.run_auto(self.job)
+            ag_runner.run_auto(self.job)
+        self.assertEqual(candidates.call_count, 2)
 
     def test_candidate_uses_clone_and_respects_absolute_deadline(self):
         prepare, candidates, rank = self._patch_search()
