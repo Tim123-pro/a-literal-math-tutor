@@ -5057,6 +5057,16 @@ def candidates(job, P, preds_txt):
                     if abs(_cross(P[b] - P[a], P[c] - P[a])) < 1e-9: continue
                     add("circ", lambda n, a=a, b=b, c=c: "%s = Circumcenter(%s, %s, %s)" % (n, a, b, c), lambda n, a=a, b=b, c=c: "cong %s %s %s %s, cong %s %s %s %s" % (n, a, n, b, n, b, n, c), "Circumcentre of triangle %s%s%s" % (U(a), U(b), U(c)))
                     add("para", lambda n, a=a, b=b, c=c: "%s = Translate(%s, %s, %s)" % (n, a, b, c), lambda n, a=a, b=b, c=c: "para %s %s %s %s, para %s %s %s %s" % (n, a, c, b, n, c, a, b), "Fourth vertex of the parallelogram %s%s%s" % (U(b), U(a), U(c)))
+                    add("orth", lambda n, a=a, b=b, c=c: "%s = Orthocenter(%s, %s, %s)" % (n, a, b, c),
+                        lambda n, a=a, b=b, c=c: "perp %s %s %s %s, perp %s %s %s %s" % (a, n, b, c, b, n, a, c),
+                        "Orthocentre of triangle %s%s%s" % (U(a), U(b), U(c)))
+                    add("inc", lambda n, a=a, b=b, c=c: "%s = Incenter(%s, %s, %s)" % (n, a, b, c),
+                        lambda n, a=a, b=b, c=c: "eqangle %s %s %s %s %s %s %s %s, eqangle %s %s %s %s %s %s %s %s, eqangle %s %s %s %s %s %s %s %s" % (a, b, a, n, a, n, a, c, b, a, b, n, b, n, b, c, c, a, c, n, c, n, c, b),
+                        "Incentre of triangle %s%s%s" % (U(a), U(b), U(c)))
+                    for vertex, side1, side2 in ((a, b, c), (b, a, c), (c, a, b)):
+                        add("bis", lambda n, vertex=vertex, side1=side1, side2=side2: "%s = Bisector(%s, %s, %s)" % (n, side1, vertex, side2),
+                            lambda n, vertex=vertex, side1=side1, side2=side2: "eqangle %s %s %s %s %s %s %s %s" % (vertex, side1, vertex, n, vertex, n, vertex, side2),
+                            "Internal angle bisector at %s in triangle %s%s%s" % (U(vertex), U(a), U(b), U(c)))
     for o, on in centers.items():
         for a in on:
             for b in names:
@@ -5073,6 +5083,17 @@ def candidates(job, P, preds_txt):
                 add("tangent", lambda n, p=p, o=o, r=radius_point, k=k: "%s = Tangent(%s, %s, %s, %d)" % (n, p, o, r, k),
                     lambda n, p=p, o=o, r=radius_point: "cong %s %s %s %s, perp %s %s %s %s" % (o, n, o, r, o, n, p, n),
                     "Touch point of a tangent from %s to the circle centred %s" % (U(p), U(o)))
+    centred = sorted(centers.items())
+    for i, (o1, on1) in enumerate(centred):
+        for o2, on2 in centred[i + 1:]:
+            if o1 == o2:
+                continue
+            for r1 in on1:
+                for r2 in on2:
+                    for k in (0, 1):
+                        add("cc", lambda n, o1=o1, r1=r1, o2=o2, r2=r2, k=k: "%s = CC(%s, %s, %s, %s, %d)" % (n, o1, r1, o2, r2, k),
+                            lambda n, o1=o1, r1=r1, o2=o2, r2=r2: "cong %s %s %s %s, cong %s %s %s %s" % (o1, n, o1, r1, o2, n, o2, r2),
+                            "Intersection of circles centred %s and %s" % (U(o1), U(o2)))
     for p in pts_order[:4]:
         for c in names:
             if c != p:
@@ -5080,7 +5101,7 @@ def candidates(job, P, preds_txt):
     # interleave kinds so the budget spreads over different ideas
     by = {}
     for c in out: by.setdefault(c["kind"], []).append(c)
-    order = ["mid", "foot", "inter", "circ", "para", "lc", "tangent", "refl"]
+    order = ["mid", "foot", "inter", "circ", "orth", "inc", "bis", "para", "lc", "tangent", "cc", "refl"]
     mixed, i = [], 0
     while any(by.get(k) for k in order):
         for k in order:
@@ -5159,9 +5180,12 @@ def _draw_for(c):
     if k == "foot": return "seg %s %s; seg %s %s" % (args[0], h, args[1], h)
     if k == "inter": return "seg %s %s; seg %s %s" % (args[0], h, args[2], h)
     if k == "circ": return "circle %s %s; seg %s %s" % (h, args[0], h, args[0])
+    if k in ("orth", "inc"): return "seg %s %s; seg %s %s; seg %s %s" % (args[0], h, args[1], h, args[2], h)
+    if k == "bis": return "seg %s %s" % (args[1], h)
     if k == "para": return "seg %s %s; seg %s %s" % (h, args[0], h, args[2])
     if k == "lc": return "seg %s %s" % (args[0], h)
     if k == "tangent": return "seg %s %s; seg %s %s; circle %s %s" % (args[0], h, args[1], h, args[1], args[2])
+    if k == "cc": return "circle %s %s; circle %s %s; seg %s %s; seg %s %s" % (args[0], args[1], args[2], args[3], args[0], h, args[2], h)
     if k == "refl": return "seg %s %s" % (args[0], h)
     return ""
 
