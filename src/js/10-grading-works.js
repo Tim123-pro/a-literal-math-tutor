@@ -440,6 +440,7 @@
     const inner = gwEl("div", "gw-tx-inner");
     const mirror = gwEl("div", "gw-tx-mirror"); mirror.setAttribute("aria-hidden", "true");
     const ta = gwEl("textarea"); ta.id = "gwSt-" + st.id; ta.value = st.transcript || ""; ta.spellcheck = false;
+    ta.disabled = !!st.busy || !!(GW.report && GW.report.busy);
     ta.setAttribute("aria-label", gwL("Bài làm đã đọc", "The work as read"));
     const draw = () => {
       mirror.textContent = "";
@@ -1498,7 +1499,7 @@
       : (st.pagesLost ? st.pagesLost + gwL(" ảnh trang không lưu được. ", " page image(s) couldn't be saved. ") : "") +
         gwL("Dòng tô màu có chỗ máy đọc chưa chắc ([?] hoặc [a|b]). Bấm L7… ở phần lỗi để tới dòng đó. Ảnh lưu ", "Highlighted lines have a doubtful reading ([?] or [a|b]). Click L7… in the mistakes to go to that line. Images are kept ") +
         (GwImg.where() === "account" ? gwL("trong tài khoản Claude của cô.", "in your Claude account.") : gwL("trong trình duyệt này.", "in this browser."))));
-    const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy));
+    const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy || !!(GW.report && GW.report.busy)));
     tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { if (!confirm(gwL("Xóa " + (st.name || "học sinh này") + " cùng bài làm, điểm và lời phê? Không thể hoàn tác.", "Remove " + (st.name || "this student") + " and their graded paper, marks and comments? This can't be undone."))) return; T0.students = T0.students.filter((x) => x.id !== st.id); gwDropPages(T0.id, st); gwSaveTest(); gwRender(); }));
     td.appendChild(tr); box.appendChild(td);
     const r = st.result; if (!r) return box;
