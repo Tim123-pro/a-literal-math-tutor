@@ -413,12 +413,11 @@ def candidates(job, P, preds_txt):
         for o2, on2 in centred[i + 1:]:
             if o1 == o2:
                 continue
-            for r1 in on1:
-                for r2 in on2:
-                    for k in (0, 1):
-                        add("cc", lambda n, o1=o1, r1=r1, o2=o2, r2=r2, k=k: "%s = CC(%s, %s, %s, %s, %d)" % (n, o1, r1, o2, r2, k),
-                            lambda n, o1=o1, r1=r1, o2=o2, r2=r2: "cong %s %s %s %s, cong %s %s %s %s" % (o1, n, o1, r1, o2, n, o2, r2),
-                            "Intersection of circles centred %s and %s" % (U(o1), U(o2)))
+            r1, r2 = on1[0], on2[0]
+            for k in (0, 1):
+                add("cc", lambda n, o1=o1, r1=r1, o2=o2, r2=r2, k=k: "%s = CC(%s, %s, %s, %s, %d)" % (n, o1, r1, o2, r2, k),
+                    lambda n, o1=o1, r1=r1, o2=o2, r2=r2: "cong %s %s %s %s, cong %s %s %s %s" % (o1, n, o1, r1, o2, n, o2, r2),
+                    "Intersection of circles centred %s and %s" % (U(o1), U(o2)))
     for p in pts_order[:4]:
         for c in names:
             if c != p:
@@ -534,7 +533,8 @@ def run_auto(job):
     ctx, err = _prepare(job)
     if err: return err
     P = ctx["P"]
-    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or [], int(job.get("max_candidates", 400))], sort_keys=True)
+    geometry_key = [(name, float(P[name][0]), float(P[name][1])) for name in ctx["names"]]
+    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or [], geometry_key, int(job.get("max_candidates", 400))], sort_keys=True)
     cache = _AUTO_CACHE.get(key)
     if cache is None:
         cands = candidates(job, P, ctx["preds"])
