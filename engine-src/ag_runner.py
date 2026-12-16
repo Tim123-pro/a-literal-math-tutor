@@ -553,9 +553,9 @@ def run_auto(job):
                 candidate_ddar.force_pred(pred.replace_points(candidate_n2p))
         except Exception:
             continue
-        complete = budget_closure(candidate_ddar, min(15.0, remaining))
+        candidate_complete = budget_closure(candidate_ddar, min(15.0, remaining))
+        complete = base_complete and candidate_complete
         tried += 1
-        goal_pred = _parse_checked(job["goal"], dict(P, **{c["name"]: candidate_value}))
         result, goal = _check(candidate_ddar, candidate_n2p, job["goal"])
         coords = dict(ctx["coords"])
         coords[c["name"]] = [float(candidate_value[0]), float(candidate_value[1])]
