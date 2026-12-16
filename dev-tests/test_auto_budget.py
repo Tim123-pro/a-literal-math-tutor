@@ -47,6 +47,21 @@ class RunAutoDeadlineTests(unittest.TestCase):
         self.assertEqual(result["tried"], 0)
         closure.assert_not_called()
 
+    def test_candidate_generation_includes_external_tangents(self):
+        points = {
+            "o": np.array([0.0, 0.0]),
+            "a": np.array([1.0, 0.0]),
+            "b": np.array([0.0, 1.0]),
+            "c": np.array([-1.0, 0.0]),
+            "p": np.array([3.0, 0.0]),
+        }
+        preds = ["cong o a o b", "cong o a o c"]
+        found = ag_runner.candidates({"goal": "perp o a p a"}, points, preds)
+        tangents = [item for item in found if item["kind"] == "tangent"]
+        self.assertEqual(len(tangents), 2)
+        self.assertTrue(all("Tangent(p, o, a," in item["construction"] for item in tangents))
+        self.assertTrue(all("perp o " in item["facts"] for item in tangents))
+
     def test_candidate_uses_clone_and_respects_absolute_deadline(self):
         prepare, candidates, rank = self._patch_search()
         durations = []
