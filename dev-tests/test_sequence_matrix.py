@@ -37,7 +37,10 @@ class SequenceMatrixTests(unittest.TestCase):
             result,
             6.0,
         )
-        expected = sp.fibonacci(10001)
+        expected = [1, 1]
+        for _ in range(2, 10001):
+            expected.append(2 * expected[-1] + expected[-2])
+        expected = expected[-1]
         self.assertEqual(result.out["status"], "value_exact")
         self.assertTrue(result.out["matrix_exponentiation"])
         self.assertEqual(result.out["value"], str(expected)[:400])
