@@ -91,7 +91,9 @@
   // Each saved record must stay under 256 KB, so a test never carries its students: a class of 40 graded
   // papers would not fit. Only records whose content changed are written, and typing is saved after a pause.
   const gwWritten = new Map();   // record key → the JSON last written
-  const gwPending = new Map();   // test id → test waiting to be saved
+  const gwPending = new Map();   // test id → latest test waiting to be saved
+  const gwDirtyVersion = new Map(); // test id → latest edit generation
+  const gwInFlight = new Map();  // test id → generation currently being written
   const gwStKey = (tid, sid) => "gw-st-" + tid + "-" + sid;
   function gwSaveStatusText() {
     if (GW.saveStatus === "pending") return gwL("Có thay đổi chưa lưu…", "Unsaved changes…");
@@ -168,18 +170,25 @@
   function gwSaveWs() { return GW.loaded ? gwPut("gw-ws", GW.ws) : Promise.resolve(); }   // never before the saved one was read
   function gwFlush() {
     clearTimeout(GW.saveTimer); GW.saveTimer = null;
-    const tests = [...gwPending.values()]; gwPending.clear();
+    const tests = [...gwPending.entries()]
+      .filter(([id]) => !gwInFlight.has(id))
+      .map(([id, T0]) => ({ id, T0, version: gwDirtyVersion.get(id) || 0 }));
     if (!tests.length) return GW.savePromise || Promise.resolve(true);
-    tests.forEach((T0) => {
+    tests.forEach(({ id, version }) => gwInFlight.set(id, version));
+    tests.forEach(({ T0 }) => {
       const i = GW.ws.tests.findIndex((t) => t.id === T0.id);
       const sum = { id: T0.id, title: T0.title || gwL("Bài kiểm tra", "Test"), at: i >= 0 ? GW.ws.tests[i].at : Date.now(), n: (T0.students || []).length };
       if (i >= 0) GW.ws.tests[i] = sum; else GW.ws.tests.unshift(sum);
     });
     GW.saveStatus = "saving"; GW.saveError = ""; gwUpdateSaveStatus();
     const previous = GW.savePromise || Promise.resolve();
-    const write = () => Promise.all(tests.map(gwWriteTest)).then(() => gwSaveWs());
+    const write = () => Promise.all(tests.map(({ T0 }) => gwWriteTest(T0))).then(() => gwSaveWs());
     const current = previous.catch(() => {}).then(write);
     const tracked = current.then(() => {
+      tests.forEach(({ id, T0, version }) => {
+        if (gwInFlight.get(id) === version) gwInFlight.delete(id);
+        if (gwDirtyVersion.get(id) === version && gwPending.get(id) === T0) gwPending.delete(id);
+      });
       if (gwPending.size) {
         GW.saveStatus = "pending"; gwUpdateSaveStatus();
         GW.saveTimer = setTimeout(gwFlush, 0);
@@ -188,7 +197,7 @@
       }
       return true;
     }).catch((error) => {
-      tests.forEach((T0) => { if (!gwPending.has(T0.id)) gwPending.set(T0.id, T0); });
+      tests.forEach(({ id, version }) => { if (gwInFlight.get(id) === version) gwInFlight.delete(id); });
       GW.saveStatus = "error"; GW.saveError = (error && error.message) || String(error || "save failed");
       gwUpdateSaveStatus();
       return false;
@@ -200,6 +209,7 @@
   function gwSaveTest(test) {
     const T0 = test || GW.test; if (!T0) return;
     gwPending.set(T0.id, T0);
+    gwDirtyVersion.set(T0.id, (gwDirtyVersion.get(T0.id) || 0) + 1);
     GW.saveStatus = "pending"; GW.saveError = ""; gwUpdateSaveStatus();
     clearTimeout(GW.saveTimer); GW.saveTimer = setTimeout(gwFlush, 700);
   }
