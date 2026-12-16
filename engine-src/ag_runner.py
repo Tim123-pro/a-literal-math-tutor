@@ -242,7 +242,7 @@ def budget_closure(ddar, seconds):
                 ddar.update_cache()
                 changed = False
                 for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False), ("search_power_of_point", False),
-                                      ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
+                                      ("search_tangent_chord", False), ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
                     if guard.expired(): return False
                     fn = getattr(ddar, name)
                     c = fn(verbose=False) if name == "search_similar" else fn()
@@ -387,6 +387,17 @@ def candidates(job, P, preds_txt):
             for b in names:
                 if b in (a, o): continue
                 add("lc", lambda n, a=a, b=b, o=o: "%s = LCOther(%s, %s, %s, %s, %s)" % (n, a, b, o, a, a), lambda n, a=a, b=b, o=o: "coll %s %s %s, cong %s %s %s %s" % (a, b, n, o, n, o, a), "Second intersection of line %s%s with the circle centred %s" % (U(a), U(b), U(o)))
+        radius_point = on[0]
+        radius = float(np.linalg.norm(P[radius_point] - P[o]))
+        for p in names:
+            if p == o or p in on:
+                continue
+            if float(np.linalg.norm(P[p] - P[o])) <= radius + 1e-9:
+                continue
+            for k in (0, 1):
+                add("tangent", lambda n, p=p, o=o, r=radius_point, k=k: "%s = Tangent(%s, %s, %s, %d)" % (n, p, o, r, k),
+                    lambda n, p=p, o=o, r=radius_point: "cong %s %s %s %s, perp %s %s %s %s" % (o, n, o, r, o, n, p, n),
+                    "Touch point of a tangent from %s to the circle centred %s" % (U(p), U(o)))
     for p in pts_order[:4]:
         for c in names:
             if c != p:
@@ -394,7 +405,7 @@ def candidates(job, P, preds_txt):
     # interleave kinds so the budget spreads over different ideas
     by = {}
     for c in out: by.setdefault(c["kind"], []).append(c)
-    order = ["mid", "foot", "inter", "circ", "para", "lc", "refl"]
+    order = ["mid", "foot", "inter", "circ", "para", "lc", "tangent", "refl"]
     mixed, i = [], 0
     while any(by.get(k) for k in order):
         for k in order:
@@ -475,6 +486,7 @@ def _draw_for(c):
     if k == "circ": return "circle %s %s; seg %s %s" % (h, args[0], h, args[0])
     if k == "para": return "seg %s %s; seg %s %s" % (h, args[0], h, args[2])
     if k == "lc": return "seg %s %s" % (args[0], h)
+    if k == "tangent": return "seg %s %s; seg %s %s; circle %s %s" % (args[0], h, args[1], h, args[1], args[2])
     if k == "refl": return "seg %s %s" % (args[0], h)
     return ""
 
@@ -495,7 +507,7 @@ def run_auto(job):
     ctx, err = _prepare(job)
     if err: return err
     P = ctx["P"]
-    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or []], sort_keys=True)
+    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or [], int(job.get("max_candidates", 400))], sort_keys=True)
     cands = _AUTO_CACHE.get(key)
     if cands is None:
         cands = candidates(job, P, ctx["preds"])
