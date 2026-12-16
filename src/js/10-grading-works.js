@@ -1147,26 +1147,36 @@
     const sl = document.createElement("div"); sl.textContent = vi ? "Giáo viên chấm" : "Graded by"; sig.appendChild(sl);
     return sheet;
   }
-  async function gwReportPdf(list, kind) {
-    const T0 = GW.test, vi = gwVi();
-    if (!T0 || !list.length || GW.report.busy) return;
-    const flagged = list.filter((st) => gwFlags(st)).length;
-    if (flagged && !confirm(gwL(flagged + " bài còn ý chấm hai lần lệch nhau chưa quyết định (⚑). Phiếu sẽ dùng điểm của lần chấm thứ nhất. Vẫn tạo phiếu?", flagged + " paper(s) still have parts where the two gradings differ (⚑). The report will use the first grading's marks. Make it anyway?"))) return;
+  function gwReportStart(list, kind) {
+    if (!Array.isArray(list) || !list.length || GW.report.busy) return false;
     GW.report = {
       busy: true,
       progress: gwL("Đang chuẩn bị…", "Preparing…"),
       kind: kind === "class" ? "class" : "student",
       studentId: kind === "student" && list.length === 1 ? list[0].id : null
     };
+    return true;
+  }
+  function gwReportSetProgress(text) {
+    if (!GW.report.busy) return;
+    GW.report.progress = String(text || "");
+    const status = q("#gwReportProgress");
+    if (status) status.textContent = GW.report.progress;
+    const active = GW.report.kind === "class" ? q("#gwReportAll") :
+      (GW.report.studentId ? q("#gwReportStudent-" + GW.report.studentId) : null);
+    if (active) active.textContent = GW.report.progress;
+  }
+  function gwReportFinish() {
+    GW.report = { busy: false, progress: "", kind: "", studentId: null };
+  }
+  async function gwReportPdf(list, kind) {
+    const T0 = GW.test, vi = gwVi();
+    if (!T0 || !list.length || GW.report.busy) return;
+    const flagged = list.filter((st) => gwFlags(st)).length;
+    if (flagged && !confirm(gwL(flagged + " bài còn ý chấm hai lần lệch nhau chưa quyết định (⚑). Phiếu sẽ dùng điểm của lần chấm thứ nhất. Vẫn tạo phiếu?", flagged + " paper(s) still have parts where the two gradings differ (⚑). The report will use the first grading's marks. Make it anyway?"))) return;
+    if (!gwReportStart(list, kind)) return;
     gwRender();
-    const step = (t) => {
-      GW.report.progress = t;
-      const status = q("#gwReportProgress");
-      if (status) status.textContent = t;
-      const active = GW.report.kind === "class" ? q("#gwReportAll") :
-        (GW.report.studentId ? q("#gwReportStudent-" + GW.report.studentId) : null);
-      if (active) active.textContent = t;
-    };
+    const step = gwReportSetProgress;
     const o = gwReportOpts();
     let sheet = null;
     try {
@@ -1195,7 +1205,7 @@
       GW.note = gwL("Không tạo được PDF: ", "Couldn't make the PDF: ") + ((e && e.message) || e);
     }
     if (sheet) sheet.remove();
-    GW.report = { busy: false, progress: "", kind: "", studentId: null };
+    gwReportFinish();
     gwRender();
   }
   function gwReportOptions() {
