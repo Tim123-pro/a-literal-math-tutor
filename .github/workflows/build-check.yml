@@ -28,6 +28,8 @@ jobs:
           node --check /tmp/app.js
       - name: the Python engines compile
         run: python3 -m py_compile engine-src/*.py
+      - name: run stale grading version regressions
+        run: node dev-tests/test_gw_stale_grades.js
       - name: run DDAR deadline regression tests
         run: |
           python3 -m pip install numpy
