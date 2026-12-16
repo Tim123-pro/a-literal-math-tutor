@@ -43,7 +43,7 @@ class SequenceMatrixTests(unittest.TestCase):
         expected = current
         self.assertEqual(result.out["status"], "value_exact")
         self.assertTrue(result.out["matrix_exponentiation"])
-        self.assertEqual(result.out["value"], str(expected)[:400])
+        self.assertEqual(result.out["value"], str(expected)[:400] + "…")
         self.assertTrue(any(name == "exact matrix exponentiation" for name, _, _ in result.methods))
 
     def test_huge_exact_term_uses_compact_matrix_expression(self):
@@ -77,7 +77,7 @@ class SequenceMatrixTests(unittest.TestCase):
         )
         self.assertEqual(result.out["status"], "value_exact")
         self.assertTrue(result.out["matrix_exponentiation"])
-        self.assertEqual(result.out["value"], str(2 ** 10000 - 1)[:400])
+        self.assertEqual(result.out["value"], str(2 ** 10000 - 1)[:400] + "…")
 
     def test_nonlinear_recurrence_is_not_matrix_linearised(self):
         u1, u2 = sp.symbols("u1 u2")
