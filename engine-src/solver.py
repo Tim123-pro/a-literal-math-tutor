@@ -1491,6 +1491,47 @@ def evaluate(task, R, budget_s):
             pass
 
 # ================================================================ SEQUENCES
+def _constant_linear_recurrence(body, offsets, symbols):
+    """Return exact rational coefficients for a homogeneous/affine linear recurrence."""
+    if not offsets:
+        return None
+    try:
+        variables = [symbols[k] for k in offsets]
+        poly = sp.Poly(body, *variables)
+        if poly.total_degree() > 1:
+            return None
+        constant = poly.coeff_monomial(1)
+        if not constant.is_Rational:
+            return None
+        order = max(offsets)
+        coeffs = [sp.Rational(0)] * order
+        for offset in offsets:
+            coefficient = poly.coeff_monomial(symbols[offset])
+            if not coefficient.is_Rational:
+                return None
+            coeffs[offset - 1] = coefficient
+        return coeffs, constant
+    except Exception:
+        return None
+
+
+def _matrix_recurrence_value(coeffs, constant, initial, start, target):
+    """Evaluate a constant-coefficient recurrence by exact binary matrix powering."""
+    order = len(coeffs)
+    if order < 1 or target < start:
+        raise ValueError("invalid recurrence matrix range")
+    matrix = sp.zeros(order + 1)
+    for j, coefficient in enumerate(coeffs):
+        matrix[0, j] = coefficient
+    matrix[0, order] = constant
+    for row in range(1, order):
+        matrix[row, row - 1] = 1
+    matrix[order, order] = 1
+    state = sp.Matrix([initial[start - 1 - j] for j in range(order)] + [1])
+    result = matrix ** (target - start + 1) * state
+    return sp.cancel(result[0])
+
+
 def sequence(task, R, budget_s):
     """task: vars ['n'], recurrence 'a(n) = 2*a(n-1) + a(n-2)', initial {'a(0)': 1, 'a(1)': 1}, goal 'a(2024)' or 'closed form'."""
     t_end = time.perf_counter() + budget_s
@@ -1537,6 +1578,30 @@ def sequence(task, R, budget_s):
     except Exception:
         fast, autonomous = None, False
     K = max(offs) if offs else 0
+    # For large targets, exact matrix powering avoids iterating thousands or
+    # millions of terms. Restrict it to affine linear recurrences with rational
+    # constant coefficients and a complete rational initial state; everything
+    # else keeps the existing direct/cycle-detection path.
+    matrix_far = None
+    if (target is not None and target > 5000 and fast is not None
+            and autonomous and K > 0):
+        linear = _constant_linear_recurrence(body, offs, U)
+        if linear is not None:
+            coeffs, constant = linear
+            initial_range = range(start - K, start)
+            if (all(i in init for i in initial_range)
+                    and all(sp.sympify(init[i]).is_Rational for i in initial_range)):
+                left = min(2.5, max(0.5, t_end - time.perf_counter()))
+                value, state = timed(
+                    lambda: _matrix_recurrence_value(coeffs, constant, init, start, target),
+                    left,
+                )
+                if state == "ok":
+                    matrix_far = value
+                    R.method("exact matrix exponentiation", "ok", t0,
+                             "order %d, exponent %d" % (K, target - start + 1))
+                    R.set(matrix_exponentiation=True, matrix_order=K)
+                    limit_n = min(limit_n, max(60, start + 40))
     seen = {}
     def compute():
         nonlocal cycle
@@ -1559,8 +1624,8 @@ def sequence(task, R, budget_s):
         return len(terms)
     timed(compute, budget_s * 0.5)
     R.method("exact terms", "ok", t0, "%d terms" % len(terms) + (", the last %d repeat from n = %d" % (K, cycle[0]) if cycle else ""))
-    far = None
-    if cycle and target is not None and target not in terms:
+    far = matrix_far
+    if cycle and target is not None and target not in terms and far is None:
         j0, p, k_end = cycle
         # terms j0-K+1 … j0 equal terms k_end-K+1 … k_end, so a(m) = a(m - p) for every m > j0
         idx = target - ((target - k_end + p - 1) // p) * p
@@ -1592,7 +1657,11 @@ def sequence(task, R, budget_s):
         if target in terms:
             R.set(status="value_exact", answer_latex=_latex(terms[target]), value=str(terms[target])[:400])
         elif far is not None:
-            R.set(status="value_exact", answer_latex=_latex(far), value=str(far)[:400], evidence=R.out["cycle_evidence"])
+            if matrix_far is not None:
+                R.set(status="value_exact", answer_latex=_latex(far), value=str(far)[:400],
+                      evidence="computed by exact rational matrix exponentiation")
+            else:
+                R.set(status="value_exact", answer_latex=_latex(far), value=str(far)[:400], evidence=R.out["cycle_evidence"])
         elif R.out.get("period"):
             p = R.out["period"]; idx = first + ((target - first) % p)
             R.set(status="value_exact", answer_latex=_latex(terms[idx]), evidence="period %d" % p)
