@@ -15067,6 +15067,89 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     delete P.second; P.flag = false;
     gwRetotal(st.result); gwSaveTest(); gwRender();
   }
+  function gwCorrectionCheckSummary(steps) {
+    const rows = (steps || []).filter((x) => x && x.status !== "skip");
+    if (!rows.length) return { status: "not_checked", steps: [], note: "No checkable mathematical steps were returned." };
+    const compact = rows.map((x) => ({
+      say: String(x.say || x.pred || "").slice(0, 500),
+      line: x.line || null,
+      status: x.status || "unchecked",
+      note: String(x.note || "").slice(0, 1000)
+    }));
+    const allProven = rows.every((x) => x.status === "proven" || x.status === "general");
+    const falseSteps = rows.filter((x) => x.status === "false");
+    return {
+      status: allProven ? "engine_checked" : "not_checked",
+      steps: compact,
+      falseSteps: falseSteps.length,
+      note: allProven ? "" : (falseSteps.length
+        ? "At least one mathematical claim remains false after the single correction retry."
+        : "One or more mathematical claims could not be established by the engines.")
+    };
+  }
+  function gwCorrectionRepairPrompt(test, st, Q, P, steps) {
+    const failed = (steps || []).filter((x) => x && x.status === "false");
+    return [
+      "You are repairing a mathematical correction written for a teacher. The engine has found false mathematical claims in it. Repair ONLY the corrected solution; do not change the grade, awarded marks, route, or the student's mistakes.",
+      "",
+      "PROBLEM:", test.text,
+      "", "REFERENCE SOLUTIONS (valid routes):", gwSolutionsText(test),
+      "", "MARKING ITEMS:", gwKeyText(test),
+      "", "STUDENT'S PAPER:", asData("student_paper", gwNumber(st.transcript)),
+      "", "PART:", String(Q.q) + (P.part ? String(P.part) : ""),
+      "STUDENT'S ROUTE:", P.route || "(not supplied)",
+      "MISTAKES IDENTIFIED:", JSON.stringify(P.mistakes || []),
+      "ORIGINAL CORRECTION:", asData("correction_to_repair", P.corrected),
+      "", "ENGINE-FOUND FALSE CLAIMS:",
+      failed.map((x) => "- " + (x.say || x.pred || "claim") + (x.pred ? " [" + x.pred + "]" : "") + (x.note ? ": " + x.note : "")).join("\n"),
+      "", "Rewrite the correction so every mathematical step is valid and justified. Keep the student's route where possible; if that route cannot be repaired, use a valid concise route and say so. Never preserve a claim the engine marked FALSE. Do not invent assumptions or use the student's incorrect claim as a premise.",
+      "OUTPUT only: <correction>{\"corrected\": \"the complete repaired solution\"}</correction>"
+    ].join("\n");
+  }
+  async function gwVerifyCorrections(test, st, R0) {
+    for (const Q of (st.result && st.result.questions) || []) {
+      for (const P of Q.parts || []) {
+        if (!String(P.corrected || "").trim()) { delete P.correctedCheck; continue; }
+        let checked = null;
+        try {
+          // Check the correction itself, not the student's paper or the reference solution.
+          checked = await stepCheckCore(R0, P.corrected, new AbortController().signal, P.corrected, false);
+        } catch (e) {
+          if (e && isPermanent(e.code)) throw e;
+        }
+        let summary = gwCorrectionCheckSummary(checked);
+        if (summary.falseSteps) {
+          P.correctedCheck = Object.assign({}, summary, { retried: true });
+          try {
+            const res = await sample(
+              gwCorrectionRepairPrompt(test, st, Q, P, checked),
+              modelOptsFor(R0, { effort: "medium", cache: false })
+            );
+            const repaired = parseJsonTag(res.text, "correction");
+            if (repaired && typeof repaired.corrected === "string" && repaired.corrected.trim()) {
+              const previous = P.corrected;
+              P.corrected = repaired.corrected.trim();
+              let second = null;
+              try {
+                second = await stepCheckCore(R0, P.corrected, new AbortController().signal, P.corrected, false);
+              } catch (e) {
+                if (e && isPermanent(e.code)) throw e;
+              }
+              summary = gwCorrectionCheckSummary(second);
+              P.correctedCheck = Object.assign({}, summary, {
+                retried: true,
+                replaced: P.corrected !== previous
+              });
+            }
+          } catch (e) {
+            if (e && isPermanent(e.code)) throw e;
+          }
+        } else {
+          P.correctedCheck = Object.assign({}, summary, { retried: false });
+        }
+      }
+    }
+  }
   async function gwGradeStudent(st) {
     const test = GW.test;
     if (!test || !test.questions.length) return;
@@ -15096,6 +15179,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       st.result = got.length === 2 ? gwCompare(got[0], got[1]) : got[0];
       st.addressed = gwAddressed(st, got);
       if (twice && got.length < 2) st.result.doubleNote = gwL("Lần chấm thứ hai không thành công; chỉ có một kết quả.", "The second grading failed; only one result.");
+      st.stage = gwL("Đang kiểm tra các bản sửa bằng engine…", "Checking the corrected solutions with the engines…"); gwRender();
+      await gwVerifyCorrections(test, st, R0);
       st.at = Date.now(); st.history = st.history || [];
     } catch (e) {
       st.error = e && e.code === "bad_output" ? gwL("Kết quả chấm không đọc được, bấm Chấm lại.", "The grading came back unreadable; press Grade again.") : (e && e.message) || errorCopy(e);
@@ -15137,6 +15222,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const said = g.addressed_to_grader;
       st.result = gwNormalise(test, gwKeepMissing(g, st.result));
       st.addressed = gwAddressed(st, [{ addressed_to_grader: said }, { addressed_to_grader: st.addressed }]);
+      st.stage = gwL("Đang kiểm tra các bản sửa bằng engine…", "Checking the corrected solutions with the engines…"); gwRender();
+      await gwVerifyCorrections(test, st, R0);
       st.history[st.history.length - 1].after = st.result.total;
       const P = gwProf(test);
       gwCalibAdd(P.calib || (P.calib = { n: 0, mean: 0 }), before, st.result.total, Number(st.result.max) || gwTotalMax(test));
@@ -15913,7 +16000,38 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           });
           pd.appendChild(ml);
         }
-        if (Pp.corrected) { const cv = gwEl("details", "fold"); cv.appendChild(gwEl("summary", "", gwL("Bản sửa theo đúng hướng của học sinh", "Corrected version along the student's route"))); const d = gwEl("div", "md pr-model"); setMD(d, Pp.corrected); cv.appendChild(d); pd.appendChild(cv); }
+        if (Pp.corrected) {
+          const cv = gwEl("details", "fold");
+          cv.appendChild(gwEl("summary", "", gwL("Bản sửa theo đúng hướng của học sinh", "Corrected version along the student's route")));
+          const d = gwEl("div", "md pr-model"); setMD(d, Pp.corrected); cv.appendChild(d);
+          const ck = Pp.correctedCheck;
+          if (ck) {
+            const good = ck.status === "engine_checked";
+            cv.appendChild(gwEl("span", "badge " + (good ? "ok" : "fixed"),
+              good ? gwL("Engine đã kiểm tra", "Engine-checked") : gwL("Chưa xác minh đầy đủ", "Not fully verified")));
+            if (!good && ck.note) cv.appendChild(gwEl("p", "footnote coach-err", gwL(
+              "Không nên coi bản sửa này là đã được chứng minh: " + ck.note,
+              "Do not treat this correction as proven: " + ck.note
+            )));
+            if (ck.retried) cv.appendChild(gwEl("p", "footnote",
+              gwL("Engine phát hiện lỗi và đã yêu cầu sửa lại một lần.", "The engines found an error and requested one repair attempt.")));
+            if ((ck.steps || []).length) {
+              const det = gwEl("details", "fold");
+              det.appendChild(gwEl("summary", "", gwL("Xem kết quả kiểm từng bước", "See the step-by-step engine check")));
+              const ul = gwEl("ul", "geo-claims"), W = gwLabels(vi).STEP;
+              ck.steps.forEach((x) => {
+                const li = gwEl("li");
+                li.appendChild(gwEl("span", "badge " + ({ proven: "ok", general: "ok", false: "bad", numeric: "fixed", unchecked: "fixed", config: "fixed", figure: "fixed" }[x.status] || ""),
+                  W[x.status] || x.status));
+                const msg = gwEl("span", "md");
+                setMD(msg, (x.say || "") + (x.note ? "  \n_" + (vi ? viNote(x.note) : x.note) + "_" : ""), true);
+                li.appendChild(msg); ul.appendChild(li);
+              });
+              det.appendChild(ul); cv.appendChild(det);
+            }
+          }
+          pd.appendChild(cv);
+        }
         qs.appendChild(pd);
       });
       const c = Q.conclusion || {};
