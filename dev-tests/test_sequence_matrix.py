@@ -26,7 +26,7 @@ class Result:
 
 
 class SequenceMatrixTests(unittest.TestCase):
-    def test_large_fibonacci_term_uses_exact_matrix_powering(self):
+    def test_large_linear_recurrence_uses_exact_matrix_powering(self):
         result = Result()
         solver.sequence(
             {
