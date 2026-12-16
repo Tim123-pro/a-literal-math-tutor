@@ -79,6 +79,25 @@ class SequenceMatrixTests(unittest.TestCase):
         self.assertTrue(result.out["matrix_exponentiation"])
         self.assertEqual(result.out["value"], str(2 ** 10000 - 1)[:400] + "…")
 
+    def test_rational_coefficients_remain_exact(self):
+        from fractions import Fraction
+
+        result = Result()
+        solver.sequence(
+            {
+                "recurrence": "a(n) = a(n-1)/2 + a(n-2)/3 + 1/7",
+                "initial": {"a(0)": "1/2", "a(1)": "1/3"},
+                "goal": "a(6000)",
+            },
+            result,
+            6.0,
+        )
+        previous, current = Fraction(1, 2), Fraction(1, 3)
+        for _ in range(2, 6001):
+            previous, current = current, current / 2 + previous / 3 + Fraction(1, 7)
+        self.assertTrue(result.out["matrix_exponentiation"])
+        self.assertEqual(result.out["value"], solver._exact_preview(current)[0])
+
     def test_nonlinear_recurrence_is_not_matrix_linearised(self):
         u1, u2 = sp.symbols("u1 u2")
         self.assertIsNone(solver._constant_linear_recurrence(u1 * u2, [1, 2], {1: u1, 2: u2}))
