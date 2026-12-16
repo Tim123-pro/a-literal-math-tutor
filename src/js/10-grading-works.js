@@ -1407,6 +1407,11 @@
         const hr = gwEl("tr"); [gwL("Học sinh", "Student")].concat(T0.questions.map((Q) => Q.label || "Q" + Q.q), [gwL("Tổng", "Total")]).forEach((h) => hr.appendChild(gwEl("th", "", h))); tb.appendChild(hr);
         T0.students.forEach((st) => {
           const tr = gwEl("tr"); const a = gwEl("td"); a.appendChild(gwBtn(st.name, "textbtn", () => { GW.open = GW.open === st.id ? null : st.id; gwRender(); }));
+          const versionLabel = gwGradeFreshnessText(st);
+          const versionBadge = gwEl("span", "badge " + (gwGradeIsStale(st) ? "bad" : "fixed"), versionLabel);
+          versionBadge.id = "gwClassVersion-" + st.id; versionBadge.hidden = !versionLabel;
+          versionBadge.title = gwL("Điểm hiện tại có thể không khớp với bản bài làm đang hiển thị.", "The displayed grade may not match the current transcript.");
+          a.appendChild(versionBadge);
           if ((st.addressed || []).length) { const w = gwEl("span", "badge bad", "⚠"); w.title = gwL("Bài có chữ nhắm vào người chấm — xem thẻ học sinh", "The paper has text aimed at the grader — see the student's card"); a.appendChild(w); }
           const nf = gwFlags(st); if (nf) { const fl = gwEl("span", "badge bad", "⚑ " + nf); fl.title = gwL("Ý cần cô quyết định (hai lần chấm lệch nhau)", "Parts for you to decide (the two gradings differ)"); a.appendChild(fl); }
           tr.appendChild(a);
@@ -1446,7 +1451,11 @@
     const box = gwEl("div", "card gw-student");
     const h = gwEl("div", "geo-head"); h.appendChild(gwEl("h3", "", st.name + (st.result ? " — " + fmtMark(st.result.total, vi) + "/" + fmtMark(st.result.max, vi) : "")));
     const bb = gwEl("span", "badge " + (st.busy ? "" : st.error ? "bad" : st.result ? "ok" : ""), st.busy ? (st.stage || gwL("Đang chấm…", "Grading…")) : st.error ? gwL("Lỗi", "Error") : st.result ? gwL("Đã chấm", "Graded") : "");
-    h.appendChild(bb); box.appendChild(h);
+    h.appendChild(bb);
+    const versionLabel = gwGradeFreshnessText(st);
+    const versionBadge = gwEl("span", "badge " + (gwGradeIsStale(st) ? "bad" : "fixed"), versionLabel);
+    versionBadge.id = "gwGradeVersion-" + st.id; versionBadge.hidden = !versionLabel;
+    h.appendChild(versionBadge); box.appendChild(h);
     if (st.usage && st.usage.calls) box.appendChild(gwEl("p", "footnote", gwUsageText(st.usage, gwL("Dùng Claude cho bài này: ", "Claude usage for this paper: "))));
     if ((st.addressed || []).length) {
       const w = gwEl("div", "gw-flag gw-addressed"); w.setAttribute("role", "alert");
