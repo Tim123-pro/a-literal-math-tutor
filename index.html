@@ -5167,6 +5167,9 @@ def _rank(cands, P, goal_pts):
             score += float(np.sum((cx < tol * scale * scale) & nz)) + float(np.sum((dt < tol * scale * scale) & nz))
         if len(CO):
             score += 3.0 * float(np.sum(np.abs(np.linalg.norm(CO - h, axis=1) - CR) < tol * scale))
+        # Keep the numeric construction result with the ranked candidate.
+        # run_auto can then avoid executing the same helper a second time.
+        c["_value"] = h.tolist()
         ranked.append((-score, idx, c))
     ranked.sort(key=lambda t: (t[0], t[1]))
     return [c for _, _, c in ranked]
@@ -5208,28 +5211,37 @@ def run_auto(job):
     if err: return err
     P = ctx["P"]
     key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or [], int(job.get("max_candidates", 400))], sort_keys=True)
-    cands = _AUTO_CACHE.get(key)
-    if cands is None:
+    cache = _AUTO_CACHE.get(key)
+    if cache is None:
         cands = candidates(job, P, ctx["preds"])
         goal_pts = [str(x) for x in AGPredicate.parse(job["goal"]).points]
         cands = _rank(cands[:2500], P, goal_pts)[: int(job.get("max_candidates", 400))]
-        _AUTO_CACHE.clear(); _AUTO_CACHE[key] = cands
-    # Build the base deduction state once. Each candidate receives an isolated
-    # clone, so assumptions introduced by one auxiliary construction cannot leak
-    # into the next candidate.
-    base_steps = ["%s@%r_%r = " % (n, float(P[n][0]), float(P[n][1])) for n in ctx["names"]]
-    base_problem = AGProblem.parse("; ".join(base_steps) + ", ".join(ctx["preds"]))
-    base_ddar = DDAR(base_problem.points)
-    base_n2p = {p.name: p for p in base_problem.points}
-    for pred in base_problem.preds:
-        base_ddar.force_pred(pred)
-    base_remaining = min(15.0, deadline - time.monotonic(),
-                         budget - (time.monotonic() - deadline_start))
-    if base_remaining < 1.0:
-        return {"status": "not_proven", "tried": 0, "candidates": len(cands),
-                "next": max(0, int(job.get("start", 0))),
-                "seconds": round(time.time() - t0, 2)}
-    base_complete = budget_closure(base_ddar, base_remaining)
+        cache = {"candidates": cands, "base_ddar": None,
+                 "base_n2p": None, "base_complete": False}
+        _AUTO_CACHE.clear(); _AUTO_CACHE[key] = cache
+    cands = cache["candidates"]
+
+    # Keep the base state across run_auto slices. A later slice can continue an
+    # incomplete closure; once complete, it is not repeated. Candidate branches
+    # always clone this read-only base state.
+    if cache["base_ddar"] is None:
+        base_steps = ["%s@%r_%r = " % (n, float(P[n][0]), float(P[n][1])) for n in ctx["names"]]
+        base_problem = AGProblem.parse("; ".join(base_steps) + ", ".join(ctx["preds"]))
+        cache["base_ddar"] = DDAR(base_problem.points)
+        cache["base_n2p"] = {p.name: p for p in base_problem.points}
+        for pred in base_problem.preds:
+            cache["base_ddar"].force_pred(pred)
+    base_ddar = cache["base_ddar"]
+    base_n2p = cache["base_n2p"]
+    if not cache["base_complete"]:
+        base_remaining = min(15.0, deadline - time.monotonic(),
+                             budget - (time.monotonic() - deadline_start))
+        if base_remaining < 1.0:
+            return {"status": "not_proven", "tried": 0, "candidates": len(cands),
+                    "next": max(0, int(job.get("start", 0))),
+                    "seconds": round(time.time() - t0, 2)}
+        cache["base_complete"] = budget_closure(base_ddar, base_remaining)
+    base_complete = cache["base_complete"]
 
     tried = 0
     start = max(0, int(job.get("start", 0)))
@@ -5247,8 +5259,11 @@ def run_auto(job):
         env = dict(HELPERS)
         env.update(P)
         try:
-            exec(c["construction"], env)
-            candidate_value = _p(env[c["name"]])
+            if c.get("_value") is not None:
+                candidate_value = np.asarray(c["_value"], dtype=float)
+            else:
+                exec(c["construction"], env)
+                candidate_value = _p(env[c["name"]])
             if any(_len(candidate_value, P[n]) < 1e-9 for n in P):
                 continue
             candidate_point = AGPoint(c["name"], candidate_value)
