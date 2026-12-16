@@ -58,6 +58,20 @@ class DDARCloneTest(unittest.TestCase):
     with self.assertRaises(ValueError):
       clone.add_points([AGPoint("E", self.a.value.copy())])
 
+  def test_add_points_batch_validation_is_atomic_and_accepts_iterators(self):
+    clone = self.ddar.clone()
+    original_points = list(clone.points)
+    original_pair_count = len(clone.pair_to_line)
+    first = AGPoint("E", np.array([2.0, 2.0]))
+    second = AGPoint("F", np.array([2.0, 2.0]))
+    with self.assertRaises(ValueError):
+      clone.add_points([first, second])
+    self.assertEqual(clone.points, original_points)
+    self.assertEqual(len(clone.pair_to_line), original_pair_count)
+    clone.add_points(iter([first]))
+    self.assertIn(first, clone.points)
+    self.assertIn((first, self.a), clone.pair_to_line)
+
   def test_power_of_point_infers_secant_product(self):
     a = AGPoint("A", np.array([1.0, 0.0]))
     b = AGPoint("B", np.array([-1.0, 0.0]))
