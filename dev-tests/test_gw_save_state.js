@@ -104,6 +104,9 @@ async function testNewerEditCannotBeOverwrittenByOlderInFlightSave() {
   if (context.GW.saveStatus !== "saved") throw new Error("latest save did not finish cleanly");
 }
 
+if (!source.includes('root.addEventListener("focusout"')) throw new Error("grading fields do not flush when they lose focus");
+if (!source.includes('saveStatus.id = "gwSaveStatus"')) throw new Error("save status is not rendered on the grading page");
+
 async function testBeforeUnloadWarnsWhileChangesAreUnsaved() {
   const test = { id: "t4", title: "Unsaved", students: [] };
   context.saveTest(test);
