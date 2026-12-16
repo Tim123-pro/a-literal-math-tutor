@@ -5,7 +5,7 @@ import json, math, time
 import guard
 import numpy as np
 from fractions import Fraction
-from parse import AGProblem, AGPredicate
+from parse import AGPoint, AGProblem, AGPredicate
 from ddar import DDAR
 
 TOL = 1e-7
@@ -241,7 +241,7 @@ def budget_closure(ddar, seconds):
                 if guard.expired(): return False
                 ddar.update_cache()
                 changed = False
-                for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False),
+                for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False), ("search_power_of_point", False),
                                       ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
                     if guard.expired(): return False
                     fn = getattr(ddar, name)
@@ -502,6 +502,23 @@ def run_auto(job):
         goal_pts = [str(x) for x in AGPredicate.parse(job["goal"]).points]
         cands = _rank(cands[:2500], P, goal_pts)[: int(job.get("max_candidates", 400))]
         _AUTO_CACHE.clear(); _AUTO_CACHE[key] = cands
+    # Build the base deduction state once. Each candidate receives an isolated
+    # clone, so assumptions introduced by one auxiliary construction cannot leak
+    # into the next candidate.
+    base_steps = ["%s@%r_%r = " % (n, float(P[n][0]), float(P[n][1])) for n in ctx["names"]]
+    base_problem = AGProblem.parse("; ".join(base_steps) + ", ".join(ctx["preds"]))
+    base_ddar = DDAR(base_problem.points)
+    base_n2p = {p.name: p for p in base_problem.points}
+    for pred in base_problem.preds:
+        base_ddar.force_pred(pred)
+    base_remaining = min(15.0, deadline - time.monotonic(),
+                         budget - (time.monotonic() - deadline_start))
+    if base_remaining < 1.0:
+        return {"status": "not_proven", "tried": 0, "candidates": len(cands),
+                "next": max(0, int(job.get("start", 0))),
+                "seconds": round(time.time() - t0, 2)}
+    base_complete = budget_closure(base_ddar, base_remaining)
+
     tried = 0
     start = max(0, int(job.get("start", 0)))
     nxt = start
@@ -515,13 +532,37 @@ def run_auto(job):
         if remaining < 1.0:
             break
         nxt += 1
-        sub = dict(job)
-        sub["aux"] = list(job.get("aux") or []) + [{"construction": c["construction"], "points": c["points"], "facts": c["facts"]}]
-        sub["_deadline"] = deadline
-        sub["closure_seconds"] = min(15.0, remaining)
-        r = run(sub)
-        if r.get("status") in ("bad_construction", "facts_false", "bad_input"): continue
+        env = dict(HELPERS)
+        env.update(P)
+        try:
+            exec(c["construction"], env)
+            candidate_value = _p(env[c["name"]])
+            if any(_len(candidate_value, P[n]) < 1e-9 for n in P):
+                continue
+            candidate_point = AGPoint(c["name"], candidate_value)
+            candidate_preds = [_parse_checked(t, dict(P, **{c["name"]: candidate_value}))
+                               for t in _split_preds(c["facts"])]
+            if not all(numeric_holds(pred, dict(P, **{c["name"]: candidate_value}))
+                       for pred in candidate_preds):
+                continue
+            candidate_ddar = base_ddar.clone()
+            candidate_ddar.add_points([candidate_point])
+            candidate_n2p = dict(base_n2p)
+            candidate_n2p[c["name"]] = candidate_point
+            for pred in candidate_preds:
+                candidate_ddar.force_pred(pred.replace_points(candidate_n2p))
+        except Exception:
+            continue
+        candidate_complete = budget_closure(candidate_ddar, min(15.0, remaining))
+        complete = base_complete and candidate_complete
         tried += 1
+        result, goal = _check(candidate_ddar, candidate_n2p, job["goal"])
+        coords = dict(ctx["coords"])
+        coords[c["name"]] = [float(candidate_value[0]), float(candidate_value[1])]
+        r = {"status": "proven" if result else "not_proven", "coords": coords,
+             "complete": complete}
+        if goal.name == "acompute" and result is not None:
+            r["value_deg"] = str(Fraction(result) * 180)
         if r.get("status") == "proven":
             import re
             nice = next(n for n in ("h", "h1", "h2", "h3", "k", "k1", "q1", "q2") if n not in P and n not in HELPERS)
