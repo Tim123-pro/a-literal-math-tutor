@@ -5,7 +5,7 @@
 #  - finds and certifies exact values,
 #  - searches inequalities numerically for the minimum, equality case or a counterexample,
 #  - fits the curve traced by a moving point.
-import json, math, random, time
+import json, math, random, time, itertools
 import numpy as np
 import sympy as sp
 
@@ -250,6 +250,54 @@ def _buffalo(poly_expr, vs, deadline):
         if not ok: return False, n
     return True, n
 
+def _cert_covers_domain(expr, subs, syms, vs, dom, deadline):
+    """Prove that a positive-variable substitution covers the whole parameter box.
+
+    We only certify coverage when the inverse is a unique affine map and every
+    inverse variable is strictly positive at every corner of the domain box.
+    For an affine function, corner positivity proves positivity throughout the
+    box. Nonlinear or undecidable inverses remain image-only certificates.
+    """
+    if time.time() > deadline:
+        return False
+    used = sorted((s for s in syms.values() if expr.has(s)), key=str)
+    if not used or len(used) != len(vs) or any(s not in subs for s in used):
+        return False
+    try:
+        equations = [sp.Eq(s, subs[s]) for s in used]
+        solutions = sp.solve(equations, vs, dict=True, simplify=False)
+        if len(solutions) != 1 or any(v not in solutions[0] for v in vs):
+            return False
+        for parameter in used:
+            reconstructed = sp.cancel(subs[parameter].subs(solutions[0]))
+            if sp.simplify(reconstructed - parameter) != 0:
+                return False
+        bounds = []
+        for name, sym in syms.items():
+            if sym not in used:
+                continue
+            lo, hi = dom[name]
+            bounds.append((sym, sp.Rational(str(lo)), sp.Rational(str(hi))))
+        if len(bounds) != len(used):
+            return False
+        corners = list(itertools.product(*[(lo, hi) for _, lo, hi in bounds]))
+        substitutions = [dict(zip(used, corner)) for corner in corners]
+        for v in vs:
+            if time.time() > deadline:
+                return False
+            inverse = sp.cancel(solutions[0][v])
+            poly = sp.Poly(inverse, *used)
+            if poly.total_degree() > 1 or any(not c.is_Rational for c in poly.coeffs()):
+                return False
+            for corner in substitutions:
+                value = sp.simplify(inverse.subs(corner))
+                if not value.is_Rational or value <= 0:
+                    return False
+        return True
+    except Exception:
+        return False
+
+
 def certify(cert, expr, syms, dom, deadline, rnd, good=None):
     """cert = {vars: [...], subs: {param: expression in vars}, expr?: same goal written in vars}.
     Proves expr >= 0 on the image of the substitution with all vars > 0."""
@@ -266,15 +314,11 @@ def certify(cert, expr, syms, dom, deadline, rnd, good=None):
     if cert.get("expr"):
         try: g2 = sp.sympify(cert["expr"], locals=venv)
         except Exception as e: return {"cert_status": "bad", "cert_message": "expr: %s" % e}
-        # the rewritten goal must agree with the substituted goal
-        fa, fb = sp.lambdify(vs, g, "numpy"), sp.lambdify(vs, g2, "numpy")
-        for _ in range(25):
-            pt = [rnd.uniform(0.2, 3) for _ in vs]
-            try:
-                a, b = complex(fa(*pt)), complex(fb(*pt))
-            except Exception: continue
-            if abs(a - b) > 1e-7 * max(1, abs(a)):
-                return {"cert_status": "mismatch", "cert_message": "the rewritten expression does not equal the goal after the substitution"}
+        # A rewritten goal is part of the proof, so sampled agreement is not
+        # enough: require an exact symbolic identity before certifying it.
+        difference = sp.cancel(sp.together(g - g2))
+        if difference != 0 and _zero(difference, deadline) is not True:
+            return {"cert_status": "mismatch", "cert_message": "the rewritten expression is not proven exactly equal to the substituted goal"}
         g = g2
     out_mult = None
     # simplify square roots of perfect squares (positive variables), then drop positive radical factors
@@ -334,6 +378,8 @@ def certify(cert, expr, syms, dom, deadline, rnd, good=None):
             out["cert_cover"] = {"samples": seen, "outside": miss}
     except Exception:
         pass
+    out.setdefault("cert_cover", {"samples": 0, "outside": 0})
+    out["cert_cover"]["covers_domain"] = _cert_covers_domain(expr, subs, syms, vs, dom, deadline)
     return out
 
 def run(job):
@@ -435,10 +481,12 @@ def run(job):
                 from guard import timed
                 c, _st = timed(certify, max(0.5, deadline - time.time()), job["cert"], expr, syms, dom, deadline, rnd, good)
                 if c is None: c = {"cert_status": "timeout" if _st == "timeout" else "error", "cert_message": "the certificate check ran out of time" if _st == "timeout" else _st}
-                cov = c.get("cert_cover")
-                if c.get("cert_status") == "proven" and cov and cov["outside"]:
+                cov = c.get("cert_cover") or {}
+                if c.get("cert_status") == "proven" and (
+                    not cov.get("covers_domain", False) or cov.get("outside", 0)
+                ):
                     c["cert_status"] = "partial_cover"
-                    c["cert_message"] = "the certificate is valid, but %d of %d sampled figures are not covered by the substitution" % (cov["outside"], cov["samples"])
+                    c["cert_message"] = "the inequality is proven on the substitution image, but exact coverage of the full parameter domain was not established"
                 res.update(c)
                 if c.get("cert_status") == "proven": res["status"] = "proven"
     elif kind == "locus":
