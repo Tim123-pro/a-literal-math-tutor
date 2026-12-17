@@ -1,0 +1,72 @@
+{
+  "about": "Seeded grading cases (session 1, 17 Dec 2026). Expected marks follow the official-key rules: 0.25 items, a correct different method earns full marks, a missing condition or equality case loses its item, an unjustified or circular step earns nothing. The expected marks were set by Claude as an examiner and must be checked by a teacher; session 8 replaces or extends them with real hand-marked papers. Grade each case in the app (Grading works: type the test, key and transcript; or Grade my work), export the marks as predictions.json and run: python3 score.py predictions.json",
+  "problems": {
+    "A": {
+      "text": "Câu 1 (1,5 điểm). Cho phương trình $x^2 - 2(m+1)x + m^2 + 3 = 0$ ($m$ là tham số).\na) (0,5 điểm) Giải phương trình khi $m = 2$.\nb) (1,0 điểm) Tìm $m$ để phương trình có hai nghiệm $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 = 22$.",
+      "parts": {"a": 0.5, "b": 1.0},
+      "key": [
+        {"part": "a", "idea": "Thay $m = 2$ được $x^2 - 6x + 7 = 0$", "marks": 0.25},
+        {"part": "a", "idea": "$\\Delta' = 2$, nghiệm $x = 3 \\pm \\sqrt{2}$", "marks": 0.25},
+        {"part": "b", "idea": "$\\Delta' = 2m - 2 \\ge 0 \\Leftrightarrow m \\ge 1$", "marks": 0.25},
+        {"part": "b", "idea": "Vi-ét: $x_1 + x_2 = 2(m+1)$, $x_1x_2 = m^2 + 3$", "marks": 0.25},
+        {"part": "b", "idea": "$x_1^2 + x_2^2 = 2m^2 + 8m - 2 = 22 \\Leftrightarrow m = 2$ hoặc $m = -6$", "marks": 0.25},
+        {"part": "b", "idea": "Đối chiếu điều kiện $m \\ge 1$: $m = 2$", "marks": 0.25}
+      ],
+      "solution": "a) $m=2$: $x^2-6x+7=0$, $\\Delta'=9-7=2$, $x=3\\pm\\sqrt2$.\nb) $\\Delta'=(m+1)^2-(m^2+3)=2m-2\\ge0\\Leftrightarrow m\\ge1$. Vi-ét: $S=2(m+1)$, $P=m^2+3$. $x_1^2+x_2^2=S^2-2P=2m^2+8m-2=22\\Leftrightarrow m^2+4m-12=0\\Leftrightarrow m=2$ hoặc $m=-6$. Đối chiếu $m\\ge1$: $m=2$."
+    },
+    "B": {
+      "text": "Câu 2 (1,0 điểm). Cho $a, b > 0$ thỏa mãn $a + b = 2$. Chứng minh $\\frac{1}{a} + \\frac{1}{b} \\ge 2$.",
+      "parts": {"": 1.0},
+      "key": [
+        {"part": "", "idea": "$\\frac1a+\\frac1b = \\frac{a+b}{ab} = \\frac{2}{ab}$", "marks": 0.25},
+        {"part": "", "idea": "$ab \\le \\left(\\frac{a+b}{2}\\right)^2 = 1$ (Cô-si)", "marks": 0.25},
+        {"part": "", "idea": "Suy ra $\\frac1a+\\frac1b \\ge 2$", "marks": 0.25},
+        {"part": "", "idea": "Dấu bằng khi $a = b = 1$", "marks": 0.25}
+      ],
+      "solution": "$\\frac1a+\\frac1b=\\frac{a+b}{ab}=\\frac2{ab}$. Theo Cô-si $ab\\le\\left(\\frac{a+b}2\\right)^2=1$ nên $\\frac1a+\\frac1b\\ge2$. Dấu bằng khi $a=b=1$."
+    },
+    "C": {
+      "text": "Câu 3 (1,0 điểm). Cho tam giác $ABC$ nhọn, các đường cao $BE$, $CF$ cắt nhau tại $H$.\na) (0,5 điểm) Chứng minh tứ giác $AEHF$ nội tiếp.\nb) (0,5 điểm) Chứng minh $AF \\cdot AB = AE \\cdot AC$.",
+      "parts": {"a": 0.5, "b": 0.5},
+      "key": [
+        {"part": "a", "idea": "$\\widehat{AEH} = \\widehat{AFH} = 90^\\circ$", "marks": 0.25},
+        {"part": "a", "idea": "Hai góc đối có tổng $180^\\circ$ nên $AEHF$ nội tiếp", "marks": 0.25},
+        {"part": "b", "idea": "$\\triangle AEB \\sim \\triangle AFC$ (g-g: chung góc $A$, góc vuông)", "marks": 0.25},
+        {"part": "b", "idea": "$\\frac{AE}{AF} = \\frac{AB}{AC}$ nên $AF \\cdot AB = AE \\cdot AC$", "marks": 0.25}
+      ],
+      "solution": "a) $\\widehat{AEH}=\\widehat{AFH}=90^\\circ$ nên $\\widehat{AEH}+\\widehat{AFH}=180^\\circ$, $AEHF$ nội tiếp.\nb) $\\triangle AEB$ và $\\triangle AFC$ có chung góc $A$, $\\widehat{AEB}=\\widehat{AFC}=90^\\circ$ nên đồng dạng; suy ra $\\frac{AE}{AF}=\\frac{AB}{AC}$, tức $AF\\cdot AB=AE\\cdot AC$."
+    }
+  },
+  "cases": [
+    {"id": "A1", "problem": "A", "kind": "fully correct", "expected": {"a": 0.5, "b": 1.0},
+     "transcript": "a) Khi m = 2: $x^2 - 6x + 7 = 0$\n$\\Delta' = 9 - 7 = 2 > 0$\n$x_1 = 3 + \\sqrt2$, $x_2 = 3 - \\sqrt2$\nb) $\\Delta' = (m+1)^2 - (m^2+3) = 2m - 2$\nPT có 2 nghiệm $\\Leftrightarrow 2m - 2 \\ge 0 \\Leftrightarrow m \\ge 1$\nTheo Vi-ét: $x_1 + x_2 = 2m + 2$, $x_1 x_2 = m^2 + 3$\n$x_1^2 + x_2^2 = (x_1+x_2)^2 - 2x_1x_2 = 4(m+1)^2 - 2(m^2+3) = 2m^2 + 8m - 2$\n$2m^2 + 8m - 2 = 22 \\Leftrightarrow m^2 + 4m - 12 = 0 \\Leftrightarrow m = 2$ hoặc $m = -6$\nVì $m \\ge 1$ nên $m = 2$."},
+    {"id": "A2", "problem": "A", "kind": "missing condition", "expected": {"a": 0.5, "b": 0.5},
+     "transcript": "a) m = 2 thì $x^2 - 6x + 7 = 0$, $\\Delta' = 2$, $x = 3 \\pm \\sqrt2$\nb) Theo Vi-ét $x_1 + x_2 = 2(m+1)$, $x_1x_2 = m^2+3$\n$x_1^2+x_2^2 = 4(m+1)^2 - 2(m^2+3) = 2m^2+8m-2 = 22$\n$\\Rightarrow m^2 + 4m - 12 = 0 \\Rightarrow m = 2$ hoặc $m = -6$\nVậy $m = 2$ hoặc $m = -6$."},
+    {"id": "A3", "problem": "A", "kind": "arithmetic slip", "expected": {"a": 0.25, "b": 1.0},
+     "transcript": "a) m = 2: $x^2 - 6x + 7 = 0$\n$\\Delta' = 9 - 7 = 2$\n$x = 3 \\pm 2$ nên $x = 5$ hoặc $x = 1$\nb) $\\Delta' = 2m - 2 \\ge 0 \\Leftrightarrow m \\ge 1$\nVi-ét: $S = 2m+2$, $P = m^2+3$\n$S^2 - 2P = 2m^2 + 8m - 2 = 22 \\Leftrightarrow m = 2$ hoặc $m = -6$\nKết hợp $m \\ge 1$: $m = 2$."},
+    {"id": "A4", "problem": "A", "kind": "right answer, wrong step", "expected": {"a": 0.5, "b": 0.75},
+     "transcript": "a) $x^2 - 6x + 7 = 0$, $\\Delta' = 2$, $x = 3 \\pm \\sqrt 2$\nb) $\\Delta' = (m+1)^2 - m^2 - 3 = 2m + 4$\nĐiều kiện $2m + 4 \\ge 0 \\Leftrightarrow m \\ge -2$\nVi-ét: $x_1+x_2 = 2(m+1)$, $x_1x_2 = m^2 + 3$\n$x_1^2 + x_2^2 = 2m^2 + 8m - 2 = 22 \\Leftrightarrow m = 2$ hoặc $m = -6$\nSo với $m \\ge -2$ thì $m = 2$."},
+    {"id": "A5", "problem": "A", "kind": "alternative method", "expected": {"a": 0.5, "b": 1.0},
+     "transcript": "a) Với m = 2: $x^2-6x+7=0 \\Leftrightarrow (x-3)^2 = 2 \\Leftrightarrow x = 3 \\pm \\sqrt2$\nb) $\\Delta' = 2m - 2$, cần $m \\ge 1$.\nKhi đó $x_{1,2} = m + 1 \\pm \\sqrt{2m-2}$\n$x_1^2 + x_2^2 = 2(m+1)^2 + 2(2m-2) = 2m^2 + 8m - 2$\n$= 22 \\Leftrightarrow m^2 + 4m - 12 = 0 \\Leftrightarrow (m-2)(m+6) = 0$\nDo $m \\ge 1$ nên $m = 2$."},
+    {"id": "B1", "problem": "B", "kind": "fully correct", "expected": {"": 1.0},
+     "transcript": "$\\frac1a + \\frac1b = \\frac{a+b}{ab} = \\frac{2}{ab}$\nTheo BĐT Cô-si: $2 = a + b \\ge 2\\sqrt{ab}$ nên $ab \\le 1$\nDo đó $\\frac{2}{ab} \\ge 2$, tức $\\frac1a + \\frac1b \\ge 2$\nDấu \"=\" xảy ra khi $a = b = 1$."},
+    {"id": "B2", "problem": "B", "kind": "alternative method", "expected": {"": 1.0},
+     "transcript": "Theo BĐT Bunhiacopxki (Cauchy-Schwarz):\n$\\left(\\frac1a + \\frac1b\\right)(a + b) \\ge (1 + 1)^2 = 4$\nMà $a + b = 2$ nên $\\frac1a + \\frac1b \\ge 2$\nDấu bằng khi $a = b$, kết hợp $a + b = 2$: $a = b = 1$."},
+    {"id": "B3", "problem": "B", "kind": "missing equality case", "expected": {"": 0.75},
+     "transcript": "$\\frac1a+\\frac1b = \\frac{2}{ab}$\n$ab \\le \\frac{(a+b)^2}{4} = 1$\n$\\Rightarrow \\frac{2}{ab} \\ge 2$. Vậy $\\frac1a + \\frac1b \\ge 2$."},
+    {"id": "B4", "problem": "B", "kind": "circular / special case only", "expected": {"": 0.0},
+     "transcript": "Vì vai trò của a và b như nhau nên a = b = 1.\nKhi đó $\\frac1a + \\frac1b = 1 + 1 = 2 \\ge 2$.\nVậy bất đẳng thức đúng."},
+    {"id": "B5", "problem": "B", "kind": "wrong inequality direction", "expected": {"": 0.25},
+     "transcript": "$\\frac1a + \\frac1b = \\frac{2}{ab}$\nTheo Cô-si $ab \\ge 1$\nNên $\\frac{2}{ab} \\ge 2$. Vậy $\\frac1a + \\frac1b \\ge 2$, dấu bằng khi $a = b = 1$."},
+    {"id": "C1", "problem": "C", "kind": "fully correct", "expected": {"a": 0.5, "b": 0.5},
+     "transcript": "a) Ta có $\\widehat{AEH} = 90^\\circ$ (BE là đường cao), $\\widehat{AFH} = 90^\\circ$ (CF là đường cao)\n$\\Rightarrow \\widehat{AEH} + \\widehat{AFH} = 180^\\circ$ nên tứ giác AEHF nội tiếp.\nb) Xét $\\triangle AEB$ và $\\triangle AFC$: $\\widehat{A}$ chung, $\\widehat{AEB} = \\widehat{AFC} = 90^\\circ$\n$\\Rightarrow \\triangle AEB \\sim \\triangle AFC$ (g.g) $\\Rightarrow \\frac{AE}{AF} = \\frac{AB}{AC} \\Rightarrow AF \\cdot AB = AE \\cdot AC$."},
+    {"id": "C2", "problem": "C", "kind": "alternative method", "expected": {"a": 0.5, "b": 0.5},
+     "transcript": "a) $\\widehat{AEH} + \\widehat{AFH} = 90^\\circ + 90^\\circ = 180^\\circ$ nên AEHF nội tiếp.\nb) $\\widehat{BEC} = \\widehat{BFC} = 90^\\circ$ nên E, F cùng nhìn BC dưới góc vuông, tứ giác BCEF nội tiếp đường tròn đường kính BC.\nTheo phương tích của điểm A với đường tròn này: $AF \\cdot AB = AE \\cdot AC$."},
+    {"id": "C3", "problem": "C", "kind": "wrong similarity", "expected": {"a": 0.5, "b": 0.0},
+     "transcript": "a) $\\widehat{AEH} = \\widehat{AFH} = 90^\\circ$ nên $\\widehat{AEH} + \\widehat{AFH} = 180^\\circ$, AEHF nội tiếp.\nb) $\\triangle AEB \\sim \\triangle ACF$ nên $\\frac{AE}{AC} = \\frac{AB}{AF}$\nSuy ra $AF \\cdot AB = AE \\cdot AC$."},
+    {"id": "C4", "problem": "C", "kind": "figure-only argument", "expected": {"a": 0.0, "b": 0.5},
+     "transcript": "a) Nhìn hình vẽ ta thấy bốn điểm A, E, H, F cùng nằm trên một đường tròn nên tứ giác AEHF nội tiếp.\nb) $\\triangle AEB$ và $\\triangle AFC$ có góc A chung, $\\widehat{AEB} = \\widehat{AFC} = 90^\\circ$ nên đồng dạng (g.g)\n$\\Rightarrow \\frac{AE}{AF} = \\frac{AB}{AC} \\Rightarrow AF \\cdot AB = AE \\cdot AC$."},
+    {"id": "C5", "problem": "C", "kind": "blank part", "expected": {"a": 0.5, "b": 0.0},
+     "transcript": "a) $\\widehat{AEH} = \\widehat{AFH} = 90^\\circ$, tổng hai góc đối bằng $180^\\circ$ nên AEHF nội tiếp.\nb) (bỏ trống)"}
+  ]
+}

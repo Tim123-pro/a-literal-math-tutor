@@ -2,6 +2,29 @@
 
 The version is shown at the bottom of Settings (`APP_VERSION` in `src/js/01-core.js`) and saved with every run.
 
+## 2.1.2 (17 Dec 2026): grading, session 1 of the grading plan (faster, marks with a decimal comma counted)
+
+Measured with `dev-tests/grading-eval/e2e_grading_speed.py` (mocked Claude with real latencies ÷ 20); nothing got slower
+or less accurate:
+
+| | 2.1.1 | 2.1.2 |
+|---|---|---|
+| Grading works: read a 6-page paper with proofreading | 9.8 s (≈ 3.3 min real) | 3.6 s (≈ 1.2 min real) |
+| Grade my work: mark scheme + step check + grading | 3.6 s | 2.6 s (the mark scheme no longer waits) |
+| A part graded "0,75" (decimal comma) | counted as 0 | 0.75 |
+| Claude calls per paper | unchanged | unchanged |
+
+- **Pages are read 3 at a time.** Grading works read every page (and proofread it) one after the other. Pages don't
+  depend on each other, so up to 3 are read together; the transcript is the same, in page order.
+- **Grade my work: the mark scheme and the step check run together.** They don't depend on each other; the grading
+  starts when both are done.
+- **Marks written with a decimal comma count.** A grader (or a structured test) writing "0,75" instead of 0.75 gave 0
+  for that item or part, in both screens. Marks are now read as written ("0,75", "0.75", "0,75đ").
+- An item without its marks is capped at the part's marks.
+- New: `dev-tests/grading-eval/` with 15 seeded cases (three exam questions × five kinds of student work: correct,
+  another method, missing condition, right answer from a wrong step, wrong direction, figure-only, blank),
+  `score.py` (accuracy metrics against the teacher's marks) and the speed/robustness test above.
+
 ## 2.1.1 (17 Dec 2026): review of the changes merged 12–16 Dec (#75–#85), with fixes
 
 What those changes added is kept: DDAR state cloning for the auxiliary-point search, deadline checks inside DDAR's

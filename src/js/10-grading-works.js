@@ -315,25 +315,35 @@
       "OUTPUT only: <page>the corrected transcription</page><changes>a short list of what you changed, or 'none'</changes>"
     ].join("\n");
   }
+  // Pages are independent, so they are read GW_READ_PAR at a time (each page: read, then proofread). The result is
+  // the same as reading them one by one, in page order; a 6-page paper takes about a third of the time.
+  const GW_READ_PAR = 3;
   async function gwRead(blobs, kind, context, careful, onStep, target) {
     const R0 = gwR(GW.test, target);
-    const pages = [], unclear = [];
-    for (let i = 0; i < blobs.length; i++) {
-      onStep && onStep(gwL("Đang đọc trang ", "Reading page ") + (i + 1) + "/" + blobs.length + "…");
-      const res = await sample(ocrPrompt2(kind, i + 1, blobs.length, context), modelOptsFor(R0, { effort: "low", images: [blobs[i]], cache: false }));
+    const n = blobs.length;
+    const out = new Array(n);
+    let next = 0, done = 0;
+    const say = () => onStep && onStep(n > 1 ? gwL("Đang đọc " + n + " trang (xong " + done + "/" + n + ")…", "Reading " + n + " pages (" + done + "/" + n + " done)…") : gwL("Đang đọc trang 1/1…", "Reading page 1/1…"));
+    const one = async (i) => {
+      const res = await sample(ocrPrompt2(kind, i + 1, n, context), modelOptsFor(R0, { effort: "low", images: [blobs[i]], cache: false }));
       let text = tag(res.text, "page") || "";
       const un = (tag(res.text, "unclear") || "").trim();
       if (careful && text.trim()) {
-        onStep && onStep(gwL("Đang soát lại trang ", "Proofreading page ") + (i + 1) + "/" + blobs.length + "…");
+        if (n === 1) onStep && onStep(gwL("Đang soát lại trang 1/1…", "Proofreading page 1/1…"));
         try {
           const pr = await sample(proofPrompt(kind, text), modelOptsFor(R0, { effort: "low", images: [blobs[i]], cache: false }));
           const fixed = tag(pr.text, "page");
           if (fixed && fixed.trim().length > text.trim().length * 0.6) text = fixed;
         } catch (e) { if (e && isPermanent(e.code)) throw e; }
       }
-      if (un && !/^none\.?$/i.test(un)) unclear.push((blobs.length > 1 ? "p." + (i + 1) + ": " : "") + un);
-      pages.push((blobs.length > 1 ? "[" + gwL("Trang ", "Page ") + (i + 1) + "]\n" : "") + text.trim());
-    }
+      out[i] = { text: text.trim(), un: un && !/^none\.?$/i.test(un) ? un : "" };
+      done++; say();
+    };
+    say();
+    const lane = async () => { while (next < n) await one(next++); };
+    await Promise.all(Array.from({ length: Math.min(GW_READ_PAR, n) }, lane));
+    const pages = out.map((p, i) => (n > 1 ? "[" + gwL("Trang ", "Page ") + (i + 1) + "]\n" : "") + p.text);
+    const unclear = out.map((p, i) => (p.un ? (n > 1 ? "p." + (i + 1) + ": " : "") + p.un : "")).filter(Boolean);
     return { text: pages.join("\n\n"), unclear: unclear.join(" · ") };
   }
   // Each page is read in its own request, so the only limit is how much one upload should hold: up to 40 pages
@@ -572,7 +582,7 @@
       const h = "q=" + k.q + (k.part ? " part=" + k.part : "") + " (" + gwQLabel(test, k.q) + (k.part ? " " + k.part + ")" : ")");
       if (h !== head) { out.push(h); head = h; }
       const extra = Object.keys(k).filter((x) => !["q", "part", "idea", "marks", "alternatives"].includes(x) && k[x] != null && k[x] !== "").map((x) => x + ": " + flat(k[x]));
-      out.push("- [" + (Number(k.marks) || 0) + "] " + flat(k.idea || "") + (k.alternatives ? " | also accept: " + flat(k.alternatives) : "") + (extra.length ? " | " + extra.join("; ") : ""));
+      out.push("- [" + markNum(k.marks) + "] " + flat(k.idea || "") + (k.alternatives ? " | also accept: " + flat(k.alternatives) : "") + (extra.length ? " | " + extra.join("; ") : ""));
     });
     return out.join("\n");
   }
@@ -597,8 +607,8 @@
   function gwPartMax(test, q, part) {
     const Q = (test.questions || []).find((x) => String(x.q) === String(q)); if (!Q) return 0;
     const P = (Q.parts || []).find((p) => String(p.part) === String(part)) || (Q.parts || [])[0];
-    const keySum = (test.key || []).filter((k) => String(k.q) === String(q) && String(k.part || "") === String(part || "")).reduce((a, k) => a + (Number(k.marks) || 0), 0);
-    return P && P.marks != null ? Number(P.marks) : keySum;
+    const keySum = (test.key || []).filter((k) => String(k.q) === String(q) && String(k.part || "") === String(part || "")).reduce((a, k) => a + markNum(k.marks), 0);
+    return P && P.marks != null && P.marks !== "" ? markNum(P.marks) : keySum;
   }
   function gwTotalMax(test) { return (test.questions || []).reduce((a, Q) => a + (Q.parts || []).reduce((b, P) => b + gwPartMax(test, Q.q, P.part), 0), 0); }
   // ---------- grading one student ----------
@@ -667,7 +677,8 @@
       (Q.parts || []).forEach((P) => {
         const max = gwPartMax(test, Q.q, P.part) || Number(P.max) || 0;
         P.max = max;
-        (P.items || []).forEach((it) => { it.max = Math.max(0, Number(it.max) || 0); it.awarded = Math.min(q4(it.awarded), it.max || q4(it.awarded)); });
+        // an item without its marks is capped at the part's marks (it used to be left uncapped)
+        (P.items || []).forEach((it) => { it.max = Math.max(0, markNum(it.max)); it.awarded = Math.min(q4(it.awarded), it.max || max); });
         const itemSum = (P.items || []).reduce((a, it) => a + it.awarded, 0);
         const claimed = q4(P.awarded);
         P.awarded = Math.min(max, P.basis === "judgement" ? claimed : (P.items || []).length ? q4(itemSum) : claimed);

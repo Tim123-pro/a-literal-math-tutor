@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.1.1";   // shown in Settings; see CHANGELOG.md (2.1.1: review of #75–#85: engine fixes, grading save and report state)
+  const APP_VERSION = "2.1.2";   // shown in Settings; see CHANGELOG.md (2.1.2: grading faster and marks with a decimal comma counted)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },

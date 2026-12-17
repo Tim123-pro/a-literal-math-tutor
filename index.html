@@ -9468,7 +9468,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.1.1";   // shown in Settings; see CHANGELOG.md (2.1.1: review of #75–#85: engine fixes, grading save and report state)
+  const APP_VERSION = "2.1.2";   // shown in Settings; see CHANGELOG.md (2.1.2: grading faster and marks with a decimal comma counted)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -14758,25 +14758,35 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "OUTPUT only: <page>the corrected transcription</page><changes>a short list of what you changed, or 'none'</changes>"
     ].join("\n");
   }
+  // Pages are independent, so they are read GW_READ_PAR at a time (each page: read, then proofread). The result is
+  // the same as reading them one by one, in page order; a 6-page paper takes about a third of the time.
+  const GW_READ_PAR = 3;
   async function gwRead(blobs, kind, context, careful, onStep, target) {
     const R0 = gwR(GW.test, target);
-    const pages = [], unclear = [];
-    for (let i = 0; i < blobs.length; i++) {
-      onStep && onStep(gwL("Đang đọc trang ", "Reading page ") + (i + 1) + "/" + blobs.length + "…");
-      const res = await sample(ocrPrompt2(kind, i + 1, blobs.length, context), modelOptsFor(R0, { effort: "low", images: [blobs[i]], cache: false }));
+    const n = blobs.length;
+    const out = new Array(n);
+    let next = 0, done = 0;
+    const say = () => onStep && onStep(n > 1 ? gwL("Đang đọc " + n + " trang (xong " + done + "/" + n + ")…", "Reading " + n + " pages (" + done + "/" + n + " done)…") : gwL("Đang đọc trang 1/1…", "Reading page 1/1…"));
+    const one = async (i) => {
+      const res = await sample(ocrPrompt2(kind, i + 1, n, context), modelOptsFor(R0, { effort: "low", images: [blobs[i]], cache: false }));
       let text = tag(res.text, "page") || "";
       const un = (tag(res.text, "unclear") || "").trim();
       if (careful && text.trim()) {
-        onStep && onStep(gwL("Đang soát lại trang ", "Proofreading page ") + (i + 1) + "/" + blobs.length + "…");
+        if (n === 1) onStep && onStep(gwL("Đang soát lại trang 1/1…", "Proofreading page 1/1…"));
         try {
           const pr = await sample(proofPrompt(kind, text), modelOptsFor(R0, { effort: "low", images: [blobs[i]], cache: false }));
           const fixed = tag(pr.text, "page");
           if (fixed && fixed.trim().length > text.trim().length * 0.6) text = fixed;
         } catch (e) { if (e && isPermanent(e.code)) throw e; }
       }
-      if (un && !/^none\.?$/i.test(un)) unclear.push((blobs.length > 1 ? "p." + (i + 1) + ": " : "") + un);
-      pages.push((blobs.length > 1 ? "[" + gwL("Trang ", "Page ") + (i + 1) + "]\n" : "") + text.trim());
-    }
+      out[i] = { text: text.trim(), un: un && !/^none\.?$/i.test(un) ? un : "" };
+      done++; say();
+    };
+    say();
+    const lane = async () => { while (next < n) await one(next++); };
+    await Promise.all(Array.from({ length: Math.min(GW_READ_PAR, n) }, lane));
+    const pages = out.map((p, i) => (n > 1 ? "[" + gwL("Trang ", "Page ") + (i + 1) + "]\n" : "") + p.text);
+    const unclear = out.map((p, i) => (p.un ? (n > 1 ? "p." + (i + 1) + ": " : "") + p.un : "")).filter(Boolean);
     return { text: pages.join("\n\n"), unclear: unclear.join(" · ") };
   }
   // Each page is read in its own request, so the only limit is how much one upload should hold: up to 40 pages
@@ -15015,7 +15025,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const h = "q=" + k.q + (k.part ? " part=" + k.part : "") + " (" + gwQLabel(test, k.q) + (k.part ? " " + k.part + ")" : ")");
       if (h !== head) { out.push(h); head = h; }
       const extra = Object.keys(k).filter((x) => !["q", "part", "idea", "marks", "alternatives"].includes(x) && k[x] != null && k[x] !== "").map((x) => x + ": " + flat(k[x]));
-      out.push("- [" + (Number(k.marks) || 0) + "] " + flat(k.idea || "") + (k.alternatives ? " | also accept: " + flat(k.alternatives) : "") + (extra.length ? " | " + extra.join("; ") : ""));
+      out.push("- [" + markNum(k.marks) + "] " + flat(k.idea || "") + (k.alternatives ? " | also accept: " + flat(k.alternatives) : "") + (extra.length ? " | " + extra.join("; ") : ""));
     });
     return out.join("\n");
   }
@@ -15040,8 +15050,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function gwPartMax(test, q, part) {
     const Q = (test.questions || []).find((x) => String(x.q) === String(q)); if (!Q) return 0;
     const P = (Q.parts || []).find((p) => String(p.part) === String(part)) || (Q.parts || [])[0];
-    const keySum = (test.key || []).filter((k) => String(k.q) === String(q) && String(k.part || "") === String(part || "")).reduce((a, k) => a + (Number(k.marks) || 0), 0);
-    return P && P.marks != null ? Number(P.marks) : keySum;
+    const keySum = (test.key || []).filter((k) => String(k.q) === String(q) && String(k.part || "") === String(part || "")).reduce((a, k) => a + markNum(k.marks), 0);
+    return P && P.marks != null && P.marks !== "" ? markNum(P.marks) : keySum;
   }
   function gwTotalMax(test) { return (test.questions || []).reduce((a, Q) => a + (Q.parts || []).reduce((b, P) => b + gwPartMax(test, Q.q, P.part), 0), 0); }
   // ---------- grading one student ----------
@@ -15110,7 +15120,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       (Q.parts || []).forEach((P) => {
         const max = gwPartMax(test, Q.q, P.part) || Number(P.max) || 0;
         P.max = max;
-        (P.items || []).forEach((it) => { it.max = Math.max(0, Number(it.max) || 0); it.awarded = Math.min(q4(it.awarded), it.max || q4(it.awarded)); });
+        // an item without its marks is capped at the part's marks (it used to be left uncapped)
+        (P.items || []).forEach((it) => { it.max = Math.max(0, markNum(it.max)); it.awarded = Math.min(q4(it.awarded), it.max || max); });
         const itemSum = (P.items || []).reduce((a, it) => a + it.awarded, 0);
         const claimed = q4(P.awarded);
         P.awarded = Math.min(max, P.basis === "judgement" ? claimed : (P.items || []).length ? q4(itemSum) : claimed);
@@ -16491,19 +16502,22 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const raw = tag(text, name) || "";
     try { return JSON.parse(raw.replace(/^```(?:json)?|```$/g, "").trim()); } catch (e) { return null; }
   }
-  const q4 = (x) => Math.round(Math.max(0, Number(x) || 0) * 4) / 4;
+  // Marks as the grader wrote them: 0.75, "0.75", "0,75" (Vietnamese decimal comma), "0,75đ". "0,75" used to read
+  // as 0, so a part written that way lost its marks.
+  const markNum = (x) => { if (typeof x === "number") return isFinite(x) ? x : 0; const m = String(x == null ? "" : x).replace(",", ".").match(/-?\d+(?:\.\d+)?/); return m ? Number(m[0]) : 0; };
+  const q4 = (x) => Math.round(Math.max(0, markNum(x)) * 4) / 4;
   function normaliseGrade(g, rubric) {
     // the arithmetic is redone here: items capped at their marks, parts at theirs, all in quarters
     const byPart = {};
     (rubric.parts || []).forEach((p) => { byPart[String(p.part)] = p; });
     (g.parts || []).forEach((p) => {
       const rp = byPart[String(p.part)];
-      const max = rp ? Number(rp.marks) : Number(p.max) || 0;
+      const max = rp ? markNum(rp.marks) : markNum(p.max);
       p.max = max;
       (p.items || []).forEach((it) => {
         const ri = rp && (rp.items || []).find((x) => x.id === it.id);
-        it.max = ri ? Number(ri.marks) : Number(it.max) || 0;
-        it.awarded = Math.min(q4(it.awarded), it.max);
+        it.max = ri ? markNum(ri.marks) : markNum(it.max);
+        it.awarded = Math.min(q4(it.awarded), it.max || max);
         if (ri) it.idea = ri.idea;
       });
       const itemSum = (p.items || []).reduce((a, it) => a + it.awarded, 0);
@@ -16511,7 +16525,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     });
     (rubric.parts || []).forEach((rp) => { if (!(g.parts || []).some((p) => String(p.part) === String(rp.part))) (g.parts = g.parts || []).push({ part: rp.part, max: Number(rp.marks), score: 0, items: [], direction: "wrong", method: "" }); });
     g.total = q4((g.parts || []).reduce((a, p) => a + p.score, 0));
-    g.max = Number(rubric.total) || (g.parts || []).reduce((a, p) => a + p.max, 0);
+    g.max = markNum(rubric.total) || (g.parts || []).reduce((a, p) => a + p.max, 0);
     return g;
   }
   async function gradeRead(R) {
@@ -16542,18 +16556,22 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const ctl = new AbortController(); G.ctl = ctl;
     G.error = "";
     try {
-      if (!G.rubric || Number(G.rubric.total) !== max) {
-        G.busy = "rubric"; renderGrade(R);
-        const res = await sample(rubricPrompt(R.ctx, max), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false }));
+      // The mark scheme and the engine check of the student's steps don't depend on each other: they run together
+      // (they used to run one after the other), and the grading waits for both.
+      const numbered = G.transcript.split("\n").map((l, i) => (/^L\d+:/.test(l) ? l : "L" + (i + 1) + ": " + l)).join("\n");
+      G.transcript = numbered;
+      const needRubric = !G.rubric || markNum(G.rubric.total) !== max;
+      G.busy = needRubric ? "rubric" : "check"; renderGrade(R);
+      const rubricJob = needRubric ? sample(rubricPrompt(R.ctx, max), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false })).then((res) => {
         const rb = parseJsonTag(res.text, "rubric");
         if (!rb || !Array.isArray(rb.parts) || !rb.parts.length) throw { code: "bad_output" };
         rb.total = max;
-        G.rubric = rb; G.max = max;
-      }
-      G.busy = "check"; renderGrade(R);
-      const numbered = G.transcript.split("\n").map((l, i) => (/^L\d+:/.test(l) ? l : "L" + (i + 1) + ": " + l)).join("\n");
-      G.transcript = numbered;
-      G.steps = await stepCheckCore(R, numbered, ctl.signal, R.ctx.solution, true);
+        return rb;
+      }) : Promise.resolve(G.rubric);
+      const stepsJob = stepCheckCore(R, numbered, ctl.signal, R.ctx.solution, true).then((s) => { if (G.busy === "check") renderGrade(R); return s; });
+      rubricJob.then(() => { if (G.busy === "rubric") { G.busy = "check"; renderGrade(R); } }, () => {});
+      const [rb, steps] = await Promise.all([rubricJob, stepsJob]);
+      G.rubric = rb; G.max = max; G.steps = steps;
       G.busy = "grade"; renderGrade(R);
       const res2 = await sample(gradePrompt(R.ctx, G), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false }));
       const gr = parseJsonTag(res2.text, "grade");
@@ -16583,7 +16601,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const readBtn = q("#gradeReadBtn"), runBtn = q("#gradeRunBtn"), ta = q("#gradeText");
     readBtn.textContent = G.busy === "read" ? (vi ? "Đang đọc bài…" : "Reading…") : (vi ? "Đọc bài làm" : "Read my work");
     readBtn.disabled = !files.length || !!G.busy || !ready;
-    runBtn.textContent = G.busy === "rubric" ? (vi ? "Đang lập biểu điểm…" : "Writing the mark scheme…") : G.busy === "check" ? (vi ? "Engine đang kiểm từng bước…" : "Checking every step…") : G.busy === "grade" ? (vi ? "Đang chấm…" : "Grading…") : (G.result ? (vi ? "Chấm lại" : "Grade again") : (vi ? "Chấm bài" : "Grade"));
+    runBtn.textContent = G.busy === "rubric" ? (vi ? "Đang lập biểu điểm, engine kiểm từng bước…" : "Writing the mark scheme, checking every step…") : G.busy === "check" ? (vi ? "Engine đang kiểm từng bước…" : "Checking every step…") : G.busy === "grade" ? (vi ? "Đang chấm…" : "Grading…") : (G.result ? (vi ? "Chấm lại" : "Grade again") : (vi ? "Chấm bài" : "Grade"));
     runBtn.disabled = !!G.busy || !ready;
     if (document.activeElement !== ta) ta.value = G.transcript || "";
     ta.placeholder = vi ? "Bản chép bài làm hiện ở đây (em có thể gõ thẳng bài làm vào đây)…" : "The transcript appears here (or type your write-up directly)…";

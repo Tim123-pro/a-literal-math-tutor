@@ -103,19 +103,22 @@
     const raw = tag(text, name) || "";
     try { return JSON.parse(raw.replace(/^```(?:json)?|```$/g, "").trim()); } catch (e) { return null; }
   }
-  const q4 = (x) => Math.round(Math.max(0, Number(x) || 0) * 4) / 4;
+  // Marks as the grader wrote them: 0.75, "0.75", "0,75" (Vietnamese decimal comma), "0,75đ". "0,75" used to read
+  // as 0, so a part written that way lost its marks.
+  const markNum = (x) => { if (typeof x === "number") return isFinite(x) ? x : 0; const m = String(x == null ? "" : x).replace(",", ".").match(/-?\d+(?:\.\d+)?/); return m ? Number(m[0]) : 0; };
+  const q4 = (x) => Math.round(Math.max(0, markNum(x)) * 4) / 4;
   function normaliseGrade(g, rubric) {
     // the arithmetic is redone here: items capped at their marks, parts at theirs, all in quarters
     const byPart = {};
     (rubric.parts || []).forEach((p) => { byPart[String(p.part)] = p; });
     (g.parts || []).forEach((p) => {
       const rp = byPart[String(p.part)];
-      const max = rp ? Number(rp.marks) : Number(p.max) || 0;
+      const max = rp ? markNum(rp.marks) : markNum(p.max);
       p.max = max;
       (p.items || []).forEach((it) => {
         const ri = rp && (rp.items || []).find((x) => x.id === it.id);
-        it.max = ri ? Number(ri.marks) : Number(it.max) || 0;
-        it.awarded = Math.min(q4(it.awarded), it.max);
+        it.max = ri ? markNum(ri.marks) : markNum(it.max);
+        it.awarded = Math.min(q4(it.awarded), it.max || max);
         if (ri) it.idea = ri.idea;
       });
       const itemSum = (p.items || []).reduce((a, it) => a + it.awarded, 0);
@@ -123,7 +126,7 @@
     });
     (rubric.parts || []).forEach((rp) => { if (!(g.parts || []).some((p) => String(p.part) === String(rp.part))) (g.parts = g.parts || []).push({ part: rp.part, max: Number(rp.marks), score: 0, items: [], direction: "wrong", method: "" }); });
     g.total = q4((g.parts || []).reduce((a, p) => a + p.score, 0));
-    g.max = Number(rubric.total) || (g.parts || []).reduce((a, p) => a + p.max, 0);
+    g.max = markNum(rubric.total) || (g.parts || []).reduce((a, p) => a + p.max, 0);
     return g;
   }
   async function gradeRead(R) {
@@ -154,18 +157,22 @@
     const ctl = new AbortController(); G.ctl = ctl;
     G.error = "";
     try {
-      if (!G.rubric || Number(G.rubric.total) !== max) {
-        G.busy = "rubric"; renderGrade(R);
-        const res = await sample(rubricPrompt(R.ctx, max), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false }));
+      // The mark scheme and the engine check of the student's steps don't depend on each other: they run together
+      // (they used to run one after the other), and the grading waits for both.
+      const numbered = G.transcript.split("\n").map((l, i) => (/^L\d+:/.test(l) ? l : "L" + (i + 1) + ": " + l)).join("\n");
+      G.transcript = numbered;
+      const needRubric = !G.rubric || markNum(G.rubric.total) !== max;
+      G.busy = needRubric ? "rubric" : "check"; renderGrade(R);
+      const rubricJob = needRubric ? sample(rubricPrompt(R.ctx, max), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false })).then((res) => {
         const rb = parseJsonTag(res.text, "rubric");
         if (!rb || !Array.isArray(rb.parts) || !rb.parts.length) throw { code: "bad_output" };
         rb.total = max;
-        G.rubric = rb; G.max = max;
-      }
-      G.busy = "check"; renderGrade(R);
-      const numbered = G.transcript.split("\n").map((l, i) => (/^L\d+:/.test(l) ? l : "L" + (i + 1) + ": " + l)).join("\n");
-      G.transcript = numbered;
-      G.steps = await stepCheckCore(R, numbered, ctl.signal, R.ctx.solution, true);
+        return rb;
+      }) : Promise.resolve(G.rubric);
+      const stepsJob = stepCheckCore(R, numbered, ctl.signal, R.ctx.solution, true).then((s) => { if (G.busy === "check") renderGrade(R); return s; });
+      rubricJob.then(() => { if (G.busy === "rubric") { G.busy = "check"; renderGrade(R); } }, () => {});
+      const [rb, steps] = await Promise.all([rubricJob, stepsJob]);
+      G.rubric = rb; G.max = max; G.steps = steps;
       G.busy = "grade"; renderGrade(R);
       const res2 = await sample(gradePrompt(R.ctx, G), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false }));
       const gr = parseJsonTag(res2.text, "grade");
@@ -195,7 +202,7 @@
     const readBtn = q("#gradeReadBtn"), runBtn = q("#gradeRunBtn"), ta = q("#gradeText");
     readBtn.textContent = G.busy === "read" ? (vi ? "Đang đọc bài…" : "Reading…") : (vi ? "Đọc bài làm" : "Read my work");
     readBtn.disabled = !files.length || !!G.busy || !ready;
-    runBtn.textContent = G.busy === "rubric" ? (vi ? "Đang lập biểu điểm…" : "Writing the mark scheme…") : G.busy === "check" ? (vi ? "Engine đang kiểm từng bước…" : "Checking every step…") : G.busy === "grade" ? (vi ? "Đang chấm…" : "Grading…") : (G.result ? (vi ? "Chấm lại" : "Grade again") : (vi ? "Chấm bài" : "Grade"));
+    runBtn.textContent = G.busy === "rubric" ? (vi ? "Đang lập biểu điểm, engine kiểm từng bước…" : "Writing the mark scheme, checking every step…") : G.busy === "check" ? (vi ? "Engine đang kiểm từng bước…" : "Checking every step…") : G.busy === "grade" ? (vi ? "Đang chấm…" : "Grading…") : (G.result ? (vi ? "Chấm lại" : "Grade again") : (vi ? "Chấm bài" : "Grade"));
     runBtn.disabled = !!G.busy || !ready;
     if (document.activeElement !== ta) ta.value = G.transcript || "";
     ta.placeholder = vi ? "Bản chép bài làm hiện ở đây (em có thể gõ thẳng bài làm vào đây)…" : "The transcript appears here (or type your write-up directly)…";
