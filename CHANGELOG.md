@@ -12,7 +12,7 @@ scouted.
 | Engine scout checks | 2.3.0 | 2.4.1 |
 |---|---:|---:|
 | Node parser cases | 23 | 62 (19 new accepted + 20 new refusals) |
-| Exact solver integration | not separately exercised | added to the Node test; it now starts/stops the native solver server itself and checks exact status plus task shape |
+| Exact solver integration | not separately exercised | 19/19 accepted forms passed exact-solver integration on GitHub Actions run 16; the Node test starts/stops the native server itself and checks exact status, completeness and task shape |
 | Browser end-to-end latency / call count | existing baseline only | not run here; the historical Playwright harness depends on private local assets outside this repository |
 
 - New accepted tasks are sent individually to the local algebra server at 127.0.0.1:8766/alg with an 8-second
