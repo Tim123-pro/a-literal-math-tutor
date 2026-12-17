@@ -2,6 +2,31 @@
 
 The version is shown at the bottom of Settings (`APP_VERSION` in `src/js/01-core.js`) and saved with every run.
 
+## 2.3.0 (17 Dec 2026): the engine scout (session E3 of the engine-tools plan)
+
+Measured with `dev-tests/e2e_engine_scout.py` (mock Claude at real latencies ÷ 10, 2 calls at once, real engine),
+Normal mode, Vietnamese answer-key style, against 2.2.1:
+
+| Problem | 2.2.1 | 2.3.0 |
+|---|---|---|
+| "Giải phương trình $\sqrt{x+3}=x-3$." | ≈ 158 s, 7 calls answered | ≈ 140 s (−11 %), 6 calls |
+| "Giải bất phương trình $\frac{x-1}{x+2} \ge 0$" | ≈ 157 s | ≈ 142 s |
+| Any other wording (not taken) | ≈ 158 s | ≈ 158 s, unchanged |
+
+Together with 2.2.1: a plain equation in the default style ≈ 192 s → 140 s (−27 %) since 2.2.0.
+
+- **The engine scout** (`src/js/03b-engine-scout.js`): when the whole problem is one command around one formula
+  ("Giải phương trình / bất phương trình / hệ phương trình …", "Solve …"), the formula is turned into SymPy syntax in
+  the page (fractions, roots, powers, absolute values, implicit products, decimal commas; anything unknown → no
+  scout) and the solver runs at once, in parallel with Claude's translation call. If the solver settles it EXACTLY
+  first, the translation call is stopped and the solve starts with the engine's exact answer; otherwise nothing
+  changes. Parts, parameters, integer or interval conditions, extra words → no scout. `SCOUT.on = false` turns it off.
+- Not done, on purpose: speculative geometry. Measured on MPK (h11, the hardest regression): the engines need ≈ 3.5 s
+  after the translation (DDAR, exact check, mining); the wait before the solve is the translation call itself, which
+  the solve needs (CERTAINLY TRUE and the lemmas go into its prompt). Starting earlier would save ≤ 3.5 s and risk
+  the MPK result.
+- Tests: `dev-tests/test_engine_scout.js` (23 cases, node), `dev-tests/e2e_engine_scout.py`.
+
 ## 2.2.1 (17 Dec 2026): faster Normal and Deep in the answer-key style (session E2 of the engine-tools plan)
 
 Measured with `dev-tests/e2e_early_format.py` (mock Claude at real latencies ÷ 10, at most 2 calls at once as the real

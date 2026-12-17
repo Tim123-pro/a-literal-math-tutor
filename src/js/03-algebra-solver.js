@@ -50,9 +50,28 @@
     ALG.start();
     if (isSel(R)) renderSolverPanel(R);
     let feedback = "", tasks = null, results = [];
+    // 2.3.0: the engine scout (03b) reads the plainest problems itself and runs the solver at once; if that settles the
+    // problem exactly before Claude's translation answers, the translation call is stopped
+    const trCtl = new AbortController();
+    const stopTr = () => trCtl.abort();
+    signal.addEventListener("abort", stopTr, { once: true });
+    const scoutP = engineScout(ctx.problemRaw || ctx.problem) ? scoutRun(R, signal).catch(() => null) : null;
     const rounds = R.quick ? 1 : 2;
     for (let round = 0; round < rounds; round++) {
-      const res = await sample(solverPrompt(ctx, feedback), lightOptsFor(R, { effort: "medium", signal, cache: false }));
+      const resP = sample(solverPrompt(ctx, feedback), lightOptsFor(R, { effort: "medium", signal: round ? signal : trCtl.signal, cache: false }));
+      if (round === 0 && scoutP) {
+        resP.catch(() => {});
+        const first = await Promise.race([resP.then((r) => ({ r }), (e) => ({ e })), scoutP.then((v) => (v ? { scout: v } : resP.then((r) => ({ r }), (e) => ({ e }))))]);
+        if (first.scout) {
+          trCtl.abort();
+          tasks = first.scout.tasks; results = first.scout.results;
+          R.scout.used = true;
+          if (R.usage) R.usage.saved = (R.usage.saved || 0) + 1;
+          break;
+        }
+        if (first.e) throw first.e;
+      }
+      const res = await resP;
       const fresh = parseSolverTasks(res.text);
       if (!fresh) { feedback = "Your output was not a JSON array inside <tasks>."; continue; }
       if (!fresh.length) break;
@@ -78,13 +97,14 @@
       if (!bad.length) break;
       feedback = bad.map(([r, t]) => "- part " + (t.part || "?") + " (" + t.kind + "): " + r.status + (r.message ? " — " + r.message : "") + (r.notes && r.notes.length ? " — " + r.notes.join("; ") : "") + "\n  task was: " + JSON.stringify(t)).join("\n");
     }
+    signal.removeEventListener("abort", stopTr);
     if (!tasks || !tasks.length) {
       R.solver = null; ctx.solverText = ""; if (isSel(R)) renderSolverPanel(R);
       // nothing the solver could take: the certificate engine still gets inequality proofs
       if (looksIneqProof(ctx)) await algebraOnly(R, signal);
       return;
     }
-    R.solver = { status: "done", tasks, results };
+    R.solver = { status: "done", tasks, results, scout: !!(R.scout && R.scout.used) };
     ctx.solverText = solverSummary(R.solver);
     if (isSel(R)) renderSolverPanel(R);
     saveRunSoon(R);
