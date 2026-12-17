@@ -96,35 +96,75 @@
   function engineScout(text) {
     if (!SCOUT.on) return null;
     const src = String(text || "").trim();
-    // the text must be exactly one command around one formula (any other word, condition or part → no scout)
     if (!src || src.length > 400) return null;
-    const maths = [...src.matchAll(/\$\$([\s\S]+?)\$\$|\$([^$]+?)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g)];
-    if (maths.length !== 1) return null;
-    const rest = src.replace(maths[0][0], " ").replace(/\s+/g, " ").replace(/[.]\s*$/, "").trim();
-    const cmd = rest.match(SCOUT_CMD);
+    const mathRE = /\$\$([\s\S]+?)\$\$|\$([^$]+?)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    const unwrap = (body, allowPlain) => {
+      const maths = [...body.matchAll(mathRE)];
+      if (maths.length === 1) {
+        const tex = maths[0][1] || maths[0][2] || maths[0][3] || maths[0][4];
+        const rest = body.replace(maths[0][0], " ").replace(/\s+/g, " ").trim();
+        return { tex, rest };
+      }
+      if (maths.length === 0 && allowPlain) return { tex: body.trim(), rest: "" };
+      return null;
+    };
+    const makeEquation = (tex, what) => {
+      const sys = tex.match(/\\begin\{cases\}([\s\S]*?)\\end\{cases\}/)
+        || tex.match(/\\left\\\{\s*\\begin\{(?:array|aligned)\}(?:\{[^}]*\})?([\s\S]*?)\\end\{(?:array|aligned)\}/)
+        || tex.match(/\\left\\\{\s*\\begin\{matrix\}([\s\S]*?)\\end\{matrix\}\s*\\right\./);
+      if (sys) {
+        if (what && !/hệ|system/.test(what)) return null;
+        const rows = sys[1].split(/\\\\/).map((x) => x.replace(/&/g, " ").trim()).filter(Boolean);
+        if (rows.length < 2 || rows.length > 3) return null;
+        const rels = rows.map(scoutRelation);
+        if (rels.some((r) => !r || r.rel !== "=")) return null;
+        const vars = [...new Set(rels.flatMap((r) => r.vars))].sort();
+        if (vars.length < 2 || vars.length > rows.length || vars.some((v) => /[ei]/.test(v))) return null;
+        return { kind: "system", task: { id: "t1", part: "", kind: "system", vars, equations: rels.map((r) => r.text), plain: "scout: system" } };
+      }
+      if (/hệ|system/.test(what || "")) return null;
+      const r = scoutRelation(tex);
+      if (!r || r.vars.length !== 1 || /[ei]/.test(r.vars[0])) return null;
+      if (r.rel === "=") {
+        if (/bất|inequality/.test(what || "")) return null;
+        return { kind: "equation", task: { id: "t1", part: "", kind: "equation", vars: r.vars, goal: r.text, plain: "scout: equation" } };
+      }
+      if (what && !/bất|inequality/.test(what)) return null;
+      return { kind: "inequality_solve", task: { id: "t1", part: "", kind: "inequality_solve", vars: r.vars, goal: r.text, plain: "scout: inequality" } };
+    };
+    // "Tìm x, biết ..." has two possible math spans ($x$ and the equation).
+    const find = src.match(/^\s*Tìm\s+\$?x\$?\s*,?\s*biết\s*:?\s*([\s\S]+)$/i);
+    if (find) {
+      const f = unwrap(find[1], true);
+      if (!f || f.rest) return null;
+      const out = makeEquation(f.tex, "");
+      return out && out.kind === "equation" && out.task.vars.length === 1 && out.task.vars[0] === "x" ? out : null;
+    }
+    // Evaluation accepts only numeric expressions built from digits, roots, fractions, powers and pi.
+    const ev = src.match(/^\s*(?:Tính(?:\s+giá\s+trị(?:\s+của\s+biểu\s+thức(?:\s+[A-Za-z])?)?)?|Evaluate|Compute)\s*:?\s*([\s\S]+)$/i);
+    if (ev) {
+      const f = unwrap(ev[1], true);
+      if (!f || f.rest) return null;
+      let tex = f.tex.trim();
+      tex = tex.replace(/^[A-Z]\s*=\s*/, "");
+      const commands = [...tex.matchAll(/\\([A-Za-z]+)/g)].map((m) => m[1]);
+      if (commands.some((n) => !["sqrt", "frac", "dfrac", "tfrac", "pi", "left", "right", "cdot", "times"].includes(n))) return null;
+      if (/[A-Za-z]/.test(tex.replace(/\\[A-Za-z]+/g, ""))) return null;
+      const goal = scoutTex(tex);
+      if (!goal) return null;
+      return { kind: "evaluate", task: { id: "t1", part: "", kind: "evaluate", vars: [], goal, plain: "scout: evaluate" } };
+    }
+    // "Giải phương trình sau:" may put a bare formula on the next line.
+    let f = unwrap(src, false);
+    if (!f) {
+      const lines = src.split(/\r?\n/);
+      if (lines.length !== 2 || !SCOUT_CMD.test(lines[0])) return null;
+      f = { tex: lines[1].trim(), rest: lines[0].trim() };
+    }
+    const cmd = f.rest.replace(/[.]\s*$/, "").trim().match(SCOUT_CMD);
     if (!cmd) return null;
     const what = (cmd[1] || cmd[2] || "").toLowerCase();
-    const tex = maths[0][1] || maths[0][2] || maths[0][3] || maths[0][4];
-    const sys = tex.match(/\\begin\{cases\}([\s\S]*?)\\end\{cases\}/) || tex.match(/\\left\\\{\s*\\begin\{(?:array|aligned)\}(?:\{[^}]*\})?([\s\S]*?)\\end\{(?:array|aligned)\}/);
-    if (sys) {
-      if (what && !/hệ|system/.test(what)) return null;
-      const rows = sys[1].split(/\\\\/).map((x) => x.replace(/&/g, " ").trim()).filter(Boolean);
-      if (rows.length < 2 || rows.length > 3) return null;
-      const rels = rows.map(scoutRelation);
-      if (rels.some((r) => !r || r.rel !== "=")) return null;
-      const vars = [...new Set(rels.flatMap((r) => r.vars))].sort();
-      if (vars.length < 2 || vars.length > rows.length || vars.some((v) => /[ei]/.test(v))) return null;
-      return { kind: "system", task: { id: "t1", part: "", kind: "system", vars, equations: rels.map((r) => r.text), plain: "scout: system" } };
-    }
-    if (/hệ|system/.test(what)) return null;
-    const r = scoutRelation(tex);
-    if (!r || r.vars.length !== 1 || /[ei]/.test(r.vars[0])) return null;   // e and i could be constants
-    if (r.rel === "=") {
-      if (/bất|inequality/.test(what)) return null;
-      return { kind: "equation", task: { id: "t1", part: "", kind: "equation", vars: r.vars, goal: r.text, plain: "scout: equation" } };
-    }
-    if (what && !/bất|inequality/.test(what)) return null;
-    return { kind: "inequality_solve", task: { id: "t1", part: "", kind: "inequality_solve", vars: r.vars, goal: r.text, plain: "scout: inequality" } };
+    return makeEquation(f.tex, what);
   }
   // the scout's solver run; resolves with {tasks, results} only when every result is exact, else null
   async function scoutRun(R, signal) {
