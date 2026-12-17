@@ -1943,28 +1943,49 @@ def _rational_between_parameter_values(a, b):
     raise ValueError("could not choose a rational sample between critical values")
 
 
-def _exact_parameter_solution_set(critical, count_solutions, want, kreq):
-    """Decompose the whole real parameter line into exact open cells and exact critical points."""
+def _exact_parameter_solution_set(critical, count_solutions, want, kreq, holds_fn=None):
+    """Decompose the whole real parameter line into exact open cells and exact critical points.
+    holds_fn(m value) -> bool replaces the solution count when given (inequalities)."""
     cuts = sorted(critical, key=lambda z: float(z))
     edges = [-sp.oo] + cuts + [sp.oo]
+    def holds(v):
+        if holds_fn is not None:
+            return holds_fn(v)
+        count = count_solutions(v)
+        return (count == kreq) if want == "count" else (count == 1) if want in ("unique", "one") else (count >= 1)
     S = sp.EmptySet
+    if not cuts:
+        return (sp.S.Reals if holds(sp.Integer(0)) else sp.EmptySet), cuts
     for a, b in zip(edges, edges[1:]):
-        sample = _rational_between_parameter_values(a, b)
-        count = count_solutions(sample)
-        holds = (count == kreq) if want == "count" else (count == 1) if want in ("unique", "one") else (count >= 1)
-        if holds:
+        if holds(_rational_between_parameter_values(a, b)):
             S = sp.Union(S, sp.Interval.open(a, b))
     for value in cuts:
-        count = count_solutions(value)
-        holds = (count == kreq) if want == "count" else (count == 1) if want in ("unique", "one") else (count >= 1)
-        if holds:
+        if holds(value):
             S = sp.Union(S, sp.FiniteSet(value))
-    if not cuts:
-        count = count_solutions(sp.Integer(0))
-        holds = (count == kreq) if want == "count" else (count == 1) if want in ("unique", "one") else (count >= 1)
-        if holds:
-            S = sp.S.Reals
     return S, cuts
+
+
+def _poly_ineq_exact(P, x, op, mode, in_dom, xlo, xhi):
+    """Does P(x) op 0 hold for all x (mode all_x) / some x (exists_x) of the domain? Exact, for a polynomial
+    with rational coefficients: the sign of P is constant between consecutive real roots, so the roots, the
+    domain's ends and one rational point in each gap decide it."""
+    test = {">=": lambda v: v >= 0, ">": lambda v: v > 0, "<=": lambda v: v <= 0, "<": lambda v: v < 0}[op]
+    if P.is_zero:
+        ok = test(0)
+        return ok
+    if any(not c.is_Rational for c in P.all_coeffs()):
+        raise ValueError("algebraic coefficients")
+    lo = xlo if xlo is not None else -sp.oo
+    hi = xhi if xhi is not None else sp.oo
+    roots = [] if P.degree() <= 0 else sorted(set(r for r in sp.Poly(sp.sqf_part(P.as_expr()), x).real_roots() if lo <= r <= hi), key=lambda z: float(z))
+    marks = [lo] + [r for r in roots if r != lo and r != hi] + [hi]
+    pts = [r for r in roots] + [b for b in (xlo, xhi) if b is not None]
+    for a, b in zip(marks, marks[1:]):
+        pts.append(_rational_between_parameter_values(a, b))
+    vals = [test(P.eval(v)) for v in pts if in_dom(v)]
+    if not vals:
+        raise ValueError("empty domain")
+    return all(vals) if mode == "all_x" else any(vals)
 
 
 # ================================================================ PARAMETER (tìm m để …)
@@ -1996,10 +2017,10 @@ def parameter(task, R, budget_s):
     mlo, mhi = sp.Rational(str(mr[0])), sp.Rational(str(mr[1]))
     num_e = sp.fraction(sp.together(e))[0]
     den_e = sp.fraction(sp.together(e))[1]
-    critical_data = _parameter_critical_values(
-        [("goal", e)] + [("given %d" % i, c[0]) for i, c in enumerate(cons)],
-        x, m, xlo, xhi,
-    )
+    # time-limited like the old critical-value step (resultants and factorisations can be slow): on running out of
+    # time the decomposition is skipped and the scan below answers, as before
+    critical_data = attempt(_parameter_critical_values, min(4.0, budget_s * 0.3), None,
+                            [("goal", e)] + [("given %d" % i, c[0]) for i, c in enumerate(cons)], x, m, xlo, xhi)
     try:
         poly_ok = (critical_data is not None
                    and (sp.Poly(num_e, x).is_zero
@@ -2099,12 +2120,44 @@ def parameter(task, R, budget_s):
     # For univariate rational equations, the critical-value arrangement is a complete
     # decomposition of the real m-line. Evaluate one exact rational sample per open
     # cell and every algebraic boundary itself; do not infer the answer from a finite scan.
-    if op == "==" and poly_ok and not cons and want in ("has_solution", "count", "unique", "one"):
+    # givens that only bound x ("x > 0", "x <= 4": one lower and one upper bound at most) are exactly the domain
+    # [xlo, xhi] with its strictness, so the exact decompositions below may use them
+    def _bound_kind(c):
+        try:
+            P = sp.Poly(c[0], x)
+            if P.degree() != 1 or P.LC() != 1 or P.free_symbols - {x} or m in c[0].free_symbols:
+                return None
+        except Exception:
+            return None
+        return "lo" if c[1] in (">", ">=") else "hi" if c[1] in ("<", "<=") else None
+    kinds = [_bound_kind(c) for c in cons]
+    only_domain = all(kinds) and kinds.count("lo") <= 1 and kinds.count("hi") <= 1 and not (kinds.count("lo") and x.is_positive)
+    # 2.4.2 review: the same exact decomposition for a polynomial inequality "for all x" / "for some x" when every
+    # critical value is rational (the usual school case: x^2 + m x + 1 >= 0 for all x)
+    if (op in (">=", ">", "<=", "<") and poly_ok and only_domain and den_e == 1 and want in ("all_x", "exists_x", "has_solution")
+            and crit and all(c.is_Rational for c in crit)):
+        t0 = time.perf_counter()
+        mode = "all_x" if want == "all_x" else "exists_x"
+        got = attempt(_exact_parameter_solution_set, min(6.0, budget_s * 0.4), None, crit, None, want, 0,
+                      lambda mv: _poly_ineq_exact(sp.Poly(num_e.subs(m, mv), x), x, op, mode, in_dom, xlo, xhi))
+        if got is not None:
+            exact_set, exact_cuts = got
+            R.method("exact parameter-cell decomposition (inequality)", "proved", t0,
+                     "%d critical value(s), %d open cell(s)" % (len(exact_cuts), len(exact_cuts) + 1))
+            R.set(status="solved_exact", answer_latex=pname + " \\in " + sp.latex(exact_set),
+                  set=str(exact_set), boundaries=[sp.latex(c) for c in exact_cuts],
+                  critical_sources={sp.sstr(c): critical_data[c] for c in exact_cuts},
+                  verification={"method": "complete real-root arrangement", "exact": True},
+                  evidence="the whole real parameter line was partitioned at every exact critical value; in each cell and at each critical value the sign of the polynomial was decided exactly between its real roots")
+            return
+    if op == "==" and poly_ok and only_domain and want in ("has_solution", "count", "unique", "one"):
         t0 = time.perf_counter()
         try:
-            exact_set, exact_cuts = _exact_parameter_solution_set(
-                crit, count_solutions, want, 1 if want in ("unique", "one") else kreq
-            )
+            got = attempt(_exact_parameter_solution_set, min(6.0, budget_s * 0.4), None,
+                          crit, count_solutions, want, 1 if want in ("unique", "one") else kreq)
+            if got is None:
+                raise ValueError("not finished in time")
+            exact_set, exact_cuts = got
             R.method("exact parameter-cell decomposition", "proved", t0,
                      "%d critical value(s), %d open cell(s)" % (len(exact_cuts), len(exact_cuts) + 1))
             R.set(status="solved_exact", answer_latex=pname + " \\in " + sp.latex(exact_set),

@@ -60,6 +60,48 @@ class ExactParameterDecompositionTests(unittest.TestCase):
         self.assertEqual(out["set"], "Interval.open(0, oo)")
         self.assertIn("domain boundary", " ".join(sum(out["critical_sources"].values(), [])))
 
+    # review (Claude): inequalities "for all x" / "for some x", and givens that only bound x
+    def test_inequality_for_all_x_is_exact(self):
+        out = run_parameter({"id": "p6", "kind": "parameter", "vars": ["x"], "param": "m",
+                             "goal": "x**2 + m*x + 1 >= 0", "want": "all_x"})
+        self.assertEqual(out["status"], "solved_exact")
+        self.assertEqual(out["set"], "Interval(-2, 2)")
+
+    def test_strict_inequality_for_all_x(self):
+        out = run_parameter({"id": "p7", "kind": "parameter", "vars": ["x"], "param": "m",
+                             "goal": "m*x**2 - 2*x + m > 0", "want": "all_x"})
+        self.assertEqual(out["status"], "solved_exact")
+        self.assertEqual(out["set"], "Interval.open(1, oo)")
+
+    def test_inequality_for_some_x(self):
+        out = run_parameter({"id": "p8", "kind": "parameter", "vars": ["x"], "param": "m",
+                             "goal": "x**2 - 2*x + m <= 0", "want": "has_solution"})
+        self.assertEqual(out["status"], "solved_exact")
+        self.assertEqual(out["set"], "Interval(-oo, 1)")
+
+    def test_inequality_on_a_given_half_line(self):
+        out = run_parameter({"id": "p9", "kind": "parameter", "vars": ["x"], "param": "m",
+                             "goal": "x**2 - m*x + 1 >= 0", "given": ["x > 0"], "want": "all_x"})
+        self.assertEqual(out["status"], "solved_exact")
+        self.assertEqual(out["set"], "Interval(-oo, 2)")
+
+    def test_two_roots_in_a_given_interval(self):
+        out = run_parameter({"id": "p10", "kind": "parameter", "vars": ["x"], "param": "m",
+                             "goal": "x**2 - 4*x + m = 0", "given": ["x >= 0", "x <= 3"], "want": "count", "count": 2})
+        self.assertEqual(out["status"], "solved_exact")
+        self.assertEqual(out["set"], "Interval.Ropen(3, 4)")
+
+    def test_irrational_critical_values_keep_the_scan(self):
+        # critical values ±2*sqrt(2): the inequality decomposition is for rational ones only
+        out = run_parameter({"id": "p11", "kind": "parameter", "vars": ["x"], "param": "m",
+                             "goal": "x**2 + m*x + 2 >= 0", "want": "all_x"})
+        self.assertIn(out["status"], ("solved_recognised", "solved_numeric"))
+
+    def test_given_that_is_not_a_bound_keeps_the_old_path(self):
+        out = run_parameter({"id": "p12", "kind": "parameter", "vars": ["x"], "param": "m",
+                             "goal": "x**2 - m = 0", "given": ["x**2 >= 1"], "want": "has_solution"})
+        self.assertNotIn("decomposition", " ".join(x["name"] for x in out.get("methods", [])))
+
 
 if __name__ == "__main__":
     unittest.main()

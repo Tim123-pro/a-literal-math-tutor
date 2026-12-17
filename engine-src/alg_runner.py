@@ -579,16 +579,6 @@ def run(job):
         if mover not in syms:
             return {"status": "bad_model", "message": "move must name a model parameter"}
         fixed_spec = job.get("locus_fixed") or {}
-        if len(names) == 1 or (isinstance(fixed_spec, dict) and set(fixed_spec) == (set(names) - {mover})):
-            from guard import attempt
-            exact_locus = attempt(_symbolic_locus, max(0.5, deadline - time.time()), None,
-                                  env[pt], syms, mover, fixed_spec)
-            if exact_locus:
-                res.update(exact_locus)
-                res["coords"] = coords_at(fig_vals)
-                res["parameter_range"] = (job.get("domain") or {}).get(mover)
-                res["seconds"] = round(time.time() - t0, 2)
-                return res
         fixed = dict(zip(names, fig_vals))
         lo, hi = dom[mover]
         pts = []
@@ -620,6 +610,36 @@ def run(job):
                 res.update(out)
             else:
                 res.update(status="locus", curve="other", equation="not a line or conic")
+        # Review of #94: the exact implicit equation is ADDED to the numeric result (the page reads status "locus",
+        # curve, centre, radius and the trace), within a short time limit so a hard elimination never delays it.
+        if len(names) == 1 or (isinstance(fixed_spec, dict) and set(fixed_spec) == (set(names) - {mover})):
+            from guard import attempt
+            exact_locus = attempt(_symbolic_locus, min(3.0, max(0.2, deadline - time.time())), None,
+                                  env[pt], syms, mover, fixed_spec)
+            if exact_locus:
+                res["exact_equation"] = exact_locus["equation"]
+                res["exact_equations"] = exact_locus["equations"]
+                res["verification"] = exact_locus["verification"]
+                res["parameter_range"] = (job.get("domain") or {}).get(mover)
+                # the exact equation also settles the kind of curve (the numeric fit called y = x^2 an ellipse)
+                try:
+                    Xs, Ys = sp.symbols("X Y")
+                    Pc = sp.Poly(sp.sympify(exact_locus["implicit_polynomials"][0]), Xs, Ys)
+                    if Pc.total_degree() == 1:
+                        res["curve"] = "line"; res.pop("center", None); res.pop("radius", None)
+                    elif Pc.total_degree() == 2:
+                        A, B, C = Pc.coeff_monomial(Xs**2), Pc.coeff_monomial(Xs*Ys), Pc.coeff_monomial(Ys**2)
+                        D, E, F = Pc.coeff_monomial(Xs), Pc.coeff_monomial(Ys), Pc.coeff_monomial(1)
+                        disc = B * B - 4 * A * C
+                        if B == 0 and A == C and A != 0:
+                            r2 = (D * D + E * E) / (4 * A * A) - F / A
+                            if r2 > 0:
+                                res["curve"] = "circle"; res["center"] = [float(-D / (2 * A)), float(-E / (2 * A))]; res["radius"] = float(sp.sqrt(r2))
+                        else:
+                            res["curve"] = "ellipse" if disc < 0 else "parabola" if disc == 0 else "hyperbola"
+                            res.pop("center", None); res.pop("radius", None)
+                except Exception:
+                    pass
     else:
         return {"status": "bad_model", "message": "unknown kind " + kind}
     res["seconds"] = round(time.time() - t0, 2)

@@ -1,3 +1,5 @@
+# Changelog
+
 ## 2.4.2 (17 Dec 2026): exact parameter-cell decomposition and symbolic loci
 
 - Univariate rational parameter equations are partitioned over the entire real parameter line, not inferred from a finite parameter scan.
@@ -5,8 +7,19 @@
 - Each open parameter cell is evaluated at an exact rational sample; every algebraic critical boundary is evaluated separately.
 - Exact decomposition is limited to the supported rational-polynomial family without extra constraints; unsupported cases retain conservative scan/recognition statuses.
 - Added regressions for discriminant, denominator-resultant, leading-coefficient and positive-domain-boundary transitions.
-
-# Changelog
+- Review (Claude): the critical values and the cell decomposition are time-limited again (4 s / 6 s, like the old
+  critical-value step; on running out of time the scan answers as before). **Loci: the exact equation is added to
+  the numeric result instead of replacing it** (the page reads status "locus", the curve, centre, radius and the
+  trace; "locus_exact" showed nothing and dropped the drawing), within 3 s, and it now decides the kind of curve
+  exactly (the numeric fit called y = x² an ellipse). The prompt line for a locus includes the exact equation.
+- Review (Claude), more: **the same exact cell decomposition for polynomial inequalities** "for all x" / "for some
+  x" when every critical value is rational (x² + mx + 1 ≥ 0 for all x → m ∈ [−2, 2], decided exactly by the real
+  roots in each cell), and **givens that only bound x** ("x > 0", "0 ≤ x ≤ 3") are allowed in both decompositions
+  (they are the domain). Without this, the PR had downgraded such problems to "recognised" (the app's own self-test
+  failed on x² + mx + 1 ≥ 0). 7 more regression tests (12 in all).
+- Numbers (solver eval, 78 problems, native): right 74 / unsure 4 / WRONG 0 before and after; 15.1 → 13.5 s; all
+  8 parameter problems (pm01–pm08) are now proven by the exact decomposition (before: 6 "exact" partly from a scan,
+  which was never a proof). App self-test (real Pyodide worker) 23/23; geometry unchanged (no geometry file changed).
 
 ## 2.4.1 (17 Dec 2026): more problem types for the engine scout (Job 1)
 
