@@ -1,6 +1,7 @@
 // The engine scout (03b): which problems it takes, and the SymPy it writes. Run from the repo root: node dev-tests/test_engine_scout.js
 const fs = require("node:fs");
 const vm = require("node:vm");
+const { spawn } = require("node:child_process");
 const src = fs.readFileSync("src/js/03b-engine-scout.js", "utf8");
 const ctx = { window: {}, console };
 vm.runInNewContext(src + "\nthis.engineScout = engineScout; this.scoutTex = scoutTex;", ctx);
@@ -75,7 +76,29 @@ const refused = [
 for (const [label, input] of refused) eq(label, ctx.engineScout(input), null);
 
 (async () => {
+  let server = null;
   try {
+    // Start the native algebra engine from engine-src so its imports resolve exactly as in development.
+    server = spawn(process.env.PYTHON || "python3", ["../dev-tests/server2.py"], {
+      cwd: "engine-src", stdio: "ignore"
+    });
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    let ready = false;
+    for (let i = 0; i < 80; i++) {
+      if (server.exitCode !== null) throw new Error("server2.py exited with code " + server.exitCode);
+      try {
+        const response = await fetch("http://127.0.0.1:8766/alg", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "solve", tasks: [{ kind: "evaluate", vars: [], goal: "1+1" }], seconds: 2 })
+        });
+        if (response.ok) {
+          const payload = await response.json();
+          if (payload?.results?.[0]?.status === "value_exact") { ready = true; break; }
+        }
+      } catch (_) {}
+      await pause(100);
+    }
+    if (!ready) throw new Error("native algebra server did not become ready on 127.0.0.1:8766");
     for (const item of solverCases) {
       const response = await fetch("http://127.0.0.1:8766/alg", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -83,15 +106,20 @@ for (const [label, input] of refused) eq(label, ctx.engineScout(input), null);
       });
       if (!response.ok) throw new Error("HTTP " + response.status);
       const payload = await response.json();
-      const status = payload && payload.results && payload.results[0] && payload.results[0].status;
+      const result = payload?.results?.[0];
+      const status = result?.status;
       const want = item.kind === "evaluate" ? "value_exact" : "solved_exact";
       eq("solver exact: " + item.label + " (" + status + ")", status, want);
+      if (item.kind !== "evaluate" && status === "solved_exact") {
+        eq("solver completeness: " + item.label, result.complete, true);
+      }
     }
   } catch (e) {
     bad++;
-    console.log("FAIL solver integration: " + e.message + " (start dev-tests/server2.py on port 8766)");
+    console.log("FAIL solver integration: " + e.message);
+  } finally {
+    if (server && server.exitCode === null) server.kill();
   }
   console.log(bad ? bad + " FAILED" : "ALL PASS");
   process.exit(bad ? 1 : 0);
 })();
-
