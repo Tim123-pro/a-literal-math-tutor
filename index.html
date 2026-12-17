@@ -8150,6 +8150,121 @@ def run_code(task, R, budget_s):
         except Exception:
             R.set(claim_check={"matches": str(task["claim"]).strip() == str(ans).strip()})
 
+
+def _parameter_critical_values(expressions, x, m, xlo=None, xhi=None):
+    """Return every algebraic parameter value where the real-root arrangement can change.
+
+    For each numerator and denominator in x, include its discriminant, leading
+    coefficient and values at finite domain ends. Pairwise resultants capture
+    collisions between roots (including numerator/denominator and given
+    constraints). A degree-zero polynomial is included directly because it can
+    vanish for an isolated parameter value. None means the input is outside the
+    supported Q[m][x] family, so callers must not claim an exact decomposition.
+    """
+    polys = []
+    for label, expr in expressions:
+        try:
+            numerator, denominator = sp.fraction(sp.together(expr))
+            for suffix, piece in (("numerator", numerator), ("denominator", denominator)):
+                P = sp.Poly(piece, x)
+                if P.is_zero:
+                    continue
+                if any(not coefficient.free_symbols <= {m} for coefficient in P.all_coeffs()):
+                    return None
+                if suffix == "denominator" and P.degree() == 0 and P.as_expr() == 1:
+                    continue
+                polys.append((label + " " + suffix, P))
+        except Exception:
+            return None
+    critical = {}
+    conditions = []
+    for label, P in polys:
+        if P.degree() <= 0:
+            conditions.append((label + " vanishes", P.as_expr()))
+            continue
+        conditions.append((label + " leading coefficient", P.LC()))
+        if P.degree() >= 2:
+            conditions.append((label + " discriminant", sp.discriminant(P.as_expr(), x)))
+        if xlo is not None:
+            conditions.append((label + " at lower domain boundary", P.as_expr().subs(x, xlo)))
+        if xhi is not None:
+            conditions.append((label + " at upper domain boundary", P.as_expr().subs(x, xhi)))
+    for i, (label_a, A) in enumerate(polys):
+        for label_b, B in polys[i + 1:]:
+            if A.as_expr() == B.as_expr():
+                continue
+            try:
+                conditions.append((label_a + " / " + label_b + " resultant", sp.resultant(A.as_expr(), B.as_expr(), x)))
+            except Exception:
+                return None
+    for label, condition in conditions:
+        try:
+            condition = sp.factor(condition)
+            if condition == 0 or m not in condition.free_symbols:
+                continue
+            if not condition.free_symbols <= {m}:
+                return None
+            Pm = sp.Poly(condition, m)
+            if Pm.is_zero or Pm.degree() <= 0:
+                continue
+            for root in Pm.real_roots():
+                critical.setdefault(root, set()).add(label)
+        except Exception:
+            return None
+    return {root: sorted(labels) for root, labels in critical.items()}
+
+
+def _rational_between_parameter_values(a, b):
+    """Choose an exact rational sample strictly between two real algebraic endpoints."""
+    if a == -sp.oo and b == sp.oo:
+        return sp.Integer(0)
+    if a == -sp.oo:
+        q = sp.Integer(math.floor(float(b)) - 1)
+        while not q < b:
+            q -= 1
+        return q
+    if b == sp.oo:
+        q = sp.Integer(math.ceil(float(a)) + 1)
+        while not a < q:
+            q += 1
+        return q
+    mid = (a + b) / 2
+    scale = 1
+    for _ in range(18):
+        q = sp.Rational(math.floor(float(mid) * scale), scale)
+        if a < q < b:
+            return q
+        q = sp.Rational(math.ceil(float(mid) * scale), scale)
+        if a < q < b:
+            return q
+        scale *= 10
+    raise ValueError("could not choose a rational sample between critical values")
+
+
+def _exact_parameter_solution_set(critical, count_solutions, want, kreq):
+    """Decompose the whole real parameter line into exact open cells and exact critical points."""
+    cuts = sorted(critical, key=lambda z: float(z))
+    edges = [-sp.oo] + cuts + [sp.oo]
+    S = sp.EmptySet
+    for a, b in zip(edges, edges[1:]):
+        sample = _rational_between_parameter_values(a, b)
+        count = count_solutions(sample)
+        holds = (count == kreq) if want == "count" else (count == 1) if want in ("unique", "one") else (count >= 1)
+        if holds:
+            S = sp.Union(S, sp.Interval.open(a, b))
+    for value in cuts:
+        count = count_solutions(value)
+        holds = (count == kreq) if want == "count" else (count == 1) if want in ("unique", "one") else (count >= 1)
+        if holds:
+            S = sp.Union(S, sp.FiniteSet(value))
+    if not cuts:
+        count = count_solutions(sp.Integer(0))
+        holds = (count == kreq) if want == "count" else (count == 1) if want in ("unique", "one") else (count >= 1)
+        if holds:
+            S = sp.S.Reals
+    return S, cuts
+
+
 # ================================================================ PARAMETER (tìm m để …)
 def parameter(task, R, budget_s):
     """All values of a parameter m for which an equation / inequality in x has a property:
@@ -8179,8 +8294,14 @@ def parameter(task, R, budget_s):
     mlo, mhi = sp.Rational(str(mr[0])), sp.Rational(str(mr[1]))
     num_e = sp.fraction(sp.together(e))[0]
     den_e = sp.fraction(sp.together(e))[1]
+    critical_data = _parameter_critical_values(
+        [("goal", e)] + [("given %d" % i, c[0]) for i, c in enumerate(cons)],
+        x, m, xlo, xhi,
+    )
     try:
-        poly_ok = sp.Poly(num_e, x).degree() >= 1 and all(c.free_symbols <= {m} for c in sp.Poly(num_e, x).coeffs())
+        poly_ok = (critical_data is not None
+                   and (sp.Poly(num_e, x).is_zero
+                        or all(c.free_symbols <= {m} for c in sp.Poly(num_e, x).all_coeffs())))
     except Exception:
         poly_ok = False
     XL, XH = float(xlo) if xlo is not None else -60.0, float(xhi) if xhi is not None else 60.0
@@ -8266,21 +8387,32 @@ def parameter(task, R, budget_s):
             if want in ("unique", "one"): return c == 1
             return c >= 1
         return ineq_holds(mv, "exists_x" if want in ("exists_x", "has_solution") else "all_x")
-    # exact critical values of m
-    crit = set()
+    # Exact critical values: numerator/denominator discriminants, leading coefficients,
+    # domain-boundary roots and pairwise resultants (including poles and given constraints).
+    crit = set(critical_data or {})
     t0 = time.perf_counter()
     if poly_ok:
-        def crits():
-            out = set()
-            P = sp.Poly(num_e, x)
-            for piece in [sp.discriminant(P.as_expr(), x), P.LC()] + [num_e.subs(x, b) for b in (xlo, xhi) if b is not None]:
-                piece = sp.factor(piece)
-                if piece.free_symbols != {m}: continue
-                for r in sp.Poly(piece, m).real_roots():
-                    out.add(r)
-            return out
-        crit = attempt(crits, min(4.0, budget_s * 0.3), set()) or set()
-        R.method("exact critical values (discriminant, leading coefficient, domain ends)", "ok", t0, ", ".join(sp.latex(c) for c in sorted(crit, key=lambda z: float(z))[:8]))
+        R.method("exact critical values (discriminants, leading coefficients, poles, resultants and domain ends)",
+                 "ok", t0, ", ".join(sp.latex(c) for c in sorted(crit, key=lambda z: float(z))[:12]))
+    # For univariate rational equations, the critical-value arrangement is a complete
+    # decomposition of the real m-line. Evaluate one exact rational sample per open
+    # cell and every algebraic boundary itself; do not infer the answer from a finite scan.
+    if op == "==" and poly_ok and not cons and want in ("has_solution", "count", "unique", "one"):
+        t0 = time.perf_counter()
+        try:
+            exact_set, exact_cuts = _exact_parameter_solution_set(
+                crit, count_solutions, want, 1 if want in ("unique", "one") else kreq
+            )
+            R.method("exact parameter-cell decomposition", "proved", t0,
+                     "%d critical value(s), %d open cell(s)" % (len(exact_cuts), len(exact_cuts) + 1))
+            R.set(status="solved_exact", answer_latex=pname + " \\in " + sp.latex(exact_set),
+                  set=str(exact_set), boundaries=[sp.latex(c) for c in exact_cuts],
+                  critical_sources={sp.sstr(c): critical_data[c] for c in exact_cuts},
+                  verification={"method": "complete real-root arrangement", "exact": True},
+                  evidence="the whole real parameter line was partitioned at every exact discriminant, leading-coefficient, denominator, resultant and domain-boundary critical value; each open cell was tested at an exact rational sample and each boundary was evaluated exactly")
+            return
+        except Exception as ex:
+            R.method("exact parameter-cell decomposition", "not finished", t0, str(ex)[:160])
     # isolation m = g(x), when the parameter appears linearly (the usual school method)
     try:
         if sp.degree(num_e, m) == 1:
@@ -8360,7 +8492,7 @@ def parameter(task, R, budget_s):
         except Exception:
             pass
     exact_cuts = all(not isinstance(c, sp.Float) for c in cuts)
-    R.set(status="partial" if not scan_complete else "solved_exact" if exact_cuts and poly_ok else "solved_recognised" if exact_cuts else "solved_numeric",
+    R.set(status="partial" if not scan_complete else "solved_recognised" if exact_cuts else "solved_numeric",
           answer_latex=pname + " \\in " + lat, set=str(S), boundaries=[sp.latex(c) for c in cuts],
           evidence=("boundaries are exact critical values; " if exact_cuts and poly_ok else "") + "the property was evaluated on %d values of %s in [%s, %s] and at every boundary%s" % (len(vals), pname, mlo, mhi, "" if not reaches else "; it still holds at the window's edge, so the set continues to " + " and ".join(reaches) + " (assumed)"))
     if task.get("claim"):
@@ -8588,6 +8720,7 @@ def run_solve(job):
             R.out["seconds"] = round(time.perf_counter() - t0, 2)
             out.append(R.out)
     return {"status": "done", "results": out, "seconds": round(time.perf_counter() - t_start, 2)}
+
 </script>
 <script type="text/plain" data-pyfile="alg_runner.py">
 # Algebra engine for geometry problems that AlphaGeometry 2's language can't express:

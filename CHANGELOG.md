@@ -1,3 +1,11 @@
+## 2.4.2 (17 Dec 2026): exact parameter-cell decomposition
+
+- Univariate rational parameter equations are partitioned over the entire real parameter line, not inferred from a finite parameter scan.
+- Critical values include numerator and denominator discriminants, leading coefficients, domain-boundary evaluations and pairwise resultants (including denominator/pole collisions).
+- Each open parameter cell is evaluated at an exact rational sample; every algebraic critical boundary is evaluated separately.
+- Exact decomposition is limited to the supported rational-polynomial family without extra constraints; unsupported cases retain conservative scan/recognition statuses.
+- Added regressions for discriminant, denominator-resultant, leading-coefficient and positive-domain-boundary transitions.
+
 # Changelog
 
 ## 2.4.1 (17 Dec 2026): more problem types for the engine scout (Job 1)
