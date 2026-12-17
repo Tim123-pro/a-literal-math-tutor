@@ -49,11 +49,21 @@ try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH
           rec.failed = "empty_completion";
           throw { code: "empty_completion" };
         }
+        // like the real platform (tools probe, 17 Dec 2026: 2 calls run at once per viewer, the others wait their
+        // turn), a scenario with slots: N lets only N routed calls run at once
+        if (S.slots) {
+          S.__busy = S.__busy || 0; S.__queue = S.__queue || [];
+          if (S.__busy >= S.slots) await new Promise((r) => S.__queue.push(r));
+          S.__busy++;
+          rec.started = Date.now();
+          opts = Object.assign({}, opts, { __release: () => { S.__busy--; const n = S.__queue.shift(); if (n) n(); } });
+        }
         // a route may answer later (a promise); like the real sample(), aborting the signal cancels the wait
         opts = Object.assign({}, opts, { __rec: rec });
         const later = Promise.resolve(typeof reply === "function" ? reply(p) : reply);
         const sig = opts && opts.signal;
-        return stream(await (sig ? Promise.race([later, new Promise((_, rej) => { if (sig.aborted) rej({ code: "cancelled" }); sig.addEventListener("abort", () => rej({ code: "cancelled" })); })]) : later), opts);
+        try { return await stream(await (sig ? Promise.race([later, new Promise((_, rej) => { if (sig.aborted) rej({ code: "cancelled" }); sig.addEventListener("abort", () => rej({ code: "cancelled" })); })]) : later), opts); }
+        finally { if (opts.__release) opts.__release(); }
       }
     }
     if (p.includes("experienced mathematics teacher who knows school curricula")) { rec.route = "profile"; return stream(get("demo-profile"), opts); }

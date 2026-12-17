@@ -14,7 +14,7 @@
   //     which rules whether it really exists and deserves its severity, before it may block. No flag, no extra call.
   //  5. One located repair, then the engines and BOTH reviewers again on the repaired text (B keeps its independent
   //     solution). Still blocked → "not fully verified", with the open problems listed.
-  const NORMAL = { repairs: 1, testSeconds: 20, meta: true };
+  const NORMAL = { repairs: 1, testSeconds: 20, meta: true, earlyFormat: true };   // earlyFormat: 2.2.1, see examFormatEarly (05)
   if (window.__NORMAL_TEST) Object.assign(NORMAL, window.__NORMAL_TEST);   // test pages only
   const NREV = [
     { id: "A", en: "Every step", vi: "Từng bước" },

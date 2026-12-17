@@ -258,12 +258,13 @@
       // one located repair, then everything again; still blocked → "not fully verified" (06d-normal-review.js)
       stage = "verify";
       runStage(R, "verify", dl(R, "Máy kiểm, rồi 2 người kiểm duyệt", "Engines, then 2 reviewers"));
+      const early = examFormatEarly(R, solution, signal);   // the answer-key rewrite runs while the solution is checked
       const checked = await normalReview(R, solution, research, resolveP, signal);
       solution = checked.solution;
       const outcome = checked.outcome === "unverified" ? "doubtful" : checked.outcome;
       if (ctx.examStyle) {
         runStatus(R, "Writing the checked solution in the answer-key format…");
-        solution = await examFormat(R, solution, signal);
+        solution = await examFormatFinal(R, early, solution, signal);
       }
       setRunSolution(R, solution, true);
       normalFinish(R);
