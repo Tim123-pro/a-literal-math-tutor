@@ -6295,8 +6295,7 @@ def timed(fn, seconds, *args, **kw):
     except Exception as e:
         return None, "error: " + str(e)[:160]
 </script>
-<script type="text/plain" data-pyfile="solver.py">
-"""Portfolio solver for high-school and olympiad algebra, run in the browser (Pyodide, SymPy 1.13, mpmath, numpy).
+<script type="text/plain" data-pyfile="solver.py">"""Portfolio solver for high-school and olympiad algebra, run in the browser (Pyodide, SymPy 1.13, mpmath, numpy).
 
 Claude translates each part of a problem into a small task (kind, variables, domain, givens, goal). For every
 task several methods run in order, cheapest first, each with its own hard time limit (guard.py), so a slow
@@ -8720,7 +8719,6 @@ def run_solve(job):
             R.out["seconds"] = round(time.perf_counter() - t0, 2)
             out.append(R.out)
     return {"status": "done", "results": out, "seconds": round(time.perf_counter() - t_start, 2)}
-
 </script>
 <script type="text/plain" data-pyfile="alg_runner.py">
 # Algebra engine for geometry problems that AlphaGeometry 2's language can't express:
