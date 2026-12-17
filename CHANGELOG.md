@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.4.1 (17 Dec 2026): more problem types for the engine scout (Job 1)
+
+The engine scout now also recognises strictly isolated Vietnamese "Giải phương trình sau:" prompts with a formula
+on the next line (including display math), "Tìm x, biết …" one-variable equations, and numeric-only "Tính",
+"Evaluate" and "Compute" expressions (digits, roots, fractions, powers and \pi). It also reads systems written
+with \left\{\begin{matrix} … \end{matrix}\right. Existing strict refusals remain in place: extra
+conditions or prose, multiple parts/formulae, unknown variables, unsupported notation and ambiguous input are not
+scouted.
+
+| Engine scout checks | 2.3.0 | 2.4.1 |
+|---|---:|---:|
+| Node parser cases | 23 | 50 (12 new accepted + 15 new refusals) |
+| Exact solver integration | not separately exercised | added to the Node test; run result pending |
+| Browser end-to-end latency / call count | existing baseline only | not run yet |
+
+- New accepted tasks are sent individually to the local algebra server at 127.0.0.1:8766/alg with an 8-second
+  budget; the test requires solved_exact for equations/systems and value_exact for evaluations.
+- No engine code or Claude prompt text changes.
+
 The version is shown at the bottom of Settings (`APP_VERSION` in `src/js/01-core.js`) and saved with every run.
 
 ## 2.4.0 (17 Dec 2026): squared lengths in the deduction engine (Pythagoras, median length; from Newclid's rule list)
