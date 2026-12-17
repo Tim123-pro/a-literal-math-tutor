@@ -2,18 +2,18 @@
 
 ## 2.4.1 (17 Dec 2026): more problem types for the engine scout (Job 1)
 
-The engine scout now also recognises strictly isolated Vietnamese "Giải phương trình sau:" prompts with a formula
-on the next line (including display math), "Tìm x, biết …" one-variable equations, and numeric-only "Tính",
+The engine scout now also recognises strictly isolated Vietnamese and English equation prompts with inline plain text, a formula on the next line,
+or display math; "Tìm x, biết …" one-variable equations; and numeric-only "Tính giá trị biểu thức", "Tính",
 "Evaluate" and "Compute" expressions (digits, roots, fractions, powers and \pi). It also reads systems written
-with \left\{\begin{matrix} … \end{matrix}\right. Existing strict refusals remain in place: extra
+with cases, matrix or aligned environments. Existing strict refusals remain in place: extra
 conditions or prose, multiple parts/formulae, unknown variables, unsupported notation and ambiguous input are not
 scouted.
 
 | Engine scout checks | 2.3.0 | 2.4.1 |
 |---|---:|---:|
-| Node parser cases | 23 | 50 (12 new accepted + 15 new refusals) |
-| Exact solver integration | not separately exercised | added to the Node test; run result pending |
-| Browser end-to-end latency / call count | existing baseline only | not run yet |
+| Node parser cases | 23 | 62 (19 new accepted + 20 new refusals) |
+| Exact solver integration | not separately exercised | added to the Node test; it now starts/stops the native solver server itself and checks exact status plus task shape |
+| Browser end-to-end latency / call count | existing baseline only | not run here; the historical Playwright harness depends on private local assets outside this repository |
 
 - New accepted tasks are sent individually to the local algebra server at 127.0.0.1:8766/alg with an 8-second
   budget; the test requires solved_exact for equations/systems and value_exact for evaluations.
