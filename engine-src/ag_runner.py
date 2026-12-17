@@ -243,7 +243,7 @@ def budget_closure(ddar, seconds):
             ddar.update_cache()
             changed = False
             for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False), ("search_power_of_point", False),
-                                  ("search_tangent_chord", False), ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
+                                  ("search_tangent_chord", False), ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("search_pythagoras", False), ("search_medians", False), ("transfer_dist_sq_mul", False), ("transfer_dist_arc_mul", False)):
                 if guard.expired(): return False
                 fn = getattr(ddar, name)
                 c = fn(verbose=False) if name == "search_similar" else fn()

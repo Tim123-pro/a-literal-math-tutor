@@ -1970,6 +1970,25 @@
   ]
  },
  {
+  "id": "l21",
+  "level": "metric",
+  "title": "Median length (Apollonius): sides 7, 9, 8 give the median to BC equal to AB",
+  "construction": "b = Pt(-0.8, 0.0)\nc = Pt(0.8, 0.0)\na = Pt(-0.4, 1.3416407864998738)\nm = Mid(b, c)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "m"
+  ],
+  "facts": "rconst a b b c 7/8, rconst a c b c 9/8, coll b m c, cong b m m c",
+  "goals": [
+   "cong a m a b"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
   "id": "r01",
   "level": "reject",
   "title": "Goal false in the figure: midpoint of the wrong side",

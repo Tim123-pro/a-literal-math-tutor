@@ -345,6 +345,11 @@ add("c18", "trap", "The diagonals bisect each other only because this trapezoid 
     "w = Pt(1.0, 0.0)\na = Pt(-0.8, 0.0)\nb = Pt(1.1, 0.1)\nc = Pt(0.6, 1.0)\nd = OnLine(c, Translate(c, b, a), w[0])\no = LL(a, c, b, d)", "a b c d o",
     "para a b c d, coll a o c, coll b o d", ["cong a o o c"], ["trap"])
 
+# ------------------------------------------------------------------ squared lengths (2.4.0: Pythagoras + median rules in DDAR)
+S798 = "b = Pt(-0.8, 0.0)\nc = Pt(0.8, 0.0)\na = Pt(-0.4, 1.3416407864998738)\nm = Mid(b, c)"   # AB : AC : BC = 7 : 9 : 8
+add("l21", "metric", "Median length (Apollonius): sides 7, 9, 8 give the median to BC equal to AB",
+    S798, "a b c m", "rconst a b b c 7/8, rconst a c b c 9/8, coll b m c, cong b m m c", ["cong a m a b"], ["true"])
+
 # ------------------------------------------------------------------ rejects (translation mistakes the numeric check must catch)
 add("r01", "reject", "Goal false in the figure: midpoint of the wrong side",
     T + "m = Mid(a, b)\nn = Mid(a, c)", "a b c m n",
