@@ -33,5 +33,65 @@ eq("inequality called an equation", kind("Giải phương trình $x > 2$"), null
 eq("words around", kind("Giải phương trình sau và biện luận $x^2 = 4$"), null);
 eq("nested bars", kind("Giải phương trình $||x|-1| = 2$"), null);
 eq("system with too few equations", kind("Giải hệ phương trình $\\begin{cases} x + y + z = 5 \\\\ xy = 6 \\end{cases}$"), null);
-console.log(bad ? bad + " FAILED" : "ALL PASS");
-process.exit(bad ? 1 : 0);
+
+// New accepted forms (Job 1). These are also sent to the real solver below.
+const accepted = [
+  ["equation on next line", "Giải phương trình sau:\nx^2 - 5x + 6 = 0", "equation"],
+  ["equation in display math after command", "Giải phương trình sau: $x^2 - 9 = 0$", "equation"],
+  ["equation in bracket display math", "Giải phương trình sau:\\[x^2 - 16 = 0\\]", "equation"],
+  ["find x with two math spans", "Tìm $x$, biết: $x + 2 = 5$", "equation"],
+  ["find x without delimiters", "Tìm x biết x^2 = 4", "equation"],
+  ["evaluate numeric fraction and root", "Tính: $\\frac{1}{2}+\\sqrt{9}$", "evaluate"],
+  ["evaluate named expression with pi", "Tính giá trị của biểu thức A = $\\pi^2$", "evaluate"],
+  ["Evaluate numeric expression", "Evaluate $\\sqrt{16}+\\frac{1}{2}$", "evaluate"],
+  ["Compute powers", "Compute $2^5$", "evaluate"],
+  ["evaluate plain numeric expression", "Tính: 3^2+4^2", "evaluate"],
+  ["matrix system", "Giải hệ phương trình $\\left\\{\\begin{matrix} x+y=5 \\\\ x-y=1 \\end{matrix}\\right.$", "system"],
+  ["existing cases format remains accepted", "Giải hệ phương trình $\\begin{cases} x+y=5 \\\\ xy=6 \\end{cases}$", "system"]
+];
+const solverCases = [];
+for (const [label, input, want] of accepted) {
+  const got = ctx.engineScout(input);
+  eq(label, got && got.kind, want);
+  if (got) solverCases.push({ label, kind: got.kind, task: got.task });
+}
+const refused = [
+  ["find x but solve another variable", "Tìm x biết y+2=5"],
+  ["find x with inequality", "Tìm x biết x^2 > 4"],
+  ["find y wording", "Tìm y biết y+2=5"],
+  ["evaluate variable expression", "Tính $x+2$"],
+  ["evaluate Euler's number", "Tính $e^2$"],
+  ["evaluate unsupported trig", "Evaluate $\\sin(\\pi/2)$"],
+  ["evaluation with extra prose", "Tính $2+3$ rồi giải thích"],
+  ["evaluation with multiple formulae", "Tính $2+3$ và $4+5$"],
+  ["equation with interval condition", "Giải phương trình sau:\nx^2=4 trên đoạn [0;3]"],
+  ["equation with extra words", "Giải phương trình sau:\nx^2=4 và nêu điều kiện"],
+  ["matrix system with four rows", "Giải hệ phương trình $\\left\\{\\begin{matrix} x=1 \\\\ y=2 \\\\ z=3 \\\\ w=4 \\end{matrix}\\right.$"],
+  ["matrix system with one row", "Giải hệ phương trình $\\left\\{\\begin{matrix} x+y=5 \\end{matrix}\\right.$"],
+  ["malformed matrix system", "Giải hệ phương trình $\\left\\{\\begin{matrix} x+y=5 \\end{matrix}$"],
+  ["nested absolute bars stay refused", "Giải phương trình $||x|-1|=2$"],
+  ["multiple parts stay refused", "Giải phương trình sau:\nx^2=4\nb) y^2=9"]
+];
+for (const [label, input] of refused) eq(label, ctx.engineScout(input), null);
+
+(async () => {
+  try {
+    for (const item of solverCases) {
+      const response = await fetch("http://127.0.0.1:8766/alg", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "solve", tasks: [item.task], seconds: 8 })
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const payload = await response.json();
+      const status = payload && payload.results && payload.results[0] && payload.results[0].status;
+      const want = item.kind === "evaluate" ? "value_exact" : "solved_exact";
+      eq("solver exact: " + item.label + " (" + status + ")", status, want);
+    }
+  } catch (e) {
+    bad++;
+    console.log("FAIL solver integration: " + e.message + " (start dev-tests/server2.py on port 8766)");
+  }
+  console.log(bad ? bad + " FAILED" : "ALL PASS");
+  process.exit(bad ? 1 : 0);
+})();
+
