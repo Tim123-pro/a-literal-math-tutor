@@ -249,18 +249,38 @@ def budget_closure(ddar, seconds):
                 c = fn(verbose=False) if name == "search_similar" else fn()
                 changed = changed or c
                 if c and refresh: ddar.update_cache()
+            if not changed and not getattr(ddar, "no_theorems", False):
+                # 2.6.0: named theorems (Simson, Miquel, nine-point circle, Euler line, Menelaus, Ceva, …) as extra
+                # steps once the usual rules have nothing more to add; each needs every premise proven
+                import theorems
+                ddar.update_cache()
+                changed = theorems.apply(ddar)
         return True
 
-def _closure(names, P, preds, seconds=40):
+def _closure(names, P, preds, seconds=40, goals=()):
     steps = ["%s@%r_%r = " % (n, float(P[n][0]), float(P[n][1])) for n in names]
     pstring = "; ".join(steps) + ", ".join(preds)
     problem = AGProblem.parse(pstring)
     ddar = DDAR(problem.points)
+    if any(str(g).split()[:1] in (["rconst"], ["eqratio"]) for g in goals):
+        ddar.ratio_given = True   # a ratio goal: Menelaus/Ceva (theorems.py) may be what proves it
     for pr in problem.preds:
         ddar.force_pred(pr)
     ddar.complete = budget_closure(ddar, seconds)
     name_to_point = {p.name: p for p in problem.points}
     return ddar, name_to_point, pstring
+
+def _named(ddar, claims):
+    """Per claim: the named theorem (theorems.py) that gives it, as {name, points}, or None."""
+    used = getattr(ddar, "theorems_used", None)
+    if not used:
+        return [None] * len(claims)
+    import theorems
+    out = []
+    for c in claims:
+        it = theorems.name_of(str(c).strip(), used)
+        out.append({"name": it["name"], "points": it["points"]} if it else None)
+    return out
 
 def _check(ddar, name_to_point, pred_txt):
     pr = AGPredicate.parse(pred_txt.strip()).replace_points(name_to_point)
@@ -287,9 +307,11 @@ def run(job):
             return {"status": "not_proven", "coords": ctx["coords"],
                     "seconds": round(time.time() - t0, 2), "complete": False}
         closure_seconds = min(closure_seconds, remaining)
-    ddar, n2p, pstring = _closure(ctx["names"], P, ctx["preds"], closure_seconds)
+    ddar, n2p, pstring = _closure(ctx["names"], P, ctx["preds"], closure_seconds, [job["goal"]])
     res, g = _check(ddar, n2p, job["goal"])
-    out = {"coords": ctx["coords"], "seconds": round(time.time() - t0, 2), "pstring": pstring + " ? " + job["goal"].strip(), "complete": ddar.complete}
+    out = {"coords": ctx["coords"], "seconds": round(time.time() - t0, 2), "pstring": pstring + " ? " + job["goal"].strip(), "complete": ddar.complete,
+           "theorems": [t for t in getattr(ddar, "theorems_used", []) if t.get("new")][:12],
+           "named": _named(ddar, [job["goal"]])}
     if g.name == "acompute":
         if res is None: out["status"] = "not_proven"
         else: out.update(status="proven", value_deg=str(Fraction(res) * 180))
@@ -623,6 +645,7 @@ def run_auto(job):
                        for pred in candidate_preds):
                 continue
             candidate_ddar = base_ddar.clone()
+            candidate_ddar.no_theorems = True   # the named-theorem pass ran on the base figure; per candidate it costs more than it finds
             candidate_ddar.add_points([candidate_point])
             candidate_n2p = dict(base_n2p)
             candidate_n2p[c["name"]] = candidate_point
@@ -656,7 +679,7 @@ def run_claims(job):
     ctx, err = _prepare(job)
     if err: return err
     P = ctx["P"]
-    ddar, n2p, _ = _closure(ctx["names"], P, ctx["preds"], job.get("closure_seconds", 50))
+    ddar, n2p, _ = _closure(ctx["names"], P, ctx["preds"], job.get("closure_seconds", 50), job.get("claims", []))
     results, values = [], []
     for t in job.get("claims", []):
         val = None
@@ -673,7 +696,9 @@ def run_claims(job):
         except Exception as e:
             results.append("bad: %s" % e)
         values.append(val)
-    return {"status": "checked", "results": results, "values": values, "coords": ctx["coords"], "seconds": round(time.time() - t0, 2), "complete": ddar.complete}
+    return {"status": "checked", "results": results, "values": values, "coords": ctx["coords"], "seconds": round(time.time() - t0, 2), "complete": ddar.complete,
+            "theorems": [t for t in getattr(ddar, "theorems_used", []) if t.get("new")][:12],
+            "named": _named(ddar, job.get("claims", []))}
 
 # ---------- raw AlphaGeometry 2 problem strings (self-test) ----------
 def run_pstring(job):
