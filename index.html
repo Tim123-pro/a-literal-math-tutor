@@ -9174,7 +9174,7 @@ def _symbolic_locus(point, syms, mover, fixed):
             "equations": [sp.latex(e) + " = 0" for e in eliminated],
             "implicit_polynomials": [sp.sstr(e) for e in eliminated],
             "parameterisation": [sp.latex(px), sp.latex(py)],
-            "fixed_parameters": {name: sp.latex(value) for name, value in ((n, fixed_subs[syms[n]]) for n in fixed_subs and [k for k in syms if k != mover])} if fixed_subs else {},
+            "fixed_parameters": {str(name): sp.latex(value) for name, value in fixed_subs.items()},
             "verification": {"method": "Groebner elimination (lex)", "exact_substitution": True,
                              "object": "Zariski closure of the rational parametrisation"},
         }
