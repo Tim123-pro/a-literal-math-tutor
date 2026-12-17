@@ -431,7 +431,7 @@ def candidates(job, P, preds_txt):
             if by.get(k): mixed.append(by[k].pop(0))
     return mixed
 
-def _rank(cands, P, goal_pts):
+def _rank(cands, P, goal_pts, model=None, keep_features=False):
     """Order candidates by how many 'coincidences' the new point creates with the figure.
     A point that happens to lie on existing lines/circles, or makes new parallels/perpendiculars
     with the goal's segments, gives the deduction engine something new to work with."""
@@ -484,11 +484,29 @@ def _rank(cands, P, goal_pts):
         hit &= ~np.outer(dm, dm)
         score = 2.0 * float(hit.sum())
         nz = np.linalg.norm(U, axis=1) > 1e-9
+        gpar = gperp = 0.0
         for d in gdirs:
             cx = np.abs(d[0] * U[:, 1] - d[1] * U[:, 0]); dt = np.abs(U @ d)
-            score += float(np.sum((cx < tol * scale * scale) & nz)) + float(np.sum((dt < tol * scale * scale) & nz))
+            a_, b_ = float(np.sum((cx < tol * scale * scale) & nz)), float(np.sum((dt < tol * scale * scale) & nz))
+            score += a_ + b_
+            gpar += a_; gperp += b_
+        chits = 0.0
         if len(CO):
-            score += 3.0 * float(np.sum(np.abs(np.linalg.norm(CO - h, axis=1) - CR) < tol * scale))
+            chits = float(np.sum(np.abs(np.linalg.norm(CO - h, axis=1) - CR) < tol * scale))
+            score += 3.0 * chits
+        if model is not None or keep_features:
+            # the same measurements as a feature vector for the learned order (aux_model.py)
+            gp = [P[g] for g in goal_pts if g in P]
+            gc = np.mean(gp, axis=0) if gp else ctr
+            used = set(x for x in defining if x in idx_of)
+            st = {"heuristic": score, "coll_hits": float(hit.sum()), "goal_para": gpar, "goal_perp": gperp,
+                  "circle_hits": chits, "goal_pts_used": float(len(used & set(goal_pts))), "def_pts": float(len(used)),
+                  "dist_goal": float(np.linalg.norm(h - gc)) / scale, "dist_centre": float(np.linalg.norm(h - ctr)) / scale,
+                  "order": idx / max(1, len(cands)), "n_points": float(len(names))}
+            import aux_model
+            c["_features"] = aux_model.features(c, st)
+            if model is not None:
+                score = aux_model.score(model, c["_features"])
         # Keep the numeric construction result with the ranked candidate.
         # run_auto can then avoid executing the same helper a second time.
         c["_value"] = h.tolist()
@@ -533,12 +551,16 @@ def run_auto(job):
     if err: return err
     P = ctx["P"]
     geometry_key = [(name, float(P[name][0]), float(P[name][1])) for name in ctx["names"]]
-    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or [], geometry_key, int(job.get("max_candidates", 400))], sort_keys=True)
+    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or [], geometry_key, int(job.get("max_candidates", 400)), bool(job.get("aux_model"))], sort_keys=True)
     cache = _AUTO_CACHE.get(key)
     if cache is None:
         cands = candidates(job, P, ctx["preds"])
         goal_pts = [str(x) for x in AGPredicate.parse(job["goal"]).points]
-        cands = _rank(cands[:2500], P, goal_pts)[: int(job.get("max_candidates", 400))]
+        model = None
+        if job.get("aux_model"):   # 2.5.0: the learned order (aux_model.py), only when the job asks for it
+            import aux_model
+            model = aux_model.load(job.get("aux_model"))
+        cands = _rank(cands[:2500], P, goal_pts, model)[: int(job.get("max_candidates", 400))]
         cache = {"candidates": cands, "base_ddar": None,
                  "base_n2p": None, "base_complete": False}
         _AUTO_CACHE.clear(); _AUTO_CACHE[key] = cache

@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.5.0 (17 Dec 2026): a learned order for the auxiliary-point search, training pipeline (plan step E4; off by default)
+
+When DDAR can't prove a geometry goal, the engine tries standard auxiliary points one by one, in a hand-tuned order;
+each try is one DDAR run. This version can learn that order from data and use it, **only when a job asks for it**
+(`aux_model`): with the field absent the search is byte-for-byte the old one (tested), so the app is unchanged.
+
+- `engine-src/aux_model.py` (stdlib, runs in the browser): 23 features per candidate (the measurements of the
+  hand-tuned score, goal points used, distances, kind) and an evaluator for an exported logistic model or
+  gradient-boosted trees. `ag_runner._rank` computes the features and, with a model, orders by it.
+- `train/`: `generate.py` (labelled rows from the eval set or random figures), `train.py` (leave-one-problem-out
+  cross-validation; exports only if better), `gate.py` (the search on the eval set, hand-tuned vs model),
+  `colab/aux_ranker.ipynb` (all of it on Google Colab), `data/eval.jsonl` (495 rows).
+
+| Leave-one-problem-out (18 relations), rank of the first useful candidate | mean | median | top-1 |
+|---|---|---|---|
+| hand-tuned order | 10.0 | 3.5 | 7/18 |
+| gradient-boosted trees | **4.8** | 3.5 | 7/18 |
+
+| Gate: search on the eval set, 15 s per goal (the model has seen these problems) | proven | candidates tried | time |
+|---|---|---|---|
+| hand-tuned | 7 | 2714 | 225 s |
+| trees | 7 | 2581 | 219 s (the 7 proven goals: 9.7 s → 2.5 s, 123 → 8 tries) |
+
+WRONG 0 in both. Not switched on: 18 relations are too few to trust, and the gate used problems the model was
+trained on. Next: the owner's Colab run with many random figures (E5), then the gate again.
+
 ## 2.4.2 (17 Dec 2026): exact parameter-cell decomposition and symbolic loci
 
 - Univariate rational parameter equations are partitioned over the entire real parameter line, not inferred from a finite parameter scan.
