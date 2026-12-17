@@ -2,6 +2,33 @@
 
 The version is shown at the bottom of Settings (`APP_VERSION` in `src/js/01-core.js`) and saved with every run.
 
+## 2.4.0 (17 Dec 2026): squared lengths in the deduction engine (Pythagoras, median length; from Newclid's rule list)
+
+The deduction engine (AlphaGeometry 2's DDAR) could chase angles and ratios but not squared lengths, so every
+Pythagoras-type step (a 3-4-5 triangle, the distance from a chord to the centre, a tangent length, the median to the
+hypotenuse) was only "certainly true" by the exact checker, never derived step by step. Newclid lists these as rules
+r85/r86 (Pythagoras) and r89 (median length); its Python version never implemented them (only the C++ yuclid, which
+can't run in a browser), so they are written here in our own `ddar.py` (no Newclid code).
+
+| Geometry eval (94 problems / 120 goals, +1 new) | 2.3.0 | 2.4.0 |
+|---|---|---|
+| Right / WRONG | 119 / 0 (l21 open) | **120 / 0** |
+| Goals proven by deduction (DDAR) from the givens | 73 | **80** (l01, l05, l06, l14, l15, l16, l21) |
+| Total time, Chrome (Pyodide), second run | 23.2 s | 23.0 s |
+| Total time, native | 27.2 s | 26.5 s |
+| Synthetic route (`lemmas.run_chain`) for those 7 goals | none | found, in 0.02–0.04 s |
+
+- **A squared-length table** (`elim_dist_sq`, linear relations between |ab|²) beside DDAR's angle, ratio and length
+  tables. `search_pythagoras`: every right angle the angle table proves gives |bc|² = |ab|² + |ac|².
+  `search_medians`: every midpoint the tables prove gives 4|am|² = 2|ab|² + 2|ac|² − |bc|². `transfer_dist_sq_mul`
+  passes facts both ways with the ratio table (|ab| = r|cd| ⇔ |ab|² = r²|cd|², square roots allowed), so goals like
+  "BC : AB = 5 : 3" are proven by deduction. Right angles and midpoints are found once from the drawn figure and
+  each is used only after the tables prove it; nothing runs when the figure has neither.
+- What it changes in the app: these goals become "PROVEN by deduction" instead of only "certainly true", and with the
+  pure-geometry option the synthetic route is found at once (before: none, so the app searched for auxiliary points
+  and asked Claude for constructions, up to 2 more calls).
+- New eval problem l21 (median length, sides 7 : 9 : 8). All traps still unproven (0 WRONG).
+
 ## 2.3.0 (17 Dec 2026): the engine scout (session E3 of the engine-tools plan)
 
 Measured with `dev-tests/e2e_engine_scout.py` (mock Claude at real latencies ÷ 10, 2 calls at once, real engine),
