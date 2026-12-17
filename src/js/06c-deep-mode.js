@@ -69,6 +69,8 @@
   const deepStrong = (R, extra) => modelOptsFor(R, Object.assign({}, DEEP.strong, extra || {}));
   const deepLight = (R, extra) => lightOptsFor(R, Object.assign({}, DEEP.light, extra || {}));
   const deepAsk = (R) => (prompt, opts) => deepCall(R, prompt, opts);
+  // a solve or repair call, with the engine tools when they are on (06f)
+  const deepSolveCall = (R, prompt, opts) => (ENGINE_TOOLS.deep ? sampleWithTools(R, (p, o) => deepCall(R, p, o), prompt, opts) : deepCall(R, prompt, opts));
   const dl = (R, vi, en) => (isVi(R) ? vi : en);
   const DEEP_SPIRIT = "The goal is the BEST solution: the shortest, cleanest, most creative correct one, in the spirit of Lê Bá Khánh Trình's special-prize solution at IMO 1979 — a short, clever argument that makes the problem look easy, not a long calculation that happens to work.";
 
@@ -367,7 +369,7 @@
   async function deepCandidate(R, C) {
     try {
       C.status = "solving"; deepRender(R);
-      const res = await deepCall(R, deepSolvePrompt(R.ctx, C.ap, deepTasks(R)), deepStrong(R));
+      const res = await deepSolveCall(R, deepSolvePrompt(R.ctx, C.ap, deepTasks(R)), deepStrong(R));
       const P = deepParseSolution(res.text);
       const solved = () => {};
       if (P.dead && !P.solution) { C.status = "dead"; C.note = P.dead; solved(); deepRender(R); return C; }
@@ -381,7 +383,7 @@
         C.status = "repairing"; C.repairs++; deepRender(R);
         const told = C.issues.slice();
         (C.history = C.history || []).push(told);
-        const fixed = deepParseSolution((await deepCall(R, deepRepairPrompt(R, C, told), deepStrong(R))).text);
+        const fixed = deepParseSolution((await deepSolveCall(R, deepRepairPrompt(R, C, told), deepStrong(R))).text);
         if (!deepAdopt(C, fixed)) break;
         C.status = "checking"; deepRender(R);
         await deepEngineCheck(R, C);
@@ -580,7 +582,8 @@
     let solved;
     try {
       D.inflight++;
-      solved = await sample(solvePrompt(ctx, false, research), modelOptsFor(R, { effort: "high", signal, onText: ({ text }) => { ctx.solution = text; draw(text); } }));
+      const solveOpts = modelOptsFor(R, { effort: "high", signal, onText: ({ text }) => { ctx.solution = text; draw(text); } });
+      solved = ENGINE_TOOLS.deep ? await sampleWithTools(R, sample, solvePrompt(ctx, false, research), solveOpts) : await sample(solvePrompt(ctx, false, research), solveOpts);
     } finally { D.inflight--; draw.cancel(); }
     D.calls++;
     let solution = solved.text;
@@ -839,7 +842,9 @@
   // the cost estimate: estimated tokens used, against the per-problem budget
   function deepCostLine(R, D) {
     const tok = D.tokens != null && R.status !== "running" ? D.tokens : deepTok(R);
-    return dl(R, "≈ " + deepK(tok) + " token / ngân sách " + deepK(DEEP.tokenBudget) + " (" + Math.round(100 * tok / DEEP.tokenBudget) + "%)", "≈ " + deepK(tok) + " tokens of a " + deepK(DEEP.tokenBudget) + " budget (" + Math.round(100 * tok / DEEP.tokenBudget) + "%)");
+    const et = R.engineTools && R.engineTools.calls ? R.engineTools : null;
+    return dl(R, "≈ " + deepK(tok) + " token / ngân sách " + deepK(DEEP.tokenBudget) + " (" + Math.round(100 * tok / DEEP.tokenBudget) + "%)", "≈ " + deepK(tok) + " tokens of a " + deepK(DEEP.tokenBudget) + " budget (" + Math.round(100 * tok / DEEP.tokenBudget) + "%)") +
+      (et ? dl(R, " · máy làm " + et.calls + " việc nhỏ cho Claude", " · " + et.calls + " small job" + (et.calls > 1 ? "s" : "") + " done by the engines for Claude") : "");
   }
   function deepMeta(R) {
     const D = R.deep || {};

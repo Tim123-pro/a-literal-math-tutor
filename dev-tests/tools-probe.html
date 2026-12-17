@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine Tools Probe</title>
+<meta name="claude:search" content="A private lab page that times how page tools behave when Claude calls them. Press Start to run four short calls, see a table of rounds, parallel calls and seconds, and copy the results as JSON. Also called a tool-calling latency benchmark.">
+<link rel="icon" href="data:,">
+<style>
+/* A private lab page for session E1 of claude/engine-tools-plan.md: how page tools behave in the real sample() runtime. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#17140f);--ink:light-dark(#1d1a14,#efe9dc);--muted:light-dark(#5c5547,#b5ab97);--line:light-dark(#d8d0bf,#3a342a);--accent:#c2410c;--good:light-dark(#166534,#86efac);--bad:light-dark(#b91c1c,#fca5a5)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px max(16px,4vw)}
+h1{font-size:28px;margin:0 0 6px}
+p{margin:0 0 12px;color:var(--muted)}
+button{font:600 16px system-ui;padding:12px 18px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;min-height:44px}
+button.ghost{background:transparent;color:var(--ink)}
+button:disabled{opacity:.45}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+td.ok{color:var(--good)}td.no{color:var(--bad)}
+pre{white-space:pre-wrap;word-break:break-word;background:light-dark(#fff,#211d16);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px;max-height:320px;overflow:auto}
+#status{font-weight:600;color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<h1>Engine tools probe</h1>
+<p>Times how page tools behave when Claude calls them: can a tool answer later (async), do several tools run at the same time in one round, how long one tool round takes, how many rounds are allowed, and whether the text written before a tool call ends up in the answer. It makes 4 short Claude calls on your account (2 fast-model, 2 default-model). Press Start, wait about 2–4 minutes, then press Copy results and paste them to Claude.</p>
+<div class="row"><button id="start" type="button">Start</button><button id="copy" class="ghost" type="button" disabled>Copy results</button><button id="stop" class="ghost" type="button" disabled>Stop</button></div>
+<p id="status" aria-live="polite"></p>
+<table><thead><tr><th>Test</th><th>Result</th></tr></thead><tbody id="rows"></tbody></table>
+<pre id="out" hidden></pre>
+</main>
+<script>
+(async () => {
+  const $ = (s) => document.querySelector(s);
+  const sample = await (window.claude && claude.use ? claude.use("sample") : null);
+  if (!sample) { $("#status").textContent = "Open this page on claude.ai: it needs Claude."; $("#start").disabled = true; return; }
+  const lim = await sample.limits().catch(() => null);
+  const results = { at: new Date().toISOString(), limits: lim, runs: [] };
+  let ctl = null;
+  const row = (name, text, ok) => { const tr = document.createElement("tr"); const a = document.createElement("td"); a.textContent = name; const b = document.createElement("td"); b.textContent = text; if (ok != null) b.className = ok ? "ok" : "no"; tr.append(a, b); $("#rows").append(tr); };
+  const wait = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); signal && signal.addEventListener("abort", () => { clearTimeout(t); rej(new Error("aborted")); }); });
+
+  // one probe call: tools record when they start and end, and the streamed text length at that moment
+  async function probe(name, tier, prompt, makeTools) {
+    const t0 = performance.now(), log = [];
+    let streamed = "", firstText = null;
+    const tools = makeTools(log, () => streamed, t0);
+    ctl = new AbortController();
+    const rec = { name, tier, ok: false };
+    try {
+      const res = await sample(prompt, { modelTier: tier, tools, cache: false, signal: ctl.signal, onText: ({ text }) => { if (firstText == null) firstText = performance.now() - t0; streamed = text; } });
+      rec.ok = true;
+      rec.text = res.text.slice(0, 600);
+      rec.truncated = res.truncated;
+      const lastMark = log.length ? Math.max(...log.map((x) => x.textLen)) : 0;
+      rec.textBeforeTools = res.text.slice(0, lastMark).slice(0, 300);
+      rec.finalOnly = res.text.slice(lastMark).trim().slice(0, 300);
+    } catch (e) { rec.error = e && e.code; rec.message = e && e.message; rec.partial = e && e.text ? String(e.text).slice(0, 300) : ""; }
+    rec.seconds = +((performance.now() - t0) / 1000).toFixed(1);
+    rec.firstTextSeconds = firstText == null ? null : +(firstText / 1000).toFixed(1);
+    rec.toolCalls = log.length;
+    // rounds = groups of tool starts closer than 300 ms; parallel = some executions overlapped in time
+    const starts = log.map((x) => x.start).sort((a, b) => a - b);
+    let rounds = 0, prev = -1e9; starts.forEach((s) => { if (s - prev > 300) rounds++; prev = s; });
+    rec.rounds = rounds;
+    rec.parallel = log.some((a) => log.some((b) => a !== b && a.start < b.end && b.start < a.end));
+    rec.roundGaps = starts.map((s, i) => (i ? +((s - starts[i - 1]) / 1000).toFixed(1) : +(s / 1000).toFixed(1)));
+    rec.log = log.map((x) => ({ tool: x.tool, input: x.input, start: +(x.start / 1000).toFixed(2), end: x.end == null ? null : +(x.end / 1000).toFixed(2), textLen: x.textLen, signal: x.signal }));
+    results.runs.push(rec);
+    return rec;
+  }
+  const slowAdd = (log, streamed, t0) => [{
+    name: "slow_add", description: "Adds two numbers slowly (about 0.8 s) and returns {sum}. Several calls may run at the same time.",
+    inputSchema: { type: "object", properties: { a: { type: "number" }, b: { type: "number" } }, required: ["a", "b"] },
+    async execute(input, context) {
+      const x = { tool: "slow_add", input, start: performance.now() - t0, textLen: streamed().length, signal: !!(context && context.signal) };
+      log.push(x);
+      await wait(800, context && context.signal);
+      x.end = performance.now() - t0;
+      return { sum: Number(input.a) + Number(input.b) };
+    }
+  }];
+  const nextTool = (log, streamed, t0) => [{
+    name: "next", description: "Returns {value: n + 1} for the number n you pass.",
+    inputSchema: { type: "object", properties: { n: { type: "number" } }, required: ["n"] },
+    execute(input) { const x = { tool: "next", input, start: performance.now() - t0, end: performance.now() - t0, textLen: streamed().length }; log.push(x); return { value: Number(input.n) + 1 }; }
+  }];
+  const P_PAR = "Use the tool slow_add to compute 1+2, 3+4 and 5+6. Make all three calls in ONE turn (in parallel), not one after another. Then reply with only the JSON array of the three sums.";
+  const P_SEQ = "Starting from n = 0, call the tool next with n, then call it again with the value it returned, one call per turn (each call needs the previous result), until you have received the value 10 or the tool calls stop being allowed. Then reply with only the last value you received.";
+
+  $("#start").addEventListener("click", async () => {
+    $("#start").disabled = true; $("#stop").disabled = false; $("#rows").textContent = ""; results.runs = [];
+    row("Tools allowed in this view", lim && lim.tools ? "yes, up to " + lim.tools.maxCount + " per call" : "no", !!(lim && lim.tools));
+    const plan = [["parallel, fast model", "quick", P_PAR, slowAdd], ["parallel, default model", "default", P_PAR, slowAdd], ["sequential rounds, fast model", "quick", P_SEQ, nextTool], ["sequential rounds, default model", "default", P_SEQ, nextTool]];
+    for (const [name, tier, prompt, tools] of plan) {
+      $("#status").textContent = "Running: " + name + "…";
+      const r = await probe(name, tier, prompt, tools);
+      if (r.error === "cancelled") break;
+      const perRound = r.rounds ? (r.seconds / (r.rounds + 1)).toFixed(1) : "–";
+      row(name, r.ok ? r.toolCalls + " tool calls in " + r.rounds + " round(s); " + (r.parallel ? "ran at the same time" : "one at a time") + "; " + r.seconds + " s total (≈ " + perRound + " s per round); text before tools: " + (r.textBeforeTools ? "yes" : "none") + "; answer: " + r.finalOnly.slice(0, 60) : "failed: " + r.error + " " + (r.message || ""), r.ok);
+    }
+    $("#status").textContent = "Done. Press Copy results and paste them to Claude.";
+    $("#out").hidden = false; $("#out").textContent = JSON.stringify(results, null, 1);
+    $("#copy").disabled = false; $("#start").disabled = false; $("#stop").disabled = true;
+  });
+  $("#stop").addEventListener("click", () => ctl && ctl.abort());
+  $("#copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("#out").textContent); $("#status").textContent = "Copied."; } catch (e) { $("#status").textContent = "Copy failed: select the text below and copy it."; } });
+})();
+</script>
+</body>
+</html>
