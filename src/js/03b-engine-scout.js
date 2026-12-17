@@ -93,6 +93,7 @@
     return { rel: m[1], text: L + " " + m[1] + " " + Rr, vars };
   }
   const SCOUT_CMD = /^\s*(?:(?:hãy\s+)?giải\s+(?:các\s+)?(phương trình|bất phương trình|hệ phương trình)|solve(?:\s+the)?(?:\s+following)?(?:\s+(equation|inequality|system(?:\s+of\s+equations)?))?)\s*(?:sau(?:\s+đây)?|below)?\s*:?\s*$/i;
+  // Bounded direct routes for common equation, system and numeric-evaluation prompts.
   function engineScout(text) {
     if (!SCOUT.on) return null;
     const src = String(text || "").trim();
