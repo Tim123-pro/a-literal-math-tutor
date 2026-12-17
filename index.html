@@ -4813,6 +4813,76 @@ def run_chain(job):
     out["seconds"] = round(time.time() - t0, 2)
     return out
 </script>
+<script type="text/plain" data-pyfile="aux_model.py">
+"""Learned order for the auxiliary-point search (2.5.0, plan step E4). Stdlib only: runs in the Pyodide worker.
+
+ag_runner._rank scores every candidate point by the coincidences it creates (the hand-tuned score). This module
+turns the same measurements into a feature vector and, when a trained model is given, scores candidates with it
+instead. Training lives in train/ (train/colab/aux_ranker.ipynb for Google Colab); the model is a small JSON:
+
+  {"type": "linear", "features": [...], "mean": [...], "std": [...], "w": [...], "b": 0.0}
+  {"type": "trees",  "features": [...], "base": 0.0, "lr": 0.1,
+   "trees": [{"f": [...], "t": [...], "l": [...], "r": [...], "v": [...]}, ...]}   (f = -1 marks a leaf)
+
+The model is used only when the job asks for it (job["aux_model"]); otherwise nothing changes.
+"""
+import json
+import math
+import os
+
+KINDS = ["mid", "foot", "inter", "circ", "orth", "inc", "bis", "para", "lc", "tangent", "cc", "refl"]
+FEATURES = (["heuristic", "coll_hits", "goal_para", "goal_perp", "circle_hits", "goal_pts_used", "def_pts",
+             "dist_goal", "dist_centre", "order", "n_points"] + ["kind_" + k for k in KINDS])
+
+
+def features(c, stats):
+    """The feature vector of one candidate. stats: the measurements _rank made for it."""
+    kind = c.get("kind", "")
+    out = [stats["heuristic"], stats["coll_hits"], stats["goal_para"], stats["goal_perp"], stats["circle_hits"],
+           stats["goal_pts_used"], stats["def_pts"], stats["dist_goal"], stats["dist_centre"], stats["order"],
+           stats["n_points"]]
+    out += [1.0 if kind == k else 0.0 for k in KINDS]
+    return out
+
+
+def score(model, x):
+    """Higher = try first."""
+    if model.get("type") == "linear":
+        s = model.get("b", 0.0)
+        for xi, m, sd, w in zip(x, model["mean"], model["std"], model["w"]):
+            s += w * (xi - m) / (sd or 1.0)
+        return s
+    if model.get("type") == "trees":
+        s = model.get("base", 0.0)
+        lr = model.get("lr", 1.0)
+        for t in model["trees"]:
+            n = 0
+            while t["f"][n] >= 0:
+                n = t["l"][n] if x[t["f"][n]] <= t["t"][n] else t["r"][n]
+            s += lr * t["v"][n]
+        return s
+    raise ValueError("unknown model type")
+
+
+_LOADED = {}
+
+
+def load(spec):
+    """spec: a model dict, a path, or True (the bundled aux_model.json next to this file). None if unusable."""
+    if not spec:
+        return None
+    if isinstance(spec, dict):
+        return spec if spec.get("features") == FEATURES else None
+    path = spec if isinstance(spec, str) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "aux_model.json")
+    if path not in _LOADED:
+        try:
+            with open(path) as f:
+                m = json.load(f)
+            _LOADED[path] = m if m.get("features") == FEATURES else None
+        except Exception:
+            _LOADED[path] = None
+    return _LOADED[path]
+</script>
 <script type="text/plain" data-pyfile="ag_runner.py">
 # Bridge between Math Path Tutor and the AlphaGeometry 2 symbolic engine (DDAR).
 # Claude writes a construction (coordinates come from these helpers), the facts and
@@ -5247,7 +5317,7 @@ def candidates(job, P, preds_txt):
             if by.get(k): mixed.append(by[k].pop(0))
     return mixed
 
-def _rank(cands, P, goal_pts):
+def _rank(cands, P, goal_pts, model=None, keep_features=False):
     """Order candidates by how many 'coincidences' the new point creates with the figure.
     A point that happens to lie on existing lines/circles, or makes new parallels/perpendiculars
     with the goal's segments, gives the deduction engine something new to work with."""
@@ -5300,11 +5370,29 @@ def _rank(cands, P, goal_pts):
         hit &= ~np.outer(dm, dm)
         score = 2.0 * float(hit.sum())
         nz = np.linalg.norm(U, axis=1) > 1e-9
+        gpar = gperp = 0.0
         for d in gdirs:
             cx = np.abs(d[0] * U[:, 1] - d[1] * U[:, 0]); dt = np.abs(U @ d)
-            score += float(np.sum((cx < tol * scale * scale) & nz)) + float(np.sum((dt < tol * scale * scale) & nz))
+            a_, b_ = float(np.sum((cx < tol * scale * scale) & nz)), float(np.sum((dt < tol * scale * scale) & nz))
+            score += a_ + b_
+            gpar += a_; gperp += b_
+        chits = 0.0
         if len(CO):
-            score += 3.0 * float(np.sum(np.abs(np.linalg.norm(CO - h, axis=1) - CR) < tol * scale))
+            chits = float(np.sum(np.abs(np.linalg.norm(CO - h, axis=1) - CR) < tol * scale))
+            score += 3.0 * chits
+        if model is not None or keep_features:
+            # the same measurements as a feature vector for the learned order (aux_model.py)
+            gp = [P[g] for g in goal_pts if g in P]
+            gc = np.mean(gp, axis=0) if gp else ctr
+            used = set(x for x in defining if x in idx_of)
+            st = {"heuristic": score, "coll_hits": float(hit.sum()), "goal_para": gpar, "goal_perp": gperp,
+                  "circle_hits": chits, "goal_pts_used": float(len(used & set(goal_pts))), "def_pts": float(len(used)),
+                  "dist_goal": float(np.linalg.norm(h - gc)) / scale, "dist_centre": float(np.linalg.norm(h - ctr)) / scale,
+                  "order": idx / max(1, len(cands)), "n_points": float(len(names))}
+            import aux_model
+            c["_features"] = aux_model.features(c, st)
+            if model is not None:
+                score = aux_model.score(model, c["_features"])
         # Keep the numeric construction result with the ranked candidate.
         # run_auto can then avoid executing the same helper a second time.
         c["_value"] = h.tolist()
@@ -5349,12 +5437,16 @@ def run_auto(job):
     if err: return err
     P = ctx["P"]
     geometry_key = [(name, float(P[name][0]), float(P[name][1])) for name in ctx["names"]]
-    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or [], geometry_key, int(job.get("max_candidates", 400))], sort_keys=True)
+    key = json.dumps([job.get("construction"), job.get("points"), job.get("facts"), job.get("goal"), job.get("aux") or [], geometry_key, int(job.get("max_candidates", 400)), bool(job.get("aux_model"))], sort_keys=True)
     cache = _AUTO_CACHE.get(key)
     if cache is None:
         cands = candidates(job, P, ctx["preds"])
         goal_pts = [str(x) for x in AGPredicate.parse(job["goal"]).points]
-        cands = _rank(cands[:2500], P, goal_pts)[: int(job.get("max_candidates", 400))]
+        model = None
+        if job.get("aux_model"):   # 2.5.0: the learned order (aux_model.py), only when the job asks for it
+            import aux_model
+            model = aux_model.load(job.get("aux_model"))
+        cands = _rank(cands[:2500], P, goal_pts, model)[: int(job.get("max_candidates", 400))]
         cache = {"candidates": cands, "base_ddar": None,
                  "base_n2p": None, "base_complete": False}
         _AUTO_CACHE.clear(); _AUTO_CACHE[key] = cache
@@ -9898,7 +9990,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.4.2";   // shown in Settings; see CHANGELOG.md (2.4.2: exact parameter cells, exact loci)
+  const APP_VERSION = "2.5.0";   // shown in Settings; see CHANGELOG.md (2.5.0: training pipeline for the aux-point order, off by default)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -14708,7 +14800,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   // counted and shown; a download only "times out" when NO data has arrived for a while (slow connections
   // keep going), a stalled file is retried, and finished files are kept in the browser's Cache Storage so
   // later visits load from disk. A second worker is opened only when files come from that cache.
-  const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "exact_check.py", "lemmas.py", "ag_runner.py"];
+  const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "exact_check.py", "lemmas.py", "aux_model.py", "ag_runner.py"];
   const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "solver.py"];
   const ENGINE_MB = { geo: 28, alg: 18 };       // approximate download for each stage (first visit only, uncompressed)
   const STALL_MS = 90000;                        // no bytes and no step for this long → give up and report it
