@@ -38,7 +38,7 @@ eq("system with too few equations", kind("Giải hệ phương trình $\\begin{c
 // New accepted forms (Job 1). These are also sent to the real solver below.
 const accepted = [
   ["equation on next line", "Giải phương trình sau:\nx^2 - 5x + 6 = 0", "equation"],
-  ["equation in display math after command", "Giải phương trình sau: $x^2 - 9 = 0$", "equation"],
+  ["equation in display math after command", "Giải phương trình sau: $$x^2 - 9 = 0$$", "equation"],
   ["equation in bracket display math", "Giải phương trình sau:\\[x^2 - 16 = 0\\]", "equation"],
   ["find x with two math spans", "Tìm $x$, biết: $x + 2 = 5$", "equation"],
   ["find x without delimiters", "Tìm x biết x^2 = 4", "equation"],
