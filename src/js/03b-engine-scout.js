@@ -141,7 +141,7 @@
       return out && out.kind === "equation" && out.task.vars.length === 1 && out.task.vars[0] === "x" ? out : null;
     }
     // Evaluation accepts only numeric expressions built from digits, roots, fractions, powers and pi.
-    const ev = src.match(/^\s*(?:Tính(?:\s+giá\s+trị(?:\s+của\s+biểu\s+thức(?:\s+[A-Za-z])?)?)?|Evaluate|Compute)\s*:?\s*([\s\S]+)$/i);
+    const ev = src.match(/^\s*(?:Tính(?:\s+giá\s+trị(?:\s+của\s+biểu\s+thức(?:\s+[A-Za-z]\s*=)?)?)?|Evaluate|Compute)\s*:?\s*([\s\S]+)$/i);
     if (ev) {
       const f = unwrap(ev[1], true);
       if (!f || f.rest) return null;
