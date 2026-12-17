@@ -8,7 +8,7 @@
   //  · in-process learning: her feedback regrades the paper and becomes a rule for the next ones
   // =====================================================================================================
   let gwStoreReady; const gwStoreP = new Promise((r) => { gwStoreReady = r; });
-  const GW = { ws: null, test: null, loaded: false, busy: "", note: "", saveStatus: "saved", saveError: "", savePromise: Promise.resolve(), blurSaveBound: false, files: { test: [], key: [], graded: [], student: [] }, txOpen: new Set(), scroll: {}, hit: null };
+  const GW = { ws: null, test: null, loaded: false, busy: "", note: "", saveStatus: "saved", saveError: "", savePromise: Promise.resolve(), blurSaveBound: false, report: { busy: false, progress: "", kind: "", studentId: null }, files: { test: [], key: [], graded: [], student: [] }, txOpen: new Set(), scroll: {}, hit: null };
   const gwVi = () => uiVi();
   const gwL = (vi, en) => (gwVi() ? vi : en);
   const gwLang = () => LANGS[el.lang.value] || "English";
@@ -107,13 +107,13 @@
     el.textContent = gwSaveStatusText();
     el.className = "footnote" + (GW.saveStatus === "error" ? " coach-err" : "");
     if (GW.saveStatus === "error") {
-      const retry = gwBtn(gwL("Thử lưu lại", "Retry save"), "textbtn", () => gwFlush());
+      const retry = gwBtn(gwL("Thử lưu lại", "Retry save"), "textbtn", () => (gwPending.size ? gwFlush() : gwSaveWs()));
       el.appendChild(document.createTextNode(" "));
       el.appendChild(retry);
     }
   }
   function gwHasUnsavedChanges() {
-    return gwPending.size > 0 || GW.saveStatus === "pending" || GW.saveStatus === "saving" || GW.saveStatus === "error";
+    return gwPending.size > 0 || !!GW.wsFailed || GW.saveStatus === "pending" || GW.saveStatus === "saving" || GW.saveStatus === "error";
   }
   function gwPut(key, obj) {
     const json = JSON.stringify(obj);
@@ -164,16 +164,25 @@
       delete t.studentIds; delete t.format;
     }
     (t.students || []).forEach((st) => { st.busy = false; st.stage = ""; st.pagesSaving = false; });   // a paper half-graded when the page closed
+    // Grades saved before transcript versions were recorded: take the transcript as it is now as the graded one.
+    // Nothing better is known, and otherwise every older paper carries a warning and every export asks again.
+    (t.students || []).forEach((st) => { if (st.result && !st.gradedTranscriptKey) st.gradedTranscriptKey = gwGradeTranscriptKey(st); });
     Object.defineProperty(t, "_savedIds", { value: (t.students || []).map((st) => st.id), writable: true, configurable: true, enumerable: false });
     return t;
   }
-  function gwSaveWs() { return GW.loaded ? gwPut("gw-ws", GW.ws) : Promise.resolve(); }   // never before the saved one was read
+  function gwSaveWsRaw() { return GW.loaded ? gwPut("gw-ws", GW.ws) : Promise.resolve(); }   // never before the saved one was read
+  // The workspace holds what was learned (rules, examples, calibration) and the settings: a failed write shows the
+  // save error (with Retry), and is retried with the next save, instead of being an unhandled rejection nobody sees.
+  function gwSaveWs() {
+    return gwSaveWsRaw().then(() => { if (GW.wsFailed) { GW.wsFailed = false; if (!gwPending.size && GW.saveStatus === "error") { GW.saveStatus = "saved"; gwUpdateSaveStatus(); } } return true; },
+      (error) => { GW.wsFailed = true; GW.saveStatus = "error"; GW.saveError = (error && error.message) || String(error || "save failed"); gwUpdateSaveStatus(); return false; });
+  }
   function gwFlush() {
     clearTimeout(GW.saveTimer); GW.saveTimer = null;
     const tests = [...gwPending.entries()]
       .filter(([id]) => !gwInFlight.has(id))
       .map(([id, T0]) => ({ id, T0, version: gwDirtyVersion.get(id) || 0 }));
-    if (!tests.length) return GW.savePromise || Promise.resolve(true);
+    if (!tests.length) return GW.wsFailed ? gwSaveWs() : (GW.savePromise || Promise.resolve(true));
     tests.forEach(({ id, version }) => gwInFlight.set(id, version));
     tests.forEach(({ T0 }) => {
       const i = GW.ws.tests.findIndex((t) => t.id === T0.id);
@@ -182,7 +191,7 @@
     });
     GW.saveStatus = "saving"; GW.saveError = ""; gwUpdateSaveStatus();
     const previous = GW.savePromise || Promise.resolve();
-    const write = () => Promise.all(tests.map(({ T0 }) => gwWriteTest(T0))).then(() => gwSaveWs());
+    const write = () => Promise.all(tests.map(({ T0 }) => gwWriteTest(T0))).then(() => gwSaveWsRaw()).then(() => { GW.wsFailed = false; });
     const current = previous.catch(() => {}).then(write);
     const tracked = current.then(() => {
       tests.forEach(({ id, T0, version }) => {
@@ -500,7 +509,7 @@
     const inner = gwEl("div", "gw-tx-inner");
     const mirror = gwEl("div", "gw-tx-mirror"); mirror.setAttribute("aria-hidden", "true");
     const ta = gwEl("textarea"); ta.id = "gwSt-" + st.id; ta.value = st.transcript || ""; ta.spellcheck = false;
-    ta.disabled = !!st.busy || !!(GW.report && GW.report.busy);
+    ta.disabled = !!st.busy || GW.report.busy;
     ta.setAttribute("aria-label", gwL("Bài làm đã đọc", "The work as read"));
     const draw = () => {
       mirror.textContent = "";
@@ -1254,15 +1263,31 @@
     const sl = document.createElement("div"); sl.textContent = vi ? "Giáo viên chấm" : "Graded by"; sig.appendChild(sl);
     return sheet;
   }
-  async function gwReportPdf(list, btn) {
+  // The report being made lives on GW (not on the clicked button): background grading redraws the page, and the
+  // redrawn buttons must stay disabled and keep showing the progress, so a second PDF can't start meanwhile.
+  function gwReportStart(list, kind) {
+    if (!Array.isArray(list) || !list.length || GW.report.busy) return false;
+    GW.report = { busy: true, progress: gwL("Đang chuẩn bị…", "Preparing…"), kind: kind === "class" ? "class" : "student",
+      studentId: kind === "student" && list.length === 1 ? list[0].id : null };
+    return true;
+  }
+  function gwReportSetProgress(text) {
+    if (!GW.report.busy) return;
+    GW.report.progress = String(text || "");
+    const status = q("#gwReportProgress"); if (status) status.textContent = GW.report.progress;
+    const active = GW.report.kind === "class" ? q("#gwReportAll") : (GW.report.studentId ? q("#gwReportStudent-" + GW.report.studentId) : null);
+    if (active) active.textContent = GW.report.progress;
+  }
+  function gwReportFinish() { GW.report = { busy: false, progress: "", kind: "", studentId: null }; }
+  async function gwReportPdf(list, kind) {
     const T0 = GW.test, vi = gwVi();
-    if (!T0 || !list.length) return;
+    if (!T0 || !list.length || GW.report.busy) return;
     const flagged = list.filter((st) => gwFlags(st)).length;
     if (flagged && !confirm(gwL(flagged + " bài còn ý chấm hai lần lệch nhau chưa quyết định (⚑). Phiếu sẽ dùng điểm của lần chấm thứ nhất. Vẫn tạo phiếu?", flagged + " paper(s) still have parts where the two gradings differ (⚑). The report will use the first grading's marks. Make it anyway?"))) return;
     if (!gwConfirmGradeVersions(list, "PDF")) return;
-    const label = btn ? btn.textContent : "";
-    const step = (t) => { if (btn) btn.textContent = t; };
-    if (btn) btn.disabled = true;
+    if (!gwReportStart(list, kind)) return;
+    gwRender();   // also freezes the transcripts and "Grade again" while the report is made
+    const step = gwReportSetProgress;
     const o = gwReportOpts();
     let sheet = null;
     try {
@@ -1291,7 +1316,7 @@
       GW.note = gwL("Không tạo được PDF: ", "Couldn't make the PDF: ") + ((e && e.message) || e);
     }
     if (sheet) sheet.remove();
-    if (btn) { btn.disabled = false; btn.textContent = label; }
+    gwReportFinish();
     gwRender();
   }
   function gwReportOptions() {
@@ -1517,8 +1542,15 @@
           const avg = graded.reduce((a, x) => a + x.result.total, 0) / graded.length;
           const ex = gwEl("div", "coach-actions"); ex.appendChild(gwEl("span", "footnote", gwL("Điểm trung bình: ", "Class average: ") + fmtMark(Math.round(avg * 100) / 100, gwVi()) + " / " + fmtMark(gwTotalMax(T0), gwVi())));
           ex.appendChild(gwEl("span", "grow")); ex.appendChild(gwCsvPicker()); ex.appendChild(gwBtn(gwL("Tải bảng điểm (CSV)", "Download marks (CSV)"), "ghost small", gwExport));
-          const allBtn = gwBtn(gwL("Phiếu nhận xét cả lớp (PDF)", "All reports (PDF)"), "ghost small", () => gwReportPdf(T0.students.filter((x) => x.result), allBtn), (T0.students || []).some((x) => x.busy));
+          const allBtn = gwBtn(GW.report.busy && GW.report.kind === "class" ? GW.report.progress : gwL("Phiếu nhận xét cả lớp (PDF)", "All reports (PDF)"), "ghost small",
+            () => gwReportPdf(T0.students.filter((x) => x.result), "class"), GW.report.busy || (T0.students || []).some((x) => x.busy));
+          allBtn.id = "gwReportAll";
           ex.appendChild(allBtn); s3.appendChild(ex);
+          if (GW.report.busy) {
+            const progress = gwEl("p", "footnote coach-status", GW.report.progress);
+            progress.id = "gwReportProgress"; progress.setAttribute("role", "status"); progress.setAttribute("aria-live", "polite");
+            s3.appendChild(progress);
+          }
           s3.appendChild(gwReportOptions());
         }
         // usage for this test: setup + every paper, and the average per graded paper
@@ -1569,12 +1601,14 @@
       : (st.pagesLost ? st.pagesLost + gwL(" ảnh trang không lưu được. ", " page image(s) couldn't be saved. ") : "") +
         gwL("Dòng tô màu có chỗ máy đọc chưa chắc ([?] hoặc [a|b]). Bấm L7… ở phần lỗi để tới dòng đó. Ảnh lưu ", "Highlighted lines have a doubtful reading ([?] or [a|b]). Click L7… in the mistakes to go to that line. Images are kept ") +
         (GwImg.where() === "account" ? gwL("trong tài khoản Claude của cô.", "in your Claude account.") : gwL("trong trình duyệt này.", "in this browser."))));
-    const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy || !!(GW.report && GW.report.busy)));
+    const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy || GW.report.busy));
     tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { if (!confirm(gwL("Xóa " + (st.name || "học sinh này") + " cùng bài làm, điểm và lời phê? Không thể hoàn tác.", "Remove " + (st.name || "this student") + " and their graded paper, marks and comments? This can't be undone."))) return; T0.students = T0.students.filter((x) => x.id !== st.id); gwDropPages(T0.id, st); gwSaveTest(); gwRender(); }));
     td.appendChild(tr); box.appendChild(td);
     const r = st.result; if (!r) return box;
     const rr = gwEl("div", "coach-actions"); rr.appendChild(gwEl("span", "grow"));
-    const rb = gwBtn(gwL("Phiếu nhận xét (PDF)", "Report (PDF)"), "ghost small", () => gwReportPdf([st], rb), st.busy);
+    const rb = gwBtn(GW.report.busy && GW.report.kind === "student" && GW.report.studentId === st.id ? GW.report.progress : gwL("Phiếu nhận xét (PDF)", "Report (PDF)"), "ghost small",
+      () => gwReportPdf([st], "student"), st.busy || GW.report.busy);
+    rb.id = "gwReportStudent-" + st.id;
     rr.appendChild(rb); box.appendChild(rr);
     if (r.overall) { const o = gwEl("div", "md"); setMD(o, r.overall); box.appendChild(o); }
     if (r.doubleNote) box.appendChild(gwEl("p", "footnote coach-err", r.doubleNote));

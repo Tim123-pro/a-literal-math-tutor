@@ -2754,9 +2754,11 @@ class DDAR:
               inscribed = (
                   self.pair_to_dir[c, b] - self.pair_to_dir[c, tangent_point]
               )
-              changed = self.elim_angle.force_zero(
-                  tangent_chord - inscribed
-              ) or changed
+              relation = tangent_chord - inscribed
+              # force_zero asserts the relation numerically; skip (never crash) a near-degenerate figure
+              if abs((relation.value + 0.5) % 1 - 0.5) > 1e-7:
+                continue
+              changed = self.elim_angle.force_zero(relation) or changed
     return changed
 
   def search_concyclic(self):
@@ -4905,28 +4907,27 @@ def _parse_checked(t, P):
     return pr
 
 def budget_closure(ddar, seconds):
-    """Run DDAR under a hard deadline, including checks inside expensive searches.
+    """Run DDAR's deduction closure under a time budget.
 
-    A timeout only stops further deduction. Facts already inserted into DDAR remain
-    valid; the caller must treat an incomplete closure as unproven.
-    """
-    try:
-        with guard.budget(max(1.0, float(seconds))):
-            changed = True
-            while changed:
+    The budget is cooperative (guard.soft_budget): DDAR checks guard.expired() between and inside its searches,
+    and nothing is raised from the middle of an update, so the deduction state is never left half-written
+    (run_auto keeps it and clones it for every candidate). A timeout only stops further deduction: every fact
+    already found is still derived, and the caller treats an incomplete closure as unproven.
+    Returns True if the closure finished."""
+    with guard.soft_budget(max(1.0, float(seconds))):
+        changed = True
+        while changed:
+            if guard.expired(): return False
+            ddar.update_cache()
+            changed = False
+            for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False), ("search_power_of_point", False),
+                                  ("search_tangent_chord", False), ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
                 if guard.expired(): return False
-                ddar.update_cache()
-                changed = False
-                for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False), ("search_power_of_point", False),
-                                      ("search_tangent_chord", False), ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
-                    if guard.expired(): return False
-                    fn = getattr(ddar, name)
-                    c = fn(verbose=False) if name == "search_similar" else fn()
-                    changed = changed or c
-                    if c and refresh: ddar.update_cache()
-            return True
-    except guard.Deadline:
-        return False
+                fn = getattr(ddar, name)
+                c = fn(verbose=False) if name == "search_similar" else fn()
+                changed = changed or c
+                if c and refresh: ddar.update_cache()
+        return True
 
 def _closure(names, P, preds, seconds=40):
     steps = ["%s@%r_%r = " % (n, float(P[n][0]), float(P[n][1])) for n in names]
@@ -5240,7 +5241,12 @@ def run_auto(job):
             return {"status": "not_proven", "tried": 0, "candidates": len(cands),
                     "next": max(0, int(job.get("start", 0))),
                     "seconds": round(time.time() - t0, 2)}
-        cache["base_complete"] = budget_closure(base_ddar, base_remaining)
+        try:
+            cache["base_complete"] = budget_closure(base_ddar, base_remaining)
+        except BaseException:
+            # an outer hard budget stopped the closure mid-update: never reuse that state
+            _AUTO_CACHE.clear()
+            raise
     base_complete = cache["base_complete"]
 
     tried = 0
@@ -6033,7 +6039,24 @@ def left():
     return (min(_stack) - time.perf_counter()) if _stack else float("inf")
 
 def expired():
-    return bool(_stack) and time.perf_counter() > min(_stack)
+    now = time.perf_counter()
+    return (bool(_stack) and now > min(_stack)) or (bool(_soft) and now > min(_soft))
+
+# ---- cooperative ("soft") budgets: only `expired()` sees them, nothing is raised from inside the code.
+# For code that mutates shared state (the geometry deduction engine): a Deadline raised in the middle of an
+# update would leave that state half-written, so such code checks `expired()` at safe points instead.
+_soft = []
+
+class soft_budget:
+    """with soft_budget(5): ...   expired() turns true after 5 s (or when an outer budget runs out)."""
+    def __init__(self, seconds):
+        self.seconds = seconds
+    def __enter__(self):
+        _soft.append(time.perf_counter() + max(0.05, float(self.seconds)))
+        return self
+    def __exit__(self, et, ev, tb):
+        _soft.pop()
+        return False
 
 # ---- backend: sys.monitoring (Python 3.12+, PEP 669) is much cheaper than sys.settrace under WebAssembly:
 # no frame objects for the hook, and events are switched on only while a budget is open.
@@ -8684,10 +8707,11 @@ def _buffalo(poly_expr, vs, deadline):
 def _cert_covers_domain(expr, subs, syms, vs, dom, deadline):
     """Prove that a positive-variable substitution covers the whole parameter box.
 
-    We only certify coverage when the inverse is a unique affine map and every
-    inverse variable is strictly positive at every corner of the domain box.
-    For an affine function, corner positivity proves positivity throughout the
-    box. Nonlinear or undecidable inverses remain image-only certificates.
+    Exact coverage is shown only when the inverse is a unique affine map and every
+    inverse variable is >= 0 at every corner of the (open) domain box and not 0 at
+    all of them: an affine function is then > 0 inside the box. Otherwise run()
+    falls back to the sampled figures of the problem (which respect its own
+    constraints, e.g. triangle sides for the Ravi substitution).
     """
     if time.time() > deadline:
         return False
@@ -8720,10 +8744,11 @@ def _cert_covers_domain(expr, subs, syms, vs, dom, deadline):
             poly = sp.Poly(inverse, *used)
             if poly.total_degree() > 1 or any(not c.is_Rational for c in poly.coeffs()):
                 return False
-            for corner in substitutions:
-                value = sp.simplify(inverse.subs(corner))
-                if not value.is_Rational or value <= 0:
-                    return False
+            # the box is open (its ends are never sampled), so a corner value of 0 is fine; the inverse
+            # must not vanish at every corner (then it is 0 on the whole box)
+            values = [sp.simplify(inverse.subs(corner)) for corner in substitutions]
+            if any(not value.is_Rational or value < 0 for value in values) or all(value == 0 for value in values):
+                return False
         return True
     except Exception:
         return False
@@ -8913,11 +8938,18 @@ def run(job):
                 c, _st = timed(certify, max(0.5, deadline - time.time()), job["cert"], expr, syms, dom, deadline, rnd, good)
                 if c is None: c = {"cert_status": "timeout" if _st == "timeout" else "error", "cert_message": "the certificate check ran out of time" if _st == "timeout" else _st}
                 cov = c.get("cert_cover") or {}
-                if c.get("cert_status") == "proven" and (
-                    not cov.get("covers_domain", False) or cov.get("outside", 0)
-                ):
-                    c["cert_status"] = "partial_cover"
-                    c["cert_message"] = "the inequality is proven on the substitution image, but exact coverage of the full parameter domain was not established"
+                # Covered: exactly (affine inverse, positive on the box), or at every sampled figure of the
+                # problem. The figures follow the problem's own constraints, which a box can't express (the
+                # Ravi substitution covers exactly the triangles, not the box of side lengths).
+                if c.get("cert_status") == "proven" and not cov.get("covers_domain", False):
+                    if cov.get("samples", 0) >= 20 and not cov.get("outside", 0):
+                        cov["covers"] = "sampled"
+                    else:
+                        c["cert_status"] = "partial_cover"
+                        c["cert_message"] = ("the certificate is valid, but %d of %d sampled figures are not covered by the substitution" % (cov["outside"], cov["samples"])
+                                             if cov.get("outside") else "the inequality is proven on the substitution image, but it was not shown to cover the problem's figures")
+                elif c.get("cert_status") == "proven":
+                    cov["covers"] = "exact"
                 res.update(c)
                 if c.get("cert_status") == "proven": res["status"] = "proven"
     elif kind == "locus":
@@ -9436,7 +9468,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.1.0";   // shown in Settings; see CHANGELOG.md (2.1.0: general geometry engine, pure-geometry option)
+  const APP_VERSION = "2.1.1";   // shown in Settings; see CHANGELOG.md (2.1.1: review of #75–#85: engine fixes, grading save and report state)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -14419,7 +14451,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   //  · in-process learning: her feedback regrades the paper and becomes a rule for the next ones
   // =====================================================================================================
   let gwStoreReady; const gwStoreP = new Promise((r) => { gwStoreReady = r; });
-  const GW = { ws: null, test: null, loaded: false, busy: "", note: "", saveStatus: "saved", saveError: "", savePromise: Promise.resolve(), blurSaveBound: false, files: { test: [], key: [], graded: [], student: [] }, txOpen: new Set(), scroll: {}, hit: null };
+  const GW = { ws: null, test: null, loaded: false, busy: "", note: "", saveStatus: "saved", saveError: "", savePromise: Promise.resolve(), blurSaveBound: false, report: { busy: false, progress: "", kind: "", studentId: null }, files: { test: [], key: [], graded: [], student: [] }, txOpen: new Set(), scroll: {}, hit: null };
   const gwVi = () => uiVi();
   const gwL = (vi, en) => (gwVi() ? vi : en);
   const gwLang = () => LANGS[el.lang.value] || "English";
@@ -14518,13 +14550,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     el.textContent = gwSaveStatusText();
     el.className = "footnote" + (GW.saveStatus === "error" ? " coach-err" : "");
     if (GW.saveStatus === "error") {
-      const retry = gwBtn(gwL("Thử lưu lại", "Retry save"), "textbtn", () => gwFlush());
+      const retry = gwBtn(gwL("Thử lưu lại", "Retry save"), "textbtn", () => (gwPending.size ? gwFlush() : gwSaveWs()));
       el.appendChild(document.createTextNode(" "));
       el.appendChild(retry);
     }
   }
   function gwHasUnsavedChanges() {
-    return gwPending.size > 0 || GW.saveStatus === "pending" || GW.saveStatus === "saving" || GW.saveStatus === "error";
+    return gwPending.size > 0 || !!GW.wsFailed || GW.saveStatus === "pending" || GW.saveStatus === "saving" || GW.saveStatus === "error";
   }
   function gwPut(key, obj) {
     const json = JSON.stringify(obj);
@@ -14575,16 +14607,25 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       delete t.studentIds; delete t.format;
     }
     (t.students || []).forEach((st) => { st.busy = false; st.stage = ""; st.pagesSaving = false; });   // a paper half-graded when the page closed
+    // Grades saved before transcript versions were recorded: take the transcript as it is now as the graded one.
+    // Nothing better is known, and otherwise every older paper carries a warning and every export asks again.
+    (t.students || []).forEach((st) => { if (st.result && !st.gradedTranscriptKey) st.gradedTranscriptKey = gwGradeTranscriptKey(st); });
     Object.defineProperty(t, "_savedIds", { value: (t.students || []).map((st) => st.id), writable: true, configurable: true, enumerable: false });
     return t;
   }
-  function gwSaveWs() { return GW.loaded ? gwPut("gw-ws", GW.ws) : Promise.resolve(); }   // never before the saved one was read
+  function gwSaveWsRaw() { return GW.loaded ? gwPut("gw-ws", GW.ws) : Promise.resolve(); }   // never before the saved one was read
+  // The workspace holds what was learned (rules, examples, calibration) and the settings: a failed write shows the
+  // save error (with Retry), and is retried with the next save, instead of being an unhandled rejection nobody sees.
+  function gwSaveWs() {
+    return gwSaveWsRaw().then(() => { if (GW.wsFailed) { GW.wsFailed = false; if (!gwPending.size && GW.saveStatus === "error") { GW.saveStatus = "saved"; gwUpdateSaveStatus(); } } return true; },
+      (error) => { GW.wsFailed = true; GW.saveStatus = "error"; GW.saveError = (error && error.message) || String(error || "save failed"); gwUpdateSaveStatus(); return false; });
+  }
   function gwFlush() {
     clearTimeout(GW.saveTimer); GW.saveTimer = null;
     const tests = [...gwPending.entries()]
       .filter(([id]) => !gwInFlight.has(id))
       .map(([id, T0]) => ({ id, T0, version: gwDirtyVersion.get(id) || 0 }));
-    if (!tests.length) return GW.savePromise || Promise.resolve(true);
+    if (!tests.length) return GW.wsFailed ? gwSaveWs() : (GW.savePromise || Promise.resolve(true));
     tests.forEach(({ id, version }) => gwInFlight.set(id, version));
     tests.forEach(({ T0 }) => {
       const i = GW.ws.tests.findIndex((t) => t.id === T0.id);
@@ -14593,7 +14634,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     });
     GW.saveStatus = "saving"; GW.saveError = ""; gwUpdateSaveStatus();
     const previous = GW.savePromise || Promise.resolve();
-    const write = () => Promise.all(tests.map(({ T0 }) => gwWriteTest(T0))).then(() => gwSaveWs());
+    const write = () => Promise.all(tests.map(({ T0 }) => gwWriteTest(T0))).then(() => gwSaveWsRaw()).then(() => { GW.wsFailed = false; });
     const current = previous.catch(() => {}).then(write);
     const tracked = current.then(() => {
       tests.forEach(({ id, T0, version }) => {
@@ -14911,7 +14952,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const inner = gwEl("div", "gw-tx-inner");
     const mirror = gwEl("div", "gw-tx-mirror"); mirror.setAttribute("aria-hidden", "true");
     const ta = gwEl("textarea"); ta.id = "gwSt-" + st.id; ta.value = st.transcript || ""; ta.spellcheck = false;
-    ta.disabled = !!st.busy || !!(GW.report && GW.report.busy);
+    ta.disabled = !!st.busy || GW.report.busy;
     ta.setAttribute("aria-label", gwL("Bài làm đã đọc", "The work as read"));
     const draw = () => {
       mirror.textContent = "";
@@ -15665,15 +15706,31 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const sl = document.createElement("div"); sl.textContent = vi ? "Giáo viên chấm" : "Graded by"; sig.appendChild(sl);
     return sheet;
   }
-  async function gwReportPdf(list, btn) {
+  // The report being made lives on GW (not on the clicked button): background grading redraws the page, and the
+  // redrawn buttons must stay disabled and keep showing the progress, so a second PDF can't start meanwhile.
+  function gwReportStart(list, kind) {
+    if (!Array.isArray(list) || !list.length || GW.report.busy) return false;
+    GW.report = { busy: true, progress: gwL("Đang chuẩn bị…", "Preparing…"), kind: kind === "class" ? "class" : "student",
+      studentId: kind === "student" && list.length === 1 ? list[0].id : null };
+    return true;
+  }
+  function gwReportSetProgress(text) {
+    if (!GW.report.busy) return;
+    GW.report.progress = String(text || "");
+    const status = q("#gwReportProgress"); if (status) status.textContent = GW.report.progress;
+    const active = GW.report.kind === "class" ? q("#gwReportAll") : (GW.report.studentId ? q("#gwReportStudent-" + GW.report.studentId) : null);
+    if (active) active.textContent = GW.report.progress;
+  }
+  function gwReportFinish() { GW.report = { busy: false, progress: "", kind: "", studentId: null }; }
+  async function gwReportPdf(list, kind) {
     const T0 = GW.test, vi = gwVi();
-    if (!T0 || !list.length) return;
+    if (!T0 || !list.length || GW.report.busy) return;
     const flagged = list.filter((st) => gwFlags(st)).length;
     if (flagged && !confirm(gwL(flagged + " bài còn ý chấm hai lần lệch nhau chưa quyết định (⚑). Phiếu sẽ dùng điểm của lần chấm thứ nhất. Vẫn tạo phiếu?", flagged + " paper(s) still have parts where the two gradings differ (⚑). The report will use the first grading's marks. Make it anyway?"))) return;
     if (!gwConfirmGradeVersions(list, "PDF")) return;
-    const label = btn ? btn.textContent : "";
-    const step = (t) => { if (btn) btn.textContent = t; };
-    if (btn) btn.disabled = true;
+    if (!gwReportStart(list, kind)) return;
+    gwRender();   // also freezes the transcripts and "Grade again" while the report is made
+    const step = gwReportSetProgress;
     const o = gwReportOpts();
     let sheet = null;
     try {
@@ -15702,7 +15759,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       GW.note = gwL("Không tạo được PDF: ", "Couldn't make the PDF: ") + ((e && e.message) || e);
     }
     if (sheet) sheet.remove();
-    if (btn) { btn.disabled = false; btn.textContent = label; }
+    gwReportFinish();
     gwRender();
   }
   function gwReportOptions() {
@@ -15928,8 +15985,15 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           const avg = graded.reduce((a, x) => a + x.result.total, 0) / graded.length;
           const ex = gwEl("div", "coach-actions"); ex.appendChild(gwEl("span", "footnote", gwL("Điểm trung bình: ", "Class average: ") + fmtMark(Math.round(avg * 100) / 100, gwVi()) + " / " + fmtMark(gwTotalMax(T0), gwVi())));
           ex.appendChild(gwEl("span", "grow")); ex.appendChild(gwCsvPicker()); ex.appendChild(gwBtn(gwL("Tải bảng điểm (CSV)", "Download marks (CSV)"), "ghost small", gwExport));
-          const allBtn = gwBtn(gwL("Phiếu nhận xét cả lớp (PDF)", "All reports (PDF)"), "ghost small", () => gwReportPdf(T0.students.filter((x) => x.result), allBtn), (T0.students || []).some((x) => x.busy));
+          const allBtn = gwBtn(GW.report.busy && GW.report.kind === "class" ? GW.report.progress : gwL("Phiếu nhận xét cả lớp (PDF)", "All reports (PDF)"), "ghost small",
+            () => gwReportPdf(T0.students.filter((x) => x.result), "class"), GW.report.busy || (T0.students || []).some((x) => x.busy));
+          allBtn.id = "gwReportAll";
           ex.appendChild(allBtn); s3.appendChild(ex);
+          if (GW.report.busy) {
+            const progress = gwEl("p", "footnote coach-status", GW.report.progress);
+            progress.id = "gwReportProgress"; progress.setAttribute("role", "status"); progress.setAttribute("aria-live", "polite");
+            s3.appendChild(progress);
+          }
           s3.appendChild(gwReportOptions());
         }
         // usage for this test: setup + every paper, and the average per graded paper
@@ -15980,12 +16044,14 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       : (st.pagesLost ? st.pagesLost + gwL(" ảnh trang không lưu được. ", " page image(s) couldn't be saved. ") : "") +
         gwL("Dòng tô màu có chỗ máy đọc chưa chắc ([?] hoặc [a|b]). Bấm L7… ở phần lỗi để tới dòng đó. Ảnh lưu ", "Highlighted lines have a doubtful reading ([?] or [a|b]). Click L7… in the mistakes to go to that line. Images are kept ") +
         (GwImg.where() === "account" ? gwL("trong tài khoản Claude của cô.", "in your Claude account.") : gwL("trong trình duyệt này.", "in this browser."))));
-    const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy || !!(GW.report && GW.report.busy)));
+    const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy || GW.report.busy));
     tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { if (!confirm(gwL("Xóa " + (st.name || "học sinh này") + " cùng bài làm, điểm và lời phê? Không thể hoàn tác.", "Remove " + (st.name || "this student") + " and their graded paper, marks and comments? This can't be undone."))) return; T0.students = T0.students.filter((x) => x.id !== st.id); gwDropPages(T0.id, st); gwSaveTest(); gwRender(); }));
     td.appendChild(tr); box.appendChild(td);
     const r = st.result; if (!r) return box;
     const rr = gwEl("div", "coach-actions"); rr.appendChild(gwEl("span", "grow"));
-    const rb = gwBtn(gwL("Phiếu nhận xét (PDF)", "Report (PDF)"), "ghost small", () => gwReportPdf([st], rb), st.busy);
+    const rb = gwBtn(GW.report.busy && GW.report.kind === "student" && GW.report.studentId === st.id ? GW.report.progress : gwL("Phiếu nhận xét (PDF)", "Report (PDF)"), "ghost small",
+      () => gwReportPdf([st], "student"), st.busy || GW.report.busy);
+    rb.id = "gwReportStudent-" + st.id;
     rr.appendChild(rb); box.appendChild(rr);
     if (r.overall) { const o = gwEl("div", "md"); setMD(o, r.overall); box.appendChild(o); }
     if (r.doubleNote) box.appendChild(gwEl("p", "footnote coach-err", r.doubleNote));

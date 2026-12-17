@@ -38,6 +38,7 @@ if (!confirmation.includes("changed")) throw new Error("export confirmation omit
 student.gradedTranscriptKey = context.key(student);
 if (context.stale(student)) throw new Error("regraded transcript still appears stale");
 if (!source.includes("gwUpdateGradeFreshness(st);")) throw new Error("transcript edits do not refresh stale badges");
-if (!source.includes('ta.disabled = !!st.busy || !!(GW.report && GW.report.busy);')) throw new Error("transcript can change during grading or report generation");
+if (!source.includes('ta.disabled = !!st.busy || GW.report.busy;')) throw new Error("transcript can change during grading or report generation");
 if (!source.includes('if (!gwConfirmGradeVersions(list, "PDF")) return;')) throw new Error("PDF export does not warn about stale grades");
-process.stdout.write("stale grading version tests passed\\n");
+if (!source.includes("if (st.result && !st.gradedTranscriptKey) st.gradedTranscriptKey = gwGradeTranscriptKey(st);")) throw new Error("grades saved before versions were recorded are not adopted on load");
+process.stdout.write("stale grading version tests passed\n");
