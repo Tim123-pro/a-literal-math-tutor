@@ -332,6 +332,24 @@
       return md;
     }
   }
+  // 2.2.1 (plan E2): the rewrite into the chosen layout starts as soon as the solution is written, while the engines and
+  // the reviewers check it. Most solutions pass unchanged, so the rewrite is ready when the review ends (one call's wait
+  // saved); if the review changes the text, the early rewrite is dropped and the checked text is rewritten as before.
+  function examFormatEarly(R, md, signal) {
+    if (!R.ctx.examStyle || NORMAL.earlyFormat === false) return null;
+    const early = { md, p: examFormat(R, md, signal).then((out) => ({ out }), (err) => ({ err })) };
+    R.earlyFormat = "started";
+    return early;
+  }
+  async function examFormatFinal(R, early, md, signal) {
+    if (early && early.md === md) {
+      const r = await early.p;
+      if (r.out) { R.earlyFormat = "used"; return r.out; }
+      if (r.err && (r.err.code === "cancelled" || isPermanent(r.err.code))) throw r.err;
+    }
+    if (early) R.earlyFormat = "redone";
+    return examFormat(R, md, signal);
+  }
 
   function solvePrompt(ctx, hasImage, research) {
     return [

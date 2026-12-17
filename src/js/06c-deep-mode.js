@@ -594,13 +594,14 @@
     if (signal.aborted) throw { code: "cancelled" };
     deepStage(R, "check");
     A.status = "checking"; deepRender(R);
+    const early = examFormatEarly(R, solution, signal);   // the presentation rewrite runs while the solution is checked
     const checked = await normalReview(R, solution, research, D.resolveP, signal);
     A.outcome = checked.outcome; A.normal = normalRecord(R.normal); A.checks = R.checks || "";
     A.status = ["verified", "fixed"].includes(checked.outcome) ? "verified" : checked.outcome === "partial" ? "partial" : "failed";
     solution = checked.solution;
     if (A.status !== "failed" && ctx.examStyle) {
       runStatus(R, dl(R, "Viết lời giải đã kiểm theo cách trình bày đã chọn…", "Writing the checked solution in the chosen presentation…"));
-      try { solution = await examFormat(R, solution, signal); } catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; }
+      try { solution = await examFormatFinal(R, early, solution, signal); } catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; }
     }
     const C = Object.assign(deepFromMarkdown(solution), { n: 1, ap: { title: dl(R, "Đường của chế độ Bình thường", "Normal mode's path"), family: "", isNew: false }, status: A.status === "failed" ? "failed" : "verified", fixed: checked.outcome === "fixed", open: (R.normal.open || []).map((f) => normalFlagLine(R, f)) });
     C.len = deepLen(C);

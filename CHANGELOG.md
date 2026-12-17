@@ -2,6 +2,24 @@
 
 The version is shown at the bottom of Settings (`APP_VERSION` in `src/js/01-core.js`) and saved with every run.
 
+## 2.2.1 (17 Dec 2026): faster Normal and Deep in the answer-key style (session E2 of the engine-tools plan)
+
+Measured with `dev-tests/e2e_early_format.py` (mock Claude at real latencies ÷ 10, real engine), against 2.1.2:
+
+| Normal mode, Vietnamese answer-key style (the default) | 2.1.2 | 2.2.1 |
+|---|---|---|
+| Solution passes the review (the common case) | ≈ 212 s, 9 calls | ≈ 176 s (−17 %), 9 calls |
+| Review repairs the solution | ≈ 359 s, 14 calls | ≈ 357 s, 15 calls (the early rewrite is redone) |
+| Detailed style (English default) | ≈ 178 s, 8 calls | unchanged |
+
+- **The answer-key rewrite starts as soon as the solution is written**, in parallel with the engines and the two
+  reviewers, instead of after them. If the review keeps the text (most runs), the rewrite is ready when the review
+  ends; if the review repairs it, the early rewrite is dropped and the repaired text is rewritten as before (one extra
+  light call only in that case). Same in Deep's attempt 1. `NORMAL.earlyFormat = false` turns it off.
+- Not done, on purpose: engine tools in Normal's solve call. E1 measured that tool rounds add time and tokens, and
+  Normal must not get slower. Fast already starts the engine on the answer while the steps are written (kept as is).
+- Tools probe: a test of how many calls run at once for one viewer.
+
 ## 2.2.0 (17 Dec 2026): Deep hands small jobs to the engines while it solves (session E1 of the engine-tools plan)
 
 Claude's solving calls in Deep thinking can now call the engines in the student's browser mid-solve, instead of

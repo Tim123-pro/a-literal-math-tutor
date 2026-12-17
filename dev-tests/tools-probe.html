@@ -28,7 +28,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:light-dark(#fff,#211d1
 <body>
 <main>
 <h1>Engine tools probe</h1>
-<p>Times how page tools behave when Claude calls them: can a tool answer later (async), do several tools run at the same time in one round, how long one tool round takes, how many rounds are allowed, and whether the text written before a tool call ends up in the answer. It makes 4 short Claude calls on your account (2 fast-model, 2 default-model). Press Start, wait about 2–4 minutes, then press Copy results and paste them to Claude.</p>
+<p>Times how page tools behave when Claude calls them: can a tool answer later (async), do several tools run at the same time in one round, how long one tool round takes, how many rounds are allowed, and whether the text written before a tool call ends up in the answer. It makes 12 short Claude calls on your account (most on the fast model), including a few sent at the same time to see whether they wait for each other. Press Start, wait about 2–4 minutes, then press Copy results and paste them to Claude.</p>
 <div class="row"><button id="start" type="button">Start</button><button id="copy" class="ghost" type="button" disabled>Copy results</button><button id="stop" class="ghost" type="button" disabled>Stop</button></div>
 <p id="status" aria-live="polite"></p>
 <table><thead><tr><th>Test</th><th>Result</th></tr></thead><tbody id="rows"></tbody></table>
@@ -103,6 +103,17 @@ pre{white-space:pre-wrap;word-break:break-word;background:light-dark(#fff,#211d1
       if (r.error === "cancelled") break;
       const perRound = r.rounds ? (r.seconds / (r.rounds + 1)).toFixed(1) : "–";
       row(name, r.ok ? r.toolCalls + " tool calls in " + r.rounds + " round(s); " + (r.parallel ? "ran at the same time" : "one at a time") + "; " + r.seconds + " s total (≈ " + perRound + " s per round); text before tools: " + (r.textBeforeTools ? "yes" : "none") + "; answer: " + r.finalOnly.slice(0, 60) : "failed: " + r.error + " " + (r.message || ""), r.ok);
+    }
+    // E2: how many calls run at once for one viewer (the early answer-key rewrite adds one call in parallel with the reviewers)
+    if (!($("#rows").textContent.includes("cancelled"))) for (const [tier, n] of [["quick", 1], ["quick", 4], ["default", 3]]) {
+      $("#status").textContent = "Running: " + n + " " + tier + " call(s) at once…";
+      const t0 = performance.now();
+      ctl = new AbortController();
+      const one = (i) => { let first = null; return sample("Reply with only the word ok" + " ".repeat(i), { modelTier: tier, cache: false, signal: ctl.signal, onText: () => { if (first == null) first = performance.now() - t0; } })
+        .then(() => ({ ok: true, first: +((first || 0) / 1000).toFixed(1), end: +((performance.now() - t0) / 1000).toFixed(1) }), (e) => ({ ok: false, error: e && e.code, end: +((performance.now() - t0) / 1000).toFixed(1) })); };
+      const res = await Promise.all(Array.from({ length: n }, (_, i) => one(i)));
+      results.runs.push({ name: "concurrency " + tier + " ×" + n, calls: res });
+      row(n + " " + tier + " call(s) at once", res.map((x) => x.ok ? "first text " + x.first + " s, done " + x.end + " s" : "failed " + x.error).join(" · "), res.every((x) => x.ok));
     }
     $("#status").textContent = "Done. Press Copy results and paste them to Claude.";
     $("#out").hidden = false; $("#out").textContent = JSON.stringify(results, null, 1);

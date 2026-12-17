@@ -44,7 +44,7 @@
       ctx: { problem: R.ctx.problem, problemRaw: R.ctx.problemRaw, bg: R.ctx.bg, mats: R.ctx.mats || null, stuck: R.ctx.stuck, lang: R.ctx.lang, solution: R.ctx.solution, profile: R.ctx.profile, profileText: R.ctx.profileText, kind: R.ctx.kind || "", agText: R.ctx.agText || "", algText: R.ctx.algText || "", solverText: R.ctx.solverText || "", stepsText: R.ctx.stepsText || "", claimsText: R.ctx.claimsText || "", examStyle: !!R.ctx.examStyle, examPoints: !!R.ctx.examPoints, keyStyle: !!R.ctx.keyStyle, examGeo: R.ctx.examGeo !== false },
       solutionFinal: !!R.solutionFinal,
       badge: R.badge, solMeta: R.solMeta, checks: R.checks, issues: R.issues, issuesLabel: R.issuesLabel, checkSummary: R.checkSummary,
-      sources: R.sources, toolLog: R.toolLog.slice(-60), engineTools: R.engineTools || null, statusText: R.statusText, statusError: R.statusError,
+      sources: R.sources, toolLog: R.toolLog.slice(-60), engineTools: R.engineTools || null, earlyFormat: R.earlyFormat || null, statusText: R.statusText, statusError: R.statusError,
       plan: v.plan, mcqs: v.mcqs, tracks: v.tracks.map((tr) => ({ status: tr.status, steps: tr.steps, error: tr.error || null })),
       done: [...v.done], review: [...v.review], answered: v.answered, correct: v.correct, pos: v.pos, activeQ: v.activeQ,
       sectionPractice: v.sectionPractice, mechMap: R.mechMap, mechInfo: R.mechInfo || [],
