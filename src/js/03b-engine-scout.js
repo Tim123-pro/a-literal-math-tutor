@@ -157,9 +157,14 @@
     // "Giải phương trình sau:" may put a bare formula on the next line.
     let f = unwrap(src, false);
     if (!f) {
-      const lines = src.split(/\r?\n/);
-      if (lines.length !== 2 || !SCOUT_CMD.test(lines[0])) return null;
-      f = { tex: lines[1].trim(), rest: lines[0].trim() };
+      const colon = src.indexOf(":");
+      if (colon > 0 && SCOUT_CMD.test(src.slice(0, colon + 1))) {
+        f = { tex: src.slice(colon + 1).trim(), rest: src.slice(0, colon + 1).trim() };
+      } else {
+        const lines = src.split(/\r?\n/);
+        if (lines.length !== 2 || !SCOUT_CMD.test(lines[0])) return null;
+        f = { tex: lines[1].trim(), rest: lines[0].trim() };
+      }
     }
     const cmd = f.rest.replace(/[.]\s*$/, "").trim().match(SCOUT_CMD);
     if (!cmd) return null;
