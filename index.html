@@ -8150,6 +8150,142 @@ def run_code(task, R, budget_s):
         except Exception:
             R.set(claim_check={"matches": str(task["claim"]).strip() == str(ans).strip()})
 
+
+def _parameter_critical_values(expressions, x, m, xlo=None, xhi=None):
+    """Return every algebraic parameter value where the real-root arrangement can change.
+
+    For each numerator and denominator in x, include its discriminant, leading
+    coefficient and values at finite domain ends. Pairwise resultants capture
+    collisions between roots (including numerator/denominator and given
+    constraints). A degree-zero polynomial is included directly because it can
+    vanish for an isolated parameter value. None means the input is outside the
+    supported Q[m][x] family, so callers must not claim an exact decomposition.
+    """
+    polys = []
+    for label, expr in expressions:
+        try:
+            numerator, denominator = sp.fraction(sp.together(expr))
+            for suffix, piece in (("numerator", numerator), ("denominator", denominator)):
+                P = sp.Poly(piece, x)
+                if P.is_zero:
+                    continue
+                if any(not coefficient.free_symbols <= {m} for coefficient in P.all_coeffs()):
+                    return None
+                if suffix == "denominator" and P.degree() == 0 and P.as_expr() == 1:
+                    continue
+                polys.append((label + " " + suffix, P))
+        except Exception:
+            return None
+    critical = {}
+    conditions = []
+    for label, P in polys:
+        if P.degree() <= 0:
+            conditions.append((label + " vanishes", P.as_expr()))
+            continue
+        conditions.append((label + " leading coefficient", P.LC()))
+        if P.degree() >= 2:
+            conditions.append((label + " discriminant", sp.discriminant(P.as_expr(), x)))
+        if xlo is not None:
+            conditions.append((label + " at lower domain boundary", P.as_expr().subs(x, xlo)))
+        if xhi is not None:
+            conditions.append((label + " at upper domain boundary", P.as_expr().subs(x, xhi)))
+    for i, (label_a, A) in enumerate(polys):
+        for label_b, B in polys[i + 1:]:
+            if A.as_expr() == B.as_expr():
+                continue
+            try:
+                conditions.append((label_a + " / " + label_b + " resultant", sp.resultant(A.as_expr(), B.as_expr(), x)))
+            except Exception:
+                return None
+    for label, condition in conditions:
+        try:
+            condition = sp.factor(condition)
+            if condition == 0 or m not in condition.free_symbols:
+                continue
+            if not condition.free_symbols <= {m}:
+                return None
+            Pm = sp.Poly(condition, m)
+            if Pm.is_zero or Pm.degree() <= 0:
+                continue
+            for root in Pm.real_roots():
+                critical.setdefault(root, set()).add(label)
+        except Exception:
+            return None
+    return {root: sorted(labels) for root, labels in critical.items()}
+
+
+def _rational_between_parameter_values(a, b):
+    """Choose an exact rational sample strictly between two real algebraic endpoints."""
+    if a == -sp.oo and b == sp.oo:
+        return sp.Integer(0)
+    if a == -sp.oo:
+        q = sp.Integer(math.floor(float(b)) - 1)
+        while not q < b:
+            q -= 1
+        return q
+    if b == sp.oo:
+        q = sp.Integer(math.ceil(float(a)) + 1)
+        while not a < q:
+            q += 1
+        return q
+    mid = (a + b) / 2
+    scale = 1
+    for _ in range(18):
+        q = sp.Rational(math.floor(float(mid) * scale), scale)
+        if a < q < b:
+            return q
+        q = sp.Rational(math.ceil(float(mid) * scale), scale)
+        if a < q < b:
+            return q
+        scale *= 10
+    raise ValueError("could not choose a rational sample between critical values")
+
+
+def _exact_parameter_solution_set(critical, count_solutions, want, kreq, holds_fn=None):
+    """Decompose the whole real parameter line into exact open cells and exact critical points.
+    holds_fn(m value) -> bool replaces the solution count when given (inequalities)."""
+    cuts = sorted(critical, key=lambda z: float(z))
+    edges = [-sp.oo] + cuts + [sp.oo]
+    def holds(v):
+        if holds_fn is not None:
+            return holds_fn(v)
+        count = count_solutions(v)
+        return (count == kreq) if want == "count" else (count == 1) if want in ("unique", "one") else (count >= 1)
+    S = sp.EmptySet
+    if not cuts:
+        return (sp.S.Reals if holds(sp.Integer(0)) else sp.EmptySet), cuts
+    for a, b in zip(edges, edges[1:]):
+        if holds(_rational_between_parameter_values(a, b)):
+            S = sp.Union(S, sp.Interval.open(a, b))
+    for value in cuts:
+        if holds(value):
+            S = sp.Union(S, sp.FiniteSet(value))
+    return S, cuts
+
+
+def _poly_ineq_exact(P, x, op, mode, in_dom, xlo, xhi):
+    """Does P(x) op 0 hold for all x (mode all_x) / some x (exists_x) of the domain? Exact, for a polynomial
+    with rational coefficients: the sign of P is constant between consecutive real roots, so the roots, the
+    domain's ends and one rational point in each gap decide it."""
+    test = {">=": lambda v: v >= 0, ">": lambda v: v > 0, "<=": lambda v: v <= 0, "<": lambda v: v < 0}[op]
+    if P.is_zero:
+        ok = test(0)
+        return ok
+    if any(not c.is_Rational for c in P.all_coeffs()):
+        raise ValueError("algebraic coefficients")
+    lo = xlo if xlo is not None else -sp.oo
+    hi = xhi if xhi is not None else sp.oo
+    roots = [] if P.degree() <= 0 else sorted(set(r for r in sp.Poly(sp.sqf_part(P.as_expr()), x).real_roots() if lo <= r <= hi), key=lambda z: float(z))
+    marks = [lo] + [r for r in roots if r != lo and r != hi] + [hi]
+    pts = [r for r in roots] + [b for b in (xlo, xhi) if b is not None]
+    for a, b in zip(marks, marks[1:]):
+        pts.append(_rational_between_parameter_values(a, b))
+    vals = [test(P.eval(v)) for v in pts if in_dom(v)]
+    if not vals:
+        raise ValueError("empty domain")
+    return all(vals) if mode == "all_x" else any(vals)
+
+
 # ================================================================ PARAMETER (tìm m để …)
 def parameter(task, R, budget_s):
     """All values of a parameter m for which an equation / inequality in x has a property:
@@ -8179,8 +8315,14 @@ def parameter(task, R, budget_s):
     mlo, mhi = sp.Rational(str(mr[0])), sp.Rational(str(mr[1]))
     num_e = sp.fraction(sp.together(e))[0]
     den_e = sp.fraction(sp.together(e))[1]
+    # time-limited like the old critical-value step (resultants and factorisations can be slow): on running out of
+    # time the decomposition is skipped and the scan below answers, as before
+    critical_data = attempt(_parameter_critical_values, min(4.0, budget_s * 0.3), None,
+                            [("goal", e)] + [("given %d" % i, c[0]) for i, c in enumerate(cons)], x, m, xlo, xhi)
     try:
-        poly_ok = sp.Poly(num_e, x).degree() >= 1 and all(c.free_symbols <= {m} for c in sp.Poly(num_e, x).coeffs())
+        poly_ok = (critical_data is not None
+                   and (sp.Poly(num_e, x).is_zero
+                        or all(c.free_symbols <= {m} for c in sp.Poly(num_e, x).all_coeffs())))
     except Exception:
         poly_ok = False
     XL, XH = float(xlo) if xlo is not None else -60.0, float(xhi) if xhi is not None else 60.0
@@ -8266,21 +8408,64 @@ def parameter(task, R, budget_s):
             if want in ("unique", "one"): return c == 1
             return c >= 1
         return ineq_holds(mv, "exists_x" if want in ("exists_x", "has_solution") else "all_x")
-    # exact critical values of m
-    crit = set()
+    # Exact critical values: numerator/denominator discriminants, leading coefficients,
+    # domain-boundary roots and pairwise resultants (including poles and given constraints).
+    crit = set(critical_data or {})
     t0 = time.perf_counter()
     if poly_ok:
-        def crits():
-            out = set()
-            P = sp.Poly(num_e, x)
-            for piece in [sp.discriminant(P.as_expr(), x), P.LC()] + [num_e.subs(x, b) for b in (xlo, xhi) if b is not None]:
-                piece = sp.factor(piece)
-                if piece.free_symbols != {m}: continue
-                for r in sp.Poly(piece, m).real_roots():
-                    out.add(r)
-            return out
-        crit = attempt(crits, min(4.0, budget_s * 0.3), set()) or set()
-        R.method("exact critical values (discriminant, leading coefficient, domain ends)", "ok", t0, ", ".join(sp.latex(c) for c in sorted(crit, key=lambda z: float(z))[:8]))
+        R.method("exact critical values (discriminants, leading coefficients, poles, resultants and domain ends)",
+                 "ok", t0, ", ".join(sp.latex(c) for c in sorted(crit, key=lambda z: float(z))[:12]))
+    # For univariate rational equations, the critical-value arrangement is a complete
+    # decomposition of the real m-line. Evaluate one exact rational sample per open
+    # cell and every algebraic boundary itself; do not infer the answer from a finite scan.
+    # givens that only bound x ("x > 0", "x <= 4": one lower and one upper bound at most) are exactly the domain
+    # [xlo, xhi] with its strictness, so the exact decompositions below may use them
+    def _bound_kind(c):
+        try:
+            P = sp.Poly(c[0], x)
+            if P.degree() != 1 or P.LC() != 1 or P.free_symbols - {x} or m in c[0].free_symbols:
+                return None
+        except Exception:
+            return None
+        return "lo" if c[1] in (">", ">=") else "hi" if c[1] in ("<", "<=") else None
+    kinds = [_bound_kind(c) for c in cons]
+    only_domain = all(kinds) and kinds.count("lo") <= 1 and kinds.count("hi") <= 1 and not (kinds.count("lo") and x.is_positive)
+    # 2.4.2 review: the same exact decomposition for a polynomial inequality "for all x" / "for some x" when every
+    # critical value is rational (the usual school case: x^2 + m x + 1 >= 0 for all x)
+    if (op in (">=", ">", "<=", "<") and poly_ok and only_domain and den_e == 1 and want in ("all_x", "exists_x", "has_solution")
+            and crit and all(c.is_Rational for c in crit)):
+        t0 = time.perf_counter()
+        mode = "all_x" if want == "all_x" else "exists_x"
+        got = attempt(_exact_parameter_solution_set, min(6.0, budget_s * 0.4), None, crit, None, want, 0,
+                      lambda mv: _poly_ineq_exact(sp.Poly(num_e.subs(m, mv), x), x, op, mode, in_dom, xlo, xhi))
+        if got is not None:
+            exact_set, exact_cuts = got
+            R.method("exact parameter-cell decomposition (inequality)", "proved", t0,
+                     "%d critical value(s), %d open cell(s)" % (len(exact_cuts), len(exact_cuts) + 1))
+            R.set(status="solved_exact", answer_latex=pname + " \\in " + sp.latex(exact_set),
+                  set=str(exact_set), boundaries=[sp.latex(c) for c in exact_cuts],
+                  critical_sources={sp.sstr(c): critical_data[c] for c in exact_cuts},
+                  verification={"method": "complete real-root arrangement", "exact": True},
+                  evidence="the whole real parameter line was partitioned at every exact critical value; in each cell and at each critical value the sign of the polynomial was decided exactly between its real roots")
+            return
+    if op == "==" and poly_ok and only_domain and want in ("has_solution", "count", "unique", "one"):
+        t0 = time.perf_counter()
+        try:
+            got = attempt(_exact_parameter_solution_set, min(6.0, budget_s * 0.4), None,
+                          crit, count_solutions, want, 1 if want in ("unique", "one") else kreq)
+            if got is None:
+                raise ValueError("not finished in time")
+            exact_set, exact_cuts = got
+            R.method("exact parameter-cell decomposition", "proved", t0,
+                     "%d critical value(s), %d open cell(s)" % (len(exact_cuts), len(exact_cuts) + 1))
+            R.set(status="solved_exact", answer_latex=pname + " \\in " + sp.latex(exact_set),
+                  set=str(exact_set), boundaries=[sp.latex(c) for c in exact_cuts],
+                  critical_sources={sp.sstr(c): critical_data[c] for c in exact_cuts},
+                  verification={"method": "complete real-root arrangement", "exact": True},
+                  evidence="the whole real parameter line was partitioned at every exact discriminant, leading-coefficient, denominator, resultant and domain-boundary critical value; each open cell was tested at an exact rational sample and each boundary was evaluated exactly")
+            return
+        except Exception as ex:
+            R.method("exact parameter-cell decomposition", "not finished", t0, str(ex)[:160])
     # isolation m = g(x), when the parameter appears linearly (the usual school method)
     try:
         if sp.degree(num_e, m) == 1:
@@ -8360,7 +8545,7 @@ def parameter(task, R, budget_s):
         except Exception:
             pass
     exact_cuts = all(not isinstance(c, sp.Float) for c in cuts)
-    R.set(status="partial" if not scan_complete else "solved_exact" if exact_cuts and poly_ok else "solved_recognised" if exact_cuts else "solved_numeric",
+    R.set(status="partial" if not scan_complete else "solved_recognised" if exact_cuts else "solved_numeric",
           answer_latex=pname + " \\in " + lat, set=str(S), boundaries=[sp.latex(c) for c in cuts],
           evidence=("boundaries are exact critical values; " if exact_cuts and poly_ok else "") + "the property was evaluated on %d values of %s in [%s, %s] and at every boundary%s" % (len(vals), pname, mlo, mhi, "" if not reaches else "; it still holds at the window's edge, so the set continues to " + " and ".join(reaches) + " (assumed)"))
     if task.get("claim"):
@@ -8976,6 +9161,80 @@ def certify(cert, expr, syms, dom, deadline, rnd, good=None):
     out["cert_cover"]["covers_domain"] = _cert_covers_domain(expr, subs, syms, vs, dom, deadline)
     return out
 
+
+def _symbolic_locus(point, syms, mover, fixed):
+    """Implicit algebraic closure of a one-parameter rational locus by exact elimination.
+
+    Other parameters must be fixed explicitly as exact integers/rationals/radicals.
+    Floating-point fixed values are refused: a numerical fit must never be upgraded
+    to an exact locus. The returned equations are checked by substitution into the
+    original parametrisation.
+    """
+    if mover not in syms or not (_is_pt(point)):
+        return None
+    fixed = fixed or {}
+    if set(fixed) != (set(syms) - {mover}):
+        if set(syms) - {mover}:
+            return None
+    fixed_subs = {}
+    for name, value in fixed.items():
+        if name not in syms or name == mover or isinstance(value, (float, bool)):
+            return None
+        try:
+            if isinstance(value, int):
+                exact = sp.Integer(value)
+            elif isinstance(value, str):
+                exact = sp.sympify(value, locals={"sqrt": sp.sqrt, "Rational": sp.Rational, "pi": sp.pi})
+            elif isinstance(value, sp.Basic):
+                exact = value
+            else:
+                return None
+            if exact.free_symbols or exact.has(sp.Float) or exact.is_real is False:
+                return None
+            fixed_subs[syms[name]] = exact
+        except Exception:
+            return None
+    t = syms[mover]
+    try:
+        px, py = [sp.cancel(sp.sympify(c).subs(fixed_subs)) for c in point]
+        if px.free_symbols - {t} or py.free_symbols - {t} or px.has(sp.Float) or py.has(sp.Float):
+            return None
+        nx, dx = sp.fraction(sp.together(px))
+        ny, dy = sp.fraction(sp.together(py))
+        for part in (nx, dx, ny, dy):
+            sp.Poly(part, t)
+        if dx == 0 or dy == 0:
+            return None
+        X, Y = sp.symbols("X Y")
+        equations = [sp.expand(X * dx - nx), sp.expand(Y * dy - ny)]
+        G = sp.groebner(equations, t, X, Y, order="lex")
+        eliminated = []
+        for poly in G.polys:
+            expr = sp.factor(poly.as_expr())
+            if expr.has(t) or expr.is_number:
+                continue
+            if sp.cancel(expr.subs({X: px, Y: py})) != 0:
+                continue
+            if expr not in eliminated:
+                eliminated.append(expr)
+        if not eliminated:
+            return None
+        eliminated.sort(key=lambda e: (sp.Poly(e, X, Y).total_degree(), len(str(e))))
+        return {
+            "status": "locus_exact",
+            "curve": "algebraic",
+            "equation": ", ".join(sp.latex(e) + " = 0" for e in eliminated),
+            "equations": [sp.latex(e) + " = 0" for e in eliminated],
+            "implicit_polynomials": [sp.sstr(e) for e in eliminated],
+            "parameterisation": [sp.latex(px), sp.latex(py)],
+            "fixed_parameters": {str(name): sp.latex(value) for name, value in fixed_subs.items()},
+            "verification": {"method": "Groebner elimination (lex)", "exact_substitution": True,
+                             "object": "Zariski closure of the rational parametrisation"},
+        }
+    except Exception:
+        return None
+
+
 def run(job):
     t0 = time.time()
     budget = float(job.get("seconds", 40))
@@ -9094,6 +9353,9 @@ def run(job):
         mover = job.get("move") or names[0]
         pt = job.get("locus_point")
         if pt not in pfun: return {"status": "bad_model", "message": "locus_point must be one of the listed points"}
+        if mover not in syms:
+            return {"status": "bad_model", "message": "move must name a model parameter"}
+        fixed_spec = job.get("locus_fixed") or {}
         fixed = dict(zip(names, fig_vals))
         lo, hi = dom[mover]
         pts = []
@@ -9125,6 +9387,36 @@ def run(job):
                 res.update(out)
             else:
                 res.update(status="locus", curve="other", equation="not a line or conic")
+        # Review of #94: the exact implicit equation is ADDED to the numeric result (the page reads status "locus",
+        # curve, centre, radius and the trace), within a short time limit so a hard elimination never delays it.
+        if len(names) == 1 or (isinstance(fixed_spec, dict) and set(fixed_spec) == (set(names) - {mover})):
+            from guard import attempt
+            exact_locus = attempt(_symbolic_locus, min(3.0, max(0.2, deadline - time.time())), None,
+                                  env[pt], syms, mover, fixed_spec)
+            if exact_locus:
+                res["exact_equation"] = exact_locus["equation"]
+                res["exact_equations"] = exact_locus["equations"]
+                res["verification"] = exact_locus["verification"]
+                res["parameter_range"] = (job.get("domain") or {}).get(mover)
+                # the exact equation also settles the kind of curve (the numeric fit called y = x^2 an ellipse)
+                try:
+                    Xs, Ys = sp.symbols("X Y")
+                    Pc = sp.Poly(sp.sympify(exact_locus["implicit_polynomials"][0]), Xs, Ys)
+                    if Pc.total_degree() == 1:
+                        res["curve"] = "line"; res.pop("center", None); res.pop("radius", None)
+                    elif Pc.total_degree() == 2:
+                        A, B, C = Pc.coeff_monomial(Xs**2), Pc.coeff_monomial(Xs*Ys), Pc.coeff_monomial(Ys**2)
+                        D, E, F = Pc.coeff_monomial(Xs), Pc.coeff_monomial(Ys), Pc.coeff_monomial(1)
+                        disc = B * B - 4 * A * C
+                        if B == 0 and A == C and A != 0:
+                            r2 = (D * D + E * E) / (4 * A * A) - F / A
+                            if r2 > 0:
+                                res["curve"] = "circle"; res["center"] = [float(-D / (2 * A)), float(-E / (2 * A))]; res["radius"] = float(sp.sqrt(r2))
+                        else:
+                            res["curve"] = "ellipse" if disc < 0 else "parabola" if disc == 0 else "hyperbola"
+                            res.pop("center", None); res.pop("radius", None)
+                except Exception:
+                    pass
     else:
         return {"status": "bad_model", "message": "unknown kind " + kind}
     res["seconds"] = round(time.time() - t0, 2)
@@ -9606,7 +9898,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.4.1";   // shown in Settings; see CHANGELOG.md (2.4.1: more engine scout problem types)
+  const APP_VERSION = "2.4.2";   // shown in Settings; see CHANGELOG.md (2.4.2: exact parameter cells, exact loci)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -19367,7 +19659,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (a.kind === "inequality" && a.status === "proven") lines.push("RESULT: PROVEN by a certificate. Substituting " + Object.entries(a.cert_subs || {}).map(([k, v]) => k + " = " + v).join(", ") + " (all of " + (a.cert_vars || []).join(", ") + " > 0)" + (a.cert_multiplier ? " and multiplying by the positive factor " + a.cert_multiplier : "") + ", the numerator " + (a.cert_method === "buffalo_way" ? "has only non-negative coefficients after the Buffalo Way substitution for every ordering of the variables" : "has only non-negative coefficients") + ". " + (a.equality ? "Equality case: " + JSON.stringify(a.argmin) + ". " : "") + "Write a proof the student can follow; this substitution is a valid route (SOS, AM–GM or Schur may give a nicer write-up).");
     if (a.kind === "inequality" && a.cert_status && a.status !== "proven") lines.push("Certificate attempt: " + a.cert_status + (a.cert_message ? " (" + a.cert_message + ")" : "") + ".");
     if (a.kind === "inequality" && a.status !== "proven") lines.push(a.status === "holds_numerically" ? "RESULT: holds in " + a.samples + " random figures plus a local search (numeric evidence, not a proof). Smallest value " + cleanMin(a.min) + " at " + JSON.stringify(a.argmin) + (a.equality ? " — this is the EQUALITY CASE; aim the proof at it." : ".") : "RESULT: counterexample found at " + JSON.stringify(a.argmin) + " — check the problem's conditions.");
-    if (a.kind === "locus" && a.status === "locus") lines.push("RESULT: the moving point traces a " + a.curve + (a.center ? " with centre (" + a.center.map((x) => x.toFixed(4)).join(", ") + ") and radius " + a.radius.toFixed(4) : "") + " in the model's coordinates (" + a.equation + "). Describe it in the problem's terms and prove it.");
+    if (a.kind === "locus" && a.status === "locus") lines.push("RESULT: the moving point traces a " + a.curve + (a.center ? " with centre (" + a.center.map((x) => x.toFixed(4)).join(", ") + ") and radius " + a.radius.toFixed(4) : "") + " in the model's coordinates (" + a.equation + ")" + (a.exact_equation ? "; exact implicit equation (X, Y = its coordinates, found by elimination and checked by substitution; the point covers only the part reached for the parameter's range): " + a.exact_equation : "") + ". Describe it in the problem's terms and prove it.");
     return lines.join("\n");
   }
 
