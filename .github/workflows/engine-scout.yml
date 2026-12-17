@@ -12,7 +12,7 @@ on:
       - "engine-src/guard.py"
       - ".github/workflows/engine-scout.yml"
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "src/js/03b-engine-scout.js"
       - "dev-tests/test_engine_scout.js"
