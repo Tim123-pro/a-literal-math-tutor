@@ -48,7 +48,14 @@ const accepted = [
   ["Compute powers", "Compute $2^5$", "evaluate"],
   ["evaluate plain numeric expression", "Tính: 3^2+4^2", "evaluate"],
   ["matrix system", "Giải hệ phương trình $\\left\\{\\begin{matrix} x+y=5 \\\\ x-y=1 \\end{matrix}\\right.$", "system"],
-  ["existing cases format remains accepted", "Giải hệ phương trình $\\begin{cases} x+y=5 \\\\ xy=6 \\end{cases}$", "system"]
+  ["existing cases format remains accepted", "Giải hệ phương trình $\\begin{cases} x+y=5 \\\\ xy=6 \\end{cases}$", "system"],
+  ["inline plain Vietnamese equation", "Giải phương trình: x^2 - 5x + 6 = 0", "equation"],
+  ["inline plain English equation", "Solve the equation: x^2 = 9", "equation"],
+  ["parenthesised display math", "Giải phương trình sau: \\(x^2 - 25 = 0\\)", "equation"],
+  ["Vietnamese evaluation without của", "Tính giá trị biểu thức A = $2^3$", "evaluate"],
+  ["cube-root numeric evaluation", "Tính giá trị biểu thức $\\sqrt[3]{8}$", "evaluate"],
+  ["pi numeric evaluation", "Compute $\\pi^2$", "evaluate"],
+  ["aligned matrix system", "Giải hệ phương trình $\\left\\{\\begin{aligned}x+y=5 \\\\ x-y=1\\end{aligned}\\right.$", "system"]
 ];
 const solverCases = [];
 for (const [label, input, want] of accepted) {
@@ -71,7 +78,12 @@ const refused = [
   ["matrix system with one row", "Giải hệ phương trình $\\left\\{\\begin{matrix} x+y=5 \\end{matrix}\\right.$"],
   ["malformed matrix system", "Giải hệ phương trình $\\left\\{\\begin{matrix} x+y=5 \\end{matrix}$"],
   ["nested absolute bars stay refused", "Giải phương trình $||x|-1|=2$"],
-  ["multiple parts stay refused", "Giải phương trình sau:\nx^2=4\nb) y^2=9"]
+  ["multiple parts stay refused", "Giải phương trình sau:\nx^2=4\nb) y^2=9"],
+  ["bare equation without command", "x^2 = 4"],
+  ["inline equation with extra condition", "Giải phương trình: x^2=4 và x>0"],
+  ["Vietnamese evaluation with variable", "Tính giá trị biểu thức $x+2$"],
+  ["Vietnamese evaluation with unsupported log", "Tính giá trị biểu thức $\\log(2)$"],
+  ["multiple unwrapped evaluation formulae", "Tính giá trị biểu thức $2+3$; $4+5$"]
 ];
 for (const [label, input] of refused) eq(label, ctx.engineScout(input), null);
 
