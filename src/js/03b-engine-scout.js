@@ -171,7 +171,7 @@
     const sc = engineScout(R.ctx.problemRaw || R.ctx.problem);
     if (!sc || R.useAG === false) return null;
     const vi = isVi(R);
-    sc.task.plain = { equation: vi ? "giải phương trình" : "solve the equation", inequality_solve: vi ? "giải bất phương trình" : "solve the inequality", system: vi ? "giải hệ phương trình" : "solve the system" }[sc.kind];
+    sc.task.plain = { equation: vi ? "giải phương trình" : "solve the equation", inequality_solve: vi ? "giải bất phương trình" : "solve the inequality", system: vi ? "giải hệ phương trình" : "solve the system", evaluate: vi ? "tính giá trị biểu thức" : "evaluate the expression" }[sc.kind];
     R.scout = { kind: sc.kind, task: sc.task, t0: Date.now() };
     const out = await fastUntil(ALG.run({ mode: "solve", tasks: [sc.task], seconds: SCOUT.seconds }, (SCOUT.seconds + 20) * 1000), signal);
     const r = out && out.results && out.results[0];
