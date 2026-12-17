@@ -46,6 +46,8 @@ jobs:
         run: python3 dev-tests/test_sequence_matrix.py
       - name: run exact parameter decomposition regressions
         run: python3 dev-tests/test_parameter_exact.py
+      - name: run symbolic locus regressions
+        run: python3 dev-tests/test_symbolic_locus.py
       - name: run elimination regression tests
         run: python3 dev-tests/test_elimination.py
       - name: run DDAR clone and geometry regression tests

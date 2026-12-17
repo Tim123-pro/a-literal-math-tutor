@@ -384,6 +384,80 @@ def certify(cert, expr, syms, dom, deadline, rnd, good=None):
     out["cert_cover"]["covers_domain"] = _cert_covers_domain(expr, subs, syms, vs, dom, deadline)
     return out
 
+
+def _symbolic_locus(point, syms, mover, fixed):
+    """Implicit algebraic closure of a one-parameter rational locus by exact elimination.
+
+    Other parameters must be fixed explicitly as exact integers/rationals/radicals.
+    Floating-point fixed values are refused: a numerical fit must never be upgraded
+    to an exact locus. The returned equations are checked by substitution into the
+    original parametrisation.
+    """
+    if mover not in syms or not (_is_pt(point)):
+        return None
+    fixed = fixed or {}
+    if set(fixed) != (set(syms) - {mover}):
+        if set(syms) - {mover}:
+            return None
+    fixed_subs = {}
+    for name, value in fixed.items():
+        if name not in syms or name == mover or isinstance(value, (float, bool)):
+            return None
+        try:
+            if isinstance(value, int):
+                exact = sp.Integer(value)
+            elif isinstance(value, str):
+                exact = sp.sympify(value, locals={"sqrt": sp.sqrt, "Rational": sp.Rational, "pi": sp.pi})
+            elif isinstance(value, sp.Basic):
+                exact = value
+            else:
+                return None
+            if exact.free_symbols or exact.has(sp.Float) or exact.is_real is False:
+                return None
+            fixed_subs[syms[name]] = exact
+        except Exception:
+            return None
+    t = syms[mover]
+    try:
+        px, py = [sp.cancel(sp.sympify(c).subs(fixed_subs)) for c in point]
+        if px.free_symbols - {t} or py.free_symbols - {t} or px.has(sp.Float) or py.has(sp.Float):
+            return None
+        nx, dx = sp.fraction(sp.together(px))
+        ny, dy = sp.fraction(sp.together(py))
+        for part in (nx, dx, ny, dy):
+            sp.Poly(part, t)
+        if dx == 0 or dy == 0:
+            return None
+        X, Y = sp.symbols("X Y")
+        equations = [sp.expand(X * dx - nx), sp.expand(Y * dy - ny)]
+        G = sp.groebner(equations, t, X, Y, order="lex")
+        eliminated = []
+        for poly in G.polys:
+            expr = sp.factor(poly.as_expr())
+            if expr.has(t) or expr.is_number:
+                continue
+            if sp.cancel(expr.subs({X: px, Y: py})) != 0:
+                continue
+            if expr not in eliminated:
+                eliminated.append(expr)
+        if not eliminated:
+            return None
+        eliminated.sort(key=lambda e: (sp.Poly(e, X, Y).total_degree(), len(str(e))))
+        return {
+            "status": "locus_exact",
+            "curve": "algebraic",
+            "equation": ", ".join(sp.latex(e) + " = 0" for e in eliminated),
+            "equations": [sp.latex(e) + " = 0" for e in eliminated],
+            "implicit_polynomials": [sp.sstr(e) for e in eliminated],
+            "parameterisation": [sp.latex(px), sp.latex(py)],
+            "fixed_parameters": {name: sp.latex(value) for name, value in ((n, fixed_subs[syms[n]]) for n in fixed_subs and [k for k in syms if k != mover])} if fixed_subs else {},
+            "verification": {"method": "Groebner elimination (lex)", "exact_substitution": True,
+                             "object": "Zariski closure of the rational parametrisation"},
+        }
+    except Exception:
+        return None
+
+
 def run(job):
     t0 = time.time()
     budget = float(job.get("seconds", 40))
@@ -502,6 +576,19 @@ def run(job):
         mover = job.get("move") or names[0]
         pt = job.get("locus_point")
         if pt not in pfun: return {"status": "bad_model", "message": "locus_point must be one of the listed points"}
+        if mover not in syms:
+            return {"status": "bad_model", "message": "move must name a model parameter"}
+        fixed_spec = job.get("locus_fixed") or {}
+        if len(names) == 1 or (isinstance(fixed_spec, dict) and set(fixed_spec) == (set(names) - {mover})):
+            from guard import attempt
+            exact_locus = attempt(_symbolic_locus, max(0.5, deadline - time.time()), None,
+                                  env[pt], syms, mover, fixed_spec)
+            if exact_locus:
+                res.update(exact_locus)
+                res["coords"] = coords_at(fig_vals)
+                res["parameter_range"] = (job.get("domain") or {}).get(mover)
+                res["seconds"] = round(time.time() - t0, 2)
+                return res
         fixed = dict(zip(names, fig_vals))
         lo, hi = dom[mover]
         pts = []

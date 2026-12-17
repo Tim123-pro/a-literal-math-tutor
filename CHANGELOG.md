@@ -1,4 +1,4 @@
-## 2.4.2 (17 Dec 2026): exact parameter-cell decomposition
+## 2.4.2 (17 Dec 2026): exact parameter-cell decomposition and symbolic loci
 
 - Univariate rational parameter equations are partitioned over the entire real parameter line, not inferred from a finite parameter scan.
 - Critical values include numerator and denominator discriminants, leading coefficients, domain-boundary evaluations and pairwise resultants (including denominator/pole collisions).
