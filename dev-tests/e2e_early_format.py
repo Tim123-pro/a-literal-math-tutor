@@ -22,6 +22,7 @@ import build
 from playwright.sync_api import sync_playwright
 
 SCALE = 10   # real seconds ÷ SCALE
+SLOTS = 2    # calls that run at once for one viewer (tools probe, 17 Dec 2026: the third call waits its turn)
 LAT = {"tasks": 15, "resolve": 30, "solve": 60, "steps": 20, "A": 40, "B": 25, "format": 30, "repair": 50, "meta": 20}
 TASKS = '<tasks>[{"part": "", "kind": "equation", "vars": ["x"], "goal": "sqrt(x + 3) = x - 3", "plain": "solve"}]</tasks>'
 STEPS = ('<steps>[{"part": "", "say": "the answer", "check": "alg", "task": {"kind": "equation", "vars": ["x"], "goal": "sqrt(x + 3) = x - 3", "claim": "x = 6"}}]</steps>')
@@ -36,7 +37,7 @@ SCENARIO = """(() => {
   const D = %s;
   const later = (s, v) => new Promise((r) => setTimeout(() => r(typeof v === "function" ? v() : v), D.LAT[s] * 1000 / D.SCALE));
   const fix = (p) => p.includes("EARLYFIX");
-  return { routes: [
+  return { slots: D.SLOTS, routes: [
     ["Translate this problem for an in-browser algebra engine", () => later("tasks", D.TASKS)],
     ["Break this written solution into the chain of claims", () => later("steps", D.STEPS)],
     ["You are reviewer B of a mathematics tutor", () => later("resolve", "<answer>x = 6</answer><cases>None</cases><sketch>Square.</sketch>")],
@@ -48,7 +49,7 @@ SCENARIO = """(() => {
     ["Rewrite the solution below into the exact layout", (p) => later("format", D.KEYED + (p.includes("MARK-FIXED") ? "MARK-KEYED-FIXED" : "MARK-KEYED-FIRST"))],
     ["Reply with only JSON", "{}"]
   ] };
-})()""" % json.dumps({"LAT": LAT, "SCALE": SCALE, "TASKS": TASKS, "STEPS": STEPS, "SOL": SOL, "FIXED": FIXED, "KEYED": KEYED, "FLAG_B": FLAG_B})
+})()""" % json.dumps({"SLOTS": SLOTS, "LAT": LAT, "SCALE": SCALE, "TASKS": TASKS, "STEPS": STEPS, "SOL": SOL, "FIXED": FIXED, "KEYED": KEYED, "FLAG_B": FLAG_B})
 
 ok = True
 def check(label, cond):

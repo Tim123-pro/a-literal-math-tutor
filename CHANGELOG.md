@@ -4,13 +4,14 @@ The version is shown at the bottom of Settings (`APP_VERSION` in `src/js/01-core
 
 ## 2.2.1 (17 Dec 2026): faster Normal and Deep in the answer-key style (session E2 of the engine-tools plan)
 
-Measured with `dev-tests/e2e_early_format.py` (mock Claude at real latencies ÷ 10, real engine), against 2.1.2:
+Measured with `dev-tests/e2e_early_format.py` (mock Claude at real latencies ÷ 10, at most 2 calls at once as the real
+platform does, real engine), against 2.1.2:
 
 | Normal mode, Vietnamese answer-key style (the default) | 2.1.2 | 2.2.1 |
 |---|---|---|
-| Solution passes the review (the common case) | ≈ 212 s, 9 calls | ≈ 176 s (−17 %), 9 calls |
-| Review repairs the solution | ≈ 359 s, 14 calls | ≈ 357 s, 15 calls (the early rewrite is redone) |
-| Detailed style (English default) | ≈ 178 s, 8 calls | unchanged |
+| Solution passes the review (the common case) | ≈ 192 s | ≈ 158 s (−18 %), same calls |
+| Review repairs the solution | ≈ 339 s | ≈ 339 s, one light call more (the early rewrite is redone) |
+| Detailed style (English default) | ≈ 158 s | unchanged |
 
 - **The answer-key rewrite starts as soon as the solution is written**, in parallel with the engines and the two
   reviewers, instead of after them. If the review keeps the text (most runs), the rewrite is ready when the review
@@ -18,7 +19,8 @@ Measured with `dev-tests/e2e_early_format.py` (mock Claude at real latencies ÷ 
   light call only in that case). Same in Deep's attempt 1. `NORMAL.earlyFormat = false` turns it off.
 - Not done, on purpose: engine tools in Normal's solve call. E1 measured that tool rounds add time and tokens, and
   Normal must not get slower. Fast already starts the engine on the answer while the steps are written (kept as is).
-- Tools probe: a test of how many calls run at once for one viewer.
+- Tools probe (real Claude, 17 Dec): **2 calls run at once per viewer**; a third waits its turn (≈ 0.7 s for a tiny
+  call). The mock harness now models this (`slots` in a scenario), and the numbers above include it.
 
 ## 2.2.0 (17 Dec 2026): Deep hands small jobs to the engines while it solves (session E1 of the engine-tools plan)
 
