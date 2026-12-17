@@ -79,7 +79,10 @@
     return out;
   }
   // a relation "A = B" / "A >= B" … in SymPy syntax, with its variables
+  // an equation number written after the formula ("x^2 = 4   (1)", "\quad (2)", "\tag{1}") would be read as a factor
+  const SCOUT_LABEL = /(?:\\(?:quad|qquad|tag)\b|\s)\s*[({]\s*\d+\s*[)}]\s*\.?\s*$/;
   function scoutRelation(tex) {
+    if (SCOUT_LABEL.test(String(tex))) return null;
     let t = String(tex).replace(/\\(?:leq?slant|leq?)\b/g, "<=").replace(/\\(?:geq?slant|geq?)\b/g, ">=").replace(/\\ne(?:q)?\b/g, "!=").replace(/≤/g, "<=").replace(/≥/g, ">=");
     // absolute values: |A| → \abs{A} (one level only)
     const bars = (t.match(/\|/g) || []).length;
@@ -134,20 +137,21 @@
       return { kind: "inequality_solve", task: { id: "t1", part: "", kind: "inequality_solve", vars: r.vars, goal: r.text, plain: "scout: inequality" } };
     };
     // "Tìm x, biết ..." has two possible math spans ($x$ and the equation).
-    const find = src.match(/^\s*Tìm\s+\$?x\$?\s*,?\s*biết\s*:?\s*([\s\S]+)$/i);
+    const find = src.match(/^\s*Tìm\s+\$?([a-df-hj-zA-Z])\$?\s*,?\s*biết\s*:?\s*([\s\S]+?)\s*\.?\s*$/i);
     if (find) {
-      const f = unwrap(find[1], true);
+      const f = unwrap(find[2], true);
       if (!f || f.rest) return null;
       const out = makeEquation(f.tex, "");
-      return out && out.kind === "equation" && out.task.vars.length === 1 && out.task.vars[0] === "x" ? out : null;
+      return out && out.kind === "equation" && out.task.vars.length === 1 && out.task.vars[0] === find[1] ? out : null;
     }
     // Evaluation accepts only numeric expressions built from digits, roots, fractions, powers and pi.
-    const ev = src.match(/^\s*(?:Tính(?:\s+giá\s+trị(?:\s+(?:của\s+)?biểu\s+thức(?:\s+[A-Za-z]\s*=)?)?)?|Evaluate|Compute)\s*:?\s*([\s\S]+)$/i);
+    const ev = src.match(/^\s*(?:Tính(?:\s+giá\s+trị(?:\s+(?:của\s+)?biểu\s+thức(?:\s+sau(?:\s+đây)?)?(?:\s+[A-Za-z]\s*=)?)?)?|Evaluate|Compute)\s*:?\s*([\s\S]+?)\s*\.?\s*$/i);
     if (ev) {
       const f = unwrap(ev[1], true);
       if (!f || f.rest) return null;
       let tex = f.tex.trim();
       tex = tex.replace(/^[A-Z]\s*=\s*/, "");
+      if (SCOUT_LABEL.test(tex)) return null;
       const commands = [...tex.matchAll(/\\([A-Za-z]+)/g)].map((m) => m[1]);
       if (commands.some((n) => !["sqrt", "frac", "dfrac", "tfrac", "pi", "left", "right", "cdot", "times"].includes(n))) return null;
       if (/[A-Za-z]/.test(tex.replace(/\\[A-Za-z]+/g, ""))) return null;

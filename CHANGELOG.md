@@ -11,13 +11,20 @@ scouted.
 
 | Engine scout checks | 2.3.0 | 2.4.1 |
 |---|---:|---:|
-| Node parser cases | 23 | 62 (19 new accepted + 20 new refusals) |
+| Node parser cases | 23 | 71 (23 new accepted + 25 new refusals) |
 | Exact solver integration | not separately exercised | 19/19 accepted forms passed exact-solver integration on GitHub Actions run 16; the Node test starts/stops the native server itself and checks exact status, completeness and task shape |
 | Browser end-to-end latency / call count | existing baseline only | not run here; the historical Playwright harness depends on private local assets outside this repository |
 
 - New accepted tasks are sent individually to the local algebra server at 127.0.0.1:8766/alg with an 8-second
   budget; the test requires solved_exact for equations/systems and value_exact for evaluations.
 - No engine code or Claude prompt text changes.
+- Review (Claude): **an equation number after the formula is no longer read as a factor** ("Giải phương trình:
+  2x = 4 (2)" was solved as 2x = 8; also `\quad (2)` and `\tag{1}`, which 2.3.0 already misread inside `$…$`): such
+  problems are not scouted. "Tìm y / t / … biết" (any one-letter unknown except e and i), a closing full stop and
+  "biểu thức sau" are accepted. The node test reuses an engine server already running on 8766. 71 parser cases.
+- Measured with `e2e_engine_scout.py` against 2.4.0 (mock Claude at real latencies ÷ 10, 2 calls at once, real
+  engine): "Tính giá trị của biểu thức $\sqrt{12}-\sqrt{3}$." and "Tìm $x$, biết: $2(x-1) = 3x + 4$" ≈ 158 s → 140 s
+  (−11 %, one call fewer each); the forms 2.3.0 already took and the not-taken ones unchanged.
 
 The version is shown at the bottom of Settings (`APP_VERSION` in `src/js/01-core.js`) and saved with every run.
 

@@ -22,6 +22,8 @@ CASES = {
     "scout": ("vi", "normal", "Giải phương trình $\\sqrt{x+3}=x-3$."),
     "not taken": ("vi", "normal", "Giải phương trình $\\sqrt{x+3}=x-3$ EARLYOK."),
     "scout inequality": ("vi", "normal", "Giải bất phương trình $\\frac{x-1}{x+2} \\ge 0$"),
+    "scout evaluate": ("vi", "normal", "Tính giá trị của biểu thức $\\sqrt{12}-\\sqrt{3}$."),
+    "scout find x": ("vi", "normal", "Tìm $x$, biết: $2(x-1) = 3x + 4$"),
 }
 if __name__ == "__main__":
     olds = {pf: EF.run(pf, "test-scout-old.html", CASES) for pf in sys.argv[1:]}
@@ -38,12 +40,18 @@ if __name__ == "__main__":
     check("scout: verified " + s["badge"], "đạt" in s["badge"])
     sq = [c for c in q["C"] if c["route"] == S]
     check("scout inequality: EXACT solution set in the solve prompt", sq and "EXACT" in sq[0]["prompt"] and "\\infty" in sq[0]["prompt"])
+    for case, want in (("scout evaluate", "\\sqrt{3}"), ("scout find x", "-6")):
+        X = N[case]; sx = [c for c in X["C"] if c["route"] == S]; tx = [c for c in X["C"] if c["route"] == T]
+        check("%s: EXACT %s in the solve prompt, translation stopped" % (case, want), sx and "EXACT" in sx[0]["prompt"] and want in sx[0]["prompt"] and not any(c["end"] for c in tx))
     trn = [c for c in n["C"] if c["route"] == T]
     check("not taken: the translation call answers as before", trn and trn[0]["end"] and not (n["r"].get("solver") or {}).get("scout"))
     for pf, O in olds.items():
         done = lambda X: len([c for c in X["C"] if c["end"]])
-        check("scout: one call fewer than %s (%d vs %d answered)" % (os.path.basename(pf), done(s), done(O["scout"])), done(s) == done(O["scout"]) - 1)
-        check("scout: faster than %s (%.1f vs %.1f s)" % (os.path.basename(pf), s["secs"], O["scout"]["secs"]), s["secs"] < O["scout"]["secs"] - 0.8)
+        old_scouts = bool((O["scout"]["r"].get("solver") or {}).get("scout"))   # an older page that already has the scout
+        check("scout: %s than %s (%d vs %d answered)" % ("same calls" if old_scouts else "one call fewer", os.path.basename(pf), done(s), done(O["scout"])), done(s) == done(O["scout"]) - (0 if old_scouts else 1))
+        for case in ("scout evaluate", "scout find x"):
+            check("%s: faster than %s (%.1f vs %.1f s)" % (case, os.path.basename(pf), N[case]["secs"], O[case]["secs"]), N[case]["secs"] < O[case]["secs"] - 0.8)
+        check("scout: %s than %s (%.1f vs %.1f s)" % ("not slower" if old_scouts else "faster", os.path.basename(pf), s["secs"], O["scout"]["secs"]), s["secs"] <= O["scout"]["secs"] + 0.5 if old_scouts else s["secs"] < O["scout"]["secs"] - 0.8)
         check("not taken: same calls as %s (%d vs %d), not slower (%.1f vs %.1f s)" % (os.path.basename(pf), len(n["C"]), len(O["not taken"]["C"]), n["secs"], O["not taken"]["secs"]), len(n["C"]) == len(O["not taken"]["C"]) and n["secs"] <= O["not taken"]["secs"] + 0.8)
     errs = s["errs"] + n["errs"] + q["errs"]
     check("no page errors " + str(errs[:3]), not errs)

@@ -55,7 +55,12 @@ const accepted = [
   ["Vietnamese evaluation without của", "Tính giá trị biểu thức A = $2^3$", "evaluate"],
   ["cube-root numeric evaluation", "Tính giá trị biểu thức $\\sqrt[3]{8}$", "evaluate"],
   ["pi numeric evaluation", "Compute $\\pi^2$", "evaluate"],
-  ["aligned matrix system", "Giải hệ phương trình $\\left\\{\\begin{aligned}x+y=5 \\\\ x-y=1\\end{aligned}\\right.$", "system"]
+  ["aligned matrix system", "Giải hệ phương trình $\\left\\{\\begin{aligned}x+y=5 \\\\ x-y=1\\end{aligned}\\right.$", "system"],
+  // review (Claude): any one-letter unknown, a closing full stop, "biểu thức sau"
+  ["find y", "Tìm y biết y+2=5", "equation"],
+  ["find t, full stop", "Tìm $t$, biết: $3t = 6$.", "equation"],
+  ["evaluation with a full stop", "Tính $2+3$.", "evaluate"],
+  ["evaluation of the expression below", "Tính giá trị của biểu thức sau: $\\sqrt{12}-\\sqrt{3}$", "evaluate"]
 ];
 const solverCases = [];
 for (const [label, input, want] of accepted) {
@@ -79,7 +84,13 @@ for (const [label, input, want] of accepted) {
 const refused = [
   ["find x but solve another variable", "Tìm x biết y+2=5"],
   ["find x with inequality", "Tìm x biết x^2 > 4"],
-  ["find y wording", "Tìm y biết y+2=5"],
+  ["find e (a constant)", "Tìm e biết e = 2"],
+  ["find x but the equation is in y", "Tìm x biết y = 2"],
+  // review (Claude): an equation number after the formula is a label, not a factor (2x = 4 (2) is not 2x = 8)
+  ["equation number in brackets", "Giải phương trình: 2x = 4 (2)"],
+  ["equation number after quad", "Giải phương trình $2x = 4 \\quad (2)$"],
+  ["equation number with tag", "Giải phương trình $2x = 4 \\tag{1}$"],
+  ["evaluation with a number label", "Tính: 2+3 (1)"],
   ["evaluate variable expression", "Tính $x+2$"],
   ["evaluate Euler's number", "Tính $e^2$"],
   ["evaluate unsupported trig", "Evaluate $\\sin(\\pi/2)$"],
@@ -104,13 +115,14 @@ for (const [label, input] of refused) eq(label, ctx.engineScout(input), null);
   let server = null;
   try {
     // Start the native algebra engine from engine-src so its imports resolve exactly as in development.
-    server = spawn(process.env.PYTHON || "python3", ["../dev-tests/server2.py"], {
-      cwd: "engine-src", stdio: "ignore"
-    });
     const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    // an engine server that already runs on 8766 (the browser suites start one) is reused, not started twice
+    let running = false;
+    try { running = (await fetch("http://127.0.0.1:8766/alg", { method: "POST", body: JSON.stringify({ mode: "solve", tasks: [{ kind: "evaluate", vars: [], goal: "1+1" }], seconds: 2 }) })).ok; } catch (_) {}
+    if (!running) server = spawn(process.env.PYTHON || "python3", ["../dev-tests/server2.py"], { cwd: "engine-src", stdio: "ignore" });
     let ready = false;
     for (let i = 0; i < 80; i++) {
-      if (server.exitCode !== null) throw new Error("server2.py exited with code " + server.exitCode);
+      if (server && server.exitCode !== null) throw new Error("server2.py exited with code " + server.exitCode);
       try {
         const response = await fetch("http://127.0.0.1:8766/alg", {
           method: "POST", headers: { "Content-Type": "application/json" },
