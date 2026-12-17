@@ -36,7 +36,7 @@ class SymbolicLocusTests(unittest.TestCase):
             "locus_fixed": {"a": "2"}, "seconds": 8,
         })
         self.assertEqual(out["status"], "locus_exact")
-        self.assertIn("X^{2} - Y/2", out["equation"])
+        self.assertIn("2 X^{2} - Y", out["equation"])
 
     def test_float_fixed_parameter_is_not_promoted_to_exact(self):
         out = alg_runner.run({
