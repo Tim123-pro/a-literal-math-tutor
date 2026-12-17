@@ -229,28 +229,27 @@ def _parse_checked(t, P):
     return pr
 
 def budget_closure(ddar, seconds):
-    """Run DDAR under a hard deadline, including checks inside expensive searches.
+    """Run DDAR's deduction closure under a time budget.
 
-    A timeout only stops further deduction. Facts already inserted into DDAR remain
-    valid; the caller must treat an incomplete closure as unproven.
-    """
-    try:
-        with guard.budget(max(1.0, float(seconds))):
-            changed = True
-            while changed:
+    The budget is cooperative (guard.soft_budget): DDAR checks guard.expired() between and inside its searches,
+    and nothing is raised from the middle of an update, so the deduction state is never left half-written
+    (run_auto keeps it and clones it for every candidate). A timeout only stops further deduction: every fact
+    already found is still derived, and the caller treats an incomplete closure as unproven.
+    Returns True if the closure finished."""
+    with guard.soft_budget(max(1.0, float(seconds))):
+        changed = True
+        while changed:
+            if guard.expired(): return False
+            ddar.update_cache()
+            changed = False
+            for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False), ("search_power_of_point", False),
+                                  ("search_tangent_chord", False), ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
                 if guard.expired(): return False
-                ddar.update_cache()
-                changed = False
-                for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False), ("search_power_of_point", False),
-                                      ("search_tangent_chord", False), ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
-                    if guard.expired(): return False
-                    fn = getattr(ddar, name)
-                    c = fn(verbose=False) if name == "search_similar" else fn()
-                    changed = changed or c
-                    if c and refresh: ddar.update_cache()
-            return True
-    except guard.Deadline:
-        return False
+                fn = getattr(ddar, name)
+                c = fn(verbose=False) if name == "search_similar" else fn()
+                changed = changed or c
+                if c and refresh: ddar.update_cache()
+        return True
 
 def _closure(names, P, preds, seconds=40):
     steps = ["%s@%r_%r = " % (n, float(P[n][0]), float(P[n][1])) for n in names]
@@ -564,7 +563,12 @@ def run_auto(job):
             return {"status": "not_proven", "tried": 0, "candidates": len(cands),
                     "next": max(0, int(job.get("start", 0))),
                     "seconds": round(time.time() - t0, 2)}
-        cache["base_complete"] = budget_closure(base_ddar, base_remaining)
+        try:
+            cache["base_complete"] = budget_closure(base_ddar, base_remaining)
+        except BaseException:
+            # an outer hard budget stopped the closure mid-update: never reuse that state
+            _AUTO_CACHE.clear()
+            raise
     base_complete = cache["base_complete"]
 
     tried = 0

@@ -253,10 +253,11 @@ def _buffalo(poly_expr, vs, deadline):
 def _cert_covers_domain(expr, subs, syms, vs, dom, deadline):
     """Prove that a positive-variable substitution covers the whole parameter box.
 
-    We only certify coverage when the inverse is a unique affine map and every
-    inverse variable is strictly positive at every corner of the domain box.
-    For an affine function, corner positivity proves positivity throughout the
-    box. Nonlinear or undecidable inverses remain image-only certificates.
+    Exact coverage is shown only when the inverse is a unique affine map and every
+    inverse variable is >= 0 at every corner of the (open) domain box and not 0 at
+    all of them: an affine function is then > 0 inside the box. Otherwise run()
+    falls back to the sampled figures of the problem (which respect its own
+    constraints, e.g. triangle sides for the Ravi substitution).
     """
     if time.time() > deadline:
         return False
@@ -289,10 +290,11 @@ def _cert_covers_domain(expr, subs, syms, vs, dom, deadline):
             poly = sp.Poly(inverse, *used)
             if poly.total_degree() > 1 or any(not c.is_Rational for c in poly.coeffs()):
                 return False
-            for corner in substitutions:
-                value = sp.simplify(inverse.subs(corner))
-                if not value.is_Rational or value <= 0:
-                    return False
+            # the box is open (its ends are never sampled), so a corner value of 0 is fine; the inverse
+            # must not vanish at every corner (then it is 0 on the whole box)
+            values = [sp.simplify(inverse.subs(corner)) for corner in substitutions]
+            if any(not value.is_Rational or value < 0 for value in values) or all(value == 0 for value in values):
+                return False
         return True
     except Exception:
         return False
@@ -482,11 +484,18 @@ def run(job):
                 c, _st = timed(certify, max(0.5, deadline - time.time()), job["cert"], expr, syms, dom, deadline, rnd, good)
                 if c is None: c = {"cert_status": "timeout" if _st == "timeout" else "error", "cert_message": "the certificate check ran out of time" if _st == "timeout" else _st}
                 cov = c.get("cert_cover") or {}
-                if c.get("cert_status") == "proven" and (
-                    not cov.get("covers_domain", False) or cov.get("outside", 0)
-                ):
-                    c["cert_status"] = "partial_cover"
-                    c["cert_message"] = "the inequality is proven on the substitution image, but exact coverage of the full parameter domain was not established"
+                # Covered: exactly (affine inverse, positive on the box), or at every sampled figure of the
+                # problem. The figures follow the problem's own constraints, which a box can't express (the
+                # Ravi substitution covers exactly the triangles, not the box of side lengths).
+                if c.get("cert_status") == "proven" and not cov.get("covers_domain", False):
+                    if cov.get("samples", 0) >= 20 and not cov.get("outside", 0):
+                        cov["covers"] = "sampled"
+                    else:
+                        c["cert_status"] = "partial_cover"
+                        c["cert_message"] = ("the certificate is valid, but %d of %d sampled figures are not covered by the substitution" % (cov["outside"], cov["samples"])
+                                             if cov.get("outside") else "the inequality is proven on the substitution image, but it was not shown to cover the problem's figures")
+                elif c.get("cert_status") == "proven":
+                    cov["covers"] = "exact"
                 res.update(c)
                 if c.get("cert_status") == "proven": res["status"] = "proven"
     elif kind == "locus":

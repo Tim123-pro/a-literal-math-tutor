@@ -122,5 +122,5 @@ async function testBeforeUnloadWarnsWhileChangesAreUnsaved() {
   await testFailedSaveIsVisibleAndRetryable();
   await testNewerEditCannotBeOverwrittenByOlderInFlightSave();
   await testBeforeUnloadWarnsWhileChangesAreUnsaved();
-  process.stdout.write("grading save lifecycle tests passed\\n");
+  process.stdout.write("grading save lifecycle tests passed\n");
 })().catch((error) => { process.stderr.write(String(error.stack || error) + "\\n"); process.exit(1); });

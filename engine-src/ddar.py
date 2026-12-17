@@ -673,9 +673,11 @@ class DDAR:
               inscribed = (
                   self.pair_to_dir[c, b] - self.pair_to_dir[c, tangent_point]
               )
-              changed = self.elim_angle.force_zero(
-                  tangent_chord - inscribed
-              ) or changed
+              relation = tangent_chord - inscribed
+              # force_zero asserts the relation numerically; skip (never crash) a near-degenerate figure
+              if abs((relation.value + 0.5) % 1 - 0.5) > 1e-7:
+                continue
+              changed = self.elim_angle.force_zero(relation) or changed
     return changed
 
   def search_concyclic(self):

@@ -44,7 +44,24 @@ def left():
     return (min(_stack) - time.perf_counter()) if _stack else float("inf")
 
 def expired():
-    return bool(_stack) and time.perf_counter() > min(_stack)
+    now = time.perf_counter()
+    return (bool(_stack) and now > min(_stack)) or (bool(_soft) and now > min(_soft))
+
+# ---- cooperative ("soft") budgets: only `expired()` sees them, nothing is raised from inside the code.
+# For code that mutates shared state (the geometry deduction engine): a Deadline raised in the middle of an
+# update would leave that state half-written, so such code checks `expired()` at safe points instead.
+_soft = []
+
+class soft_budget:
+    """with soft_budget(5): ...   expired() turns true after 5 s (or when an outer budget runs out)."""
+    def __init__(self, seconds):
+        self.seconds = seconds
+    def __enter__(self):
+        _soft.append(time.perf_counter() + max(0.05, float(self.seconds)))
+        return self
+    def __exit__(self, et, ev, tb):
+        _soft.pop()
+        return False
 
 # ---- backend: sys.monitoring (Python 3.12+, PEP 669) is much cheaper than sys.settrace under WebAssembly:
 # no frame objects for the hook, and events are switched on only while a budget is open.

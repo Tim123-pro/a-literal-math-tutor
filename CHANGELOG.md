@@ -2,6 +2,35 @@
 
 The version is shown at the bottom of Settings (`APP_VERSION` in `src/js/01-core.js`) and saved with every run.
 
+## 2.1.1 (17 Dec 2026): review of the changes merged 12–16 Dec (#75–#85), with fixes
+
+What those changes added is kept: DDAR state cloning for the auxiliary-point search, deadline checks inside DDAR's
+searches, the power-of-a-point and tangent–chord rules, more auxiliary-point kinds (orthocentre, incentre, angle
+bisector, tangent touch points, circle intersections), the exact check of rewritten certificates, exact matrix powering
+for linear recurrences, the grading save status, and the "work changed — regrade" marks. Fixed:
+
+- **Certificates: the Ravi substitution proves triangle inequalities again.** #81 accepted a certificate only when the
+  substitution could be shown to cover a whole box of parameter values. Triangle sides are not a box, so every Ravi
+  certificate (the substitution the app itself tells Claude to use) and every non-linear one (squares to remove roots)
+  ended "partial cover": IMO 1964 (a²(b+c−a)+… ≤ 3abc) was proven in 2.1.0 and only "holds numerically" after #81.
+  A certificate is again proven when the substitution covers every sampled figure of the problem (the figures follow
+  the problem's own constraints), or exactly when the inverse is affine; corners on the box's edge (0) are allowed.
+  The exact check of a rewritten goal from #81 stays.
+- **Geometry: DDAR's time budget is cooperative.** #77 ran the closure under the hard budget of guard.py, which raises
+  from inside any Python call. Inside DDAR that can stop an update half-way, and run_auto now keeps that state and clones
+  it for every candidate. It also swallowed an outer budget's deadline, and its call hook made every geometry run about
+  25 % slower (eval: 25.0 s in 2.1.0, 35.7 s after #77, 26.9 s now). DDAR now checks `guard.expired()` at safe points
+  (`guard.soft_budget`), an outer deadline propagates, and a cached state interrupted by one is dropped.
+- **Tangent–chord step**: a near-degenerate figure skips the step instead of failing DDAR's numeric assertion.
+- **Grading: the PDF report state (#83) is merged in.** #84 froze transcripts and "Grade again" while a report is made
+  by reading `GW.report`, which only #83 (still open, conflicting) defined, so the freeze never happened. Reports now
+  keep their progress and disabled buttons across redraws, and only one is made at a time.
+- **Grading: grades saved before 2.1.1** take the transcript as it is now as the graded one, instead of showing
+  "Transcript version not recorded" on every older paper and asking again at every CSV/PDF export.
+- **Grading: a failed workspace save** (rules learned, examples, settings) shows the save error with Retry and is
+  retried, instead of an unhandled promise rejection nobody sees (#85 made the shared save function throw).
+- The removed-code CI comment dropped by #85 is back; the JS regression tests print a real newline.
+
 ## 2.1.0 (11 Dec 2026): a general geometry engine, and "pure geometry" solutions
 
 ### Knowing for sure, in general (no rule per configuration)
