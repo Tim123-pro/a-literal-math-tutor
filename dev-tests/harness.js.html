@@ -8,6 +8,22 @@ try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH
   async function stream(text, opts) {
     active++; maxActive = Math.max(maxActive, active);
     try {
+      // a reply {rounds: [[{name, input}, …], …], text} calls the page's tools first, one round after another,
+      // the calls of one round at the same time (as the real runtime does); results go to rec.toolResults
+      if (text && typeof text === "object" && !Array.isArray(text)) {
+        const rec = opts && opts.__rec, tools = (opts && opts.tools) || [];
+        for (const round of text.rounds || []) {
+          await new Promise(r => setTimeout(r, 400));   // a real tool round takes ≈ 0.8–1 s (tools probe, 17 Dec 2026)
+          const out = await Promise.all(round.map(async (c) => {
+            const t = tools.find((x) => x.name === c.name);
+            if (!t) return { name: c.name, error: "no such tool" };
+            try { return { name: c.name, result: await t.execute(c.input || {}, { signal: opts.signal }) }; }
+            catch (e) { return { name: c.name, error: String((e && e.message) || e) }; }
+          }));
+          if (rec) (rec.toolResults = rec.toolResults || []).push(out);
+        }
+        text = text.text;
+      }
       for (let i = 1; i <= 6; i++) {
         await new Promise(r => setTimeout(r, 70));
         if (opts && opts.signal && opts.signal.aborted) throw { code: "cancelled" };
@@ -20,7 +36,7 @@ try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH
   const P2 = "<practice><q>Solve $\\frac{x-1}{x+2}\\ge0$.</q><hint>Sign chart.</hint><sol>$(-\\infty,-2)\\cup[1,+\\infty)$</sol></practice><practice><q>Solve $\\frac{1}{x}<2$.</q><hint>One side.</hint><sol>$(-\\infty,0)\\cup(\\tfrac12,+\\infty)$</sol></practice>";
   async function sample(input, opts) {
     const p = typeof input === "string" ? input : input.map(t => t.content).join("\n");
-    const rec = { kind: p.slice(0, 60), model: opts && opts.model, effort: opts && opts.effort, tier: opts && opts.modelTier, at: Date.now(), prompt: p, images: opts && opts.images ? opts.images.map((x) => [x.type, x.size]) : null };
+    const rec = { kind: p.slice(0, 60), model: opts && opts.model, effort: opts && opts.effort, tier: opts && opts.modelTier, at: Date.now(), prompt: p, images: opts && opts.images ? opts.images.map((x) => [x.type, x.size]) : null, tools: opts && opts.tools ? opts.tools.map((t) => t.name) : null };
     calls.push(rec);
     const S = window.__SCENARIO || {};
     for (const [needle, reply] of (S.routes || [])) {

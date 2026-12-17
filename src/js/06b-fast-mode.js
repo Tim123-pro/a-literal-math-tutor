@@ -32,9 +32,10 @@
     const h = q("#modeGeoHint");
     if (h) h.hidden = !(solveMode() === "fast" && looksGeometric({ problem: el.problem.value }));
   }
-  // Fast mode can't wait for a first download of the engines: start it as soon as the student types a problem
+  // Fast mode can't wait for a first download of the engines: start it as soon as the student types a problem.
+  // Deep (2.2.0) too: its solve calls hand small jobs to the engines (engine tools), so they should be warm.
   function fastWarm() {
-    if (solveMode() === "fast" && el.useAG.checked && el.problem.value.trim().length > 3 && ALG.state === "idle") ALG.start();
+    if (["fast", "deep"].includes(solveMode()) && el.useAG.checked && el.problem.value.trim().length > 3 && ALG.state === "idle") ALG.start();
   }
 
   // ---------- the prompts ----------

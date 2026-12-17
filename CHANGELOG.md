@@ -2,6 +2,37 @@
 
 The version is shown at the bottom of Settings (`APP_VERSION` in `src/js/01-core.js`) and saved with every run.
 
+## 2.2.0 (17 Dec 2026): Deep hands small jobs to the engines while it solves (session E1 of the engine-tools plan)
+
+Claude's solving calls in Deep thinking can now call the engines in the student's browser mid-solve, instead of
+guessing or computing long things by hand. Measured with `dev-tests/e2e_engine_tools.py` (mock Claude, real engines)
+and the tools probe (real Claude, 17 Dec):
+
+| | 2.1.2 | 2.2.0 |
+|---|---|---|
+| Claude calls per Deep run (algebra / MPK geometry) | 10 / 7 | 10 / 7 (unchanged) |
+| Estimated tokens in, no tool used (MPK) | 16.7k | 17.2k (+3 %: the tools block in the prompt) |
+| Estimated tokens in, 6 tool calls in 3 rounds (algebra) | 14.1k | 20.3k (each tool round re-reads the prompt) |
+| Engine time per tool call | – | 0.02–1.3 s (geo_prove with an assumed lemma ≈ 1.3 s) |
+| One tool round with real Claude (probe, quick and default model) | – | ≈ 0.8–1 s; calls of one round run in parallel; at most 7 rounds |
+
+- **Seven engine tools** (`src/js/06f-engine-tools.js`, `engineTools(R)`): `solve` (one solver task, exact answer or
+  certificate), `check` (up to 10 claimed identities/inequalities: proven / false with a counterexample / numeric),
+  `sympy` (a short SymPy program, 10 s), `geo_check` (exact check of geometry claims in the problem's figure),
+  `geo_prove` (DDAR from the givens, optionally assuming lemmas and adding points), `geo_ideas` (the mined lemmas,
+  ranked auxiliary points and synthetic routes, instant), `numeric` (evaluate / sign scan / integral). Only the tools
+  that fit are offered (geometry tools only when the figure was translated).
+- Every tool has a hard deadline ("timeout" instead of blocking), results are cached per run, at most 6 tool calls
+  per Claude call (later ones are told to write the answer), every job is listed under "Engine jobs and numeric tests
+  run in your browser", and each tool round is added to the token estimate (so Deep's budget sees it).
+- Text written before a tool call is dropped: the solution is what Claude writes after its last tool call.
+- Where: Deep's main solve (attempt 1) and the escalated approaches and their repairs. `ENGINE_TOOLS.deep = false`
+  turns it off. Normal and Fast are unchanged (session E2 decides with real numbers).
+- The engines start loading as soon as a problem is typed in Deep mode (as in Fast).
+- New: `dev-tests/tools-probe.html` (a private probe page: async and parallel tools, round latency, round limit),
+  `dev-tests/e2e_engine_tools.py` (24 checks, A/B with the tools off); the mock harness runs a page's tools when a
+  route answers `{rounds, text}`.
+
 ## 2.1.2 (17 Dec 2026): grading, session 1 of the grading plan (faster, marks with a decimal comma counted)
 
 Measured with `dev-tests/grading-eval/e2e_grading_speed.py` (mocked Claude with real latencies ÷ 20); nothing got slower
