@@ -6295,7 +6295,8 @@ def timed(fn, seconds, *args, **kw):
     except Exception as e:
         return None, "error: " + str(e)[:160]
 </script>
-<script type="text/plain" data-pyfile="solver.py">"""Portfolio solver for high-school and olympiad algebra, run in the browser (Pyodide, SymPy 1.13, mpmath, numpy).
+<script type="text/plain" data-pyfile="solver.py">
+"""Portfolio solver for high-school and olympiad algebra, run in the browser (Pyodide, SymPy 1.13, mpmath, numpy).
 
 Claude translates each part of a problem into a small task (kind, variables, domain, givens, goal). For every
 task several methods run in order, cheapest first, each with its own hard time limit (guard.py), so a slow
