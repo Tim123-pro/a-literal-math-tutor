@@ -21,7 +21,7 @@ class ExactParameterDecompositionTests(unittest.TestCase):
             "param": "m", "goal": "x**2 - m = 0", "want": "has_solution",
         })
         self.assertEqual(out["status"], "solved_exact")
-        self.assertEqual(out["set"], "[0, oo]")
+        self.assertEqual(out["set"], "Interval(0, oo)")
         self.assertTrue(out["verification"]["exact"])
         self.assertIn("discriminant", " ".join(sum(out["critical_sources"].values(), [])))
 
