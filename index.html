@@ -2099,6 +2099,7 @@ class ElimAngle:
 import collections
 import fractions
 import itertools
+import math
 
 import guard
 import elimination as el
@@ -2157,6 +2158,8 @@ class DDAR:
 
     self.elim_dist_mul = el.ElimDistMul()
     self.elim_dist_add = el.ElimDistAdd()
+    # squared lengths, linear relations only (2.4.0: Pythagoras, Newclid r85/r86): |bc|^2 = |ab|^2 + |ac|^2
+    self.elim_dist_sq = el.ElimDistAdd()
     self.elim_angle = el.ElimAngle()
 
     self.point_subst = {x: x for x in points}
@@ -2167,6 +2170,7 @@ class DDAR:
     # so in an efficient representation, they would be just 2D arrays of ints
     self.pair_to_dist_mul = dict()
     self.pair_to_dist_add = dict()
+    self.pair_to_dist_sq = dict()
     self.pair_to_dir = dict()
 
     for a, b in itertools.combinations(self.points, 2):
@@ -2198,6 +2202,9 @@ class DDAR:
       dist_add = self.elim_dist_add.new_var(dist, f'|{a} {b}|')
       self.pair_to_dist_add[a, b] = dist_add
       self.pair_to_dist_add[b, a] = dist_add
+      dist_sq = self.elim_dist_sq.new_var(dist * dist, f'|{a} {b}|^2')
+      self.pair_to_dist_sq[a, b] = dist_sq
+      self.pair_to_dist_sq[b, a] = dist_sq
 
     self.known_similar = set()
     self.triple_to_circle = (
@@ -2245,6 +2252,9 @@ class DDAR:
         self.pair_to_dist_mul[other, point] = dm
         self.pair_to_dist_add[point, other] = da
         self.pair_to_dist_add[other, point] = da
+        dq = self.elim_dist_sq.new_var(dist * dist, f'|{point} {other}|^2')
+        self.pair_to_dist_sq[point, other] = dq
+        self.pair_to_dist_sq[other, point] = dq
         self.dist_mul_cache[point, other] = dm
         self.dist_mul_cache[other, point] = dm
         self.direction_cache[point, other] = direction
@@ -2264,6 +2274,11 @@ class DDAR:
     res.points = list(self.points)
     res.elim_dist_mul = self.elim_dist_mul.clone()
     res.elim_dist_add = self.elim_dist_add.clone()
+    res.elim_dist_sq = self.elim_dist_sq.clone()
+    res.right_angles_seen = set(getattr(self, 'right_angles_seen', ()))
+    res.midpoints_seen = set(getattr(self, 'midpoints_seen', ()))
+    res.sq_used = getattr(self, 'sq_used', False)
+    res.sq_cand = getattr(self, 'sq_cand', None)
     res.elim_angle = self.elim_angle.clone()
     res.point_subst = dict(self.point_subst)
 
@@ -2296,6 +2311,7 @@ class DDAR:
     # operations are functional; copy the maps and mutable caches themselves.
     res.pair_to_dist_mul = dict(self.pair_to_dist_mul)
     res.pair_to_dist_add = dict(self.pair_to_dist_add)
+    res.pair_to_dist_sq = dict(self.pair_to_dist_sq)
     res.pair_to_dir = dict(self.pair_to_dir)
     res.known_similar = set(self.known_similar)
     res.dist_mul_cache = dict(self.dist_mul_cache)
@@ -2529,6 +2545,12 @@ class DDAR:
       if verbose:
         print('  Sync add / mul dist...     ', end='')
       changed_last = self.transfer_dist_add_mul()
+      changed = changed or changed_last
+      changed_last = self.search_pythagoras()
+      changed = changed or changed_last
+      changed_last = self.search_medians()
+      changed = changed or changed_last
+      changed_last = self.transfer_dist_sq_mul()
       changed = changed or changed_last
       if verbose:
         print(['----', 'Updated'][changed_last])
@@ -2947,6 +2969,122 @@ class DDAR:
       else:
         add_to_mul[add_n] = mul1
 
+    return changed
+
+  def _sq_candidates(self):
+    """Right angles and midpoints in the drawn figure (numeric, computed once per set of points)."""
+    cache = getattr(self, 'sq_cand', None)
+    if cache is not None and cache[0] == len(self.points):
+      return cache[1], cache[2]
+    rights, mids = [], []
+    pts = self.points
+    for a in pts:
+      ax, ay = a.value[0], a.value[1]
+      vec = [(x, x.value[0] - ax, x.value[1] - ay) for x in pts if x is not a and not self.num_identical(a, x)]
+      for i in range(len(vec)):
+        b, ux, uy = vec[i]
+        nu = math.hypot(ux, uy)
+        for c, vx, vy in vec[i + 1:]:
+          if abs(ux * vx + uy * vy) <= 1e-9 * nu * math.hypot(vx, vy) and not self.num_identical(b, c):
+            rights.append((a, b, c))
+    for b, c in itertools.combinations(pts, 2):
+      if self.num_identical(b, c):
+        continue
+      mx, my = (b.value[0] + c.value[0]) / 2, (b.value[1] + c.value[1]) / 2
+      for m in pts:
+        if m is not b and m is not c and abs(m.value[0] - mx) + abs(m.value[1] - my) <= 1e-9 * (1 + abs(mx) + abs(my)):
+          mids.append((m, b, c))
+    self.sq_cand = (len(pts), rights, mids)
+    return rights, mids
+
+  def search_pythagoras(self):
+    """Right angles give linear relations between squared lengths (Pythagoras; Newclid r85/r86).
+
+    For every right angle bac of the drawn figure that the angle table proves: |bc|^2 = |ab|^2 + |ac|^2."""
+    changed = False
+    seen = getattr(self, 'right_angles_seen', None)
+    if seen is None:
+      seen = self.right_angles_seen = set()
+    rights, _ = self._sq_candidates()
+    half = None
+    for a, b, c in rights:
+      if guard.expired():
+        return changed
+      if (a, b, c) in seen:
+        continue
+      if half is None:
+        half = self.elim_angle.const(1, 2)
+      if not (self.direction_cache[a, b] - self.direction_cache[a, c] - half).is_zero():
+        continue
+      seen.add((a, b, c))
+      self.sq_used = True
+      rel = self.pair_to_dist_sq[b, c] - self.pair_to_dist_sq[a, b] - self.pair_to_dist_sq[a, c]
+      if abs(rel.value) <= 1e-7 * max(1.0, self.pair_to_dist_sq[b, c].value) and not self.elim_dist_sq.simplify(rel).is_zero():
+        changed = self.elim_dist_sq.force_zero(rel) or changed
+    return changed
+
+  def search_medians(self):
+    """Median length (Apollonius; Newclid r89): m the midpoint of bc gives 4|am|^2 = 2|ab|^2 + 2|ac|^2 - |bc|^2
+    for every other point a. A midpoint must be proven by the tables (b, m, c collinear and |mb| = |mc|)."""
+    changed = False
+    seen = getattr(self, 'midpoints_seen', None)
+    if seen is None:
+      seen = self.midpoints_seen = set()
+    _, mids = self._sq_candidates()
+    for m, b, c in mids:
+      if guard.expired():
+        return changed
+      if (m, b, c) in seen:
+        continue
+      if not self.check_collinear([m, b, c]) or not (self.dist_mul_cache[m, b] / self.dist_mul_cache[m, c]).is_one():
+        continue
+      seen.add((m, b, c))
+      self.sq_used = True
+      for a in self.points:
+        if a in (b, c, m) or self.num_identical(a, m):
+          continue
+        rel = self.pair_to_dist_sq[a, m] * 4 - self.pair_to_dist_sq[a, b] * 2 - self.pair_to_dist_sq[a, c] * 2 + self.pair_to_dist_sq[b, c]
+        if abs(rel.value) <= 1e-7 * max(1.0, self.pair_to_dist_sq[b, c].value) and not self.elim_dist_sq.simplify(rel).is_zero():
+          changed = self.elim_dist_sq.force_zero(rel) or changed
+    return changed
+
+  def transfer_dist_sq_mul(self):
+    """Translate facts between the squared-length table and the ratio table, both ways.
+
+    ratio table -> squares: |ab| = r |cd| with r rational gives |ab|^2 = r^2 |cd|^2.
+    squares -> ratio table: |ab|^2 = q |cd|^2 gives |ab| / |cd| = sqrt(q) (a ratio of prime powers, halves allowed)."""
+    changed = False
+    if not getattr(self, 'sq_used', False):   # no right angle or median yet: the squares add nothing
+      return changed
+    by_mul = dict()
+    by_sq = dict()
+    for a, b in itertools.combinations(self.points, 2):
+      if guard.expired():
+        return changed
+      if self.num_identical(a, b):
+        continue
+      mul_n, mul_coef = self.dist_mul_cache[a, b].normalize()
+      if mul_n in by_mul:
+        (c, d), coef0 = by_mul[mul_n]
+        # |ab| = mul_coef * N, |cd| = coef0 * N
+        rel = self.pair_to_dist_sq[a, b] * (coef0 * coef0) - self.pair_to_dist_sq[c, d] * (mul_coef * mul_coef)
+        if abs(rel.value) < 1e-7 * max(1.0, self.pair_to_dist_sq[a, b].value) * float(coef0 * coef0) and not self.elim_dist_sq.simplify(rel).is_zero():
+          changed = self.elim_dist_sq.force_zero(rel) or changed
+      else:
+        by_mul[mul_n] = ((a, b), mul_coef)
+      sq = self.elim_dist_sq.simplify(self.pair_to_dist_sq[a, b])
+      if sq.is_zero():
+        continue
+      sq_n, sq_coef = sq.normalize()
+      if sq_n in by_sq:
+        (c, d), coef0 = by_sq[sq_n]
+        q = Fraction(sq_coef) / Fraction(coef0)   # |ab|^2 / |cd|^2
+        half = el.DistMul(el.DistMul.frac_value(q).comb * Fraction(1, 2))
+        rel = self.dist_mul_cache[a, b] / self.dist_mul_cache[c, d] / half
+        if abs(rel.value - 1.0) < 1e-7 and not self.elim_dist_mul.simplify(rel).is_one():
+          changed = self.elim_dist_mul.force_one(rel) or changed
+      else:
+        by_sq[sq_n] = ((a, b), sq_coef)
     return changed
 
   def transfer_dist_arc_mul(self):
@@ -4921,7 +5059,7 @@ def budget_closure(ddar, seconds):
             ddar.update_cache()
             changed = False
             for name, refresh in (("search_similar", True), ("search_concyclic", True), ("search_circles", False), ("search_power_of_point", False),
-                                  ("search_tangent_chord", False), ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("transfer_dist_arc_mul", False)):
+                                  ("search_tangent_chord", False), ("search_bisectors", True), ("merge_points", False), ("transfer_dist_add_mul", False), ("search_pythagoras", False), ("search_medians", False), ("transfer_dist_sq_mul", False), ("transfer_dist_arc_mul", False)):
                 if guard.expired(): return False
                 fn = getattr(ddar, name)
                 c = fn(verbose=False) if name == "search_similar" else fn()
@@ -9468,7 +9606,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.3.0";   // shown in Settings; see CHANGELOG.md (2.3.0: the engine scout reads the plainest problems itself)
+  const APP_VERSION = "2.4.0";   // shown in Settings; see CHANGELOG.md (2.4.0: squared lengths in DDAR: Pythagoras and median length)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
