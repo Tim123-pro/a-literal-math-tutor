@@ -61,7 +61,7 @@ class ExactCertificateTests(unittest.TestCase):
         )
         self.assertFalse(covers)
 
-    def test_uncertified_sample_coverage_never_promotes_to_proven(self):
+    def _run_with(self, cover):
         job = {
             "params": ["x"],
             "domain": {"x": [-1, 1]},
@@ -71,15 +71,47 @@ class ExactCertificateTests(unittest.TestCase):
             "seconds": 3,
             "cert": {"vars": ["t"], "subs": {"x": "t"}},
         }
-        certificate = {
-            "cert_status": "proven",
-            "cert_method": "positive_coefficients",
-            "cert_cover": {"samples": 40, "outside": 0, "covers_domain": False},
-        }
+        certificate = {"cert_status": "proven", "cert_method": "positive_coefficients", "cert_cover": dict(cover)}
         with patch.object(alg_runner, "certify", return_value=certificate):
-            result = alg_runner.run(job)
+            return alg_runner.run(job)
+
+    def test_sampled_figures_all_covered_is_proven(self):
+        # e.g. the Ravi substitution: it covers exactly the triangles (the problem's figures), not a box
+        result = self._run_with({"samples": 40, "outside": 0, "covers_domain": False})
+        self.assertEqual(result["cert_status"], "proven")
+        self.assertEqual(result["status"], "proven")
+        self.assertEqual(result["cert_cover"]["covers"], "sampled")
+
+    def test_uncovered_sampled_figure_is_partial(self):
+        result = self._run_with({"samples": 40, "outside": 3, "covers_domain": False})
         self.assertEqual(result["cert_status"], "partial_cover")
         self.assertEqual(result["status"], "holds_numerically")
+
+    def test_no_coverage_evidence_is_partial(self):
+        result = self._run_with({"samples": 0, "outside": 0, "covers_domain": False})
+        self.assertEqual(result["cert_status"], "partial_cover")
+        self.assertEqual(result["status"], "holds_numerically")
+
+    def test_identity_substitution_covers_box_starting_at_zero(self):
+        a = sp.Symbol("a", real=True)
+        x = sp.Symbol("x", positive=True)
+        self.assertTrue(alg_runner._cert_covers_domain(a, {a: x}, {"a": a}, [x], {"a": (0.0, 3.0)}, time.time() + 5))
+
+
+    def test_ravi_substitution_proves_imo_1964_on_triangles(self):
+        # Regression: with the box-only coverage rule this true triangle inequality was never "proven".
+        job = {"params": ["a", "b", "c"], "domain": {"a": [0.2, 3], "b": [0.2, 3], "c": [0.2, 3]},
+               "model": "A = P(0, 0)\nB = P(c, 0)\nxc = (b**2 + c**2 - a**2)/(2*c)\nC = P(xc, sqrt(b**2 - xc**2))",
+               "points": ["A", "B", "C"],
+               "goal": "3*a*b*c - (a**2*(b+c-a) + b**2*(c+a-b) + c**2*(a+b-c))",
+               "kind": "inequality", "seconds": 20,
+               "cert": {"vars": ["x", "y", "z"], "subs": {"a": "y+z", "b": "z+x", "c": "x+y"}}}
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            result = alg_runner.run(job)
+        self.assertEqual(result["status"], "proven")
+        self.assertEqual(result["cert_cover"]["covers"], "sampled")
 
 
 if __name__ == "__main__":
