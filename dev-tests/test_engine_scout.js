@@ -61,7 +61,20 @@ const solverCases = [];
 for (const [label, input, want] of accepted) {
   const got = ctx.engineScout(input);
   eq(label, got && got.kind, want);
-  if (got) solverCases.push({ label, kind: got.kind, task: got.task });
+  if (got) {
+    solverCases.push({ label, kind: got.kind, task: got.task });
+    eq("task id: " + label, got.task.id, "t1");
+    if (got.kind === "evaluate") {
+      eq("numeric task has no variables: " + label, got.task.vars, []);
+      eq("numeric task has a goal: " + label, typeof got.task.goal, "string");
+    } else if (got.kind === "system") {
+      eq("system task has equations: " + label, got.task.equations.length, 2);
+      eq("system task variable count: " + label, got.task.vars.length, 2);
+    } else {
+      eq("equation task has one variable: " + label, got.task.vars.length, 1);
+      eq("equation task has a relation: " + label, typeof got.task.goal, "string");
+    }
+  }
 }
 const refused = [
   ["find x but solve another variable", "Tìm x biết y+2=5"],
