@@ -197,6 +197,7 @@ class DDAR:
     res.right_angles_seen = set(getattr(self, 'right_angles_seen', ()))
     res.midpoints_seen = set(getattr(self, 'midpoints_seen', ()))
     res.sq_used = getattr(self, 'sq_used', False)
+    res.ratio_given = getattr(self, 'ratio_given', False)
     res.sq_cand = getattr(self, 'sq_cand', None)
     res.elim_angle = self.elim_angle.clone()
     res.point_subst = dict(self.point_subst)
@@ -249,6 +250,8 @@ class DDAR:
     elif pred.name in ('angeq', 'para', 'perp', 's_angle', 'aconst', 'eqangle'):
       self.elim_angle.force_zero(self.pred_to_angle(pred))
     elif pred.name in ('distmeq', 'cong', 'eqratio', 'rconst'):
+      if pred.name in ('eqratio', 'rconst'):
+        self.ratio_given = True   # 2.6.0: Menelaus/Ceva (theorems.py) only matter when ratios are in play
       self.elim_dist_mul.force_one(self.pred_to_dist_mul(pred))
     elif pred.name == 'distseq':
       self.elim_dist_add.force_zero(self.pred_to_dist_add(pred))

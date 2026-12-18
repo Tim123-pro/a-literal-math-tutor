@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.6.0 (18 Dec 2026): named-theorem library for the geometry engine
+
+The geometry engine (DDAR) now knows a catalogue of well-known theorems, in the spirit of LeanGeo / Newclid's named lemmas, in `engine-src/theorems.py`: Simson line, Miquel's theorem, the nine-point circle, the Euler line, the incentre–excentre (trillium) lemma, the reflection of the orthocentre over a side / midpoint, Ceva's and Menelaus' theorems. When ordinary rules stop changing, the engine looks for these configurations in the figure (numerically first, so only real ones are checked), and if every premise is already proven it adds the conclusion and records the theorem's name.
+
+- Goals the engine proves this way, or that coincide with a catalogue conclusion, carry the theorem's name. Claude's prompts now say "this is the Simson line (points …): a well-known theorem the solution may cite", so a solution can cite the theorem instead of re-deriving it.
+- Ceva and Menelaus give DDAR length-ratio facts it could not get before: ratio goals (n07, n08, c09) went from "checked exactly" to proven by deduction. They run only when the problem has a ratio given or a ratio goal, so other problems pay nothing.
+- The auxiliary-point search (run_auto clones) skips the catalogue, so it stays as fast as before.
+- Eval: 8 new problems n01–n08 (102 problems, 129 goals). Chrome (Pyodide): 129/129 right, 0 wrong, total 21.6 s vs 22.8 s for 2.5.0 on the same set (noise level). Native: 22.9 s. n01–n06 were already proven by DDAR before; the gain there is the name, not the proof.
+
 ## 2.5.0 (17 Dec 2026): a learned order for the auxiliary-point search, training pipeline (plan step E4; off by default)
 
 When DDAR can't prove a geometry goal, the engine tries standard auxiliary points one by one, in a hand-tuned order;

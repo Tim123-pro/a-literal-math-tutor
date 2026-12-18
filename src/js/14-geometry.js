@@ -222,7 +222,8 @@
     if (R.ag.status === "unsupported") { finishGeometry(R); return; }
     if (!check) { R.ag = { status: "translate_failed", message: "Claude's translation kept failing the engine's checks: " + feedback.split("\n")[0], form, skipped: form && form.skipped }; finishGeometry(R); return; }
     if (check.status === "engine_unavailable" || check.status === "timeout") { R.ag = { status: check.status, message: check.message, form }; finishGeometry(R); return; }
-    const goals = form.goals.map((g, i) => Object.assign({}, g, { status: check.results[i] === "follows" ? "proven" : "not_proven", value_deg: (check.values || [])[i] || null, aux: [] }));
+    const goals = form.goals.map((g, i) => Object.assign({}, g, { status: check.results[i] === "follows" ? "proven" : "not_proven", value_deg: (check.values || [])[i] || null, aux: [], theorem: (check.named || [])[i] || null }));
+    R.ag.theorems = (check.theorems || []).slice(0, 6);   // 2.6.0: named theorems the deduction used (theorems.py)
     Object.assign(R.ag, { form, goals, skipped: form.skipped, coords: check.coords, seconds: check.seconds, timeLimited: check.complete === false });
     const refresh = () => {
       const n = goals.filter((g) => g.status === "proven").length;
@@ -404,7 +405,7 @@
       else if (g.status === "proven" && g.method === "coords") lines.push(head + "PROVEN TRUE by an exact coordinate computation (no synthetic proof found by the engine). Write a synthetic proof the student can follow; coordinates are a last resort.");
       else if (g.status === "proven" && g.method === "exact") lines.push(head + "CERTAINLY TRUE: the figure was rebuilt at random positions in exact arithmetic and the statement held every time (no synthetic proof found by the engine yet). Write a synthetic proof the student can follow; the lemmas below are the stepping stones.");
       else if (g.status === "proven" && g.method === "chain") lines.push(head + "PROVEN synthetically by the engine through the lemmas listed under 'Synthetic route'.");
-      else if (g.status === "proven") lines.push(head + "PROVEN" + (g.aux && g.aux.length ? " with the auxiliary point(s) " + g.aux.map((a) => a.points.join(", ")).join("; ") : " from the givens alone") + ".");
+      else if (g.status === "proven") lines.push(head + "PROVEN" + (g.aux && g.aux.length ? " with the auxiliary point(s) " + g.aux.map((a) => a.points.join(", ")).join("; ") : " from the givens alone") + (g.theorem ? "; this is " + g.theorem.name + " (points " + g.theorem.points.join(", ") + "): a well-known theorem the solution may cite" : "") + ".");
       else if (g.verified) lines.push(head + "TRUE: confirmed at random figures to 22+ digits (no symbolic proof yet). Prove it with care.");
       else if (g.exactFalse) lines.push(head + "FALSE in general figures of this construction (it held only in the drawn one): the translation or the statement is suspect; check the problem's hypotheses carefully.");
       else lines.push(head + "NOT PROVEN by the engine within its search (this does not make it false; prove it with extra care).");
@@ -414,6 +415,7 @@
         lines.push("   then the goal follows.");
       }
     });
+    if ((ag.theorems || []).length) lines.push("Named theorems the deduction engine used here (premises proven from the givens): " + ag.theorems.map((t) => t.name + " (" + t.points.join(", ") + (t.fact ? ": " + t.fact : "") + ")").join("; ") + ".");
     if ((ag.lemmas || []).length) {
       lines.push("LEMMAS THAT HOLD IN THIS FIGURE (found by testing every relation among the points at random exact figures; all are TRUE, none follows directly from the givens by the deduction engine; private stepping stones for you, never mention how they were found; a lemma you use still needs its own proof in the solution):");
       ag.lemmas.slice(0, 12).forEach((l) => lines.push("- " + l.text + (l.pred ? " (" + l.pred + ")" : "")));

@@ -350,6 +350,38 @@ S798 = "b = Pt(-0.8, 0.0)\nc = Pt(0.8, 0.0)\na = Pt(-0.4, 1.3416407864998738)\nm
 add("l21", "metric", "Median length (Apollonius): sides 7, 9, 8 give the median to BC equal to AB",
     S798, "a b c m", "rconst a b b c 7/8, rconst a c b c 9/8, coll b m c, cong b m m c", ["cong a m a b"], ["true"])
 
+# ------------------------------------------------------------------ named theorems (2.6.0: theorems.py in DDAR)
+TRI = "a = Pt(-0.9, -0.5)\nb = Pt(1.1, -0.6)\nc = Pt(0.25, 1.2)"
+add("n01", "named", "Simson line: the feet from a point of the circumcircle to the sides are collinear",
+    TRI + "\no = Circumcenter(a, b, c)\np = OnCircle(o, a, 200)\nd = Foot(p, b, c)\ne = Foot(p, c, a)\nf = Foot(p, a, b)", "a b c o p d e f",
+    "cong o a o b, cong o a o c, cong o p o a, coll b c d, perp p d b c, coll c a e, perp p e c a, coll a b f, perp p f a b",
+    ["coll d e f"], ["true"])
+add("n02", "named", "Miquel: circles (AEF), (BFD), (CDE) through one point",
+    TRI + "\nd = OnLine(b, c, 0.3)\ne = OnLine(c, a, 0.6)\nf = OnLine(a, b, 0.45)\nu = Circumcenter(a, e, f)\nv = Circumcenter(b, f, d)\nm = CCOther(u, a, v, b, f)", "a b c d e f m",
+    "coll b c d, coll c a e, coll a b f, cyclic a e f m, cyclic b f d m", ["cyclic c d e m"], ["true"])
+add("n03", "named", "Nine-point circle: two midpoints of sides, a foot of an altitude, the midpoint of AH",
+    TRI + "\nh = Orthocenter(a, b, c)\nk = Mid(b, c)\nl = Mid(c, a)\nd = Foot(a, b, c)\nx = Mid(a, h)", "a b c h k l d x",
+    "perp a h b c, perp b h c a, coll b k c, cong b k k c, coll c l a, cong c l l a, coll b c d, perp a d b c, coll a x h, cong a x x h",
+    ["cyclic k l d x"], ["true"])
+add("n04", "named", "Euler line: circumcentre, centroid and orthocentre collinear, HG = 2 GO",
+    TRI + "\no = Circumcenter(a, b, c)\nh = Orthocenter(a, b, c)\nk = Mid(b, c)\nl = Mid(c, a)\ng = LL(a, k, b, l)", "a b c o h k l g",
+    "cong o a o b, cong o a o c, perp a h b c, perp b h c a, coll b k c, cong b k k c, coll c l a, cong c l l a, coll a g k, coll b g l",
+    ["coll o g h", "rconst h g g o 2/1"], ["true", "true"])
+add("n05", "named", "Incentre-excentre lemma: M on AI and the circumcircle gives MB = MI",
+    TRI + "\no = Circumcenter(a, b, c)\ni = Incenter(a, b, c)\nm = LCOther(a, i, o, a, a)", "a b c o i m",
+    "cong o a o b, cong o a o c, eqangle a b a i a i a c, eqangle b a b i b i b c, coll a i m, cong o m o a",
+    ["cong m b m i"], ["true"])
+add("n06", "named", "The altitude from A meets the circumcircle again at the reflection of H in BC: BH = BX",
+    TRI + "\no = Circumcenter(a, b, c)\nh = Orthocenter(a, b, c)\nx = LCOther(a, h, o, a, a)", "a b c o h x",
+    "cong o a o b, cong o a o c, perp a h b c, perp b h c a, coll a h x, cong o x o a", ["cong b h b x"], ["true"])
+add("n07", "named", "Ceva: BD : DC = 2, CE : EA = 3 : 2 and AD, BE, CF concurrent give AF : FB = 1 : 3",
+    TRI + "\nd = OnLine(b, c, 2/3)\ne = OnLine(c, a, 3/5)\np = LL(a, d, b, e)\nf = LL(c, p, a, b)", "a b c d e p f",
+    "coll b d c, rconst b d d c 2/1, coll c e a, rconst c e e a 3/2, coll a p d, coll b p e, coll c p f, coll a f b",
+    ["rconst a f f b 1/3"], ["true"])
+add("n08", "named", "Menelaus: a line meets BC, CA, AB at D, E, F with BD : DC = 3, CE : EA = 1 : 2; then AF : FB = 2 : 3",
+    TRI + "\nd = OnLine(b, c, 3/2)\ne = OnLine(c, a, 1/3)\nf = LL(d, e, a, b)", "a b c d e f",
+    "coll b c d, rconst b d d c 3/1, coll c e a, rconst c e e a 1/2, coll d e f, coll a b f", ["rconst a f f b 2/3"], ["true"])
+
 # ------------------------------------------------------------------ rejects (translation mistakes the numeric check must catch)
 add("r01", "reject", "Goal false in the figure: midpoint of the wrong side",
     T + "m = Mid(a, b)\nn = Mid(a, c)", "a b c m n",
