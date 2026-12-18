@@ -31,6 +31,9 @@ function call(msg, ms) {
 (async () => {
   const files = {};
   for (const f of FILES) files[f] = await (await fetch(ENGINE + "/" + f)).text();
+  for (const f of ["ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py"]) {   // 2.7.0, only if the engine has them
+    const r = await fetch(ENGINE + "/" + f); if (r.ok) files[f] = await r.text();
+  }
   const P = await (await fetch("problems.json")).json();
   window.__load = await boot(files);
   log("engines loaded in " + window.__load.toFixed(1) + " s");

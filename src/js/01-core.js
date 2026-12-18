@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.6.0";   // shown in Settings; see CHANGELOG.md (2.6.0: named-theorem library for the geometry engine)
+  const APP_VERSION = "2.7.0";   // shown in Settings; see CHANGELOG.md (2.7.0: inequality lemma library + exact AM-GM certificates for the algebra solver)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
