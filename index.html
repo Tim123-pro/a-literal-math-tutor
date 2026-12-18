@@ -1037,7 +1037,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
-      <p class="footnote" id="appVersion">Math Path Tutor 2.12.0</p>
+      <p class="footnote" id="appVersion">Math Path Tutor 2.13.0</p>
     </div>
 
     <div class="preview" id="preview" hidden>
@@ -9650,6 +9650,276 @@ def _write(M, kind, kconst, a2, b2, sa2, SS, crit, lines, big, small):
     L.append("5. Equality: a = b = c.")
     return {"text": "\n".join(L)}
 </script>
+<script type="text/plain" data-pyfile="ivproof.py">
+"""Computer-assisted proof by interval arithmetic (2.13.0; generalises dev-tests/ivproof_pr15.py).
+
+For f(a, b, c) >= 0 with a, b, c > 0, f SYMMETRIC and HOMOGENEOUS (both checked exactly from the factor forms of its
+terms), f continuous on the closed region below:
+  WLOG c = 1 = max, 0 <= a <= b <= 1 (the closed triangle T).
+  If f has its equality case at a = b = c: on the corner square D1 = [1-d, 1]^2, f(1,1) = 0 and grad f(1,1) = 0 (by
+  symmetry and homogeneity; also checked with intervals) and the interval Hessian is positive definite on every box
+  of D1, so f >= 0 on D1 (Taylor with integral remainder along the segment from (1,1)); on T minus D1, interval
+  branch and bound shows f > 0 on every box. Without an equality case, branch and bound covers all of T.
+Interval arithmetic: every float result is widened outward by one ulp (Python floats are correctly rounded for
++ - * / sqrt); other powers are widened by a relative 4e-16 on top.
+"""
+import math, time
+import sympy as sp
+
+INF = math.inf
+def dn(x): return math.nextafter(x, -INF)
+def up(x): return math.nextafter(x, INF)
+
+
+class I:
+    __slots__ = ("lo", "hi")
+    def __init__(s, lo, hi=None):
+        s.lo, s.hi = lo, (lo if hi is None else hi)
+    def __add__(s, o):
+        o = o if isinstance(o, I) else I(o); return I(dn(s.lo + o.lo), up(s.hi + o.hi))
+    __radd__ = __add__
+    def __neg__(s): return I(-s.hi, -s.lo)
+    def __sub__(s, o):
+        o = o if isinstance(o, I) else I(o); return I(dn(s.lo - o.hi), up(s.hi - o.lo))
+    def __rsub__(s, o): return I(o) - s
+    def __mul__(s, o):
+        o = o if isinstance(o, I) else I(o)
+        p = (s.lo * o.lo, s.lo * o.hi, s.hi * o.lo, s.hi * o.hi)
+        return I(dn(min(p)), up(max(p)))
+    __rmul__ = __mul__
+    def __truediv__(s, o):
+        o = o if isinstance(o, I) else I(o)
+        if o.lo <= 0 <= o.hi: raise ZeroDivisionError
+        p = (s.lo / o.lo, s.lo / o.hi, s.hi / o.lo, s.hi / o.hi)
+        return I(dn(min(p)), up(max(p)))
+    def __rtruediv__(s, o): return I(o) / s
+
+
+def isqr(x):
+    if x.lo >= 0: return I(dn(x.lo * x.lo), up(x.hi * x.hi))
+    if x.hi <= 0: return I(dn(x.hi * x.hi), up(x.lo * x.lo))
+    return I(0.0, up(max(x.lo * x.lo, x.hi * x.hi)))
+
+
+def ipowi(x, n):
+    if n == 0: return I(1.0)
+    if n < 0: return I(1.0) / ipowi(x, -n)
+    r = isqr(ipowi(x, n // 2)) if n > 1 else None
+    if n == 1: return x
+    return r * x if n % 2 else r
+
+
+def isqrt(x):
+    if x.hi < 0: raise ValueError("sqrt of a negative interval")
+    return I(dn(math.sqrt(max(x.lo, 0.0))), up(math.sqrt(x.hi)))
+
+
+def ipow(x, p):
+    """x^p, p a non-integer rational (as float), x >= 0 (p > 0) or x > 0 (p < 0); monotone."""
+    if p == 0.5: return isqrt(x)
+    lo = max(x.lo, 0.0)
+    if x.hi < 0 or (p < 0 and lo <= 0): raise ZeroDivisionError
+    a, b = lo ** p, x.hi ** p
+    lo_, hi_ = min(a, b), max(a, b)
+    return I(dn(lo_ * (1 - 4e-16)), up(hi_ * (1 + 4e-16)))
+
+
+# ---- hyper-duals: value, gradient (2), Hessian (2x2), all intervals ----
+Z = None
+class D:
+    __slots__ = ("v", "g", "h")
+    def __init__(s, v, g, h): s.v, s.g, s.h = v, g, h
+    @staticmethod
+    def const(c):
+        z = I(0.0); return D(c if isinstance(c, I) else I(c), [z, z], [[z, z], [z, z]])
+    @staticmethod
+    def var(iv, k):
+        z = I(0.0); g = [z, z]; g[k] = I(1.0); return D(iv, g, [[z, z], [z, z]])
+    def _c(s, o): return o if isinstance(o, D) else D.const(o)
+    def __add__(s, o):
+        o = s._c(o); return D(s.v + o.v, [s.g[i] + o.g[i] for i in range(2)], [[s.h[i][j] + o.h[i][j] for j in range(2)] for i in range(2)])
+    __radd__ = __add__
+    def __neg__(s): return D(-s.v, [-x for x in s.g], [[-x for x in r] for r in s.h])
+    def __sub__(s, o): return s + (-s._c(o))
+    def __mul__(s, o):
+        o = s._c(o)
+        g = [s.g[i] * o.v + s.v * o.g[i] for i in range(2)]
+        h = [[s.h[i][j] * o.v + s.g[i] * o.g[j] + s.g[j] * o.g[i] + s.v * o.h[i][j] for j in range(2)] for i in range(2)]
+        return D(s.v * o.v, g, h)
+    __rmul__ = __mul__
+
+
+def unary(u, f0, f1, f2):
+    g = [f1 * u.g[i] for i in range(2)]
+    h = [[f2 * u.g[i] * u.g[j] + f1 * u.h[i][j] for j in range(2)] for i in range(2)]
+    return D(f0, g, h)
+
+
+def dpow(u, p):
+    """u^p for a rational p (float), u > 0 (or any u for integer p)."""
+    if float(p).is_integer():
+        n = int(p)
+        if n == 0: return D.const(1.0)
+        if n == 1: return u
+        if n < 0:
+            v = ipowi(u.v, n); return unary(u, v, n * ipowi(u.v, n - 1), (n * (n - 1)) * ipowi(u.v, n - 2))
+        r = u
+        for _ in range(n - 1): r = r * u
+        return r
+    if u.v.lo <= 0: raise ZeroDivisionError
+    return unary(u, ipow(u.v, p), p * ipow(u.v, p - 1), (p * (p - 1)) * ipow(u.v, p - 2))
+
+
+# ---- compile a SymPy expression into interval / dual closures (c is fixed to 1) ----
+def _compile(e, va, vb, vc, dual):
+    if e == va: return (lambda a, b: a)
+    if e == vb: return (lambda a, b: b)
+    if e == vc: return ((lambda a, b: D.const(1.0)) if dual else (lambda a, b: I(1.0)))
+    if e.is_Number:
+        if e.is_Rational:
+            q = sp.Rational(e)
+            v = I(dn(float(q)), up(float(q))) if q.q != 1 or abs(q.p) > 2 ** 52 else I(float(q))
+        else:
+            f = float(e); v = I(dn(f), up(f))
+        return (lambda a, b, v=v: D.const(v)) if dual else (lambda a, b, v=v: v)
+    if e.is_Add:
+        fs = [_compile(x, va, vb, vc, dual) for x in e.args]
+        def add(a, b, fs=fs):
+            r = fs[0](a, b)
+            for f in fs[1:]: r = r + f(a, b)
+            return r
+        return add
+    if e.is_Mul:
+        fs = [_compile(x, va, vb, vc, dual) for x in e.args]
+        def mul(a, b, fs=fs):
+            r = fs[0](a, b)
+            for f in fs[1:]: r = r * f(a, b)
+            return r
+        return mul
+    if e.is_Pow:
+        fb = _compile(e.base, va, vb, vc, dual)
+        ex = e.exp
+        if not ex.is_Rational: raise ValueError("power " + str(ex))
+        p = float(ex)
+        if dual: return lambda a, b, fb=fb, p=p: dpow(fb(a, b), p)
+        if ex.is_Integer: return lambda a, b, fb=fb, n=int(ex): ipowi(fb(a, b), n)
+        return lambda a, b, fb=fb, p=p: ipow(fb(a, b), p)
+    raise ValueError("unsupported: " + type(e).__name__)
+
+
+class Proof:
+    def __init__(s, f, syms):
+        va, vb, vc = syms
+        s.val = _compile(f, va, vb, vc, False)
+        s.dual = _compile(f, va, vb, vc, True)
+        s.boxes = 0
+
+    def h_dual(s, a, b): return s.dual(D.var(a, 0), D.var(b, 1))
+
+    def hess_pd(s, alo, ahi, blo, bhi):
+        H = s.h_dual(I(alo, ahi), I(blo, bhi)).h
+        return H[0][0].lo > 0 and H[1][1].lo > 0 and (H[0][0] * H[1][1] - H[0][1] * H[1][0]).lo > 0
+
+    def corner(s, d, deadline):
+        stack = [(1 - d, 1.0, 1 - d, 1.0)]
+        while stack:
+            if time.perf_counter() > deadline: return False
+            box = stack.pop(); s.boxes += 1
+            alo, ahi, blo, bhi = box
+            if alo > bhi: continue
+            try:
+                if s.hess_pd(*box): continue
+            except (ZeroDivisionError, ValueError):
+                pass
+            if ahi - alo < 1e-6: return False
+            am, bm = (alo + ahi) / 2, (blo + bhi) / 2
+            stack += [(alo, am, blo, bm), (am, ahi, blo, bm), (alo, am, bm, bhi), (am, ahi, bm, bhi)]
+        return True
+
+    def lower(s, alo, ahi, blo, bhi):
+        a, b = I(alo, ahi), I(blo, bhi)
+        best = -INF
+        try: best = s.val(a, b).lo
+        except (ZeroDivisionError, ValueError): pass
+        if alo > 0 and best <= 0:
+            try:
+                am, bm = (alo + ahi) / 2, (blo + bhi) / 2
+                g = s.h_dual(a, b).g
+                cen = s.val(I(am), I(bm)) + g[0] * (a - am) + g[1] * (b - bm)
+                best = max(best, cen.lo)
+            except (ZeroDivisionError, ValueError):
+                pass
+        return best
+
+    def rest(s, d, deadline):
+        stack = [(0.0, 1.0, 0.0, 1.0)]; minlow = INF
+        while stack:
+            if time.perf_counter() > deadline: return False, "time"
+            alo, ahi, blo, bhi = stack.pop(); s.boxes += 1
+            if alo > bhi: continue
+            if d and alo >= 1 - d and blo >= 1 - d: continue
+            lb = s.lower(alo, ahi, blo, bhi)
+            if lb > 0: minlow = min(minlow, lb); continue
+            if ahi - alo < 1e-9: return False, (alo, ahi, blo, bhi)
+            am, bm = (alo + ahi) / 2, (blo + bhi) / 2
+            stack += [(alo, am, blo, bm), (am, ahi, blo, bm), (alo, am, bm, bhi), (am, ahi, bm, bhi)]
+        return True, minlow
+
+
+def prepare(big, small):
+    """big - small with the radical denominators cleared (multiplied by a positive M), the variables mapped to the
+    module symbols of sos_radical, and the exact checks of symmetry and homogeneity done on the factor forms.
+    Returns (f, M text, equality at a = b = c) or (None, reason)."""
+    import sos_radical as SR
+    terms = [(t, 1) for t in sp.Add.make_args(big)] + [(t, -1) for t in sp.Add.make_args(small)]
+    fps = [(SR.fpow(t), sg) for t, sg in terms]
+    if any(fp is None for fp, _ in fps): return None, "not a sum of products of powers of polynomials"
+    mexp = {}
+    for fp, _ in fps:
+        for g, e in fp.items():
+            if e < 0: mexp[g] = max(mexp.get(g, 0), -e)
+    tl = [({g: fp.get(g, 0) + mexp.get(g, 0) for g in set(fp) | set(mexp)}, sg) for fp, sg in fps]
+    tl = [({g: e for g, e in t.items() if e != 0}, sg) for t, sg in tl]
+    deg = lambda t: sum(e * (sp.Poly(g, *SR.ABC).total_degree() if not g.is_Number else 0) for g, e in t.items())
+    ds = {deg(t) for t, _ in tl}
+    if len(ds) != 1: return None, "not homogeneous"
+    key = lambda t, sg: (sg, tuple(sorted((sp.srepr(g), str(e)) for g, e in t.items())))
+    for sw in ({SR.A_: SR.B_, SR.B_: SR.A_}, {SR.B_: SR.C_, SR.C_: SR.B_}):
+        img = [({sp.expand(g.xreplace(sw)): e for g, e in t.items()}, sg) for t, sg in tl]
+        if sorted(key(*x) for x in img) != sorted(key(*x) for x in tl): return None, "not symmetric"
+    f = sum(sg * SR.fexpr(t) for t, sg in tl)
+    eq = sp.nsimplify(sp.N(f.subs({SR.A_: 1, SR.B_: 1, SR.C_: 1}), 50), rational=True, tolerance=1e-40) == 0
+    return (f, SR.fexpr(mexp), eq), ""
+
+
+def prove(f, syms, equality, deadline):
+    """f >= 0 on the triangle (symmetry/homogeneity checked by the caller). Returns text or None."""
+    P = Proof(f, syms)
+    t0 = time.perf_counter()
+    d = 0.0
+    if equality:
+        # f(1,1) = 0 and the interval gradient at (1,1) contains 0 (it is 0 by symmetry and homogeneity)
+        try:
+            v = P.h_dual(I(1.0), I(1.0))
+        except Exception:
+            return None
+        if not (v.v.lo <= 0 <= v.v.hi and all(g.lo <= 0 <= g.hi for g in v.g)): return None
+        for d in (0.25, 0.12, 0.06, 0.03):
+            if P.corner(d, deadline): break
+        else:
+            return None
+    ok, info = P.rest(d, deadline)
+    if not ok: return None
+    secs = time.perf_counter() - t0
+    if equality:
+        return ("PROVED BY COMPUTER (interval arithmetic): by symmetry and homogeneity take c = 1 = max, 0 <= a <= b <= 1. "
+                "On the square [%g, 1]^2 the difference is 0 at a = b = 1 with zero gradient, and its interval Hessian is positive "
+                "definite on every box, so it is >= 0 there (Taylor with integral remainder); on the rest of the triangle "
+                "interval branch and bound shows it is > 0 on every box (smallest lower bound %.3g). %d boxes, %.1f s."
+                % (1 - d, info, P.boxes, secs))
+    return ("PROVED BY COMPUTER (interval arithmetic): by symmetry and homogeneity take c = 1 = max, 0 <= a <= b <= 1; interval "
+            "branch and bound shows the difference is > 0 on every box (smallest lower bound %.3g). %d boxes, %.1f s." % (info, P.boxes, secs))
+</script>
 <script type="text/plain" data-pyfile="solver.py">
 """Portfolio solver for high-school and olympiad algebra, run in the browser (Pyodide, SymPy 1.13, mpmath, numpy).
 
@@ -11177,8 +11447,99 @@ def _sos_radical(task, R, loc, free, t_end):
           evidence="an SOS proof found by the engine (Lagrange form, SOS criteria, local bounds, Buffalo Way + AM-GM), every identity and polynomial checked exactly",
           engine_proof={"en": text, "kind": "sos_radical"})
 
+# ---------------------------------------------------------------- escalation (2.13.0)
+# Before the research loop reports a gap as open it hands the claim back with task["escalate"] = the strategies to
+# try in order, with the whole time budget: the proof bank, the SOS module, a substitution x = t^2 for variables
+# under square roots, and (Deep only) an interval-arithmetic proof ("proved by computer").
+ESCALATE = ("bank", "sos", "subst", "interval")
+
+def _subst(task, R, syms_d, loc, t_end):
+    """x = t^2 for every variable that appears under a square root, then the ordinary prove on what is left."""
+    a, op, b = _split_rel(str(task.get("goal")))
+    e = _expr(a, loc) - _expr(b, loc)
+    under = set()
+    for p_ in e.atoms(sp.Pow):
+        if p_.exp.is_Rational and not p_.exp.is_Integer and p_.exp.q % 2 == 0: under |= p_.base.free_symbols
+    xs = [v for v in syms_d.values() if v in under and v.is_positive]
+    if not xs: return False
+    sub = {v: sp.Symbol(str(v), positive=True) ** 2 for v in xs}
+    A2, B2 = sp.sympify(_expr(a, loc)).xreplace(sub), sp.sympify(_expr(b, loc)).xreplace(sub)
+    if any(p_.exp.is_Rational and not p_.exp.is_Integer and p_.exp.q % 2 == 0 for p_ in (A2 - B2).atoms(sp.Pow)) and \
+            len((A2 - B2).atoms(sp.Pow)) >= len(e.atoms(sp.Pow)):
+        return False                                        # no square root went away
+    t2 = dict(task, goal="%s %s %s" % (sp.sstr(A2), op, sp.sstr(B2)), given=[sp.sstr(_rel(g, loc)[0].xreplace(sub)) + " " + _rel(g, loc)[1] + " 0" for g in task.get("given") or []])
+    t2.pop("escalate", None); t2.pop("interval", None)
+    R2 = Result(t2)
+    try:
+        with budget(max(0.5, t_end - time.perf_counter())):
+            prove(t2, R2, max(0.5, t_end - time.perf_counter() - 0.2))
+    except Deadline:
+        pass
+    if R2.out["status"] != "proven": return False
+    names = ", ".join("%s = %s^2" % (v, v) for v in xs)
+    inner = (R2.out.get("engine_proof") or {}).get("en") or R2.out.get("evidence") or R2.out.get("certificate") or ""
+    R.set(status="proven", certificate="substitution", evidence="substituting %s (each > 0) removes the square roots; the result is proved: %s" % (names, R2.out.get("certificate")),
+          engine_proof={"en": "Substitute %s (each variable stays positive). The inequality becomes %s, which is proved: %s" % (names, t2["goal"], inner), "kind": "substitution"})
+    return True
+
+def _interval(task, R, syms_d, loc, t_end):
+    try:
+        import ivproof, sos_radical as SR
+    except Exception:
+        return False
+    syms = list(syms_d.values())
+    if len(syms) != 3 or not all(v.is_positive for v in syms) or task.get("given"): return False
+    a, op, b = _split_rel(str(task.get("goal")))
+    if op not in (">=", "<=", ">", "<"): return False
+    big, small = (_expr(a, loc), _expr(b, loc)) if op in (">=", ">") else (_expr(b, loc), _expr(a, loc))
+    ren = dict(zip(syms, SR.ABC))
+    prep, why = ivproof.prepare(sp.sympify(big).xreplace(ren), sp.sympify(small).xreplace(ren))
+    if not prep:
+        R.note("interval proof: " + why); return False
+    f, M, eq = prep
+    if eq and op in (">", "<"): return False                # strict, but equal at a = b = c
+    txt = ivproof.prove(f, SR.ABC, eq, t_end - 0.2)
+    if not txt: return False
+    names = [str(v) for v in syms]
+    R.set(status="proven", certificate="interval",
+          evidence="proved by computer: interval arithmetic with outward rounding (branch and bound, Hessian at the equality case)",
+          engine_proof={"en": ("Multiply both sides by M = %s > 0: it is f >= 0 with f = %s. " % (sp.sstr(M), sp.sstr(f)) if M != 1 else "") + txt +
+                        ("" if names == ["a", "b", "c"] else " (Here a, b, c stand for %s.)" % ", ".join(names)), "kind": "interval", "computer": True})
+    return True
+
+def _escalate(task, R, syms_d, loc, budget_s):
+    t_end = time.perf_counter() + budget_s
+    syms = list(syms_d.values())
+    a, op, b = _split_rel(str(task.get("goal")))
+    log = []
+    for st in [x for x in task.get("escalate") or [] if x in ESCALATE]:
+        if time.perf_counter() > t_end - 0.5: break
+        t0 = time.perf_counter()
+        ok = False
+        try:
+            if st == "bank":
+                ok = _bank_lookup(task, R, syms, loc, t_end)
+            elif st == "sos":
+                if op in (">=", "<=") and len(syms) == 3 and all(v.is_positive for v in syms) and not task.get("given"):
+                    _sos_radical(task, R, loc, syms, t_end)
+                    ok = R.out.get("status") == "proven"
+            elif st == "subst":
+                ok = _subst(task, R, syms_d, loc, t_end)
+            elif st == "interval":
+                ok = _interval(task, R, syms_d, loc, t_end)
+        except (Deadline, Exception) as e:
+            if isinstance(e, Deadline): log.append({"strategy": st, "result": "time", "seconds": round(time.perf_counter() - t0, 2)}); break
+            ok = False
+        log.append({"strategy": st, "result": "proved" if ok else "no", "seconds": round(time.perf_counter() - t0, 2)})
+        if ok: break
+    R.set(escalation=log)
+    if R.out.get("status") != "proven":
+        R.set(status="unknown", message="no engine strategy proved it (" + ", ".join(x["strategy"] for x in log) + ")")
+
 def prove(task, R, budget_s):
     syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
+    if task.get("escalate"):
+        return _escalate(task, R, syms_d, loc, budget_s)
     e, op = _rel(task.get("goal"), loc)
     cons = [_rel(g, loc) for g in task.get("given") or []]
     t_end = time.perf_counter() + budget_s
@@ -13600,7 +13961,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.12.0";   // shown in Settings; see CHANGELOG.md (2.12.0: SOS module for radical inequalities)
+  const APP_VERSION = "2.13.0";   // shown in Settings; see CHANGELOG.md (2.13.0: engine strategies before giving up)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -17554,7 +17915,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         if (!esc && deepSpare(R) < 2) D.budgetStop = true;
         if (esc) main = esc;
         // still stuck after the ordinary attempts: research the open gaps until it passes or the budget ends (06g)
-        if (!esc && researchReady(R)) {
+        if (!esc && (researchReady(R) || escalateReady(R))) {
           try { const rs = await deepResearch(R, research); if (rs) main = rs; }
           catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; if (e && e.code === "deep_cap") D.capHit = true; else throw e; }
         }
@@ -18117,7 +18478,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         N.cost.round.push(rDiff(R, snap));
       } else N.repairFailed = true;
     }
-    if (opts && opts.loop && rd.blocking.length && N.repaired && researchReady(R)) {
+    if (opts && opts.loop && rd.blocking.length && N.repaired && (researchReady(R) || escalateReady(R))) {
       solution = await researchLoop(R, solution, research, resolveP, signal, opts.loop);
       rd = N.rounds[N.rounds.length - 1];
     }
@@ -18501,11 +18862,18 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     roundTokens: 25000,     // a review round, until measured
     roundCalls: 4,
     verifySeconds: 15,      // engine check of one batch of findings
-    stall: 2                // research rounds in a row with nothing new for a gap → change the query; once more → open
+    stall: 2,               // research rounds in a row with nothing new for a gap → change the query; once more → open
+    // 2.13.0: before a gap is reported open, the engines try their own strategies on it (radical-inequality brief)
+    escalate: true,
+    escalateWebOff: true,   // also when web search is off (engines only: no extra Claude call unless a proof is found)
+    escalateSeconds: 40,    // one engine job for all the gaps (Normal)
+    escalateSecondsDeep: 150 // Deep adds the interval-arithmetic proof ("proved by computer")
   };
   if (window.__RESEARCH_TEST) Object.assign(RESEARCH, window.__RESEARCH_TEST);   // test pages only
 
   function researchReady(R) { return RESEARCH.on && !!R && R.useWeb !== false && !R.quick && R.mode !== "fast" && !!mcp && webReady && !!sample; }
+  // the engines' own strategies on a stuck gap (2.13.0): no web needed
+  function escalateReady(R) { return RESEARCH.escalate && !!R && !R.quick && R.mode !== "fast" && R.useAG !== false && typeof ALG !== "undefined" && ALG.state !== "failed" && (RESEARCH.escalateWebOff || researchReady(R)); }
   function researchState(R) {
     if (!R.research) R.research = { searches: 0, cached: 0, readers: 0, rounds: 0, repairs: 0, found: 0, verified: 0, dropped: [], findings: [], gaps: [], stop: "", est: [], loops: 0 };
     if (!R.researchCache) R.researchCache = new Map();
@@ -18778,6 +19146,61 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     return fresh.filter((f) => f.status !== "false");
   }
 
+  // ---------- escalate before giving up (2.13.0): the engines' own strategies on every stuck algebra claim ----------
+  // In order: the verified proof bank, the SOS module for radical inequalities, a substitution x = t^2 for variables
+  // under square roots, and in Deep an interval-arithmetic proof ("proved by computer"). One engine job for all the
+  // claims (no Claude call); a claim proved here becomes a PROVED finding for the next repair, with the proof.
+  async function researchEscalate(R, gaps, signal, mode) {
+    const S = researchState(R);
+    const E = S.esc = S.esc || { tried: 0, proved: 0, claims: [], seconds: 0 };
+    const cands = [];
+    // claims the engines have not refuted: steps that only hold numerically, reviewer issues with a claim
+    gaps.forEach((G) => { if (!G.escalated && G.task && G.task.goal && (G.kind === "numeric" || G.kind === "review")) cands.push(G); });
+    // the problem's own claims the solver could not prove (once per run)
+    const sol = R.solver;
+    if (sol && sol.results && !S.escMain) {
+      S.escMain = true;
+      sol.results.forEach((r, i) => {
+        const t = sol.tasks[i] || {};
+        if (t.kind === "prove" && r && r.status === "holds_numerically") {
+          const G = { id: S.gaps.length + 1, kind: "main", text: dl(R, "chính bài toán", "the problem itself") + (t.part ? " (" + t.part + ")" : "") + ": " + (t.plain || t.goal), task: t, pred: "", part: t.part || "", rounds: [], tries: 0, nothing: 0, open: false, closed: false, findings: 0 };
+          S.gaps.push(G); cands.unshift(G);
+        }
+      });
+    }
+    const todo = cands.filter((G, i, a) => a.findIndex((x) => x.task.goal === G.task.goal) === i).slice(0, 4);
+    if (!todo.length) return [];
+    todo.forEach((G) => { G.escalated = true; });
+    const deep = mode === "deep";
+    const strategies = ["bank", "sos", "subst"].concat(deep ? ["interval"] : []);
+    const secs = deep ? RESEARCH.escalateSecondsDeep : RESEARCH.escalateSeconds;
+    runStatus(R, dl(R, "Web không giúp được: máy thử các cách của chính nó (lời giải đã lưu, SOS, đổi biến" + (deep ? ", chứng minh bằng số học khoảng" : "") + ") cho " + todo.length + " chỗ vướng…", "Research brought nothing: the engines try their own strategies (stored proofs, SOS, substitution" + (deep ? ", interval arithmetic" : "") + ") on " + todo.length + " stuck point" + (todo.length > 1 ? "s" : "") + "…"));
+    const t0 = Date.now();
+    const tasks = todo.map((G, i) => ({ id: "e" + i, part: G.part || "", kind: "prove", goal: String(G.task.goal), vars: G.task.vars || [], given: G.task.given || [], plain: String(G.task.plain || G.task.goal).slice(0, 80), escalate: strategies }));
+    const out = await toolDeadline(ALG.run({ mode: "solve", tasks, seconds: secs }, (secs + 30) * 1000), secs + 20, signal);
+    if (signal && signal.aborted) throw { code: "cancelled" };
+    E.seconds += Math.round((Date.now() - t0) / 1000);
+    E.tried += todo.length;
+    const found = [];
+    todo.forEach((G, i) => {
+      const r = out && out.results && out.results[i];
+      const how = r && r.status === "proven" ? r.certificate || "" : "";
+      E.claims.push({ claim: String(G.task.goal).slice(0, 160), how: how || "", tried: ((r && r.escalation) || []).map((x) => x.strategy + ":" + x.result).join(" ") });
+      R.toolLog.push(["engine strategies", rPlain(G.task.plain || G.task.goal).slice(0, 70) + " → " + (how ? dl(R, "chứng minh được (" + how + ")", "proved (" + how + ")") : dl(R, "chưa được", "not proved"))]);
+      if (!how) return;
+      E.proved++;
+      const pb = r.proof_bank, ep = r.engine_proof;
+      const proof = ep && ep.en ? ep.en : pb ? (isVi(R) ? pb.vi : pb.en) : String(r.evidence || "");
+      const f = { gap: G, statement: (G.kind === "main" ? dl(R, "Bài toán: ", "The problem: ") : "") + rMath(G.task.goal), use: G.kind === "main" ? dl(R, "chứng minh toàn bộ bài toán", "proves the whole problem") : dl(R, "chứng minh chỗ vướng", "proves the stuck step"),
+        source: "", status: "proven", how, engine: true, computer: !!(ep && ep.computer), proof: proof.slice(0, 6000) };
+      G.findings++;
+      S.findings.push(f); S.verified++;
+      found.push(f);
+    });
+    if (isSel(R)) renderToolLog(R);
+    return found;
+  }
+
   // ---------- the budget: estimate the next round, compare with what is left ----------
   function researchLeft(R, mode) {
     if (mode === "deep") return { tokens: DEEP.tokenBudget - rTok(R), calls: DEEP.maxCalls - deepUsed(R) };
@@ -18816,8 +19239,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const src = (f) => { const G = (R.sources || []).find((g) => g.research); return f.source ? " (source " + f.source + (G && G.results.length ? ")" : ")") : ""; };
     const W = { proven: "PROVED by the exact algebra engine", figure: "TRUE in this figure (exact check)", numeric: "holds numerically, not proved", unchecked: "NOT checked by the engines" };
     return [
-      "WHAT RESEARCH FOUND for the problems that survived the first repair (web results, checked by the exact engines as marked). A statement marked NOT checked or not proved must be proved in the solution or not used; never present it as proven; a standard named theorem may be cited by name:",
-      findings.map((f) => "- [" + W[f.status] + (f.closes ? "; with it the deduction engine proves the gap" : "") + "] " + f.statement + (f.use ? " — use: " + f.use : "") + src(f)).join("\n")
+      "WHAT RESEARCH FOUND for the problems that survived the first repair (web results, checked by the exact engines as marked; a statement marked PROVED by the engine's own strategy was proved by the engines themselves, with its proof). A statement marked NOT checked or not proved must be proved in the solution or not used; never present it as proven; a standard named theorem may be cited by name:",
+      findings.map((f) => "- [" + (f.engine ? (f.computer ? "PROVED BY COMPUTER (interval arithmetic): in the solution say in one line that this part was verified by computer (máy chứng minh), do not invent a hand proof" : "PROVED by the engine's own strategy (" + f.how + "): write it as an ordinary proof from the outline below") : W[f.status]) + (f.closes ? "; with it the deduction engine proves the gap" : "") + "] " + f.statement + (f.use ? " — use: " + f.use : "") + src(f) + (f.proof ? "\n  PROOF:\n" + String(f.proof).split("\n").map((l) => "    " + l).join("\n") : "")).join("\n")
     ].join("\n");
   }
   const RESEARCH_MISSING = "If you still lack a fact, lemma, formula or known result to close one of these problems, end your reply with <missing>the exact statement you need</missing> (one tag each); it will be looked up.";
@@ -18835,7 +19258,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const pri = { missing: 0, step: 1, review: 2, goal: 3, numeric: 4 };
       let live = gaps.filter((G) => G.stuck && !G.open).sort((a, b) => pri[a.kind] - pri[b.kind]);
       let got = [];
-      while (live.length) {
+      while (live.length && researchReady(R)) {
         const take = live.slice(0, RESEARCH.gapsPerRound);
         if (!researchFits(R, N, solution, rd.blocking, take.length, mode)) { S.stop = "budget"; break; }
         got = await researchStep(R, take, signal);
@@ -18843,6 +19266,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         live = live.filter((G) => !G.open);
       }
       if (S.stop === "budget") break;
+      // research brought nothing (or there is no web): the engines' own strategies before anything is reported open
+      if (!got.length && escalateReady(R)) got = await researchEscalate(R, gaps.filter((G) => G.stuck || G.kind === "numeric"), signal, mode);
       // nothing new to give the repair and no new problem to repair the ordinary way: what is left is open
       if (!got.length && !fresh.length) { S.stop = "open"; break; }
       if (!researchFits(R, N, solution, rd.blocking, 0, mode)) { S.stop = "budget"; break; }
@@ -18869,16 +19294,18 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   // the lines of the checking panel
   function researchLines(R) {
     const S = R.research;
-    if (!S || !(S.rounds || S.byTool)) return [];
-    const W = { solved: dl(R, "đã giải quyết được mọi chỗ vướng", "every stuck point was resolved"), budget: dl(R, "dừng vì vòng tiếp theo không vừa ngân sách token", "stopped: the next round would not fit the token budget"), open: dl(R, "không tìm được gì mới cho những chỗ còn lại", "nothing new found for what is left"), repair: dl(R, "bản sửa không đọc được", "the repair could not be read") };
-    const out = ["- " + dl(R, "Tìm tài liệu trong lúc giải: ", "Research while solving: ") + dl(R, S.searches + " lần tìm, " + S.found + " kết quả, " + S.verified + " được máy xác nhận, " + S.dropped.length + " bị bỏ vì sai, " + (S.repairs || 0) + " lần sửa", S.searches + " searches, " + S.found + " findings, " + S.verified + " confirmed by the engines, " + S.dropped.length + " dropped as false, " + (S.repairs || 0) + " repairs") + (S.byTool ? dl(R, " · Claude tự tìm " + S.byTool + " lần", " · Claude looked up " + S.byTool + " itself") : "") + (S.stop ? " — " + (W[S.stop] || S.stop) : "")];
+    if (!S || !(S.rounds || S.byTool || (S.esc && S.esc.tried))) return [];
+    const W = { solved: dl(R, "đã giải quyết được mọi chỗ vướng", "every stuck point was resolved"), noweb: "", budget: dl(R, "dừng vì vòng tiếp theo không vừa ngân sách token", "stopped: the next round would not fit the token budget"), open: dl(R, "không tìm được gì mới cho những chỗ còn lại", "nothing new found for what is left"), repair: dl(R, "bản sửa không đọc được", "the repair could not be read") };
+    const out = [S.searches || S.byTool ? "- " + dl(R, "Tìm tài liệu trong lúc giải: ", "Research while solving: ") + dl(R, S.searches + " lần tìm, " + S.found + " kết quả, " + S.verified + " được máy xác nhận, " + S.dropped.length + " bị bỏ vì sai, " + (S.repairs || 0) + " lần sửa", S.searches + " searches, " + S.found + " findings, " + S.verified + " confirmed by the engines, " + S.dropped.length + " dropped as false, " + (S.repairs || 0) + " repairs") + (S.byTool ? dl(R, " · Claude tự tìm " + S.byTool + " lần", " · Claude looked up " + S.byTool + " itself") : "") + (S.stop ? " — " + (W[S.stop] || S.stop) : "") : "- " + dl(R, "Trước khi bỏ cuộc (không có web): ", "Before giving up (no web): ") + dl(R, (S.repairs || 0) + " lần sửa", (S.repairs || 0) + " repairs") + (S.stop ? " — " + (W[S.stop] || S.stop) : "")];
+    if (S.esc && S.esc.tried) out.push("  - " + dl(R, "Máy tự thử các cách của nó cho " + S.esc.tried + " chỗ vướng, chứng minh được " + S.esc.proved, "The engines' own strategies on " + S.esc.tried + " stuck point" + (S.esc.tried > 1 ? "s" : "") + ": " + S.esc.proved + " proved") + " (" + S.esc.seconds + " s)" + S.esc.claims.filter((c) => c.how).slice(0, 3).map((c) => "; " + rPlain(c.claim).slice(0, 60) + " — " + (c.how === "interval" ? dl(R, "máy chứng minh (số học khoảng)", "proved by computer (interval arithmetic)") : c.how)).join(""));
     S.dropped.slice(0, 3).forEach((d) => out.push("  - ✗ " + dl(R, "bỏ (máy kiểm thấy sai): ", "dropped (the engine found it false): ") + rPlain(d.statement).slice(0, 140) + (d.why ? " — " + d.why : "")));
     (S.open || []).slice(0, 3).forEach((t) => out.push("  - " + dl(R, "còn mở: ", "still open: ") + rPlain(t).slice(0, 160)));
     return out;
   }
   function researchRecord(S) {
     if (!S) return null;
-    return { searches: S.searches, cached: S.cached, readers: S.readers, rounds: S.rounds, repairs: S.repairs || 0, found: S.found, verified: S.verified, byTool: S.byTool || 0, stop: S.stop || "", dropped: S.dropped.slice(0, 6), open: (S.open || []).slice(0, 6), est: S.est.slice(-8),
+    if (!S.searches && !S.rounds && !S.byTool && !(S.esc && S.esc.tried) && !S.repairs && (!S.stop || S.stop === "open")) return null;   // nothing happened (web off, nothing to try)
+    return { esc: S.esc ? { tried: S.esc.tried, proved: S.esc.proved, seconds: S.esc.seconds, claims: S.esc.claims.slice(0, 6) } : null, searches: S.searches, cached: S.cached, readers: S.readers, rounds: S.rounds, repairs: S.repairs || 0, found: S.found, verified: S.verified, byTool: S.byTool || 0, stop: S.stop || "", dropped: S.dropped.slice(0, 6), open: (S.open || []).slice(0, 6), est: S.est.slice(-8),
       findings: S.findings.slice(0, 8).map((f) => ({ statement: f.statement.slice(0, 300), status: f.status, closes: !!f.closes, source: f.source || "" })) };
   }
   // ---------- AlphaGeometry 2 engine (DDAR), run in a background worker with Pyodide ----------
@@ -18902,7 +19329,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   // keep going), a stalled file is retried, and finished files are kept in the browser's Cache Storage so
   // later visits load from disk. A second worker is opened only when files come from that cache.
   const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "exact_check.py", "lemmas.py", "aux_model.py", "aux_model_data.py", "theorems.py", "ag_runner.py"];
-  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "proof_bank_data.py", "proof_bank.py", "sos_radical.py", "solver.py"];
+  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "proof_bank_data.py", "proof_bank.py", "sos_radical.py", "ivproof.py", "solver.py"];
   const ENGINE_MB = { geo: 28, alg: 18 };       // approximate download for each stage (first visit only, uncompressed)
   const STALL_MS = 90000;                        // no bytes and no step for this long → give up and report it
   const ENGINE_WORKER_SRC = [
