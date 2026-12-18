@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.7.0 (18 Dec 2026): inequality lemma library for the algebra solver
+
+The algebra solver could only certify inequalities that are polynomial after clearing denominators; anything with a
+root (√, ∛) ended as "holds numerically". Now it searches chains of named inequalities.
+
+- **Imported libraries.** 134 scaling lemmas from NeqLIPS (MIT; AM-GM, weighted AM-GM, Cauchy–Schwarz, Hölder, power
+  mean, Chebyshev, rearrangement, Muirhead, Schur, Jensen, Karamata, Titu, Vasc, AM-HM) in `engine-src/ineq_lemmas_data.py`,
+  and 32 named theorem statements from IneqMath (CC BY-SA 4.0) in `engine-src/ineq_theorems_data.py`. Of NeqLIPS's 164
+  lemmas, 18 fail a numerical test (their Lean base lemmas end in `sorry`; mostly cyclic Muirhead variants) and 12 can't be
+  tested; those 30 are not imported. Five Titu variants miss the premise u > 0 in Lean: every base variable now has to be ≥ 0.
+- **Search** (`engine-src/ineq_lib.py`): own structural matcher (SymPy's `.match` binds u = 0 or k = 0), premises proved
+  structurally, every new goal screened on ~200 sample points before anything else, beam search up to 3 steps, closed by
+  the solver's certificates. Capped at 2.5 s, and only when the ordinary certificates failed.
+- **New certificate `buffalo_amgm`:** Buffalo Way + weighted AM-GM covering of the negative terms, found by an exact LP
+  over fractions (no scipy in Pyodide); the weights are printed so the write-up can use them.
+- Claude gets the chain (lemma names, each intermediate goal) and a short statement of each theorem used.
+- Solver eval (85 problems, 7 new root inequalities pr11–pr17): native 76 → 80 right, 0 WRONG; time changes only on the
+  five problems that used to end unproven (≈ 1 s each). Chrome/Pyodide, prove problems: 4 → 8 right, 0 WRONG.
+- Still open: the tight cube-root inequality pr15 (needs SOS on radicals; proved by hand and by interval arithmetic in a
+  separate session, not yet automatic).
+
 ## 2.6.0 (18 Dec 2026): named-theorem library for the geometry engine
 
 The geometry engine (DDAR) now knows a catalogue of well-known theorems, in the spirit of LeanGeo / Newclid's named lemmas, in `engine-src/theorems.py`: Simson line, Miquel's theorem, the nine-point circle, the Euler line, the incentre–excentre (trillium) lemma, the reflection of the orthocentre over a side / midpoint, Ceva's and Menelaus' theorems. When ordinary rules stop changing, the engine looks for these configurations in the figure (numerically first, so only real ones are checked), and if every premise is already proven it adds the conclusion and records the theorem's name.

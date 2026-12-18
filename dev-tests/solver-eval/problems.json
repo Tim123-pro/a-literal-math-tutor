@@ -1595,5 +1595,129 @@
   "expect": {
    "f": "2/x - x"
   }
+ },
+ {
+  "id": "pr11",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove sqrt(a)+sqrt(b)+sqrt(c) <= sqrt(3(a+b+c)) for a, b, c > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "sqrt(a)+sqrt(b)+sqrt(c) <= sqrt(3*(a+b+c))"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr12",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove sqrt((a^2+b^2)/2) >= 2ab/(a+b) for a, b > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive"
+   ],
+   "goal": "sqrt((a**2+b**2)/2) >= 2*a*b/(a+b)"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr13",
+  "level": "easy",
+  "topic": "prove",
+  "problem": "Prove (a+b+c)/3 >= cbrt(abc) for a, b, c > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "(a+b+c)/3 >= (a*b*c)**(Rational(1,3))"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr14",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove sqrt(a^2+b^2) + sqrt(b^2+c^2) + sqrt(c^2+a^2) >= sqrt(2)(a+b+c) for a, b, c > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "sqrt(a**2+b**2)+sqrt(b**2+c**2)+sqrt(c**2+a**2) >= sqrt(2)*(a+b+c)"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr15",
+  "level": "hard",
+  "topic": "prove",
+  "problem": "Prove sum sqrt((a^2+b^2)/(2(b+c)(c+a))) >= sqrt(3(a^2+b^2+c^2))/cbrt((a+b)(b+c)(c+a)) for a, b, c > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "sqrt((a**2+b**2)/(2*(b+c)*(c+a))) + sqrt((b**2+c**2)/(2*(c+a)*(a+b))) + sqrt((c**2+a**2)/(2*(a+b)*(b+c))) >= sqrt(3*(a**2+b**2+c**2))/((b+c)*(c+a)*(a+b))**(Rational(1,3))"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr16",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove a^4+b^4+c^4 + abc(a+b+c) >= 2(a^2b^2+b^2c^2+c^2a^2) ... (Schur t=2 form) for a, b, c > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "a**4+b**4+c**4+a*b*c*(a+b+c) >= a**3*(b+c)+b**3*(c+a)+c**3*(a+b)"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "pr17",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Is sqrt(a)+sqrt(b) >= sqrt(a+b) + 1/2 for all a, b > 0? (false)",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive"
+   ],
+   "goal": "sqrt(a)+sqrt(b) >= sqrt(a+b) + Rational(1,2)"
+  },
+  "expect": {
+   "truth": false
+  }
  }
 ]

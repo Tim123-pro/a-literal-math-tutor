@@ -1208,6 +1208,59 @@ def _cert_univariate(num, den, s, lo_strict, cons):
         t = (t + (hi if hi is not None else t + 1)) / 2 if hi is not None else t + sp.Rational(1, 7)
     return sp.sign(P.eval(t)) * sp.sign(den.subs(s, t)) > 0 or (sp.sign(P.eval(t)) > 0 and den.is_positive)
 
+# ---------------------------------------------------------------- inequality lemma library (2.7.0)
+LEMMA_SEARCH_SECONDS = 2.5   # cap: the step check calls prove for every step
+_IL = None
+def _ineq_lib():
+    global _IL
+    if _IL is None:
+        import ineq_lib as _m
+        _IL = _m
+    return _IL
+
+def _lemma_search(task, R, loc, free, rngs, argd, rnd, t_end):
+    il = _ineq_lib()
+    t0 = time.perf_counter()
+    a, op, b = _split_rel(str(task.get("goal")))
+    A_, B_ = _expr(a, loc), _expr(b, loc)
+    Lg, Rg = (B_, A_) if op in (">=", ">") else (A_, B_)
+    pts = [tuple(_sample_point(free, rngs, rnd)) for _ in range(160)]
+    if argd and all(str(s_) in argd for s_ in free):
+        x0 = [argd[str(s_)] for s_ in free]
+        pts.append(tuple(x0))
+        for _ in range(40): pts.append(tuple(v * (1 + rnd.uniform(-0.3, 0.3)) for v in x0))
+    allpos = all(s_.is_positive or s_.is_nonnegative for s_ in free)
+    def closer(L2, R2):
+        if time.perf_counter() > t_end - 0.2: return None
+        g = sp.together(R2 - L2)
+        num, den = sp.fraction(g)
+        num = sp.expand(num)
+        if not num.is_polynomial(*free): return None
+        if not (il.positive(den) or il.positive(sp.factor(den))):
+            dp = sp.Poly(sp.expand(den), *free)
+            if not (allpos and all(c_ > 0 for c_ in dp.coeffs())): return None
+        if allpos and _cert_positive_coeffs(num, free): return ("positive_coefficients", "every coefficient is non-negative")
+        if allpos and len(free) <= 4 and _cert_buffalo(num, free): return ("buffalo_way", "Buffalo Way: only non-negative coefficients")
+        if allpos and len(free) <= 4:
+            am = il.cert_amgm(num, list(free), min(t_end - 0.2, time.perf_counter() + 2.0))
+            if am: return ("buffalo_amgm", "Buffalo Way + weighted AM-GM: " + am)
+        return None
+    res = il.search(Lg, Rg, list(free), pts, closer, min(t_end - 0.3, time.perf_counter() + min(LEMMA_SEARCH_SECONDS, max(1.0, (t_end - time.perf_counter()) * 0.8))))
+    steps = res.get("steps") if res else None
+    if not steps:
+        R.method("lemma library search", "none", t0, "%d lemma applications tried (134 scaling lemmas)" % (res or {}).get("tried", 0)); return
+    chain = ["%d. %s (%s) on the %s side; now %s" % (i + 1, st["family"], st["lemma"], "smaller" if st["side"] == "left" else "larger", st["goal"]) for i, st in enumerate(steps)]
+    name, txt = res["closed_by"]
+    R.set(lemma_chain=[{"lemma": st["lemma"], "family": st["family"], "goal": st["goal"], "premises": st["premises"]} for st in steps])
+    if res.get("proved"):
+        R.method("lemma library search", "proved", t0, " | ".join(chain) + " | closed by " + name)
+        notes = il.theorem_note([st["family"] for st in steps])
+        R.set(status="proven", certificate="lemma_chain", evidence="chain of named inequalities: " + " ; ".join(chain) + " ; the last goal: " + txt
+              + ((" ; statements (IneqMath): " + " | ".join(notes)) if notes else ""))
+    else:
+        R.method("lemma library search", "chain found, some premises only checked numerically", t0, " | ".join(chain))
+        R.note("a chain of named inequalities works numerically: " + " ; ".join(chain))
+
 def prove(task, R, budget_s):
     syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
     e, op = _rel(task.get("goal"), loc)
@@ -1281,6 +1334,10 @@ def prove(task, R, budget_s):
                 return "sos", "sum of squares (SOS), checked exactly: after clearing positive denominators the numerator P satisfies " + _sos_text(cert, W, free, allpos, mult)
         if allpos and len(free) <= 4 and _cert_buffalo(num, free):
             return "buffalo_way", "Buffalo Way: for every ordering of the variables, writing each as the smaller plus a non-negative gap gives only non-negative coefficients"
+        if allpos and len(free) <= 4 and time.perf_counter() < t_end - 0.5:
+            am = attempt(lambda: _ineq_lib().cert_amgm(num, list(free), time.perf_counter() + min(4.0, (t_end - time.perf_counter()) * 0.3)), max(0.5, min(5.0, (t_end - time.perf_counter()) * 0.35)), None)
+            if am:
+                return "buffalo_amgm", "Buffalo Way + weighted AM-GM (exact rational weights): " + am
         # homogenise with a linear equality L = k (a+b+c = 3 etc.): every monomial of degree j is multiplied by
         # (L/k)^(D-j); on the constraint surface nothing changes, and the result is homogeneous in ALL variables
         lin = [(ce, op) for ce, op in cons if op == "=="]
@@ -1334,6 +1391,10 @@ def prove(task, R, budget_s):
             R.method("certificates", "proved" if name else "none", t0, msg)
             if name and (mn is None or mn > -1e-7):
                 R.set(status="proven", certificate=name, evidence=msg)
+    # lemma library (NeqLIPS scaling lemmas): chains of AM-GM / Cauchy / Hölder / Schur ... steps, each new goal
+    # screened on sample points, closed by the certificates above (2.7.0)
+    if R.out["status"] == "holds_numerically" and not quick and not rest and not elim and time.perf_counter() < t_end - 1.0:
+        attempt(lambda: _lemma_search(task, R, loc, free, rngs, argd, rnd, t_end), max(0.5, t_end - time.perf_counter() - 0.3), None)
     # SOS-Schur hint for three symmetric variables: report the Schur-like decomposition test numerically
     if R.out["status"] != "proven" and len(free) == 3 and equality:
         R.note("equality at %s: try SOS / Schur / tangent-line around that point" % ", ".join("%s=%.4g" % kv for kv in argd.items()))

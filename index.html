@@ -6755,6 +6755,1814 @@ def timed(fn, seconds, *args, **kw):
     except Exception as e:
         return None, "error: " + str(e)[:160]
 </script>
+<script type="text/plain" data-pyfile="ineq_lemmas_data.py">
+"""Scaling lemmas imported from NeqLIPS (https://github.com/Lizn-zn/NeqLIPS, LIPS/Library/ScalingLib.json and
+Neq/math/Math/Scale_*.lean), MIT License, Copyright (c) 2025 Zenan Li. Converted for Math Path Tutor (2.7.0):
+Lean syntax -> SymPy strings, premises taken from the Lean theorem headers, direction from the lemma name.
+Every lemma below passed a numerical test (300 random admissible points each, dev-tests/test_ineq_lib.py).
+dir "left":  input <= output  (used on the smaller side of a goal L <= R: replace by something larger)
+dir "right": input >= output  (used on the larger side: replace by something smaller)
+k, l: the lemma is stated for k * X + l (k >= 0 or k > 0 by its premises).
+"""
+LEMMAS = [{'name': 'Cauchy_Schwarz_normal_left_2vars',
+  'input': 'k * (u1 * v1 + u2 * v2) ** 2 + l',
+  'output': 'k * (u1 ** 2 + u2 ** 2) * (v1 ** 2 + v2 ** 2) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'v1', 'v2', 'k', 'l'],
+  'hyps': ['k >= 0'],
+  'equality': ['u1 / v1 = u2 / v2']},
+ {'name': 'Cauchy_Schwarz_normal_right_2vars',
+  'input': 'k * (u1 ** 2 + u2 ** 2) * (v1 ** 2 + v2 ** 2) + l',
+  'output': 'k * (u1 * v1 + u2 * v2) ** 2 + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'v1', 'v2', 'k', 'l'],
+  'hyps': ['k >= 0'],
+  'equality': ['u1 / v1 = u2 / v2']},
+ {'name': 'Cauchy_Schwarz_sqrt_left_2vars',
+  'input': 'k * (u1 * v1 + u2 * v2) + l',
+  'output': 'k * sqrt(u1 ** 2 + u2 ** 2) * sqrt(v1 ** 2 + v2 ** 2) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'v1', 'v2', 'k', 'l'],
+  'hyps': ['k >= 0'],
+  'equality': ['u1 / v1 = u2 / v2']},
+ {'name': 'Cauchy_Schwarz_sqrt_cycle_left_2vars',
+  'input': 'k * (u1 * v1 + u2 * v2 + u3 * v3 + u4 * v4 + u5 * v5 + u6 * v6) + l',
+  'output': 'k * (sqrt(u1 ** 2 + u2 ** 2) * sqrt(v1 ** 2 + v2 ** 2) + sqrt(u3 ** 2 + u4 ** 2) * sqrt(v3 ** 2 + v4 ** 2) + sqrt(u5 ** 2 + '
+            'u6 ** 2) * sqrt(v5 ** 2 + v6 ** 2)) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'k', 'l'],
+  'hyps': ['k >= 0'],
+  'equality': ['u1 / v1 = u2 / v2 = u3 / v3 = u4 / v4 = u5 / v5 = u6 / v6']},
+ {'name': 'Cauchy_Schwarz_sqrt_cycle_right_2vars',
+  'input': 'k * (sqrt(u1 + u2) * sqrt(v1 + v2) + sqrt(u3 + u4) * sqrt(v3 + v4) + sqrt(u5 + u6) * sqrt(v5 + v6)) + l',
+  'output': 'k * (sqrt(u1 * v1) + sqrt(u2 * v2) + sqrt(u3 * v3) + sqrt(u4 * v4) + sqrt(u5 * v5) + sqrt(u6 * v6)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'k', 'l'],
+  'hyps': ['u1 >= 0',
+           'u2 >= 0',
+           'u3 >= 0',
+           'u4 >= 0',
+           'u5 >= 0',
+           'u6 >= 0',
+           'v1 >= 0',
+           'v2 >= 0',
+           'v3 >= 0',
+           'v4 >= 0',
+           'v5 >= 0',
+           'v6 >= 0',
+           'k >= 0'],
+  'equality': ['u1 / v1 = u2 / v2 = u3 / v3 = u4 / v4 = u5 / v5 = u6 / v6']},
+ {'name': 'Cauchy_Schwarz_normal_left_3vars',
+  'input': 'k * (u1 * v1 + u2 * v2 + u3 * v3) ** 2 + l',
+  'output': 'k * (u1 **2 + u2 **2 + u3 **2) * (v1 ** 2 + v2 ** 2 + v3 ** 2) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'k', 'l'],
+  'hyps': ['k >= 0'],
+  'equality': ['u1 / v1 = u2 / v2 = u3 / v3']},
+ {'name': 'Cauchy_Schwarz_normal_right_3vars',
+  'input': 'k * (u1 ** 2 + u2 ** 2 + u3 ** 2) * (v1 ** 2 + v2 ** 2 + v3 ** 2) + l',
+  'output': 'k * (u1 * v1 + u2 * v2 + u3 * v3) ** 2 + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'k', 'l'],
+  'hyps': ['k >= 0'],
+  'equality': ['u1 / v1 = u2 / v2 = u3 / v3']},
+ {'name': 'Cauchy_Schwarz_sqrt_left_3vars',
+  'input': 'k * (u1 * v1  + u2 * v2 + u3 * v3) + l',
+  'output': 'k * sqrt(u1 **2 + u2 **2 + u3 ** 2) * sqrt(v1 ** 2 + v2 ** 2 + v3 ** 2) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'k', 'l'],
+  'hyps': ['k >= 0'],
+  'equality': ['u1 / v1 = u2 / v2 = u3 / v3']},
+ {'name': 'Cauchy_Schwarz_sqrt_right_3vars',
+  'input': 'k * sqrt(u1 **2 + u2 **2 + u3 **2) * sqrt(v1 ** 2 + v2 ** 2 + v3 ** 2) + l',
+  'output': 'k * (u1 * v1  + u2 * v2 + u3 * v3)  + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'k', 'l'],
+  'hyps': ['k >= 0'],
+  'equality': ['u1 / v1 = u2 / v2 = u3 / v3']},
+ {'name': 'AM_GM_normal_left_2vars',
+  'input': 'k * sqrt(u * v) + l',
+  'output': 'k * (u + v) / 2 + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'k', 'l'],
+  'hyps': ['k >= 0', 'u >= 0', 'v >= 0'],
+  'equality': ['u = v']},
+ {'name': 'AM_GM_normal_right_2vars',
+  'input': 'k * (u + v) + l',
+  'output': '2 * k * sqrt(u * v) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'k', 'l'],
+  'hyps': ['k >= 0', 'u >= 0', 'v >= 0'],
+  'equality': ['u = v']},
+ {'name': 'AM_GM_square_left_2vars',
+  'input': 'k * (u * v) + l',
+  'output': 'k * (u ** 2 + v ** 2) / 2 + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'k', 'l'],
+  'hyps': ['k >= 0'],
+  'equality': ['u = v']},
+ {'name': 'AM_GM_square_right_2vars',
+  'input': 'k * (u ** 2 + v ** 2) + l',
+  'output': '2 * k * (u * v) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'k', 'l'],
+  'hyps': ['k >= 0'],
+  'equality': ['u = v']},
+ {'name': 'AM_GM_div_cycle_normal_left_2vars',
+  'input': 'k * (1 / (i1 * (u1 + v1) + j1) + 1 / (i2 * (u2 + v2) + j2) + 1 / (i3 * (u3 + v3) + j3)) + l',
+  'output': 'k * (1 / (2 * i1 * sqrt(u1 * v1) + j1) + 1 / (2 * i2 * sqrt(u2 * v2) + j2) + 1 / (2 * i3 * sqrt(u3 * v3) + j3)) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'i1', 'i2', 'i3', 'j1', 'j2', 'j3', 'k', 'l'],
+  'hyps': ['k >= 0',
+           'u1 >= 0',
+           'v1 >= 0',
+           'u2 >= 0',
+           'v2 >= 0',
+           'u3 >= 0',
+           'v3 >= 0',
+           'i1 >= 0',
+           '2 * i1 * sqrt(u1 * v1) + j1 > 0',
+           'i2 >= 0',
+           '2 * i2 * sqrt(u2 * v2) + j2 > 0',
+           'i3 >= 0',
+           '2 * i3 * sqrt(u3 * v3) + j3 > 0'],
+  'equality': ['u1 = v1', 'u2 = v2', 'u3 = v3']},
+ {'name': 'AM_GM_div_cycle_normal_right_2vars',
+  'input': 'k * (1 / (i1 * sqrt(u1 * v1) + j1) + 1 / (i2 * sqrt(u2 * v2) + j2) + 1 / (i3 * sqrt(u3 * v3) + j3)) + l',
+  'output': 'k * (1 / (i1 * (u1 + v1) / 2 + j1) + 1 / (i2 * (u2 + v2) / 2 + j2) + 1 / (i3 * (u3 + v3) / 2 + j3)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'i1', 'i2', 'i3', 'j1', 'j2', 'j3', 'k', 'l'],
+  'hyps': ['k >= 0',
+           'u1 >= 0',
+           'v1 >= 0',
+           'u2 >= 0',
+           'v2 >= 0',
+           'u3 >= 0',
+           'v3 >= 0',
+           'i1 >= 0',
+           'i1 * sqrt(u1 * v1) + j1 > 0',
+           'i2 >= 0',
+           'i2 * sqrt(u2 * v2) + j2 > 0',
+           'i3 >= 0',
+           'i3 * sqrt(u3 * v3) + j3 > 0'],
+  'equality': ['u1 = v1', 'u2 = v2', 'u3 = v3']},
+ {'name': 'AM_GM_div_cycle_square_right_2vars',
+  'input': 'k * (1 / (i1 * u1 * v1 + j1) + 1 / (i2 * u2 * v2 + j2) + 1 / (i3 * u3 * v3 + j3)) + l',
+  'output': 'k * (1 / (i1 * (u1 ** 2 + v1 ** 2) / 2 + j1) + 1 / (i2 * (u2 ** 2 + v2 ** 2) / 2 + j2) + 1 / (i3 * (u3 ** 2 + v3 ** 2) / 2 + '
+            'j3)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'i1', 'i2', 'i3', 'j1', 'j2', 'j3', 'k', 'l'],
+  'hyps': ['k >= 0',
+           'u1 >= 0',
+           'v1 >= 0',
+           'u2 >= 0',
+           'v2 >= 0',
+           'u3 >= 0',
+           'v3 >= 0',
+           'i1 >= 0',
+           'i1 * u1 * v1 + j1 > 0',
+           'i2 >= 0',
+           'i2 * u2 * v2 + j2 > 0',
+           'i3 >= 0',
+           'i3 * u3 * v3 + j3 > 0'],
+  'equality': ['u1 = v1', 'u2 = v2', 'u3 = v3']},
+ {'name': 'AM_GM_normal_left_3vars',
+  'input': 'k * (u * v * w) ** (1 / 3) + l',
+  'output': 'k * (u + v + w) / 3 + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['k >= 0', 'u >= 0', 'v >= 0', 'w >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'AM_GM_normal_right_3vars',
+  'input': 'k * (u + v + w) + l',
+  'output': '3 * k * (u * v * w) ** (1/3) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['k >= 0', 'u >= 0', 'v >= 0', 'w >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'AM_GM_cubic_left_3vars',
+  'input': 'k * (u * v * w) + l',
+  'output': 'k * (u ** 3 + v ** 3 + w ** 3) / 3 + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['k >= 0', 'u >= 0', 'v >= 0', 'w >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'AM_GM_cubic_right_3vars',
+  'input': 'k * (u ** 3 + v ** 3 + w ** 3) + l',
+  'output': '3 * k * (u * v * w) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['k >= 0', 'u >= 0', 'v >= 0', 'w >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'AM_GM_sqrt_cbrt_left_3vars',
+  'input': 'k * (u * v * w) ** (1 / 3) + l',
+  'output': 'k * (sqrt(u * v) + sqrt(v * w) + sqrt(w * u)) / 3 + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'AM_GM_sqrt_cbrt_right_3vars',
+  'input': 'k * (sqrt(u * v) + sqrt(v * w) + sqrt(w * u)) + l',
+  'output': 'k * (3 * (u * v * w) ** (1 / 3)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'AM_GM_normal_left_6vars',
+  'input': 'k * (u1 * u2 * u3 * u4 * u5 * u6) ** (1 / 6) + l',
+  'output': 'k * (u1 + u2 + u3 + u4 + u5 + u6) / 6 + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'k', 'l'],
+  'hyps': ['k >= 0', 'u1 >= 0', 'u2 >= 0', 'u3 >= 0', 'u4 >= 0', 'u5 >= 0', 'u6 >= 0'],
+  'equality': ['u1 = u2', 'u2 = u3', 'u3 = u4', 'u4 = u5', 'u5 = u6']},
+ {'name': 'AM_GM_normal_right_6vars',
+  'input': 'k * (u1 + u2 + u3 + u4 + u5 + u6) + l',
+  'output': '6 * k * (u1 * u2 * u3 * u4 * u5 * u6) ** (1 / 6) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'k', 'l'],
+  'hyps': ['k >= 0', 'u1 >= 0', 'u2 >= 0', 'u3 >= 0', 'u4 >= 0', 'u5 >= 0', 'u6 >= 0'],
+  'equality': ['u1 = u2', 'u2 = u3', 'u3 = u4', 'u4 = u5', 'u5 = u6']},
+ {'name': 'AM_GM_div_left_2vars',
+  'input': 'k * (1 / (i * (u + v) + j)) + l',
+  'output': 'k * (1 / (2 * i * sqrt(u * v) + j)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'i', 'j', 'k', 'l'],
+  'hyps': ['k >= 0', 'i >= 0', 'u >= 0', 'v >= 0', '2 * i * sqrt(u * v) + j > 0'],
+  'equality': ['u = v']},
+ {'name': 'AM_GM_div_right_2vars',
+  'input': 'k * (1 / (i * sqrt(u * v) + j)) + l',
+  'output': 'k * (1 / (i * (u + v) / 2 + j)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'i', 'j', 'k', 'l'],
+  'hyps': ['k >= 0', 'i >= 0', 'u >= 0', 'v >= 0', 'i * sqrt(u * v) + j > 0'],
+  'equality': ['u = v']},
+ {'name': 'AM_GM_div_square_left_2vars',
+  'input': 'k * (1 / (i * (u ** 2 + v ** 2) + j)) + l',
+  'output': 'k * (1 / (2 * i * u * v + j)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'i', 'j', 'k', 'l'],
+  'hyps': ['k >= 0', 'i >= 0', '2 * i * u * v + j > 0'],
+  'equality': ['u = v']},
+ {'name': 'AM_GM_div_square_right_2vars',
+  'input': 'k * (1 / (i * u * v + j)) + l',
+  'output': 'k * (1 / (i * (u ** 2 + v ** 2) / 2 + j)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'i', 'j', 'k', 'l'],
+  'hyps': ['k >= 0', 'i >= 0', 'i * u * v + j > 0'],
+  'equality': ['u = v']},
+ {'name': 'AM_GM_div_left_3vars',
+  'input': 'k * (1 / (i * (u + v + w) + j)) + l',
+  'output': 'k * (1 / (3 * i * (u * v * w) ** (1 / 3) + j)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'i', 'j', 'k', 'l'],
+  'hyps': ['k >= 0', 'i >= 0', 'u >= 0', 'v >= 0', 'w >= 0', '3 * i * (u * v * w) ** (1 / 3) + j > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'AM_GM_div_right_3vars',
+  'input': 'k * (1 / (i * (u * v * w) ** (1 / 3) + j)) + l',
+  'output': 'k * (1 / (i * (u + v + w) / 3 + j)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'i', 'j', 'k', 'l'],
+  'hyps': ['k >= 0', 'i >= 0', 'u >= 0', 'v >= 0', 'w >= 0', 'i * (u * v * w) ** (1 / 3) + j > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'AM_GM_div_cubic_left_3vars',
+  'input': 'k * (1 / (i * (u ** 3 + v ** 3 + w ** 3) + j)) + l',
+  'output': 'k * (1 / (3 * i * u * v * w + j)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'i', 'j', 'k', 'l'],
+  'hyps': ['k >= 0', 'i >= 0', 'u >= 0', 'v >= 0', 'w >= 0', '3 * i * u * v * w + j > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'AM_GM_div_cubic_right_3vars',
+  'input': 'k * (1 / (i * u * v * w + j)) + l',
+  'output': 'k * (1 / (i * (u ** 3 + v ** 3 + w ** 3) / 3 + j)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'i', 'j', 'k', 'l'],
+  'hyps': ['k >= 0', 'i >= 0', 'u >= 0', 'v >= 0', 'w >= 0', 'i * u * v * w + j > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'weighted_AM_GM_normal_left_2vars',
+  'input': 'k * (u ** i1 * v ** i2) + l',
+  'output': 'k * ((i1 * u + i2 * v) / (i1 + i2)) ** (i1 + i2) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'i1', 'i2', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'i1 > 0', 'i2 > 0', 'k > 0'],
+  'equality': ['u = v']},
+ {'name': 'weighted_AM_GM_normal_right_2vars',
+  'input': 'k * (i1 * u + i2 * v) + l',
+  'output': 'k * (i1 + i2) * (u ** i1 * v ** i2) ** (1 / (i1 + i2)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'i1', 'i2', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'i1 > 0', 'i2 > 0', 'k > 0'],
+  'equality': ['u = v']},
+ {'name': 'weighted_AM_GM_normal_left_3vars',
+  'input': 'k * (u ** i1 * v ** i2 * w ** i3) + l',
+  'output': 'k * ((i1 * u + i2 * v + i3 * w) / (i1 + i2 + i3)) ** (i1 + i2 + i3) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'i1', 'i2', 'i3', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'i1 > 0', 'i2 > 0', 'i3 > 0', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'weighted_AM_GM_normal_right_3vars',
+  'input': 'k * (i1 * u + i2 * v + i3 * w) + l',
+  'output': 'k * (i1 + i2 + i3) * (u ** i1 * v ** i2 * w ** i3) ** (1 / (i1 + i2 + i3)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'i1', 'i2', 'i3', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'i1 > 0', 'i2 > 0', 'i3 > 0', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'weighted_Power_Mean_Rgt1_left_2vars',
+  'input': 'k * (i1 + i2) ** (1 / r) * (i1 * u + i2 * v) + l',
+  'output': 'k * (i1 + i2) * (i1 * u ** r + i2 * v ** r) ** (1 / r) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'i1', 'i2', 'r', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'i1 > 0', 'i2 > 0', 'r > 1', 'k > 0'],
+  'equality': ['u = v']},
+ {'name': 'weighted_Power_Mean_Rgt1_right_2vars',
+  'input': 'k * (i1 * u ** r + i2 * v ** r) + l',
+  'output': 'k * ((i1 * u + i2 * v) ** r / (i1 + i2) ** (r - 1)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'i1', 'i2', 'r', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'i1 > 0', 'i2 > 0', 'r > 1', 'k > 0'],
+  'equality': ['u = v']},
+ {'name': 'weighted_Power_Mean_Rlt1_left_2vars',
+  'input': 'k * (i1 * u ** r + i2 * v ** r) + l',
+  'output': 'k * (i1 * u + i2 * v) ** r * (i1 + i2) ** (1 - r) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'i1', 'i2', 'r', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'i1 > 0', 'i2 > 0', 'r < 1', 'r > 0', 'k > 0'],
+  'equality': ['u = v']},
+ {'name': 'weighted_Power_Mean_Rlt1_right_2vars',
+  'input': 'k * (i1 + i2) ** (1 / r) * (i1 * u + i2 * v) + l',
+  'output': 'k * (i1 + i2) * (i1 * u ** r + i2 * v ** r) ** (1 / r) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'i1', 'i2', 'r', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'i1 > 0', 'i2 > 0', 'r < 1', 'r > 0', 'k > 0'],
+  'equality': ['u = v']},
+ {'name': 'weighted_Power_Mean_Rgt1_left_3vars',
+  'input': 'k * (i1 + i2 + i3) ** (1 / r) * (i1 * u + i2 * v + i3 * w) + l',
+  'output': 'k * (i1 + i2 + i3) * (i1 * u ** r + i2 * v ** r + i3 * w ** r) ** (1 / r) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'i1', 'i2', 'i3', 'r', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'i1 > 0', 'i2 > 0', 'i3 > 0', 'r > 1', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'weighted_Power_Mean_Rgt1_right_3vars',
+  'input': 'k * (i1 * u ** r + i2 * v ** r + i3 * w ** r) + l',
+  'output': 'k * ((i1 * u + i2 * v + i3 * w) ** r / (i1 + i2 + i3) ** (r - 1)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'i1', 'i2', 'i3', 'r', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'i1 > 0', 'i2 > 0', 'i3 > 0', 'r > 1', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'weighted_Power_Mean_Rlt1_left_3vars',
+  'input': 'k * (i1 * u ** r + i2 * v ** r + i3 * w ** r) + l',
+  'output': 'k * (i1 * u + i2 * v + i3 * w) ** r * (i1 + i2 + i3) ** (1 - r) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'i1', 'i2', 'i3', 'r', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'i1 > 0', 'i2 > 0', 'i3 > 0', 'r < 1', 'r > 0', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'weighted_Power_Mean_Rlt1_right_3vars',
+  'input': 'k * (i1 + i2 + i3) ** (1 / r) * (i1 * u + i2 * v + i3 * w) + l',
+  'output': 'k * (i1 + i2 + i3) * (i1 * u ** r + i2 * v ** r + i3 * w ** r) ** (1 / r) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'i1', 'i2', 'i3', 'r', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'i1 > 0', 'i2 > 0', 'i3 > 0', 'r < 1', 'r > 0', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Rearrange_cycle_div_left_3vars',
+  'input': 'k * ((i1 * u + j1) / (i2 * u + j2) + (i1 * v + j1) / (i2 * v + j2) + (i1 * w + j1) / (i2 * w + j2)) + l',
+  'output': 'k * ((i1 * u + j1) / (i2 * v + j2) + (i1 * v + j1) / (i2 * w + j2) + (i1 * w + j1) / (i2 * u + j2)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'i1', 'j1', 'i2', 'j2', 'k', 'l'],
+  'hyps': ['i2 * u + j2 > 0', 'i2 * v + j2 > 0', 'i2 * w + j2 > 0', 'i1 >= 0', 'i2 >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Rearrange_cycle_div_right_3vars',
+  'input': 'k * ((i1 * u + j1) / (i2 * v + j2) + (i1 * v + j1) / (i2 * w + j2) + (i1 * w + j1) / (i2 * u + j2)) + l',
+  'output': 'k * ((i1 * u + j1) / (i2 * u + j2) + (i1 * v + j1) / (i2 * v + j2) + (i1 * w + j1) / (i2 * w + j2)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'i1', 'j1', 'i2', 'j2', 'k', 'l'],
+  'hyps': ['i2 * u + j2 > 0', 'i2 * v + j2 > 0', 'i2 * w + j2 > 0', 'i1 >= 0', 'i2 >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Rearrange_cycle_mul_left_3vars',
+  'input': 'k * ((i1 * u + j1) * (i2 * v + j2) + (i1 * v + j1) * (i2 * w + j2) + (i1 * w + j1) * (i2 * u + j2)) + l',
+  'output': 'k * ((i1 * u + j1) * (i2 * u + j2) + (i1 * v + j1) * (i2 * v + j2) + (i1 * w + j1) * (i2 * w + j2)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'i1', 'j1', 'i2', 'j2', 'k', 'l'],
+  'hyps': ['i1 >= 0', 'i2 >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Rearrange_cycle_mul_right_3vars',
+  'input': 'k * ((i1 * u + j1) * (i2 * u + j2) + (i1 * v + j1) * (i2 * v + j2) + (i1 * w + j1) * (i2 * w + j2)) + l',
+  'output': 'k * ((i1 * u + j1) * (i2 * v + j2) + (i1 * v + j1) * (i2 * w + j2) + (i1 * w + j1) * (i2 * u + j2)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'i1', 'j1', 'i2', 'j2', 'k', 'l'],
+  'hyps': ['i1 >= 0', 'i2 >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Rearrange_cycle_mul_left_4vars',
+  'input': 'k * ((i1 * u1 + j1) * (i2 * u2 + j2) + (i1 * u2 + j1) * (i2 * u3 + j2) + (i1 * u3 + j1) * (i2 * u4 + j2) + (i1 * u4 + j1) * '
+           '(i2 * u1 + j2)) + l',
+  'output': 'k * ((i1 * u1 + j1) * (i2 * u1 + j2) + (i1 * u2 + j1) * (i2 * u2 + j2) + (i1 * u3 + j1) * (i2 * u3 + j2) + (i1 * u4 + j1) * '
+            '(i2 * u4 + j2)) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'i1', 'j1', 'i2', 'j2', 'k', 'l'],
+  'hyps': ['i1 >= 0', 'i2 >= 0', 'k >= 0'],
+  'equality': ['u1 = u2', 'u2 = u3', 'u3 = u4']},
+ {'name': 'Rearrange_cycle_mul_right_4vars',
+  'input': 'k * ((i1 * u1 + j1) * (i2 * u1 + j2) + (i1 * u2 + j1) * (i2 * u2 + j2) + (i1 * u3 + j1) * (i2 * u3 + j2) + (i1 * u4 + j1) * '
+           '(i2 * u4 + j2)) + l',
+  'output': 'k * ((i1 * u1 + j1) * (i2 * u2 + j2) + (i1 * u2 + j1) * (i2 * u3 + j2) + (i1 * u3 + j1) * (i2 * u4 + j2) + (i1 * u4 + j1) * '
+            '(i2 * u1 + j2)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'i1', 'j1', 'i2', 'j2', 'k', 'l'],
+  'hyps': ['i1 >= 0', 'i2 >= 0', 'k >= 0'],
+  'equality': ['u1 = u2', 'u2 = u3', 'u3 = u4']},
+ {'name': 'Chebyshev_cycle_left_2vars',
+  'input': 'k * (u ** p + v ** p) * (u ** q + v ** q) + l',
+  'output': 'k * (2 * u ** (p + q) + 2 * v ** (p + q)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'p', 'q', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'p >= 0', 'q >= 0', 'k >= 0'],
+  'equality': ['u = v']},
+ {'name': 'Chebyshev_cycle_Qeq1_left_2vars',
+  'input': 'k * (u ** p + v ** p) * (u + v) + l',
+  'output': 'k * (2 * u ** (p + 1) + 2 * v ** (p + 1)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'p', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u = v']},
+ {'name': 'Chebyshev_cycle_left_3vars',
+  'input': 'k * (u ** p + v ** p + w ** p) * (u ** q + v ** q + w ** q) + l',
+  'output': 'k * (3 * u ** (p + q) + 3 * v ** (p + q) + 3 * w ** (p + q)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'p', 'q', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'p >= 0', 'q >= 0', 'k >= 0'],
+  'equality': ['u = v']},
+ {'name': 'Chebyshev_cycle_Qeq1_left_3vars',
+  'input': 'k * (u ** p + v ** p + w ** p) * (u + v + w) + l',
+  'output': 'k * (3 * u ** (p + 1) + 3 * v ** (p + 1) + 3 * w ** (p + 1)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'p', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Chebyshev_div_cycle_right_3vars',
+  'input': 'k * (u ** p + v ** p + w ** p) * (1 / u ** q + 1 /v ** q + 1 / w ** q) + l',
+  'output': 'k * (3 * u ** (p - q) + 3 * v ** (p - q) + 3 * w ** (p - q)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'p', 'q', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'p >= 0', 'q >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Chebyshev_div_cycle_Peq1_right_3vars',
+  'input': 'k * (u + v + w) * (1 / u ** p + 1 / v ** p + 1 / w ** p) + l',
+  'output': 'k * (3 * u ** (1 - p) + 3 * v ** (1 - p) + 3 * w ** (1 - p)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'p', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Chebyshev_div_cycle_Qeq1_right_3vars',
+  'input': 'k * (u ** p + v ** p + w ** p) * (1 / u + 1 / v + 1 / w) + l',
+  'output': 'k * (3 * u ** (p - 1) + 3 * v ** (p - 1) + 3 * w ** (p - 1)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'p', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Chebyshev_cycle_left_4vars',
+  'input': 'k * (u1 ** p + u2 ** p + u3 ** p + u4 ** p) * (u1 ** q + u2 ** q + u3 ** q + u4 ** q) + l',
+  'output': 'k * (4 * u1 ** (p + q) + 4 * u2 ** (p + q) + 4 * u3 ** (p + q) + 4 * u4 ** (p + q)) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'p', 'q', 'k', 'l'],
+  'hyps': ['u1 >= 0', 'u2 >= 0', 'u3 >= 0', 'u4 >= 0', 'p >= 0', 'q >= 0', 'k >= 0'],
+  'equality': ['u1 = u2', 'u2 = u3', 'u3 = u4']},
+ {'name': 'Chebyshev_cycle_Qeq1_left_4vars',
+  'input': 'k * (u1 ** p + u2 ** p + u3 ** p + u4 ** p) * (u1 + u2 + u3 + u4) + l',
+  'output': 'k * (4 * u1 ** (p + 1) + 4 * u2 ** (p + 1) + 4 * u3 ** (p + 1) + 4 * u4 ** (p + 1)) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'p', 'k', 'l'],
+  'hyps': ['u1 >= 0', 'u2 >= 0', 'u3 >= 0', 'u4 >= 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u1 = u2', 'u2 = u3', 'u3 = u4']},
+ {'name': 'Chebyshev_div_cycle_right_4vars',
+  'input': 'k * (u1 ** p + u2 ** p + u3 ** p + u4 ** p) * (1 / u1 ** q + 1 / u2 ** q + 1 / u3 ** q + 1 / u4 ** q) + l',
+  'output': 'k * (4 * u1 ** (p - q) + 4 * u2 ** (p - q) + 4 * u3 ** (p - q) + 4 * u4 ** (p - q)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'p', 'q', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'u4 > 0', 'p >= 0', 'q >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w', 'w = z']},
+ {'name': 'Chebyshev_div_cycle_Peq1_right_4vars',
+  'input': 'k * (u1 + u2 + u3 + u4) * (1 / u1 ** p + 1 / u2 ** p + 1 / u3 ** p + 1 / u4 ** p) + l',
+  'output': 'k * (4 * u1 ** (1 - p) + 4 * u2 ** (1 - p) + 4 * u3 ** (1 - p) + 4 * u4 ** (1 - p)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'p', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'u4 > 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w', 'w = z']},
+ {'name': 'Chebyshev_div_cycle_Qeq1_right_4vars',
+  'input': 'k * (u1 ** p + u2 ** p + u3 ** p + u4 ** p) * (1 / u1 + 1 / u2 + 1 / u3 + 1 / u4) + l',
+  'output': 'k * (4 * u1 ** (p - 1) + 4 * u2 ** (p - 1) + 4 * u3 ** (p - 1) + 4 * u4 ** (p - 1)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'p', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'u4 > 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w', 'w = z']},
+ {'name': 'Muirhead_normal_left_2vars',
+  'input': 'k * (u ** p * v ** q + v ** p * u ** q) + l',
+  'output': 'k * (u ** (p + q) + v ** (p + q)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'p', 'q', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'p >= 0', 'q >= 0', 'k >= 0'],
+  'equality': ['u = v']},
+ {'name': 'Muirhead_normal_Qeq1_left_2vars',
+  'input': 'k * (u ** p * v + v ** p * u) + l',
+  'output': 'k * (u ** (p + 1) + v ** (p + 1)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'p', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u = v']},
+ {'name': 'Muirhead_Qeq1_onestep_left_2vars',
+  'input': 'k * (u ** p * v + v ** p * u) + l',
+  'output': 'k * (u ** (p + 1) + v ** (p + 1)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'p', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u = v']},
+ {'name': 'Muirhead_Qeq0_onestep_right_2vars',
+  'input': 'k * (u ** p + v ** p) + l',
+  'output': 'k * (u ** (p - 1) * v + v ** (p - 1) * u) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'p', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'p - 1 >= 0', 'k >= 0'],
+  'equality': ['u = v']},
+ {'name': 'Muirhead_div_right_2vars',
+  'input': 'k * (1 / (i * (u ** p * v ** q + v ** p * u ** q) + j)) + l',
+  'output': 'k * (1 / (i * (u ** (p + q) + v ** (p + q)) + j)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'p', 'q', 'i', 'j', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'p >= 0', 'q >= 0', 'k >= 0', 'i >= 0', 'i * (u ** p * v ** q + v ** p * u ** q) + j > 0'],
+  'equality': ['u = v']},
+ {'name': 'Muirhead_Qeq1_div_right_2vars',
+  'input': 'k * (1 / (i * (u ** p * v + v ** p * u) + j)) + l',
+  'output': 'k * (1 / (i * (u ** (p + 1) + v ** (p + 1)) + j)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'p', 'i', 'j', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'p >= 0', 'k >= 0', 'i >= 0', 'i * (u ** p * v + v ** p * u) + j > 0'],
+  'equality': ['u = v']},
+ {'name': 'Muirhead_Qeq0_div_onestep_left_2vars',
+  'input': 'k * (1 / (i * (u ** p + v ** p) + j)) + l',
+  'output': 'k * (1 / (i * (u ** (p - 1) * v + v ** (p - 1) * u) + j)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'p', 'i', 'j', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'p - 1 >= 0', 'k >= 0', 'i >= 0', 'i * (u ** (p - 1) * v + v ** (p - 1) * u) + j > 0'],
+  'equality': ['u = v']},
+ {'name': 'Muirhead_QReq1_left_3vars',
+  'input': 'k * (u ** p * v * w + v ** p * w * u + w ** p * u * v) + l',
+  'output': 'k * (u ** (p + 1) * v + v ** (p + 1) * w + w ** (p + 1) * u) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'p', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Muirhead_Req0_left_3vars',
+  'input': 'k * (u ** p * v ** q + v ** p * w ** q + w ** p * u ** q) + l',
+  'output': 'k * (u ** (p + q) + v ** (p + q) + w ** (p + q)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'p', 'q', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'p >= 0', 'q >= 0', 'k >= 0'],
+  'equality': ['p = q']},
+ {'name': 'Muirhead_Qeq1Req0_left_3vars',
+  'input': 'k * (u ** p * v + v ** p * w + w ** p * u) + l',
+  'output': 'k * (u ** (p + 1) + v ** (p + 1) + w ** (p + 1)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'p', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Muirhead_Qeq1Req0_right_3vars',
+  'input': 'k * (u ** p + v ** p + w ** p) + l',
+  'output': 'k * (u ** (p - 1) * v + v ** (p - 1) * w + w ** (p - 1) * u) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'p', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'p >= 1', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Muirhead_Qeq1Req0_split_right_3vars',
+  'input': 'k * (u ** p + v ** p + w ** p) + l',
+  'output': 'k * (u ** (p - 1) * v + v ** (p - 1) * w + w ** (p - 1) * u + u ** (p - 1) * w + v ** (p - 1) * u + w ** (p - 1) * v) / 2 + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'p', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'p >= 1', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Muirhead_QRSeq1_left_4vars',
+  'input': 'k * (u1 ** p * u2 * u3 * u4 + u2 ** p * u3 * u4 * u1 + u3 ** p * u4 * u1 * u2 + u4 ** p * u1 * u2 * u3) + l',
+  'output': 'k * (u1 ** (p + 1) * u2 * u3 + u2 ** (p + 1) * u3 * u4 + u3 ** (p + 1) * u4 * u1 + u4 ** (p + 1) * u1 * u2) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'p', 'k', 'l'],
+  'hyps': ['u1 >= 0', 'u2 >= 0', 'u3 >= 0', 'u4 >= 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u1 = u2', 'u2 = u3', 'u3 = u4']},
+ {'name': 'Muirhead_RSeq0_left_4vars',
+  'input': 'k * (u1 ** p * u2 ** q + u2 ** p * u3 ** q + u3 ** p * u4 ** q + u4 ** p * u1 ** q) + l',
+  'output': 'k * (u1 ** (p + q) + u2 ** (p + q) + u3 ** (p + q) + u4 ** (p + q)) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'p', 'q', 'k', 'l'],
+  'hyps': ['u1 >= 0', 'u2 >= 0', 'u3 >= 0', 'u4 >= 0', 'p >= 0', 'q >= 0', 'k >= 0'],
+  'equality': ['u1 = u2', 'u2 = u3', 'u3 = u4']},
+ {'name': 'Muirhead_Qeq1RSeq0_left_4vars',
+  'input': 'k * (u1 ** p * u2 + u2 ** p * u3 + u3 ** p * u4 + u4 ** p * u1) + l',
+  'output': 'k * (u1 ** (p + 1) + u2 ** (p + 1) + u3 ** (p + 1) + u4 ** (p + 1)) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'p', 'k', 'l'],
+  'hyps': ['u1 >= 0', 'u2 >= 0', 'u3 >= 0', 'u4 >= 0', 'p >= 0', 'k >= 0'],
+  'equality': ['u1 = u2', 'u2 = u3', 'u3 = u4']},
+ {'name': 'AM_HM_div_left_2vars',
+  'input': 'k * (1 / (u + v)) + l',
+  'output': 'k * (1 / u + 1 / v) / 4 + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'k > 0'],
+  'equality': ['u = v']},
+ {'name': 'AM_HM_div_right_2vars',
+  'input': 'k * (1 / u + 1 / v) + l',
+  'output': 'k * (2 / (u + v)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'k > 0'],
+  'equality': ['u = v']},
+ {'name': 'AM_HM_normal_left_3vars',
+  'input': 'k * (1 / (1 / u + 1 / v + 1 / w)) + l',
+  'output': 'k * (u + v + w) / 9 + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'AM_HM_normal_right_3vars',
+  'input': 'k * (u + v + w) + l',
+  'output': 'k * (9 / (1 / u + 1 / v + 1 / w)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'AM_HM_div_left_3vars',
+  'input': 'k * (1 / (u + v + w)) + l',
+  'output': 'k * (1 / u + 1 / v + 1 / w) / 9 + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'AM_HM_div_right_3vars',
+  'input': 'k * (1 / u + 1 / v + 1 / w) + l',
+  'output': 'k * (9 / (u + v + w)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Jensen_square_div_left_3vars',
+  'input': 'k * (27 / (u + v + w) ** 2) + l',
+  'output': 'k * (1 / u ** 2 + 1 / v ** 2 + 1 / w ** 2) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Jensen_square_div_right_3vars',
+  'input': 'k * (1 / u ** 2 + 1 / v ** 2 + 1 / w ** 2) / 27 + l',
+  'output': 'k * (1 / (u + v + w) ** 2) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Jensen_sqrt_left_2vars',
+  'input': 'k * (sqrt(u) + sqrt(v)) + l',
+  'output': 'k * (sqrt(2)) * (sqrt(u + v)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'k >= 0'],
+  'equality': ['u = v']},
+ {'name': 'Jensen_sqrt_right_2vars',
+  'input': 'k * (sqrt(u + v)) + l',
+  'output': 'k * (sqrt(u) + sqrt(v)) / (sqrt(2)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'k >= 0'],
+  'equality': ['u = v']},
+ {'name': 'Jensen_sqrt_left_3vars',
+  'input': 'k * (sqrt(u) + sqrt(v) + sqrt(w)) + l',
+  'output': 'k * (sqrt(3)) * (sqrt(u + v + w)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Jensen_sqrt_right_3vars',
+  'input': 'k * (sqrt(u + v + w)) + l',
+  'output': 'k * (sqrt(u) + sqrt(v) + sqrt(w)) / (sqrt(3)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Jensen_sqrt_div_left_3vars',
+  'input': 'k * (1 / sqrt(u + v + w)) + l',
+  'output': 'k * ((1 / sqrt(u) + 1 / sqrt(v) + 1 / sqrt(w)) / (sqrt(27))) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Jensen_sqrt_div_right_3vars',
+  'input': 'k * (1 / sqrt(u) + 1 / sqrt(v) + 1 / sqrt(w)) + l',
+  'output': 'k * ((sqrt(27)) / sqrt(u + v + w)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Jensen_pow_Rlt1_left_3vars',
+  'input': 'k * (u ** r + v ** r + w ** r) + l',
+  'output': 'k * (3 * ((u + v + w) / 3) ** r) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'r', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'r > 0', '1 - r > 0', 'k >= 0'],
+  'equality': ['u = v', 'v =w']},
+ {'name': 'Jensen_pow_Rlt1_right_3vars',
+  'input': 'k * ((u + v + w) / 3) ** r + l',
+  'output': 'k * ((u ** r + v ** r + w ** r) / 3) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'r', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'r > 0', '1 - r > 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Jensen_pow_Rgt1_left_3vars',
+  'input': 'k * ((u + v + w) / 3) ** r + l',
+  'output': 'k * ((u ** r + v ** r + w ** r) / 3) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'r', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'r > 1', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Jensen_pow_Rgt1_right_3vars',
+  'input': 'k * (u ** r + v ** r + w ** r) + l',
+  'output': 'k * (3 * ((u + v + w) / 3) ** r) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'r', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'r > 1', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Karamata_sqrt_cycle_left_3vars',
+  'input': 'k * (sqrt(u + v - w) + sqrt(u + w - v) + sqrt(v + w - u)) + l',
+  'output': 'k * (sqrt(u) + sqrt(v) + sqrt(w)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'u + v - w >= 0', 'u + w - v >= 0', 'v + w - u >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Karamata_sqrt_cycle_right_3vars',
+  'input': 'k * (sqrt(u) + sqrt(v) + sqrt(w)) + l',
+  'output': 'k * (sqrt(u + v - w) + sqrt(u + w - v) + sqrt(v + w - u)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'u + v - w >= 0', 'u + w - v >= 0', 'v + w - u >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Karamata_square_cycle_left_3vars',
+  'input': 'k * (u ** 2 + v ** 2 + w ** 2) + l',
+  'output': 'k * ((u + v - w) ** 2 + (u + w - v) ** 2 + (v + w - u) ** 2) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Karamata_square_cycle_right_3vars',
+  'input': 'k * ((u + v - w) ** 2 + (u + w - v) ** 2 + (v + w - u) ** 2) + l',
+  'output': 'k * (u ** 2 + v ** 2 + w ** 2) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Karamata_div_cycle_left_3vars',
+  'input': 'k * (1 / u + 1 / v + 1 / w) + l',
+  'output': 'k * (1 / (u + v - w) + 1 / (u + w - v) + 1 / (v + w - u)) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'u + v - w > 0', 'u + w - v > 0', 'v + w - u > 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Karamata_div_cycle_right_3vars',
+  'input': 'k * (1 / (u + v - w) + 1 / (u + w - v) + 1 / (v + w - u)) + l',
+  'output': 'k * (1 / u + 1 / v + 1 / w) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'u + v - w > 0', 'u + w - v > 0', 'v + w - u > 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'weighted_Jensen_sqrt_div_left_3vars',
+  'input': 'k * (1 / sqrt(i1 * u + i2 * v + i3 * w)) + l',
+  'output': 'k * ((i1 / sqrt(u) + i2 / sqrt(v) + i3 / sqrt(w)) / sqrt(i1 + i2 + i3) ** 3) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'i1', 'i2', 'i3', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'i1 > 0', 'i2 > 0', 'i3 > 0', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'weighted_Jensen_sqrt_div_right_3vars',
+  'input': 'k * (i1 / sqrt(u) + i2 / sqrt(v) + i3 / sqrt(w)) + l',
+  'output': 'k * (sqrt(i1 + i2 + i3) ** 3 / sqrt(i1 * u + i2 * v + i3 * w)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'i1', 'i2', 'i3', 'k', 'l'],
+  'hyps': ['u > 0', 'v > 0', 'w > 0', 'i1 > 0', 'i2 > 0', 'i3 > 0', 'k > 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Titu_normal_left_3vars',
+  'input': 'k * (u1 + u2 + u3) ** 2 / (v1 + v2 + v3) + l',
+  'output': 'k * (u1 ** 2 / v1 + u2 ** 2 / v2 + u3 ** 2 / v3) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'k > 0'],
+  'equality': ['u1 / v1 = u2 / v2', 'u2 / v2 = u3 / v3']},
+ {'name': 'Titu_normal_right_3vars',
+  'input': 'k * (u1 ** 2 / v1 + u2 ** 2 / v2 + u3 ** 2 / v3) + l',
+  'output': 'k * (u1 + u2 + u3) ** 2 / (v1 + v2 + v3) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'k > 0'],
+  'equality': ['u1 / v1 = u2 / v2', 'u2 / v2 = u3 / v3']},
+ {'name': 'Titu_cycle_refactor_left_3vars',
+  'input': 'k * ((u1 + u2 + u3 + 3 * w) ** 2 / (v1 + v2 + v3)) + l',
+  'output': 'k * ((u1 + w) ** 2 / v1 + (u2 + w) ** 2 / v2 + (u3 + w) ** 2 / v3) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'w', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'k > 0'],
+  'equality': ['u1 / v1 = u2 / v2', 'u2 / v2 = u3 / v3']},
+ {'name': 'Titu_cycle_refactor_right_3vars',
+  'input': 'k * ((u1 + i * w2 * w3) ** 2 / v1 + (u2 + i * w3 * w1) ** 2 / v2 + (u3 + i * w1 * w2) ** 2 / v3) + l',
+  'output': 'k * ((u1 * w1 + u2 * w2 + u3 * w3 + 3 * i * w1 * w2 * w3) ** 2 / (v1 * w1 ** 2 + v2 * w2 ** 2 + v3 * w3 ** 2)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'w1', 'w2', 'w3', 'i', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'w1 != 0', 'w2 != 0', 'w3 != 0', 'k > 0'],
+  'equality': ['u1 / v1 = u2 / v2', 'u2 / v2 = u3 / v3']},
+ {'name': 'Titu_cycle_mul_refactor_right_3vars',
+  'input': 'k * (u1 ** 2 * w1 / v1 + u2 ** 2 * w2 / v2 + u3 ** 2 * w3 / v3) + l',
+  'output': 'k * ((u1 + u2 + u3) ** 2 / (v1 / w1 + v2 / w2 + v3 / w3)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'w1', 'w2', 'w3', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'w1 > 0', 'w2 > 0', 'w3 > 0', 'k > 0'],
+  'equality': ['u1 / v1 = u2 / v2', 'u2 / v2 = u3 / v3']},
+ {'name': 'Titu_variant1_right_3vars',
+  'input': 'k * (u1 / v1 + u2 / v2 + u3 / v3) + l',
+  'output': 'k * ((u1 + u2 + u3) ** 2 / (u1 * v1 + u2 * v2 + u3 * v3)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'k > 0'],
+  'equality': ['u1 ** 2 / v1 = u2 ** 2 / v2', 'u2 ** 2 / v2 = u3 ** 2 / v3']},
+ {'name': 'Titu_variant2_right_3vars',
+  'input': 'k * (u1 ** r / v1 + u2 ** r / v2 + u3 ** r / v3) + l',
+  'output': 'k * ((u1 ** ((r + 1) / 2) + u2 ** ((r + 1) / 2) + u3 ** ((r + 1) / 2)) ** 2 / (u1 * v1 + u2 * v2 + u3 * v3)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'r', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'r > 0', 'k > 0'],
+  'equality': ['u1 ** r / v1 = u2 ** r / v2', 'u2 ** r / v2 = u3 ** r / v3']},
+ {'name': 'Titu_variant2_Req1_right_3vars',
+  'input': 'k * (u1 / v1 + u2 / v2 + u3 / v3) + l',
+  'output': 'k * ((u1 + u2 + u3) ** 2 / (u1 * v1 + u2 * v2 + u3 * v3)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'k > 0'],
+  'equality': ['u1 ** r / v1 = u2 ** r / v2', 'u2 ** r / v2 = u3 ** r / v3']},
+ {'name': 'Titu_normal_left_4vars',
+  'input': 'k * ((u1 + u2 + u3 + u4) ** 2 / (v1 + v2 + v3 + v4)) + l',
+  'output': 'k * (u1 ** 2 / v1 + u2 ** 2 / v2 + u3 ** 2 / v3 + u4 ** 2 / v4) + l',
+  'dir': 'left',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'v1', 'v2', 'v3', 'v4', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'v4 > 0', 'k > 0'],
+  'equality': ['u1 / v1 = u2 / v2', 'u2 / v2 = u3 / v3', 'u3 / v3 = u4 / v4']},
+ {'name': 'Titu_normal_right_4vars',
+  'input': 'k * (u1 ** 2 / v1 + u2 ** 2 / v2 + u3 ** 2 / v3 + u4 ** 2 / v4) + l',
+  'output': 'k * ((u1 + u2 + u3 + u4) ** 2 / (v1 + v2 + v3 + v4)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'v1', 'v2', 'v3', 'v4', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'v4 > 0', 'k > 0'],
+  'equality': ['u1 / v1 = u2 / v2', 'u2 / v2 = u3 / v3', 'u3 / v3 = u4 / v4']},
+ {'name': 'Titu_variant1_right_4vars',
+  'input': 'k * (u1 / v1 + u2 / v2 + u3 / v3 + u4 / v4) + l',
+  'output': 'k * ((u1 + u2 + u3 + u4) ** 2 / (u1 * v1 + u2 * v2 + u3 * v3 + u4 * v4)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'v1', 'v2', 'v3', 'v4', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'v4 > 0', 'k > 0'],
+  'equality': ['u1 / v1 = u2 / v2', 'u2 / v2 = u3 / v3', 'u3 / v3 = u4 / v4']},
+ {'name': 'Titu_variant2_right_4vars',
+  'input': 'k * (u1 ** r / v1 + u2 ** r / v2 + u3 ** r / v3 + u4 ** r / v4) + l',
+  'output': 'k * ((u1 ** ((r + 1) / 2) + u2 ** ((r + 1) / 2) + u3 ** ((r + 1) / 2) + u4 ** ((r + 1) / 2)) ** 2 / (u1 * v1 + u2 * v2 + u3 * '
+            'v3 + u4 * v4)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'v1', 'v2', 'v3', 'v4', 'r', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'v4 > 0', 'r > 0', 'k > 0'],
+  'equality': ['u1 / v1 = u2 / v2', 'u2 / v2 = u3 / v3', 'u3 / v3 = u4 / v4']},
+ {'name': 'Titu_variant2_Req1_right_4vars',
+  'input': 'k * ((u1 + u2 + u3 + u4) ** 2 / (u1 * v1 + u2 * v2 + u3 * v3 + u4 * v4)) + l',
+  'output': 'k * ((u1 + u2 + u3 + u4) ** 2 / (u1 * v1 + u2 * v2 + u3 * v3 + u4 * v4)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'v1', 'v2', 'v3', 'v4', 'k', 'l'],
+  'hyps': ['v1 > 0', 'v2 > 0', 'v3 > 0', 'v4 > 0', 'k > 0'],
+  'equality': ['u1 / v1 = u2 / v2', 'u2 / v2 = u3 / v3', 'u3 / v3 = u4 / v4']},
+ {'name': 'Schur_Teq1_left_3vars',
+  'input': 'k * (u ** 2 * v + u ** 2 * w + v ** 2 * u + v ** 2 * w + w ** 2 * u + w ** 2 * v) + l',
+  'output': 'k * (u ** 3 + v ** 3 + w ** 3 + 3 * u * v * w) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Schur_Teq1_right_3vars',
+  'input': 'k * (u ** 3 + v ** 3 + w ** 3 + 3 * u * v * w) + l',
+  'output': 'k * (u ** 2 * v + u ** 2 * w + v ** 2 * u + v ** 2 * w + w ** 2 * u + w ** 2 * v) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Schur_x2y_right_3vars',
+  'input': 'k * (u ** 2 * v + v ** 2 * w + w ** 2 * u + 3 * u * v * w) + l',
+  'output': 'k * ((u * v * w) ** (1 / 3) * (u * v + v * w + w * u) + (u * v * w) ** (2 / 3) * (u + v + w)) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Schur_Teq2_left_3vars',
+  'input': 'k * (u * v ** 3 + u * w ** 3 + v * u ** 3 + v * w ** 3 + w * u ** 3 + w * v ** 3) + l',
+  'output': 'k * (u ** 4 + v ** 4 + w ** 4 + u ** 2 * v * w + v ** 2 * w * u + w ** 2 * u * v) + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Schur_Teq2_right_3vars',
+  'input': 'k * (u ** 4 + v ** 4 + w ** 4 + u ** 2 * v * w + v ** 2 * w * u + w ** 2 * u * v) + l',
+  'output': 'k * (u * v ** 3 + u * w ** 3 + v * u ** 3 + v * w ** 3 + w * u ** 3 + w * v ** 3) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Holder_2R_right_2vars',
+  'input': 'k * (u1 + u2 + u3) ** r1 * (v1 + v2 + v3) ** r2 + l',
+  'output': 'k * (u1 ** (r1 / (r1 + r2)) * v1 ** (r2 / (r1 + r2)) + u2 ** (r1 / (r1 + r2)) * v2 ** (r2 / (r1 + r2)) + u3 ** (r1 / (r1 + '
+            'r2)) * v3 ** (r2 / (r1 + r2))) ** (r1 + r2) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'r1', 'r2', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'v1 > 0', 'v2 > 0', 'v3 > 0', 'r1 > 0', 'r2 > 0', 'k >= 0'],
+  'equality': ['u1 / u2 = v1 / v2', 'u2 / u3 = v2 / v3']},
+ {'name': 'Holder_3R_right_3vars',
+  'input': 'k * (u1 + u2) ** r1 * (v1 + v2) ** r2 * (w1 + w2) ** r3 + l',
+  'output': 'k * (u1 ** (r1 / (r1 + r2 + r3)) * v1 ** (r2 / (r1 + r2 + r3)) * w1 ** (r3 / (r1 + r2 + r3)) + u2 ** (r1  / (r1 + r2 + r3)) * '
+            'v2 ** (r2 / (r1 + r2 + r3)) * w2 ** (r3 / (r1 + r2 + r3))) ** (r1 + r2 + r3) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'v1', 'v2', 'w1', 'w2', 'r1', 'r2', 'r3', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'v1 > 0', 'v2 > 0', 'w1 > 0', 'w2 > 0', 'r1 > 0', 'r2 > 0', 'r3 > 0', 'k >= 0'],
+  'equality': ['u1 / u2 = v1 / v2', 'v1 / v2 = w1 / w2', 'w1 / w2 = u1 / u2']},
+ {'name': 'Holder_2R_div_variant1_right_3vars',
+  'input': 'k * (u1 / v1 + u2 / v2 + u3 / v3) + l',
+  'output': 'k * sqrt((u1 + u2 + u3) ** 3 / (u1 * v1 ** 2 + u2 * v2 ** 2 + u3 * v3 ** 2)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'v1 > 0', 'v2 > 0', 'v3 > 0', 'k >= 0'],
+  'equality': ['u1 / u2 = v1 / v2', 'u2 / u3 = v2 / v3']},
+ {'name': 'Holder_2R_div_variant2_right_3vars',
+  'input': 'k * (u1 / v1 + u2 / v2 + u3 / v3) + l',
+  'output': 'k * sqrt((u1 ** (2 / 3) + u2 ** (2 / 3) + u3 ** (2 / 3)) ** 3 / (v1 ** 2 + v2 ** 2 + v3 ** 2)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'v1 > 0', 'v2 > 0', 'v3 > 0', 'k >= 0'],
+  'equality': ['u1 / u2 = v1 / v2', 'u2 / u3 = v2 / v3']},
+ {'name': 'Holder_2R_pq_div_variant1_right_3vars',
+  'input': 'k * (u1 / (v1 ** p * w1 ** q) + u2 / (v2 ** p * w2 ** q) + u3 / (v3 ** p * w3 ** q)) + l',
+  'output': 'k * (((u1 / w1 ** (q - 2)) ** (1 / 3) + (u2 / w2 ** (q - 2)) ** (1 / 3) + (u3 / w3 ** (q - 2)) ** (1 / 3)) ** 3 / (v1 ** (p / '
+            '2) * w1 + v2 ** (p / 2) * w2 + v3 ** (p / 2) * w3) ** 2) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'w1', 'w2', 'w3', 'p', 'q', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'v1 > 0', 'v2 > 0', 'v3 > 0', 'w1 > 0', 'w2 > 0', 'w3 > 0', 'p > 0', 'q > 0', 'k >= 0'],
+  'equality': ['u1 / u2 = v1 / v2', 'u2 / u3 = v2 / v3', 'u1 / u2 = w1 / w2', 'u2 / u3 = w2 / w3']},
+ {'name': 'Holder_2R_pq_div_Peq1_right_3vars',
+  'input': 'k * (u1 / (v1 * w1 ** q) + u2 / (v2 * w2 ** q) + u3 / (v3 * w3 ** q)) + l',
+  'output': 'k * (((u1 / w1 ** (q - 2)) ** (1 / 3) + (u2 / w2 ** (q - 2)) ** (1 / 3) + (u3 / w3 ** (q - 2)) ** (1 / 3)) ** 3 / (v1 ** (1 / '
+            '2) * w1 + v2 ** (1 / 2) * w2 + v3 ** (1 / 2) * w3) ** 2) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'w1', 'w2', 'w3', 'q', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'v1 > 0', 'v2 > 0', 'v3 > 0', 'w1 > 0', 'w2 > 0', 'w3 > 0', 'q > 0', 'k >= 0'],
+  'equality': ['u1 / u2 = v1 / v2', 'u2 / u3 = v2 / v3', 'u1 / u2 = w1 / w2', 'u2 / u3 = w2 / w3']},
+ {'name': 'Holder_2R_pq_div_Qeq1_right_3vars',
+  'input': 'k * (u1 / (v1 ** p * w1) + u2 / (v2 ** p * w2) + u3 / (v3 ** p * w3)) + l',
+  'output': 'k * (((u1 * w1) ** (1 / 3) + (u2 * w2) ** (1 / 3) + (u3 * w3) ** (1 / 3)) ** 3 / (v1 ** (p / 2) * w1 + v2 ** (p / 2) * w2 + '
+            'v3 ** (p / 2) * w3) ** 2) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'w1', 'w2', 'w3', 'p', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'v1 > 0', 'v2 > 0', 'v3 > 0', 'w1 > 0', 'w2 > 0', 'w3 > 0', 'p > 0', 'k >= 0'],
+  'equality': ['u1 / u2 = v1 / v2', 'u2 / u3 = v2 / v3', 'u1 / u2 = w1 / w2', 'u2 / u3 = w2 / w3']},
+ {'name': 'Holder_2R_qp_div_variant1_right_3vars',
+  'input': 'k * (u1 / (v1 ** p * w1 ** q) + u2 / (v2 ** p * w2 ** q) + u3 / (v3 ** p * w3 ** q)) + l',
+  'output': 'k * (((u1 / v1 ** (p - 2)) ** (1 / 3) + (u2 / v2 ** (p - 2)) ** (1 / 3) + (u3 / v3 ** (p - 2)) ** (1 / 3)) ** 3 / (v1 * w1 ** '
+            '(q / 2) + v2 * w2 ** (q / 2) + v3 * w3 ** (q / 2)) ** 2) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'w1', 'w2', 'w3', 'p', 'q', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'v1 > 0', 'v2 > 0', 'v3 > 0', 'w1 > 0', 'w2 > 0', 'w3 > 0', 'p > 0', 'q > 0', 'k >= 0'],
+  'equality': ['u1 / u2 = v1 / v2', 'u2 / u3 = v2 / v3', 'u1 / u2 = w1 / w2', 'u2 / u3 = w2 / w3']},
+ {'name': 'Holder_2R_qp_div_Qeq1_right_3vars',
+  'input': 'k * (u1 / (v1 ** p * w1) + u2 / (v2 ** p * w2) + u3 / (v3 ** p * w3)) + l',
+  'output': 'k * (((u1 / v1 ** (p - 2)) ** (1 / 3) + (u2 / v2 ** (p - 2)) ** (1 / 3) + (u3 / v3 ** (p - 2)) ** (1 / 3)) ** 3 / (v1 * w1 ** '
+            '(1 / 2) + v2 * w2 ** (1 / 2) + v3 * w3 ** (1 / 2)) ** 2) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'v1', 'v2', 'v3', 'w1', 'w2', 'w3', 'p', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'v1 > 0', 'v2 > 0', 'v3 > 0', 'w1 > 0', 'w2 > 0', 'w3 > 0', 'p > 0', 'k >= 0'],
+  'equality': ['u1 / u2 = v1 / v2', 'u2 / u3 = v2 / v3', 'u1 / u2 = w1 / w2', 'u2 / u3 = w2 / w3']},
+ {'name': 'Holder_2R_div_variant1_right_4vars',
+  'input': 'k * (u1 / v1 + u2 / v2 + u3 / v3 + u4 / v4) + l',
+  'output': 'k * (((u1 ** (3 / 4) + u2 ** (3 / 4) + u3 ** (3 / 4) + u4 ** (3 / 4)) ** 4 / (v1 ** 3 + v2 ** 3 + v3 ** 3 + v4 ** 3)) ** (1 / '
+            '3)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'v1', 'v2', 'v3', 'v4', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'u4 > 0', 'v1 > 0', 'v2 > 0', 'v3 > 0', 'v4 > 0', 'k >= 0'],
+  'equality': ['u1 / u2 = v1 / v2', 'u2 / u3 = v2 / v3', 'u3 / u4 = v3 / v4']},
+ {'name': 'Holder_2R_div_variant2_right_4vars',
+  'input': 'k * (u1 / v1 + u2 / v2 + u3 / v3 + u4 / v4) + l',
+  'output': 'k * (((u1 ** (3 / 4) + u2 ** (3 / 4) + u3 ** (3 / 4) + u4 ** (3 / 4)) ** 4 / (v1 ** 3 + v2 ** 3 + v3 ** 3 + v4 ** 3)) ** (1 / '
+            '3)) + l',
+  'dir': 'right',
+  'vars': ['u1', 'u2', 'u3', 'u4', 'v1', 'v2', 'v3', 'v4', 'k', 'l'],
+  'hyps': ['u1 > 0', 'u2 > 0', 'u3 > 0', 'u4 > 0', 'v1 > 0', 'v2 > 0', 'v3 > 0', 'v4 > 0', 'k >= 0'],
+  'equality': ['u1 / u2 = v1 / v2', 'u2 / u3 = v2 / v3', 'u3 / u4 = v3 / v4']},
+ {'name': 'Vasc_left_3vars',
+  'input': 'k * (u ** 3 * v + v ** 3 * w + w ** 3 * u) + l',
+  'output': 'k * (u ** 2 + v ** 2 + w ** 2) ** 2 / 3 + l',
+  'dir': 'left',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']},
+ {'name': 'Vasc_right_3vars',
+  'input': 'k * (u ** 2 + v ** 2 + w ** 2) ** 2 + l',
+  'output': 'k * 3 * (u ** 3 * v + v ** 3 * w + w ** 3 * u) + l',
+  'dir': 'right',
+  'vars': ['u', 'v', 'w', 'k', 'l'],
+  'hyps': ['u >= 0', 'v >= 0', 'w >= 0', 'k >= 0'],
+  'equality': ['u = v', 'v = w']}]
+
+# not imported (30 of 164)
+EXCLUDED = {'Cauchy_Schwarz_sqrt_right_2vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Holder_2R_left_3vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Holder_2R_qp_div_Peq1_right_3vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Holder_3R_left_3vars': 'cannot be tested (a premise uses a variable that is not a parameter)',
+ 'Jensen_dick_div_left_3vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Jensen_dick_div_right_3vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_QReq1Seq0_left_4vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_QReq1_div_right_3vars': 'cannot be tested (a premise uses a variable that is not a parameter)',
+ 'Muirhead_Qeq1Req0_div_right_3vars': 'cannot be tested (a premise uses a variable that is not a parameter)',
+ 'Muirhead_Qeq1_div_onestep_left_2vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_Qeq1_div_onestep_right_2vars': 'cannot be tested (a premise uses a variable that is not a parameter)',
+ 'Muirhead_Qeq1_onestep_right_2vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_RSeq1_left_4vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_Req0_div_right_3vars': 'cannot be tested (a premise uses a variable that is not a parameter)',
+ 'Muirhead_Req0_onestep_div_left_3vars': 'cannot be tested (a premise uses a variable that is not a parameter)',
+ 'Muirhead_Req0_onestep_div_right_3vars': 'cannot be tested (a premise uses a variable that is not a parameter)',
+ 'Muirhead_Req0_onestep_left_3vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_Req0_onestep_right_3vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_Req1_div_right_3vars': 'cannot be tested (a premise uses a variable that is not a parameter)',
+ 'Muirhead_Req1_left_3vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_Rneq0_div_right_3vars': 'cannot be tested (a premise uses a variable that is not a parameter)',
+ 'Muirhead_Rneq0_left_3vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_Seq0_left_4vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_Seq1_left_4vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_Sneq0_left_4vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_div_onestep_left_2vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_div_onestep_right_2vars': 'fails a numerical test (its Lean base lemma ends in sorry)',
+ 'Muirhead_onestep_left_2vars': 'cannot be tested (a premise uses a variable that is not a parameter)',
+ 'Muirhead_onestep_right_2vars': 'cannot be tested (a premise uses a variable that is not a parameter)',
+ 'Schur_x2y_left_3vars': 'cannot be tested (a premise uses a variable that is not a parameter)'}
+</script>
+<script type="text/plain" data-pyfile="ineq_theorems_data.py">
+"""Named inequality theorems from IneqMath (https://github.com/lupantech/ineqmath, training data theorem
+annotations), data licence CC BY-SA 4.0 (Pan Lu et al., "Solving Inequality Proofs with Large Language Models",
+NeurIPS 2025). This file is a copy of that data and stays under CC BY-SA 4.0. 32 of the 83 theorems (the ones
+present in the public repository; the full theorems.json is on Hugging Face).
+"""
+THEOREMS = [{'id': 'Theorem 2',
+  'category': 'Inequality Between Means',
+  'names': ['am-gm (arithmetic mean-geometric mean) inequality', 'am-gm'],
+  'statement': 'If $a_{1}, a_{2}, \\ldots, a_{n}$ are nonnegative real numbers, then\n'
+               '\n'
+               '$$\n'
+               '\\frac{1}{n} \\sum_{i=1}^{n} a_{i} \\geq\\left(a_{1} a_{2} \\ldots a_{n}\\right)^{\\frac{1}{n}}\n'
+               '$$\n'
+               '\n'
+               'with equality if and only if $a_{1}=a_{2}=\\ldots=a_{n}$. This inequality is a special case of the Power Mean Inequality.'},
+ {'id': 'Theorem 5',
+  'category': 'Cauchy-Schwarz Inequality',
+  'names': ["cauchy-schwarz's inequality", 'cauchy-schwarz'],
+  'statement': 'For any real numbers $a_{1}, a_{2}, \\ldots, a_{n}$ and $b_{1}, b_{2}, \\ldots, b_{n}$\n'
+               '\n'
+               '$$\n'
+               '\\begin{gathered}\n'
+               '\\left(a_{1}^{2}+a_{2}^{2}+\\ldots+a_{n}^{2}\\right)\\left(b_{1}^{2}+b_{2}^{2}+\\ldots+b_{n}^{2}\\right) \\geq \\\\\n'
+               '\\geq\\left(a_{1} b_{1}+a_{2} b_{2}+\\ldots+a_{n} b_{n}\\right)^{2}\n'
+               '\\end{gathered}\n'
+               '$$\n'
+               '\n'
+               'with equality if and only if $a_{i}$ and $b_{i}$ are proportional, $i=1,2, \\ldots, n$.'},
+ {'id': 'Theorem 7',
+  'category': "Chebishev's Inequality",
+  'names': ["chebyshev's inequality", 'chebyshev'],
+  'statement': 'If $a_{1} \\leq a_{2} \\leq \\ldots \\leq a_{n}$ and $b_{1}, b_{2}, \\ldots, b_{n}$ are real numbers, then\n'
+               '1)If $b_{1} \\leq b_{2} \\leq \\ldots \\leq b_{n}$ then $\\sum_{i=1}^{n} a_{i} b_{i} \\geq '
+               '\\frac{1}{n}\\left(\\sum_{i=1}^{n} a_{i}\\right) \\cdot\\left(\\sum_{i=1}^{n} b_{i}\\right)$;\n'
+               '2)If $b_{1} \\geq b_{2} \\geq \\ldots \\geq b_{n}$ then $\\sum_{i=1}^{n} a_{i} b_{i} \\leq '
+               '\\frac{1}{n}\\left(\\sum_{i=1}^{n} a_{i}\\right) \\cdot\\left(\\sum_{i=1}^{n} b_{i}\\right)$;'},
+ {'id': 'Theorem 8',
+  'category': "Chebishev's Inequality",
+  'names': ["chebyshev's inequality for integrals"],
+  'statement': 'If $a, b$ are real numbers, $a<b$, and $f, g:[a, b] \\rightarrow R$ are integrable functions and having the same '
+               'monotonicity, then\n'
+               '\n'
+               '$$\n'
+               '(b-a) \\int_{a}^{b} f(x) g(x) d x \\geq \\int_{a}^{b} f(x) d x \\cdot \\int_{a}^{b} g(x) d x\n'
+               '$$\n'
+               '\n'
+               'and if one is increasing, while the other is decreasing the reversed inequality is true.'},
+ {'id': 'Theorem 11',
+  'category': 'Cyclic Sum',
+  'names': ['cyclic sum'],
+  'statement': 'Let $n$ be a positive integer. Given a function $f$ of $n$ variables, define the cyclic sum of variables $\\left(x_{1}, '
+               'x_{2}, \\ldots, x_{n}\\right)$ as\n'
+               '\n'
+               '$$\n'
+               '\\begin{gathered}\n'
+               '\\sum_{c y c} f\\left(x_{1}, x_{3}, \\ldots, x_{n}\\right)=f\\left(x_{1}, x_{2}, \\ldots, x_{n}\\right)+f\\left(x_{2}, '
+               'x_{3}, \\ldots, x_{n}, x_{1}\\right) \\\\\n'
+               '+\\ldots+f\\left(a_{n}, a_{1}, a_{2}, \\ldots, a_{n-1}\\right)\n'
+               '\\end{gathered}\n'
+               '$$'},
+ {'id': 'Theorem 13',
+  'category': 'Huygens Inequality',
+  'names': ['huygens inequality'],
+  'statement': 'If $p_{1}, p_{2}, \\ldots, p_{n}, a_{1}, a_{2}, \\ldots, a_{n}, b_{1}, b_{2}, \\ldots, b_{n}$ are positive real numbers '
+               'with $p_{1}+p_{2}+\\ldots+p_{n}=1$, then\n'
+               '\n'
+               '$$\n'
+               '\\prod_{i=1}^{n}\\left(a_{i}+b_{i}\\right)^{p_{i}} \\geq \\prod_{i=1}^{n} a_{i}^{p_{i}}+\\prod_{i=1}^{n} b_{i}^{p_{i}}\n'
+               '$$'},
+ {'id': 'Theorem 20',
+  'category': "Turkevici's Inequality",
+  'names': ["turkevici's inequality", 'turkevici'],
+  'statement': 'For any positive real numbers $x, y, z, t$,\n'
+               '\n'
+               '$$\n'
+               'x^{4}+y^{4}+z^{4}+t^{4}+2 x y z t \\geq x^{2} y^{2}+y^{2} z^{2}+z^{2} t^{2}+t^{2} x^{2}+x^{2} z^{2}+y^{2} t^{2}\n'
+               '$$'},
+ {'id': 'Theorem 23',
+  'category': 'Inequality Between Means',
+  'names': [],
+  'statement': 'Let $a, b, c \\in \\mathbb{R}^{+}$, and let us denote\n'
+               '$$\n'
+               '\\begin{aligned}\n'
+               'Q M & =\\sqrt{\\frac{a^{2}+b^{2}+c^{2}}{3}}, \\quad A M=\\frac{a+b+c}{3}, \\quad G M=\\sqrt[3]{a b c} \\text { and } \\\\\n'
+               'H M & =\\frac{3}{\\frac{1}{a}+\\frac{1}{b}+\\frac{1}{c}}\n'
+               '\\end{aligned}\n'
+               '$$\n'
+               '\n'
+               'Then\n'
+               '$$\n'
+               'Q M \\geq A M \\geq G M \\geq H M\n'
+               '$$\n'
+               '\n'
+               'Equalities occur if and only if $a=b=c$.'},
+ {'id': 'Theorem 25',
+  'category': "Bernoulli's Inequality",
+  'names': ["bernoulli's inequality"],
+  'statement': 'Let $n \\in \\mathbb{N}$ and $x>-1$. Then $(1+x)^{n} \\geq 1+n x$'},
+ {'id': 'Theorem 26',
+  'category': 'Cauchy-Schwarz Inequality',
+  'names': ['cauchy-schwarz inequality'],
+  'statement': 'Let $a_{1}, a_{2}, \\ldots, a_{n}$ and $b_{1}, b_{2}$, $\\ldots, b_{n}$ be real numbers. Then we have\n'
+               '$$\n'
+               '\\left(\\sum_{i=1}^{n} a_{i}^{2}\\right)\\left(\\sum_{i=1}^{n} b_{i}^{2}\\right) \\geq\\left(\\sum_{i=1}^{n} a_{i} '
+               'b_{i}\\right)^{2}\n'
+               '$$\n'
+               'i.e.\n'
+               '$$\n'
+               '\\left(a_{1}^{2}+a_{2}^{2}+\\cdots+a_{n}^{2}\\right)\\left(b_{1}^{2}+b_{2}^{2}+\\cdots+b_{n}^{2}\\right) \\geq\\left(a_{1} '
+               'b_{1}+a_{2} b_{2}+\\cdots+a_{n} b_{n}\\right)^{2}\n'
+               '$$\n'
+               '\n'
+               'Equality occurs if and only if the sequences $\\left(a_{1}, a_{2}, \\ldots, a_{n}\\right)$ and $\\left(b_{1}, '
+               'b_{2}\\right.$, $\\ldots, b_{n}$ ) are proportional, i.e. '
+               '$\\frac{a_{1}}{b_{1}}=\\frac{a_{2}}{b_{2}}=\\cdots=\\frac{a_{n}}{b_{n}}$.'},
+ {'id': 'Theorem 28',
+  'category': "Chebishev's Inequality",
+  'names': ["chebishev's inequality"],
+  'statement': 'Let $a_{1} \\leq a_{2} \\leq \\cdots \\leq a_{n}$ and $b_{1} \\leq b_{2} \\leq$ $\\cdots \\leq b_{n}$ be real numbers. '
+               'Then we have\n'
+               '$$\n'
+               '\\left(\\sum_{i=1}^{n} a_{i}\\right)\\left(\\sum_{i=1}^{n} b_{i}\\right) \\leq n \\sum_{i=1}^{n} a_{i} b_{i}\n'
+               '$$\n'
+               'i.e.\n'
+               '$$\n'
+               '\\left(a_{1}+a_{2}+\\cdots+a_{n}\\right)\\left(b_{1}+b_{2}+\\cdots+b_{n}\\right) \\leq n\\left(a_{1} b_{1}+a_{2} '
+               'b_{2}+\\cdots+a_{n} b_{n}\\right)\n'
+               '$$\n'
+               '\n'
+               'Equality occurs if and only if $a_{1}=a_{2}=\\cdots=a_{n}$ or $b_{1}=b_{2}=\\cdots=b_{n}$.'},
+ {'id': 'Theorem 29',
+  'category': 'Cauchy-Schwarz Inequality',
+  'names': [],
+  'statement': 'Let $a_{1}, a_{2}, \\ldots, a_{n} ; b_{1}, b_{2}, \\ldots, b_{n}$ be real numbers such that $b_{1}, b_{2}, \\ldots, '
+               'b_{n}>0$. Then\n'
+               '$$\n'
+               '\\frac{a_{1}^{2}}{b_{1}}+\\frac{a_{2}^{2}}{b_{2}}+\\cdots+\\frac{a_{n}^{2}}{b_{n}} \\geq '
+               '\\frac{\\left(a_{1}+a_{2}+\\cdots+a_{n}\\right)^{2}}{b_{1}+b_{2}+\\cdots+b_{n}}\n'
+               '$$\n'
+               'with equality if and only if $\\frac{a_{1}}{b_{1}}=\\frac{a_{2}}{b_{2}}=\\cdots=\\frac{a_{n}}{b_{n}}$.'},
+ {'id': 'Theorem 30',
+  'category': "Suranyi's Inequality",
+  'names': ["surányi's inequality"],
+  'statement': 'Let $a_{1}, a_{2}, \\ldots, a_{n}$ be non-negative real numbers, and let $n$ be a positive integer. Then\n'
+               '$$\n'
+               '\\begin{aligned}\n'
+               '& (n-1)\\left(a_{1}^{n}+a_{2}^{n}+\\cdots+a_{n}^{n}\\right)+n a_{1} a_{2} \\cdots a_{n} \\\\\n'
+               '& \\quad \\geq\\left(a_{1}+a_{2}+\\cdots+a_{n}\\right)\\left(a_{1}^{n-1}+a_{2}^{n-1}+\\cdots+a_{n}^{n-1}\\right)\n'
+               '\\end{aligned}\n'
+               '$$'},
+ {'id': 'Theorem 32',
+  'category': 'Cauchy-Schwarz Inequality',
+  'names': [],
+  'statement': 'Let $a, b, c$ and $x, y, z$ be positive real numbers. Then\n'
+               '$$\n'
+               '\\frac{x}{y+z}(b+c)+\\frac{y}{z+x}(c+a)+\\frac{z}{x+y}(a+b) \\geq \\sqrt{3(a b+b c+c a)}\n'
+               '$$'},
+ {'id': 'Theorem 35',
+  'category': 'Inequality Between Means',
+  'names': ['mean inequalities'],
+  'statement': 'Let $a_{1}, a_{2}, \\ldots, a_{n}$ be positive real numbers. The numbers\n'
+               '$$\n'
+               '\\begin{aligned}\n'
+               '& Q M=\\sqrt{\\frac{a_{1}^{2}+a_{2}^{2}+\\cdots+a_{n}^{2}}{n}}, \\quad A M=\\frac{a_{1}+a_{2}+\\cdots+a_{n}}{n} \\\\\n'
+               '& G M=\\sqrt[n]{a_{1} a_{2} \\cdots a_{n}} \\quad \\text { and } \\quad H '
+               'M=\\frac{n}{\\frac{1}{a_{1}}+\\frac{1}{a_{2}}+\\cdots+\\frac{1}{a_{n}}}\n'
+               '\\end{aligned}\n'
+               '$$\n'
+               'are called the quadratic, arithmetic, geometric and harmonic mean for the numbers $a_{1}, a_{2}, \\ldots, a_{n}$, '
+               'respectively, and we have\n'
+               '$$\n'
+               'Q M \\geq A M \\geq G M \\geq H M\n'
+               '$$\n'
+               '\n'
+               'Equalities occur if and only if $a_{1}=a_{2}=\\cdots=a_{n}$.'},
+ {'id': 'Theorem 36',
+  'category': 'Rearrangement Inequality',
+  'names': ['rearrangement inequality'],
+  'statement': 'Let $a_{1} \\leq a_{2} \\leq \\cdots \\leq a_{n}$ and $b_{1} \\leq$ $b_{2} \\leq \\cdots \\leq b_{n}$ be real numbers. For '
+               'any permutation $\\left(x_{1}, x_{2}, \\ldots, x_{n}\\right)$ of $\\left(a_{1}, a_{2}, \\ldots, a_{n}\\right)$ we have the '
+               'following inequalities:\n'
+               '$$\n'
+               '\\begin{aligned}\n'
+               'a_{1} b_{1}+a_{2} b_{2}+\\cdots+a_{n} b_{n} & \\geq x_{1} b_{1}+x_{2} b_{2}+\\cdots+x_{n} b_{n} \\\\\n'
+               '& \\geq a_{n} b_{1}+a_{n-1} b_{2}+\\cdots+a_{1} b_{n}\n'
+               '\\end{aligned}\n'
+               '$$'},
+ {'id': 'Theorem 37',
+  'category': 'Rearrangement Inequality',
+  'names': [],
+  'statement': 'Let $a_{1}, a_{2}, \\ldots, a_{n}$ be real numbers and let $\\left(x_{1}, x_{2}, \\ldots, x_{n}\\right)$ be a permutation '
+               'of $\\left(a_{1}, a_{2}, \\ldots, a_{n}\\right)$. Then\n'
+               '$$\n'
+               'a_{1}^{2}+a_{2}^{2}+\\cdots+a_{n}^{2} \\geq a_{1} x_{1}+a_{2} x_{2}+\\cdots+a_{n} x_{n}\n'
+               '$$'},
+ {'id': 'Theorem 40',
+  'category': "Convexity, Jensen's Inequality",
+  'names': ["jensen's inequality"],
+  'statement': 'Let $f:(a, b) \\rightarrow \\mathbb{R}$ be a convex function on the interval $(a, b)$. Let $n \\in \\mathbb{N}$ and '
+               '$\\alpha_{1}, \\alpha_{2}, \\ldots, \\alpha_{n} \\in(0,1)$ be real numbers such that '
+               '$\\alpha_{1}+\\alpha_{2}+\\cdots+\\alpha_{n}=1$. Then for any $x_{1}, x_{2}, \\ldots, x_{n} \\in(a, b)$ we have\n'
+               '$$\n'
+               'f\\left(\\sum_{i=1}^{n} \\alpha_{i} x_{i}\\right) \\leq \\sum_{i=1}^{n} \\alpha_{i} f\\left(x_{i}\\right)\n'
+               '$$\n'
+               'i.e.\n'
+               '$$\n'
+               '\\begin{equation*}\n'
+               'f\\left(\\alpha_{1} x_{1}+\\alpha_{2} x_{2}+\\cdots+\\alpha_{n} x_{n}\\right) \\leq \\alpha_{1} '
+               'f\\left(x_{1}\\right)+\\alpha_{2} f\\left(x_{2}\\right)+\\cdots+\\alpha_{n} f\\left(x_{n}\\right) \\tag{7.2}\n'
+               '\\end{equation*}\n'
+               '$$'},
+ {'id': 'Theorem 43',
+  'category': 'Inequality Between Means',
+  'names': ['weighted $a m-g m$ inequality'],
+  'statement': 'Let $a_{i} \\in(0, \\infty), i=1,2, \\ldots, n$, and $\\alpha_{i} \\in[0,1], i=1,2, \\ldots, n$, be such that '
+               '$\\alpha_{1}+\\alpha_{2}+\\cdots+\\alpha_{n}=1$.\n'
+               'Then\n'
+               '$$\n'
+               '\\begin{equation*}\n'
+               'a_{1}^{\\alpha_{1}} a_{2}^{\\alpha_{2}} \\cdots a_{n}^{\\alpha_{n}} \\leq a_{1} \\alpha_{1}+a_{2} '
+               '\\alpha_{2}+\\cdots+a_{n} \\alpha_{n} \\tag{7.9}\n'
+               '\\end{equation*}\n'
+               '$$'},
+ {'id': 'Theorem 45',
+  'category': 'Trigonometry',
+  'names': [],
+  'statement': 'Let $\\alpha, \\beta, \\gamma \\in(0, \\pi)$. Then $\\alpha, \\beta$ and $\\gamma$ are the angles of a triangle if and '
+               'only if\n'
+               '$$\n'
+               '\\sin ^{2} \\frac{\\alpha}{2}+\\sin ^{2} \\frac{\\beta}{2}+\\sin ^{2} \\frac{\\gamma}{2}+2 \\sin \\frac{\\alpha}{2} \\cdot '
+               '\\sin \\frac{\\beta}{2} \\cdot \\sin \\frac{\\gamma}{2}=1\n'
+               '$$'},
+ {'id': 'Theorem 48',
+  'category': "Hölder's Inequality",
+  'names': ["hölder's inequality"],
+  'statement': 'Let $a_{1}, a_{2}, \\ldots, a_{n} ; b_{1}, b_{2}, \\ldots, b_{n}$ be positive real numbers and $p, q>1$ be such that $1 / '
+               'p+1 / q=1$.\n'
+               'Then\n'
+               '$$\n'
+               '\\sum_{i=1}^{n} a_{i} b_{i} \\leq\\left(\\sum_{i=1}^{n} a_{i}^{p}\\right)^{\\frac{1}{p}}\\left(\\sum_{i=1}^{n} '
+               'b_{i}^{q}\\right)^{\\frac{1}{q}}\n'
+               '$$\n'
+               '\n'
+               'Equality occurs if and only if '
+               '$\\frac{a_{1}^{p}}{b_{1}^{q}}=\\frac{a_{2}^{p}}{b_{2}^{q}}=\\cdots=\\frac{a_{n}^{p}}{b_{n}^{q}}$.'},
+ {'id': 'Theorem 54',
+  'category': "Minkowski's Inequality",
+  'names': ["weighted minkowski's inequality"],
+  'statement': 'Let $a_{1}, a_{2}, \\ldots, a_{n} ; b_{1}, b_{2}$, $\\ldots, b_{n} ; m_{1}, m_{2}, \\ldots, m_{n}$ be three sequences of '
+               'positive real numbers and let $p>1$. Then\n'
+               '$$\n'
+               '\\left(\\sum_{i=1}^{n}\\left(a_{i}+b_{i}\\right)^{p} m_{i}\\right)^{\\frac{1}{p}} \\leq\\left(\\sum_{i=1}^{n} a_{i}^{p} '
+               'm_{i}\\right)^{\\frac{1}{p}}+\\left(\\sum_{i=1}^{n} b_{i}^{p} m_{i}\\right)^{\\frac{1}{p}}\n'
+               '$$\n'
+               '\n'
+               'Equality occurs if and only if $\\frac{a_{1}}{b_{1}}=\\frac{a_{2}}{b_{2}}=\\cdots=\\frac{a_{n}}{b_{n}}$.'},
+ {'id': 'Theorem 59',
+  'category': 'Inequality Between Means',
+  'names': ['weighted power mean inequality'],
+  'statement': 'Let $a=\\left(a_{1}, a_{2}, \\ldots, a_{n}\\right)$ be a sequence of positive real numbers, and let $m=\\left(m_{1}, '
+               'm_{2}, \\ldots, m_{n}\\right)$ also be a sequence of positive real numbers such that $m_{1}+m_{2}+\\cdots+m_{n}=1$.\n'
+               'Then for each $r \\leq s$ we have\n'
+               '$$\n'
+               'M_{r}^{m}(a) \\leq M_{s}^{m}(a)\n'
+               '$$\n'
+               'i.e.\n'
+               '$$\n'
+               '\\left(m_{1} a_{1}^{r}+m_{2} a_{2}^{r}+\\cdots+m_{n} a_{n}^{r}\\right)^{\\frac{1}{r}} \\leq\\left(m_{1} a_{1}^{s}+m_{2} '
+               'a_{2}^{s}+\\cdots+m_{n} a_{n}^{s}\\right)^{\\frac{1}{s}}\n'
+               '$$'},
+ {'id': 'Theorem 61',
+  'category': "Maclaurin's Inequality",
+  'names': ["maclaurin's inequality"],
+  'statement': 'Let $a_{1}, a_{2}, \\ldots, a_{n}>0$. Then\n'
+               '$$\n'
+               'p_{1} \\geq p_{2}^{\\frac{1}{2}} \\geq \\cdots \\geq p_{k}^{\\frac{1}{k}} \\geq \\cdots \\geq p_{n}^{\\frac{1}{n}}\n'
+               '$$\n'
+               '\n'
+               'Equality occurs if and only if $a_{1}=a_{2}=\\cdots=a_{n}$.'},
+ {'id': 'Theorem 62',
+  'category': "Schur's Inequality",
+  'names': ["schur's inequality"],
+  'statement': 'Let $\\alpha \\in \\mathbb{R}$ and $\\beta>0$. Then we have\n'
+               '$$\n'
+               'T[\\alpha+2 \\beta, 0,0]+T[\\alpha, \\beta, \\beta] \\geq 2 T[\\alpha+\\beta, \\beta, 0]\n'
+               '$$'},
+ {'id': 'Theorem 66',
+  'category': "Muirhead's Inequality",
+  'names': ["muirhead's theorem"],
+  'statement': 'Let $x_{1}, x_{2}, \\ldots, x_{n}$ be a sequence of non-negative real numbers and let $\\left(\\alpha_{i}\\right)$ and '
+               '$\\left(\\beta_{i}\\right)$ be sequences of positive real numbers such that $\\left(\\beta_{i}\\right) '
+               '\\prec\\left(\\alpha_{i}\\right)$. Then\n'
+               '$$\n'
+               'T\\left[\\beta_{i}\\right] \\leq T\\left[\\alpha_{i}\\right]\n'
+               '$$\n'
+               '\n'
+               'Equality occurs iff $\\left(\\alpha_{i}\\right)=\\left(\\beta_{i}\\right)$ or $x_{1}=x_{2}=\\cdots=x_{n}$.'},
+ {'id': 'Theorem 68',
+  'category': "Karamata's Inequality",
+  'names': ["karamata's inequality"],
+  'statement': 'Let $f: I \\rightarrow \\mathbb{R}$ be a convex function on the interval $I \\subseteq \\mathbb{R}$ and let '
+               '$\\left(a_{i}\\right)_{i=1}^{n},\\left(b_{i}\\right)_{i=1}^{n}$, where $a_{i}, b_{i} \\in I, i=$ $1,2, \\ldots, n$, are '
+               'two sequences, such that $\\left(a_{i}\\right) \\succ\\left(b_{i}\\right)$. Then\n'
+               '$$\n'
+               'f\\left(a_{1}\\right)+f\\left(a_{2}\\right)+\\cdots+f\\left(a_{n}\\right) \\geq '
+               'f\\left(b_{1}\\right)+f\\left(b_{2}\\right)+\\cdots+f\\left(b_{n}\\right)\n'
+               '$$'},
+ {'id': 'Theorem 70',
+  'category': 'Theorems from Differential Calculus',
+  'names': [],
+  'statement': 'Let $f:[a, b] \\rightarrow \\mathbb{R}$ and $g:[a, b] \\rightarrow \\mathbb{R}$ be functions such that:\n'
+               '(i) $f$ and $g$ are continuous on $[a, b]$ and $f(a)=g(a)$;\n'
+               '(ii) $f$ and $g$ are differentiable on $(a, b)$;\n'
+               '(iii) $f^{\\prime}(x)>g^{\\prime}(x)$, for all $x \\in(a, b)$.\n'
+               '\n'
+               'Then, for all $x \\in(a, b)$, we have $f(x)>g(x)$.'},
+ {'id': 'Theorem 72',
+  'category': 'Miscellaneous',
+  'names': [],
+  'statement': 'Let $x, y, z \\geq 0$, and $p=x+y+z, q=x y+y z+z x, r=x y z$.\n'
+               'Then we have the following inequalities:\n'
+               '$$\n'
+               '\\begin{array}{ll}\n'
+               'N_{3}: p q-9 r \\geq 0, & N_{9}: p^{4}+3 q^{2} \\geq 4 p^{2} q \\\\\n'
+               'N_{4}: p^{2} \\geq 3 q, & N_{10}: 2 p^{3}+9 r^{2} \\geq 7 p q r \\\\\n'
+               'N_{5}: p^{3} \\geq 27 r, & N_{11}: p^{2} q+3 p r \\geq 4 q^{2} \\\\\n'
+               'N_{6}: q^{3} \\geq 27 r^{2}, & N_{12}: q^{3}+9 r^{2} \\geq 4 p q r \\\\\n'
+               'N_{7}: q^{2} \\geq 3 p r, & N_{13}: p q^{2} \\geq 2 p^{2} r+3 q r \\\\\n'
+               'N_{8}: 2 p^{3}+9 r \\geq 7 p q, &\n'
+               '\\end{array}\n'
+               '$$'},
+ {'id': 'Theorem 77',
+  'category': 'Abstract Concreteness Method',
+  'names': [],
+  'statement': "If the function $f(a b c, a b+b c+c a, a+b+c)$ is a concave function then it achieves it's maximum and minimum values on "
+               '$\\mathbb{R}$ when $(a-b)(b-c)(c-a)=0$, and on $\\mathbb{R}^{+}$when $(a-b)(b-c)(c-a)=0$ or $a b c=0$.'},
+ {'id': 'Theorem 79',
+  'category': 'SMV Theorem',
+  'names': ['smv theorem'],
+  'statement': 'Let $F: I \\subset \\mathbb{R}^{n} \\rightarrow \\mathbb{R}$ be a symmetric, continuous, function satisfying '
+               '$F\\left(a_{1}, a_{2}, \\ldots, a_{n}\\right) \\geq F\\left(b_{1}, b_{2}, \\ldots, b_{n}\\right)$, where the sequence '
+               '$\\left(b_{1}, b_{2}, \\ldots, b_{n}\\right)$ is a sequence obtained from the sequence $\\left(a_{1}, a_{2}, \\ldots, '
+               'a_{n}\\right)$ by some predefined transformation ( $a \\Delta$-transformation).\n'
+               'Then we have $F\\left(x_{1}, x_{2}, \\ldots, x_{n}\\right) \\geq F(x, x, \\ldots, x)$, with '
+               '$x=\\frac{x_{1}+x_{2}+\\cdots+x_{n}}{n}$.'},
+ {'id': 'Theorem 81',
+  'category': "Heron's Theorem",
+  'names': ["heron's formula"],
+  'statement': 'Let $a, b, c$ be the sides of a triangle. Then the area of the triangle is given by $A=\\sqrt{s(s-a)(s-b)(s-c)}$, where '
+               '$s=\\frac{a+b+c}{2}$ is the semiperimeter of the triangle.'}]
+</script>
+<script type="text/plain" data-pyfile="ineq_lib.py">
+"""Inequality lemma library + search for the algebra solver (2.7.0).
+
+- LIB: the 134 verified scaling lemmas of NeqLIPS (ineq_lemmas_data.py, MIT) compiled to SymPy.
+- match_side(): our own structural matcher (SymPy's .match gives degenerate bindings such as u = 0, k = 0).
+- search(): goal L <= R; "left" lemmas enlarge L, "right" lemmas shrink R; every new goal is screened on
+  sample points first (a false goal is dropped in milliseconds), then closed by the solver's certificates.
+- cert_amgm(): Buffalo Way + weighted AM-GM covering found by an exact LP over Fractions (no scipy in Pyodide).
+- THEOREM_NAMES / theorem_note(): display names of the lemma families, statements from IneqMath (CC BY-SA).
+"""
+import itertools, math, time
+from fractions import Fraction as Fr
+import sympy as sp
+
+from ineq_lemmas_data import LEMMAS
+
+FAMILY = {"Cauchy_Schwarz": "Cauchy–Schwarz", "AM_GM": "AM-GM", "weighted_AM_GM": "weighted AM-GM",
+          "weighted_Power_Mean": "power mean", "Rearrange": "rearrangement", "Chebyshev": "Chebyshev",
+          "Muirhead": "Muirhead", "AM_HM": "AM-HM", "Jensen": "Jensen", "weighted_Jensen": "weighted Jensen",
+          "Karamata": "Karamata", "Titu": "Titu (Engel form of Cauchy–Schwarz)", "Schur": "Schur",
+          "Holder": "Hölder", "Vasc": "Vasc (Vasile Cîrtoaje)"}
+
+def family(name):
+    for k in sorted(FAMILY, key=len, reverse=True):
+        if name.startswith(k): return FAMILY[k]
+    return name.split("_")[0]
+
+# ---------------------------------------------------------------- compiling the lemmas
+class Lemma:
+    __slots__ = ("name", "dir", "params", "core_in", "core_out", "hyps", "arity", "kpos")
+    def __init__(s, L):
+        s.name, s.dir = L["name"], L["dir"]
+        syms = {v: sp.Symbol("_" + v) for v in L["vars"]}
+        loc = dict(syms); loc["sqrt"] = sp.sqrt
+        I = sp.sympify(L["input"], locals=loc); O = sp.sympify(L["output"], locals=loc)
+        k, l = syms.get("k"), syms.get("l")
+        if k is None or l is None: raise ValueError("no k, l")
+        s.core_in = I.subs({k: 1, l: 0}); s.core_out = O.subs({k: 1, l: 0})
+        for E, C in ((I, s.core_in), (O, s.core_out)):     # the lemma must be k * core + l
+            if sp.simplify(E - (k * C + l)) != 0: raise ValueError("not linear in k")
+        s.params = [syms[v] for v in L["vars"] if v not in ("k", "l")]
+        s.hyps = []
+        for h in L["hyps"]:
+            if "!=" in h: continue
+            if "=" in h and not any(o in h for o in (">=", "<=")):
+                a_, b_ = h.split("=", 1); s.hyps.append(("eq", sp.sympify(a_, locals=loc) - sp.sympify(b_, locals=loc)))
+                continue
+            r = sp.sympify(h, locals=loc)
+            if isinstance(r, (sp.GreaterThan, sp.StrictGreaterThan)): s.hyps.append((">=" if isinstance(r, sp.GreaterThan) else ">", r.lhs - r.rhs))
+            elif isinstance(r, (sp.LessThan, sp.StrictLessThan)): s.hyps.append((">=" if isinstance(r, sp.LessThan) else ">", r.rhs - r.lhs))
+        have = {str(e) for op, e in s.hyps if op in (">=", ">")}
+        for v in s.params:                      # base variables u, v, w (u1, v2, ...) non-negative: some Lean
+            nm = str(v)[1:]                      # headers omit it (the Titu variants need u > 0); an extra
+            if nm[:1] in "uvw" and str(v) not in have:   # premise only narrows where a lemma applies
+                s.hyps.append((">=", v))
+        s.kpos = any(str(e) == "_k" and op == ">" for op, e in s.hyps)
+        s.arity = len(s.core_in.args) if s.core_in.is_Add else 1
+
+_LIB = None
+def lib():
+    global _LIB
+    if _LIB is None:
+        out = []
+        for L in LEMMAS:
+            try: out.append(Lemma(L))
+            except Exception: pass
+        _LIB = out
+    return _LIB
+
+# ---------------------------------------------------------------- structural matcher
+def _same(a, b):
+    if a == b: return True
+    try: return sp.expand(a - b) == 0
+    except Exception: return False
+
+def _m(p, e, B, P):
+    """Yield bindings (dicts) extending B so that p (pattern, parameters P) equals e."""
+    if p in P:
+        if p in B:
+            if _same(B[p], e): yield B
+            return
+        if e == 0: return
+        nb = dict(B); nb[p] = e; yield nb; return
+    if not p.free_symbols & P:
+        if _same(p, e): yield B
+        return
+    if p.is_Pow:
+        bp, xp = p.args
+        if e.is_Pow:
+            be, xe = e.args
+            for b1 in _m(xp, xe, B, P):
+                yield from _m(bp, be, b1, P)
+        if xp.is_Number and bp in P and bp not in B:       # u**2 matched to (a+b): u = sqrt(a+b)
+            if e.is_Pow and e.args[1].is_Number:
+                if e.args[1] != xp: yield {**B, bp: e.args[0] ** (e.args[1] / xp)}
+            elif e.is_Symbol or e.is_Add or e.is_Mul:
+                yield {**B, bp: sp.Pow(e, 1 / xp)}
+        if xp in P and xp not in B and (e.is_Symbol or e.is_Add) and _m_ok(bp, e):
+            for b1 in _m(bp, e, B, P):
+                yield {**b1, xp: sp.Integer(1)}
+        return
+    if p.func != e.func or not (p.is_Add or p.is_Mul):
+        if p.is_Mul and not e.is_Mul:                       # pattern c*u against a single factor
+            cp, rest = p.as_coeff_Mul()
+            if cp != 1 and cp.is_Number:
+                yield from _m(rest, sp.expand(e / cp) if e.is_Add else e / cp, B, P)
+        return
+    pa, ea = list(p.args), list(e.args)
+    if len(pa) == len(ea):
+        for perm in itertools.permutations(ea):
+            yield from _seq(pa, list(perm), B, P)
+        return
+    if len(ea) > len(pa):                                   # one free parameter absorbs the rest
+        free_ = [i for i, x in enumerate(pa) if x in P and x not in B]
+        for i in free_:
+            others = pa[:i] + pa[i + 1:]
+            for pick in itertools.permutations(range(len(ea)), len(others)):
+                rest = [ea[j] for j in range(len(ea)) if j not in pick]
+                for b1 in _seq(others, [ea[j] for j in pick], B, P):
+                    yield from _m(pa[i], p.func(*rest), b1, P)
+            break
+
+def _m_ok(bp, e): return True
+
+def _seq(ps, es, B, P):
+    if not ps: yield B; return
+    for b1 in _m(ps[0], es[0], B, P):
+        yield from _seq(ps[1:], es[1:], b1, P)
+
+# ---------------------------------------------------------------- premises of a lemma instance
+def nonneg(e):
+    """Structural proof that e >= 0 when every free symbol is positive (or non-negative)."""
+    if e.is_Number: return e >= 0
+    if e.is_Symbol: return bool(e.is_nonnegative)
+    if e.is_Add or e.is_Mul: return all(nonneg(a) for a in e.args)
+    if e.is_Pow:
+        b, x = e.args
+        if x.is_Integer and x % 2 == 0: return True
+        return nonneg(b)
+    if isinstance(e, (sp.Abs,)): return True
+    return False
+
+def positive(e):
+    if e.is_Number: return e > 0
+    if e.is_Symbol: return bool(e.is_positive)
+    if e.is_Add: return all(nonneg(a) for a in e.args) and any(positive(a) for a in e.args)
+    if e.is_Mul: return all(positive(a) for a in e.args)
+    if e.is_Pow: return positive(e.args[0])
+    return False
+
+def hyps_ok(lem, B, k):
+    """'proved' if every premise is proved structurally, 'numeric' if some hold only on samples, None if one fails."""
+    sub = dict(B); sub[sp.Symbol("_k")] = k
+    worst = "proved"
+    for op, ex in lem.hyps:
+        e = ex.xreplace(sub)
+        if e.free_symbols & set(lem.params): return None
+        if op == "eq":
+            if not _same(e, 0): return None
+            continue
+        if op == ">" and positive(e): continue
+        if op == ">=" and nonneg(e): continue
+        try:
+            if e.is_Number:
+                if (op == ">" and e > 0) or (op == ">=" and e >= 0): continue
+                return None
+        except TypeError:
+            return None
+        worst = "numeric"
+    return worst
+
+# ---------------------------------------------------------------- applying lemmas to one side
+def _terms(S): return list(S.args) if S.is_Add else [S]
+
+def apply_side(S, side_dir, limit=400, deadline=None):
+    """All (new_side, lemma, binding, premise_status) for lemmas of direction side_dir applied to side S."""
+    out, seen = [], set()
+    T = _terms(S)
+    for lem in lib():
+        if lem.dir != side_dir: continue
+        P = set(lem.params)
+        groups = []
+        if lem.arity == 1:
+            groups = [(t,) for t in T]
+        elif len(T) >= lem.arity and math.comb(len(T), lem.arity) <= 60:
+            groups = list(itertools.combinations(T, lem.arity))
+        if len(T) == 1 and lem.arity > 1 and T[0].is_Mul:   # k * (sum) as one term
+            groups.append((T[0],))
+        for g in groups:
+            if deadline and time.perf_counter() > deadline: return out
+            G = sp.Add(*g)
+            rest = S - G
+            cands = []
+            c, body = G.as_coeff_Mul() if not G.is_Add else (sp.Integer(1), G)
+            cands.append((c, body))
+            if G.is_Add:
+                cs = [t.as_coeff_Mul()[0] for t in G.args]
+                if all(x.is_Rational for x in cs):
+                    gk = cs[0]
+                    for x in cs[1:]: gk = sp.gcd(gk, x)
+                    if gk not in (0, 1) and gk > 0: cands.append((gk, sp.expand(G / gk)))
+            if not G.is_Add and body.is_Mul:                # k * (u + v) written as a product with a sum factor
+                facs = body.args
+                for i, f in enumerate(facs):
+                    if f.is_Add or f.is_Pow:
+                        cands.append((c * sp.Mul(*(facs[:i] + facs[i + 1:])), f))
+            for k, body in cands:
+                if not (positive(k) or (lem.kpos is False and nonneg(k))): continue
+                n = 0
+                for B in _m(lem.core_in, body, {}, P):
+                    n += 1
+                    if n > 6: break
+                    st = hyps_ok(lem, B, k)
+                    if st is None: continue
+                    new = rest + k * lem.core_out.xreplace(B)
+                    key = sp.srepr(new)
+                    if key in seen: continue
+                    seen.add(key); out.append((new, lem, B, st))
+                    if len(out) >= limit: return out
+    return out
+
+# ---------------------------------------------------------------- numeric screening
+def margin(L, R, free, pts):
+    """Smallest R - L over the sample points (normalised); None if not finite somewhere."""
+    try:
+        f = sp.lambdify(free, R - L, "math"); sc = sp.lambdify(free, sp.Abs(R) + sp.Abs(L) + 1, "math")
+    except Exception:
+        return None
+    worst = math.inf
+    for p in pts:
+        try:
+            v = f(*p); s = sc(*p)
+        except (ValueError, ZeroDivisionError, OverflowError, TypeError):
+            continue
+        if isinstance(v, complex) or not math.isfinite(v): return None
+        worst = min(worst, v / s)
+    return worst
+
+def complexity(e):
+    radicals = sum(1 for x in sp.preorder_traversal(e) if x.is_Pow and not x.args[1].is_Integer)
+    return radicals * 10 + sp.count_ops(e)
+
+# ---------------------------------------------------------------- the search
+def search(L, R, free, pts, closer, deadline, beam=6, depth=3, log=None):
+    """Prove L <= R. closer(L, R) -> (name, text) or None. Returns dict with steps or None."""
+    start = (L, R, [])
+    frontier = [start]; seen = {sp.srepr((L, R))}
+    tried = 0
+    for d in range(depth + 1):
+        nxt = []
+        for (Lc, Rc, steps) in frontier:
+            if time.perf_counter() > deadline: return {"steps": None, "tried": tried, "timeout": True}
+            if steps:
+                cl = closer(Lc, Rc)
+                if cl:
+                    return {"steps": steps, "closed_by": cl, "tried": tried,
+                            "proved": all(s["premises"] == "proved" for s in steps)}
+            if d == depth: continue
+            for side_dir, S in (("left", Lc), ("right", Rc)):
+                for new, lem, B, st in apply_side(S, side_dir, deadline=deadline):
+                    tried += 1
+                    L2, R2 = (new, Rc) if side_dir == "left" else (Lc, new)
+                    key = sp.srepr((L2, R2))
+                    if key in seen: continue
+                    seen.add(key)
+                    mg = margin(L2, R2, free, pts)
+                    if mg is None or mg < -1e-9: continue
+                    step = {"lemma": lem.name, "family": family(lem.name), "side": side_dir, "premises": st,
+                            "goal": "%s <= %s" % (sp.sstr(L2), sp.sstr(R2))}
+                    nxt.append((complexity(L2) + complexity(R2) - 50 * min(mg, 1), L2, R2, steps + [step]))
+                    if time.perf_counter() > deadline: break
+        nxt.sort(key=lambda x: x[0])
+        frontier = [(a, b, c) for _, a, b, c in nxt[:beam]]
+        if not frontier: break
+    return {"steps": None, "tried": tried}
+
+# ---------------------------------------------------------------- exact LP (Fractions) for AM-GM covering
+def _lp_feasible(A, b, max_iter=4000):
+    """Find x >= 0 with A x <= b (Fractions), or None. Phase-1 simplex, Bland's rule."""
+    m, n = len(A), len(A[0]) if A else 0
+    # rows with b < 0: multiply by -1 -> -A x >= -b; add surplus + artificial
+    T = []; basis = []; nart = 0
+    cols = n + m   # x, slack/surplus
+    art_rows = [i for i in range(m) if b[i] < 0]
+    width = cols + len(art_rows) + 1
+    for i in range(m):
+        row = [Fr(0)] * width
+        sgn = -1 if b[i] < 0 else 1
+        for j in range(n): row[j] = Fr(A[i][j]) * sgn
+        row[n + i] = Fr(sgn)               # slack (+1) or surplus (-1 after the sign flip)
+        row[-1] = Fr(b[i]) * sgn
+        if b[i] < 0:
+            row[cols + nart] = Fr(1); basis.append(cols + nart); nart += 1
+        else:
+            basis.append(n + i)
+        T.append(row)
+    if not nart: return [Fr(0)] * n
+    obj = [Fr(0)] * width
+    for i in range(m):
+        if basis[i] >= cols:
+            for j in range(width): obj[j] -= T[i][j]
+    for j in range(cols, cols + nart): obj[j] += 1
+    for _ in range(max_iter):
+        enter = next((j for j in range(width - 1) if obj[j] < 0), None)
+        if enter is None: break
+        best = None
+        for i in range(m):
+            if T[i][enter] > 0:
+                r = T[i][-1] / T[i][enter]
+                if best is None or r < best[0] or (r == best[0] and basis[i] < basis[best[1]]): best = (r, i)
+        if best is None: return None
+        i = best[1]; pv = T[i][enter]
+        T[i] = [x / pv for x in T[i]]
+        for r_ in range(m):
+            if r_ != i and T[r_][enter] != 0:
+                f = T[r_][enter]; T[r_] = [x - f * y for x, y in zip(T[r_], T[i])]
+        if obj[enter] != 0:
+            f = obj[enter]; obj = [x - f * y for x, y in zip(obj, T[i])]
+        basis[i] = enter
+    if -obj[-1] != 0: return None
+    x = [Fr(0)] * n
+    for i, bv in enumerate(basis):
+        if bv < n: x[bv] = T[i][-1]
+    return x
+
+def amgm_cover(terms, max_cols=900):
+    """terms: {exponent tuple: Fraction coeff}. Cover every negative monomial by weighted AM-GM of two positive
+    ones (n = lam*p1 + (1-lam)*p2). Returns list of (w, lam, p1, p2, n) or None."""
+    pos = {m: c for m, c in terms.items() if c > 0}; neg = {m: -c for m, c in terms.items() if c < 0}
+    if not neg: return []
+    P, N = list(pos), list(neg)
+    cols = []
+    for nm in N:
+        for p1, p2 in itertools.combinations(P, 2):
+            d = [y - x for x, y in zip(p1, p2)]
+            k = next((i for i, x in enumerate(d) if x != 0), None)
+            if k is None: continue
+            mu = Fr(nm[k] - p1[k], d[k])
+            if not (0 < mu < 1): continue
+            if all(Fr(p1[i]) + mu * d[i] == nm[i] for i in range(len(d))):
+                cols.append((1 - mu, p1, p2, nm))
+                if len(cols) > max_cols: return None
+    if not cols: return None
+    A, b = [], []
+    for p in P:
+        A.append([c[0] if c[1] == p else (1 - c[0]) if c[2] == p else 0 for c in cols]); b.append(pos[p])
+    for nm in N:
+        A.append([-1 if c[3] == nm else 0 for c in cols]); b.append(-neg[nm])
+    x = _lp_feasible(A, b)
+    if x is None: return None
+    return [(x[i],) + cols[i] for i in range(len(cols)) if x[i] > 0]
+
+def _orderings(P, syms):
+    """Orderings to check for the Buffalo Way: one if P is symmetric, else all."""
+    E = sp.expand(P)
+    sym = all(sp.expand(E.xreplace(dict(zip(syms, perm))) - E) == 0 for perm in itertools.permutations(syms))
+    perms = [tuple(syms)] if sym else list(itertools.permutations(syms))
+    return perms, sym
+
+def cert_amgm(P, syms, deadline=None, perms=None):
+    """Buffalo Way + AM-GM covering for a polynomial P >= 0 in non-negative syms (<= 4). Returns text or None."""
+    if len(syms) > 4: return None
+    if perms is None: perms, sym = _orderings(P, syms)
+    else: sym = False
+    gaps = sp.symbols("s_1:%d" % len(syms), nonnegative=True)
+    base = sp.Symbol("m_0", nonnegative=True)
+    lines = []
+    for perm in perms:
+        if deadline and time.perf_counter() > deadline: return None
+        # perm[0] >= perm[1] >= ... >= perm[-1] = m_0 ; perm[i] = m_0 + gaps[i] + ...
+        sub = {}
+        for i, v in enumerate(perm):
+            sub[v] = base + sum(gaps[i:len(syms) - 1])
+        Q = sp.Poly(sp.expand(P.xreplace(sub)), base, *gaps)
+        terms = {m: Fr(int(c.p), int(c.q)) for m, c in Q.terms()}
+        cov = amgm_cover(terms)
+        if cov is None: return None
+        lines.append((perm, cov))
+    def mono(m):
+        names = ["m"] + ["s%d" % (i + 1) for i in range(len(m) - 1)]
+        return "*".join(n + ("^%d" % e if e > 1 else "") for n, e in zip(names, m) if e) or "1"
+    txt = []
+    for perm, cov in lines:
+        head = "ordering %s: put %s = m, the others m + gaps s1, s2, ... >= 0" % (" >= ".join(map(str, perm)), perm[-1])
+        if not cov: txt.append(head + "; every coefficient is non-negative"); continue
+        body = "; ".join("%s*(%s*%s + %s*%s) >= %s*%s" % (w, lam, mono(p1), 1 - lam, mono(p2), w, mono(n)) for w, lam, p1, p2, n in cov[:24])
+        txt.append(head + "; weighted AM-GM covers the negative terms: " + body + ("; ..." if len(cov) > 24 else ""))
+    return ("(the inequality is symmetric, so one ordering is enough) " if sym else "") + " | ".join(txt)
+
+# ---------------------------------------------------------------- IneqMath statements for the families used
+_CAT = {"AM-GM": "Inequality Between Means", "weighted AM-GM": "Inequality Between Means", "power mean": "Inequality Between Means",
+        "AM-HM": "Inequality Between Means", "Cauchy–Schwarz": "Cauchy-Schwarz", "Titu (Engel form of Cauchy–Schwarz)": "Cauchy-Schwarz",
+        "Chebyshev": "Chebishev", "rearrangement": "Rearrangement", "Jensen": "Jensen", "weighted Jensen": "Jensen",
+        "Hölder": "Hölder", "Schur": "Schur", "Muirhead": "Muirhead", "Karamata": "Karamata"}
+
+def theorem_note(families, chars=220):
+    """One short statement per family (IneqMath, CC BY-SA 4.0), for Claude's write-up."""
+    try:
+        from ineq_theorems_data import THEOREMS
+    except Exception:
+        return []
+    out, seen = [], set()
+    for fam in families:
+        cat = _CAT.get(fam)
+        if not cat or fam in seen: continue
+        seen.add(fam)
+        t = next((x for x in THEOREMS if cat.lower() in x["category"].lower()), None)
+        if t:
+            st = " ".join(t["statement"].split())
+            out.append("%s: %s" % (fam, st[:chars] + ("…" if len(st) > chars else "")))
+    return out
+</script>
 <script type="text/plain" data-pyfile="solver.py">
 """Portfolio solver for high-school and olympiad algebra, run in the browser (Pyodide, SymPy 1.13, mpmath, numpy).
 
@@ -7966,6 +9774,59 @@ def _cert_univariate(num, den, s, lo_strict, cons):
         t = (t + (hi if hi is not None else t + 1)) / 2 if hi is not None else t + sp.Rational(1, 7)
     return sp.sign(P.eval(t)) * sp.sign(den.subs(s, t)) > 0 or (sp.sign(P.eval(t)) > 0 and den.is_positive)
 
+# ---------------------------------------------------------------- inequality lemma library (2.7.0)
+LEMMA_SEARCH_SECONDS = 2.5   # cap: the step check calls prove for every step
+_IL = None
+def _ineq_lib():
+    global _IL
+    if _IL is None:
+        import ineq_lib as _m
+        _IL = _m
+    return _IL
+
+def _lemma_search(task, R, loc, free, rngs, argd, rnd, t_end):
+    il = _ineq_lib()
+    t0 = time.perf_counter()
+    a, op, b = _split_rel(str(task.get("goal")))
+    A_, B_ = _expr(a, loc), _expr(b, loc)
+    Lg, Rg = (B_, A_) if op in (">=", ">") else (A_, B_)
+    pts = [tuple(_sample_point(free, rngs, rnd)) for _ in range(160)]
+    if argd and all(str(s_) in argd for s_ in free):
+        x0 = [argd[str(s_)] for s_ in free]
+        pts.append(tuple(x0))
+        for _ in range(40): pts.append(tuple(v * (1 + rnd.uniform(-0.3, 0.3)) for v in x0))
+    allpos = all(s_.is_positive or s_.is_nonnegative for s_ in free)
+    def closer(L2, R2):
+        if time.perf_counter() > t_end - 0.2: return None
+        g = sp.together(R2 - L2)
+        num, den = sp.fraction(g)
+        num = sp.expand(num)
+        if not num.is_polynomial(*free): return None
+        if not (il.positive(den) or il.positive(sp.factor(den))):
+            dp = sp.Poly(sp.expand(den), *free)
+            if not (allpos and all(c_ > 0 for c_ in dp.coeffs())): return None
+        if allpos and _cert_positive_coeffs(num, free): return ("positive_coefficients", "every coefficient is non-negative")
+        if allpos and len(free) <= 4 and _cert_buffalo(num, free): return ("buffalo_way", "Buffalo Way: only non-negative coefficients")
+        if allpos and len(free) <= 4:
+            am = il.cert_amgm(num, list(free), min(t_end - 0.2, time.perf_counter() + 2.0))
+            if am: return ("buffalo_amgm", "Buffalo Way + weighted AM-GM: " + am)
+        return None
+    res = il.search(Lg, Rg, list(free), pts, closer, min(t_end - 0.3, time.perf_counter() + min(LEMMA_SEARCH_SECONDS, max(1.0, (t_end - time.perf_counter()) * 0.8))))
+    steps = res.get("steps") if res else None
+    if not steps:
+        R.method("lemma library search", "none", t0, "%d lemma applications tried (134 scaling lemmas)" % (res or {}).get("tried", 0)); return
+    chain = ["%d. %s (%s) on the %s side; now %s" % (i + 1, st["family"], st["lemma"], "smaller" if st["side"] == "left" else "larger", st["goal"]) for i, st in enumerate(steps)]
+    name, txt = res["closed_by"]
+    R.set(lemma_chain=[{"lemma": st["lemma"], "family": st["family"], "goal": st["goal"], "premises": st["premises"]} for st in steps])
+    if res.get("proved"):
+        R.method("lemma library search", "proved", t0, " | ".join(chain) + " | closed by " + name)
+        notes = il.theorem_note([st["family"] for st in steps])
+        R.set(status="proven", certificate="lemma_chain", evidence="chain of named inequalities: " + " ; ".join(chain) + " ; the last goal: " + txt
+              + ((" ; statements (IneqMath): " + " | ".join(notes)) if notes else ""))
+    else:
+        R.method("lemma library search", "chain found, some premises only checked numerically", t0, " | ".join(chain))
+        R.note("a chain of named inequalities works numerically: " + " ; ".join(chain))
+
 def prove(task, R, budget_s):
     syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
     e, op = _rel(task.get("goal"), loc)
@@ -8039,6 +9900,10 @@ def prove(task, R, budget_s):
                 return "sos", "sum of squares (SOS), checked exactly: after clearing positive denominators the numerator P satisfies " + _sos_text(cert, W, free, allpos, mult)
         if allpos and len(free) <= 4 and _cert_buffalo(num, free):
             return "buffalo_way", "Buffalo Way: for every ordering of the variables, writing each as the smaller plus a non-negative gap gives only non-negative coefficients"
+        if allpos and len(free) <= 4 and time.perf_counter() < t_end - 0.5:
+            am = attempt(lambda: _ineq_lib().cert_amgm(num, list(free), time.perf_counter() + min(4.0, (t_end - time.perf_counter()) * 0.3)), max(0.5, min(5.0, (t_end - time.perf_counter()) * 0.35)), None)
+            if am:
+                return "buffalo_amgm", "Buffalo Way + weighted AM-GM (exact rational weights): " + am
         # homogenise with a linear equality L = k (a+b+c = 3 etc.): every monomial of degree j is multiplied by
         # (L/k)^(D-j); on the constraint surface nothing changes, and the result is homogeneous in ALL variables
         lin = [(ce, op) for ce, op in cons if op == "=="]
@@ -8092,6 +9957,10 @@ def prove(task, R, budget_s):
             R.method("certificates", "proved" if name else "none", t0, msg)
             if name and (mn is None or mn > -1e-7):
                 R.set(status="proven", certificate=name, evidence=msg)
+    # lemma library (NeqLIPS scaling lemmas): chains of AM-GM / Cauchy / Hölder / Schur ... steps, each new goal
+    # screened on sample points, closed by the certificates above (2.7.0)
+    if R.out["status"] == "holds_numerically" and not quick and not rest and not elim and time.perf_counter() < t_end - 1.0:
+        attempt(lambda: _lemma_search(task, R, loc, free, rngs, argd, rnd, t_end), max(0.5, t_end - time.perf_counter() - 0.3), None)
     # SOS-Schur hint for three symmetric variables: report the Schur-like decomposition test numerically
     if R.out["status"] != "proven" and len(free) == 3 and equality:
         R.note("equality at %s: try SOS / Schur / tangent-line around that point" % ", ".join("%s=%.4g" % kv for kv in argd.items()))
@@ -10358,7 +12227,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.6.0";   // shown in Settings; see CHANGELOG.md (2.6.0: named-theorem library for the geometry engine)
+  const APP_VERSION = "2.7.0";   // shown in Settings; see CHANGELOG.md (2.7.0: inequality lemma library + exact AM-GM certificates for the algebra solver)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -15169,7 +17038,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   // keep going), a stalled file is retried, and finished files are kept in the browser's Cache Storage so
   // later visits load from disk. A second worker is opened only when files come from that cache.
   const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "exact_check.py", "lemmas.py", "aux_model.py", "theorems.py", "ag_runner.py"];
-  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "solver.py"];
+  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "solver.py"];
   const ENGINE_MB = { geo: 28, alg: 18 };       // approximate download for each stage (first visit only, uncompressed)
   const STALL_MS = 90000;                        // no bytes and no step for this long → give up and report it
   const ENGINE_WORKER_SRC = [
@@ -19035,7 +20904,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   // Vietnamese for the notes under each checked step. Notes come from the geometry step check (JS) and from
   // solver.py (evidence, certificate messages, errors); LaTeX inside them is left alone. Longer patterns first.
-  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way" };
+  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way", buffalo_amgm: "Buffalo Way + AM-GM có trọng số (hệ số hữu tỉ chính xác)", lemma_chain: "chuỗi bất đẳng thức có tên (AM-GM, Cauchy–Schwarz, Hölder, …)" };
   const VI_NOTES = [
     // geometry step check
     [/ \(in the figure written for the check\)/, " (trên hình dựng riêng để kiểm)"],
