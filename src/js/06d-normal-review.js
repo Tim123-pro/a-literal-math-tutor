@@ -291,6 +291,7 @@
       issues.map((f) => "- [" + f.severity + "]" + (f.engine ? " (engine)" : "") + (f.where ? " " + f.where + ":" : "") + " " + f.issue).join("\n"),
       "",
       ctx.solverText ? ctx.solverText + "\n" : "",
+      ctx.knownProof ? ctx.knownProof + "\n" : "",
       ctx.stepsText ? ctx.stepsText + "\n" : "",
       RULES,
       "",

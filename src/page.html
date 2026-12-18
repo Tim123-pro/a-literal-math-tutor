@@ -118,7 +118,7 @@
       <label class="toggle" for="useAG">
         <input type="checkbox" id="useAG" checked>
         <span>Use the proof engines
-          <small>AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Both run in your browser; the first use downloads about 10–20 MB.</small>
+          <small>AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
         </span>
       </label>
       <label class="toggle" for="useWeb">
@@ -164,7 +164,7 @@
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
-      <p class="footnote" id="appVersion">Math Path Tutor 2.10.1</p>
+      <p class="footnote" id="appVersion">Math Path Tutor 2.11.0</p>
     </div>
 
     <div class="preview" id="preview" hidden>
@@ -436,6 +436,10 @@
 {{include:engine-src/ineq_theorems_data.py}}</script>
 <script type="text/plain" data-pyfile="ineq_lib.py">
 {{include:engine-src/ineq_lib.py}}</script>
+<script type="text/plain" data-pyfile="proof_bank_data.py">
+{{include:engine-src/proof_bank_data.py}}</script>
+<script type="text/plain" data-pyfile="proof_bank.py">
+{{include:engine-src/proof_bank.py}}</script>
 <script type="text/plain" data-pyfile="solver.py">
 {{include:engine-src/solver.py}}</script>
 <script type="text/plain" data-pyfile="alg_runner.py">

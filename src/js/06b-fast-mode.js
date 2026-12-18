@@ -402,7 +402,7 @@
     F.note = B[3]; F.offerNormal = !!B[3];
     if (outcome === "geo_open" && geo && geo.status === "proven") F.note = "";
     // engine panels: the answer check (solver panel) and the marked steps (step-check panel)
-    if (res && res.tasks.length) { R.solver = { status: "done", tasks: res.tasks.map((t, i) => Object.assign({}, t, res.claims[i] ? { claim: res.claims[i] } : {})), results: res.results.map((r) => r || { status: "timeout", message: "the engine didn't answer in time" }) }; R.ctx.solverText = solverSummary(R.solver); }
+    if (res && res.tasks.length) { R.solver = { status: "done", tasks: res.tasks.map((t, i) => Object.assign({}, t, res.claims[i] ? { claim: res.claims[i] } : {})), results: res.results.map((r) => r || { status: "timeout", message: "the engine didn't answer in time" }) }; R.ctx.solverText = solverSummary(R.solver); R.ctx.knownProof = knownProofText(R.solver, R.ctx.lang); }
     if (res && res.steps.length) { R.steps = { steps: res.steps, at: Date.now() }; R.ctx.stepsText = stepsSummary(R.steps); }
     if (isSel(R)) { renderSolverPanel(R); renderStepsPanel(R); }
     const checks = [];
