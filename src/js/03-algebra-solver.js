@@ -280,7 +280,7 @@
       stage = "verify";
       runStage(R, "verify", dl(R, "Máy kiểm, rồi 2 người kiểm duyệt", "Engines, then 2 reviewers"));
       const early = examFormatEarly(R, solution, signal);   // the answer-key rewrite runs while the solution is checked
-      const checked = await normalReview(R, solution, research, resolveP, signal);
+      const checked = await normalReview(R, solution, research, resolveP, signal, { loop: "normal" });
       solution = checked.solution;
       const outcome = checked.outcome === "unverified" ? "doubtful" : checked.outcome;
       if (ctx.examStyle) {

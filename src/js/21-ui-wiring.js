@@ -469,6 +469,7 @@
     }
     try {
       const lim = await sample.limits();
+      sampleLimits = lim || null;
       canImages = !!(lim && lim.images);
       canTools = !!(lim && lim.tools) && !!window.math;
       fillModels(!!(lim && Array.isArray(lim.modelTiers) && lim.modelTiers.includes("inherit")));

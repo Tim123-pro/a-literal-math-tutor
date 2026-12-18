@@ -596,6 +596,7 @@
     A.status = "checking"; deepRender(R);
     const early = examFormatEarly(R, solution, signal);   // the presentation rewrite runs while the solution is checked
     const checked = await normalReview(R, solution, research, D.resolveP, signal);
+    (D.reviews = D.reviews || []).push(R.normal);
     A.outcome = checked.outcome; A.normal = normalRecord(R.normal); A.checks = R.checks || "";
     A.status = ["verified", "fixed"].includes(checked.outcome) ? "verified" : checked.outcome === "partial" ? "partial" : "failed";
     solution = checked.solution;
@@ -636,6 +637,7 @@
       deepStage(R, "check");
       const md = deepMarkdownOf(R, win, true);
       const checked = await normalReview(R, md, research, D.resolveP, R.ctl.signal);
+      (D.reviews = D.reviews || []).push(R.normal);
       A.outcome = checked.outcome; A.normal = normalRecord(R.normal); A.checks = R.checks || "";
       if (["verified", "fixed", "partial"].includes(checked.outcome)) {
         const C = checked.solution !== md ? Object.assign({}, win, deepFromMarkdown(checked.solution), { n: win.n, ap: win.ap, methods: win.methods, md: "" }) : win;
@@ -649,6 +651,34 @@
       deepStage(R, "escalate");
     }
     return null;
+  }
+
+  // ---------- research while solving (06g): the reviewed solution with the fewest open problems, repaired with what
+  // research finds, re-checked, until it passes or the next round would not fit Deep's budget ----------
+  async function deepResearch(R, research) {
+    const D = R.deep, ctx = R.ctx, signal = R.ctl.signal;
+    const best = (D.reviews || []).filter((N) => N.solution && N.repaired && (N.open || []).length).sort((a, b) => a.open.length - b.open.length)[0];
+    if (!best) return null;
+    const A = { n: D.attempts.length + 1, kind: "research", status: "solving", outcome: "", ns: [] };
+    D.attempts.push(A);
+    deepStage(R, "check");
+    R.normal = best;
+    best.rounds.forEach((rd) => { rd.blocking = rd.blocking || []; });
+    const solution = await researchLoop(R, best.solution, research, D.resolveP, signal, "deep");
+    const rd = best.rounds[best.rounds.length - 1];
+    best.solution = solution; best.open = rd.blocking;
+    best.outcome = rd.blocking.length ? "unverified" : rd.complete ? "fixed" : "partial";
+    A.outcome = best.outcome; A.normal = normalRecord(best); A.checks = R.checks || "";
+    normalShow(R, true);
+    if (rd.blocking.length) { A.status = "failed"; deepRender(R); return null; }
+    let md = solution;
+    if (ctx.examStyle) { try { md = await examFormatFinal(R, null, solution, signal); } catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; } }
+    const C = Object.assign(deepFromMarkdown(md), { n: D.cands.length + 1, ap: { title: dl(R, "Sửa với tài liệu tìm được", "Repaired with research"), family: "", isNew: false }, status: "verified", fixed: true, partial: best.outcome === "partial", open: [] });
+    C.len = deepLen(C);
+    D.cands.push(C);
+    A.status = best.outcome === "partial" ? "partial" : "verified"; A.cand = C;
+    deepRender(R);
+    return C;
   }
 
   // ---------- stage 2: one polishing round; a rewrite is kept only if it verifies ----------
@@ -742,6 +772,11 @@
         catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; if (e && e.code === "deep_cap") D.capHit = true; else throw e; }
         if (!esc && deepSpare(R) < 2) D.budgetStop = true;
         if (esc) main = esc;
+        // still stuck after the ordinary attempts: research the open gaps until it passes or the budget ends (06g)
+        if (!esc && researchReady(R)) {
+          try { const rs = await deepResearch(R, research); if (rs) main = rs; }
+          catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; if (e && e.code === "deep_cap") D.capHit = true; else throw e; }
+        }
         D.stage1Steps = R.steps;
       }
       D.main = main;
@@ -845,7 +880,8 @@
     const tok = D.tokens != null && R.status !== "running" ? D.tokens : deepTok(R);
     const et = R.engineTools && R.engineTools.calls ? R.engineTools : null;
     return dl(R, "≈ " + deepK(tok) + " token / ngân sách " + deepK(DEEP.tokenBudget) + " (" + Math.round(100 * tok / DEEP.tokenBudget) + "%)", "≈ " + deepK(tok) + " tokens of a " + deepK(DEEP.tokenBudget) + " budget (" + Math.round(100 * tok / DEEP.tokenBudget) + "%)") +
-      (et ? dl(R, " · máy làm " + et.calls + " việc nhỏ cho Claude", " · " + et.calls + " small job" + (et.calls > 1 ? "s" : "") + " done by the engines for Claude") : "");
+      (et ? dl(R, " · máy làm " + et.calls + " việc nhỏ cho Claude", " · " + et.calls + " small job" + (et.calls > 1 ? "s" : "") + " done by the engines for Claude") : "") +
+      (R.research && R.research.searches ? dl(R, " · " + R.research.searches + " lần tìm tài liệu", " · " + R.research.searches + " research search" + (R.research.searches > 1 ? "es" : "")) : "");
   }
   function deepMeta(R) {
     const D = R.deep || {};
@@ -877,7 +913,7 @@
     // the checking panel: the attempts, the computing programs, the final review and the polishing
     const checks = [];
     checks.push("- " + dl(R, "Suy nghĩ sâu v2: ", "Deep thinking v2: ") + nA + dl(R, " lần thử; ", " attempt" + (nA > 1 ? "s" : "") + "; ") + deepUsedOf(D) + dl(R, " lượt gọi Claude; ", " Claude calls; ") + deepCostLine(R, D));
-    D.attempts.forEach((A) => checks.push("  - " + dl(R, "Lần ", "Attempt ") + A.n + " (" + (A.kind === "normal" ? dl(R, "đường của chế độ Bình thường", "Normal mode's path") : dl(R, "cách giải khác: ", "other approaches: ") + A.ns.map((n) => { const X = D.cands.find((c) => c.n === n); return X ? (X.ap.title || X.ap.family) + " — " + deepWord(R, X.status) : ""; }).join("; ")) + "): " + deepWord(R, A.status)));
+    D.attempts.forEach((A) => checks.push("  - " + dl(R, "Lần ", "Attempt ") + A.n + " (" + (A.kind === "normal" ? dl(R, "đường của chế độ Bình thường", "Normal mode's path") : A.kind === "research" ? dl(R, "sửa với tài liệu tìm được trên web", "repaired with web research") : dl(R, "cách giải khác: ", "other approaches: ") + A.ns.map((n) => { const X = D.cands.find((c) => c.n === n); return X ? (X.ap.title || X.ap.family) + " — " + deepWord(R, X.status) : ""; }).join("; ")) + "): " + deepWord(R, A.status)));
     if (D.tir && D.tir.programs && D.tir.programs.length) {
       checks.push("- " + dl(R, "Chương trình của Claude (kiểu NuminaMath, máy chạy SymPy): ", "Claude's own programs (NuminaMath style, run by SymPy): ") + D.tir.programs.filter((x) => x.status === "ok").length + "/" + D.tir.programs.length + dl(R, " chạy xong", " ran") + (D.tir.vote ? dl(R, "; biểu quyết đáp án: " + D.tir.vote.agree + "/" + D.tir.vote.of + " khớp", "; answer vote: " + D.tir.vote.agree + " of " + D.tir.vote.of + " agree") : ""));
       D.tir.programs.forEach((x) => checks.push("  - " + x.purpose + ": " + (x.status === "ok" ? (x.answer || "—") : "? " + x.status)));
@@ -923,7 +959,7 @@
     if (!v1 && (running || D.outcome === "stopped" || D.outcome === "error")) h.push('<ol class="deep-stages">' + DEEP_STAGES.map((s, i) => '<li class="' + (i < si ? "done" : i === si ? (running ? "now" : "stop") : "") + '">' + escapeHtml(dl(R, s[1], s[2])) + "</li>").join("") + "</ol>");
     if ((D.attempts || []).length) {
       h.push('<p class="deep-sub">' + escapeHtml(dl(R, "Các lần thử", "Attempts")) + '</p><ul class="deep-list">');
-      D.attempts.forEach((A) => h.push('<li><span class="badge ' + (cls[A.status] || "") + '">' + escapeHtml(deepWord(R, A.status)) + "</span> " + escapeHtml(dl(R, "Lần ", "Attempt ") + A.n + ": " + (A.kind === "normal" ? dl(R, "đường của chế độ Bình thường", "Normal mode's path") : dl(R, "cách giải khác", "other approaches"))) + "</li>"));
+      D.attempts.forEach((A) => h.push('<li><span class="badge ' + (cls[A.status] || "") + '">' + escapeHtml(deepWord(R, A.status)) + "</span> " + escapeHtml(dl(R, "Lần ", "Attempt ") + A.n + ": " + (A.kind === "normal" ? dl(R, "đường của chế độ Bình thường", "Normal mode's path") : A.kind === "research" ? dl(R, "sửa với tài liệu tìm được", "repaired with research") : dl(R, "cách giải khác", "other approaches"))) + "</li>"));
       h.push("</ul>");
     }
     if ((D.cands || []).length) {
