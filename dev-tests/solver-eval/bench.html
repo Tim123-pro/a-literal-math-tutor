@@ -31,7 +31,7 @@ function call(msg, ms) {
 (async () => {
   const files = {};
   for (const f of FILES) files[f] = await (await fetch(ENGINE + "/" + f)).text();
-  for (const f of ["ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "proof_bank_data.py", "proof_bank.py"]) {   // 2.7.0, only if the engine has them
+  for (const f of ["ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "proof_bank_data.py", "proof_bank.py", "sos_radical.py"]) {   // 2.7.0, only if the engine has them
     const r = await fetch(ENGINE + "/" + f); if (r.ok) files[f] = await r.text();
   }
   const P = await (await fetch("problems.json")).json();
