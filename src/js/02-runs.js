@@ -328,6 +328,7 @@
   function setRunBadge(R, kind, text) { R.badge = { kind, text }; if (isSel(R)) setBadge(kind, text); }
   function setRunSolution(R, text, final) {
     text = stripToolTalk(cleanFiller(text));
+    if (R.ctx.keyStyle) text = stripProcessNotes(text, /Vietnamese/.test(R.ctx.lang || ""));   // 2.13.1: the answer key holds the finished mathematics
     // pure geometry asked for, but the final solution still uses another method: say so in one line, never silently
     if (final && R.ctx.pure) {
       const m = pureBreach(text, /Vietnamese/.test(R.ctx.lang || ""));

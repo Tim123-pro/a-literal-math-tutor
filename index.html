@@ -1037,7 +1037,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
-      <p class="footnote" id="appVersion">Math Path Tutor 2.13.0</p>
+      <p class="footnote" id="appVersion">Math Path Tutor 2.13.1</p>
     </div>
 
     <div class="preview" id="preview" hidden>
@@ -13961,7 +13961,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.13.0";   // shown in Settings; see CHANGELOG.md (2.13.0: engine strategies before giving up)
+  const APP_VERSION = "2.13.1";   // shown in Settings; see CHANGELOG.md (2.13.1: no process notes in the answer key)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -14670,6 +14670,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function setRunBadge(R, kind, text) { R.badge = { kind, text }; if (isSel(R)) setBadge(kind, text); }
   function setRunSolution(R, text, final) {
     text = stripToolTalk(cleanFiller(text));
+    if (R.ctx.keyStyle) text = stripProcessNotes(text, /Vietnamese/.test(R.ctx.lang || ""));   // 2.13.1: the answer key holds the finished mathematics
     // pure geometry asked for, but the final solution still uses another method: say so in one line, never silently
     if (final && R.ctx.pure) {
       const m = pureBreach(text, /Vietnamese/.test(R.ctx.lang || ""));
@@ -16104,12 +16105,78 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   // The answer-key style sets the PRESENTATION only, never the knowledge (owner's correction, 11 Dec 2026): the methods are
   // limited only by "What you already know" / the selected documents; with both empty there are NO LIMITS (up to IMO level).
   function keyPresentation() {
-    return "the answer-key presentation: exactly ONE solution written like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM), one statement per line with its reason in brackets, the answer-key phrases ('Ta có …', 'Áp dụng …', 'Suy ra …', 'Dấu “=” xảy ra khi …', each part ending with 'Vậy …'), no second method, no remarks or notes, and no mention of an engine, a tool, a numeric test or a source. The style limits the PRESENTATION only, never the methods: a method is never a breach of this style";
+    return "the answer-key presentation: exactly ONE solution written like the official answer key of the grade-10 entrance exams (PTNK, Sở GD-ĐT TP.HCM), one statement per line with its reason in brackets, the answer-key phrases ('Ta có …', 'Áp dụng …', 'Suy ra …', 'Dấu “=” xảy ra khi …', each part ending with 'Vậy …'), no second method, no remarks or notes, no process notes (how the solution was found, approaches tried or abandoned, failed attempts, 'chưa có lời giải hoàn chỉnh' inside the solution; the one-sentence '> Hướng suy nghĩ' key-idea line is allowed), and no mention of an engine, a tool, a numeric test or a source. An unfinished part stated in ONE short note under its own heading '## Phần chưa giải được' / '## Not yet solved' after the solution is allowed. The style limits the PRESENTATION only, never the methods: a method is never a breach of this style";
+  }
+  // 2.13.1 (radical-inequality brief, fix 4): the answer key holds the finished mathematics only. The pr15 run mixed its
+  // search into the key ("Hướng suy nghĩ" paragraphs, failed attempts) instead of one short note on what is unsolved.
+  const NO_PROCESS = "NO PROCESS NOTES: the '> Hướng suy nghĩ' line (one sentence) states the key idea of the FINISHED solution; nowhere else write how you searched, approaches you tried or abandoned, failed attempts, guesses or 'chưa có lời giải hoàn chỉnh'. If a part is not finished, write what you did prove as answer-key text, then put ONE short note AFTER ## Solution, under its own heading '## Phần chưa giải được' (English: '## Not yet solved'): one or two sentences naming exactly the claim that is still unproved, and nothing about how you tried.";
+  // safety net for the answer-key style: process notes out of the solution, an unsolved remark into one short note
+  const PROCESS_HEAD = /^(?:hướng suy nghĩ|hướng tiếp cận|hướng giải khác|phân tích(?: bài toán)?|ý tưởng|nhận xét|ghi chú|lưu ý|các cách đã thử|cách (?:đã )?thử|quá trình|nháp|thought process|ideas?|approach(?:es)?|attempts?|analysis|remarks?|notes?|scratch(?: work)?)(?=$|[\s:.,;(—-])/i;
+  const PROCESS_LINE = /(?:(?:^|[\s>*_])ta (?:cũng |đã |còn )?thử(?=\s)|\bthử (?:dùng|áp dụng|cách|hướng)(?=\s)|không thành công|thất bại|cách này không (?:được|hiệu quả|ra)|hướng này không|\bwe (?:also )?tried\b|\bi tried\b|this (?:approach|attempt) (?:fails|failed|does not work|did not work)|did not work|doesn't work)/i;
+  const UNSOLVED_LINE = /(?:chưa có lời giải (?:hoàn chỉnh|đầy đủ)|chưa (?:chứng minh|giải) được|chưa hoàn thành|not (?:a )?complete (?:solution|proof)|incomplete (?:solution|proof)|could not (?:be )?(?:prove|proved|shown|finish|finished|complete|completed)|remains? (?:open|unproved)|not yet (?:proved|proven|solved)|is still (?:open|unproved))/i;
+  const PROCESS_TOP = /^(?:hướng suy nghĩ|hướng tiếp cận|phân tích(?: bài toán)?|các cách đã thử|cách (?:đã )?thử|quá trình|nháp|thought process|approach(?:es)?|attempts?|scratch(?: work)?)(?=$|[\s:.,;(—-])/i;
+  const UNSOLVED_HEAD = /^##(?!#)\s*(?:phần chưa giải được|not yet solved)\s*$/i;
+  function stripProcessNotes(text, vi) {
+    const lines = String(text || "").split("\n");
+    const out = [], notes = [];
+    let top = "", inSol = false, fence = false, math = false, skipTo = 0, ideaSeen = false, inNote = false, inQuote = false;
+    const solHead = /solution|lời giải|bài làm|cách giải|answer|đáp số|đáp án/i;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^\s*```/.test(line)) { fence = !fence; if (!skipTo && !inNote) out.push(line); continue; }
+      if (fence) { if (!skipTo && !inNote) out.push(line); continue; }
+      const h2 = line.match(/^##(?!#)\s*(.*)$/);
+      if (h2) {
+        skipTo = 0; inNote = false; inQuote = false;
+        if (UNSOLVED_HEAD.test(line)) { inNote = true; continue; }
+        if (PROCESS_TOP.test(h2[1].replace(/[*_:]/g, "").trim())) { skipTo = 2; continue; }   // a whole process section
+        top = h2[1]; inSol = solHead.test(top); ideaSeen = false; out.push(line); continue;
+      }
+      if (inNote) { if (line.trim()) notes.push(line.trim()); continue; }
+      const h3 = line.match(/^(#{3,6})\s*(.*)$/);
+      const boldHead = line.match(/^\s*\*\*([^*]{2,60})\*\*\s*:?\s*$/);
+      if (h3 || boldHead) {
+        // a process heading inside the solution: it and its paragraph go (never more: the mathematics after it stays;
+        // later process lines are caught one by one below)
+        const title = (h3 ? h3[2] : boldHead[1]).replace(/[*_:]/g, "").trim();
+        if (skipTo === 2) continue;
+        skipTo = 0;
+        if (inSol && PROCESS_HEAD.test(title)) { skipTo = 7; continue; }
+        if (h3) { ideaSeen = false; inQuote = false; }
+        out.push(line); continue;
+      }
+      if (skipTo === 7 && !line.trim()) { skipTo = 0; out.push(line); continue; }
+      if (skipTo) { if (UNSOLVED_LINE.test(line)) notes.push(line.replace(/^[>\s*_-]+/, "").trim()); continue; }
+      if (!inSol) { out.push(line); continue; }
+      if (/\$\$/.test(line)) { const n = (line.match(/\$\$/g) || []).length; if (n % 2) math = !math; out.push(line); continue; }
+      if (math) { out.push(line); continue; }
+      // the key-idea line: one per part; a blockquote that goes on, or a second one, is process
+      if (/^\s*>/.test(line)) {
+        const idea = /^\s*>\s*\*\*\s*(?:Hướng suy nghĩ|Idea)\s*:?\s*\*\*/i.test(line);
+        if (idea && !ideaSeen) { ideaSeen = true; inQuote = true; out.push(line); continue; }
+        if (inQuote || idea) { if (UNSOLVED_LINE.test(line)) notes.push(line.replace(/^[>\s*_-]+/, "").trim()); continue; }
+        out.push(line); continue;
+      }
+      inQuote = false;
+      if (UNSOLVED_LINE.test(line)) { notes.push(line.replace(/^[\s*_-]+/, "").trim()); continue; }
+      if (PROCESS_LINE.test(line)) continue;
+      out.push(line);
+    }
+    let md = out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    if (notes.length) {
+      // one short note: the first one or two sentences of what was said about the unsolved part
+      const sents = notes.join(" ").replace(/\s+/g, " ").split(/(?<=[.!?])\s+/).filter((x) => x && !PROCESS_LINE.test(x) && !/cách thử|đã thử|các thử|\btried\b|\battempts?\b/i.test(x));
+      const first = (sents.filter((x) => UNSOLVED_LINE.test(x)).concat(sents.filter((x) => !UNSOLVED_LINE.test(x)))).slice(0, 2).join(" ").slice(0, 400);
+      const note = (vi ? "## Phần chưa giải được" : "## Not yet solved") + "\n" + first;
+      const k = md.search(/^##(?!#)\s*(?:Key ideas used|Các ý chính|Ý tưởng chính|Kiến thức sử dụng)/im);
+      md = k > 0 ? md.slice(0, k).trimEnd() + "\n\n" + note + "\n\n" + md.slice(k) : md + "\n\n" + note;
+    }
+    return md;
   }
   // what every solving call is told in the answer-key style (on top of the write-up rules of examStyleBlock)
   function keyRules(ctx) {
     if (!ctx.keyStyle) return "";
-    return "ANSWER-KEY STYLE (Cách trình bày: Đáp án thi vào lớp 10) = PRESENTATION ONLY: exactly ONE solution, written like the official answer key (no second method, no 'Cách 2', no remarks or notes; terse lines 'Ta có …', 'Áp dụng …', 'Suy ra …', each with its reason; equality cases stated; 'Vậy …'); nothing about how the solution was checked. The style never limits the knowledge: " + (noLimits(ctx)
+    return "ANSWER-KEY STYLE (Cách trình bày: Đáp án thi vào lớp 10) = PRESENTATION ONLY: exactly ONE solution, written like the official answer key (no second method, no 'Cách 2', no remarks or notes; terse lines 'Ta có …', 'Áp dụng …', 'Suy ra …', each with its reason; equality cases stated; 'Vậy …'); nothing about how the solution was checked. " + NO_PROCESS + " The style never limits the knowledge: " + (noLimits(ctx)
       ? "the student set NO LIMITS, so use the most effective method at any level, up to olympiad/IMO tools (coordinates, complex numbers, vectors, trigonometry, inversion, projective geometry, calculus …), and write it in this answer-key prose."
       : "the methods are limited only by what the student knows (above); when the problem truly needs more, use it and name it in <methods> / Key ideas used.");
   }
