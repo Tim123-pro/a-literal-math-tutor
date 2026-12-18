@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.10.0 (18 Dec 2026): learned order for the auxiliary-point search, switched on (plan step E5)
+
+The owner trained the ranker on Colab (`train/colab/aux_ranker.ipynb`, 10 000 random figures + the eval set: 114
+relations, 2 847 rows). Leave-one-problem-out mean rank of the first useful auxiliary point: hand-tuned 3.55 → model 1.69.
+- Gate (eval set, run_auto 15 s per goal), Colab: proven 6 = 6, 268.9 → 260.1 s, WRONG 0. Re-run here: proven 6 = 6,
+  226.1 → 221.0 s, WRONG 0. On the goals that get proven the search finds the point much sooner (Colab: m12 24 → 2
+  candidates, 1.4 → 0.3 s; l18 23 → 2; c11 35 → 13, 13.1 → 7.1 s; h01 13 → 6); goals that stay open use their full budget
+  either way.
+- Shipped as `engine-src/aux_model_data.py` (the page embeds .py files); `aux_model.load(True)` uses it.
+  `GEO_AUX_MODEL` in `14-geometry.js` (true) passes `aux_model` to run_auto; false = the hand-tuned order.
+
 ## 2.9.0 (18 Dec 2026): research while solving
 
 Web search used to run once, before solving (problem + curriculum queries). Now the research engine is also a tool used

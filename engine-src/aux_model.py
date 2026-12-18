@@ -57,6 +57,12 @@ def load(spec):
         return None
     if isinstance(spec, dict):
         return spec if spec.get("features") == FEATURES else None
+    if spec is True:                      # 2.10.0: the bundled model ships as a Python module (the page embeds .py files)
+        try:
+            from aux_model_data import MODEL
+            return MODEL if MODEL.get("features") == FEATURES else None
+        except Exception:
+            pass
     path = spec if isinstance(spec, str) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "aux_model.json")
     if path not in _LOADED:
         try:

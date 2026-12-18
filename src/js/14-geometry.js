@@ -43,6 +43,7 @@
   }
 
   // ---------- prompts for the geometry engine ----------
+  const GEO_AUX_MODEL = true;   // 2.10.0: learned order for the aux-point search (aux_model_data.py, owner's Colab run; gate PASS). false = hand-tuned order
   const AG_LANG = [
     "ALPHAGEOMETRY 2 PREDICATES (point names only; angles are directed angles between LINES, measured mod 180°):",
     "coll a b c …            a, b, c, … are collinear",
@@ -327,7 +328,7 @@
       while (wantSynth(g)) {
         const left = (end - Date.now()) / 1000;
         if (left < 1) break;
-        r = await AG.run(Object.assign(base(), { goal: g.pred, mode: "auto", aux: R.ag.aux, start, seconds: Math.min(slice, left), limit: left }), 200000);
+        r = await AG.run(Object.assign(base(), { goal: g.pred, mode: "auto", aux: R.ag.aux, aux_model: GEO_AUX_MODEL, start, seconds: Math.min(slice, left), limit: left }), 200000);
         if (signal.aborted) throw { code: "cancelled" };
         tried += r.tried || 0;
         if (r.status === "proven") { if (wantSynth(g)) { addAux(r.aux, g, r); await recheck(); } break; }
