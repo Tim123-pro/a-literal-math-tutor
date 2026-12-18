@@ -222,7 +222,7 @@
     const claims = tasks.map((t, i) => fastClaim(P, i));
     const plug = tasks.map((t, i) => fastPlugBack(t, claims[i]));
     if (plug.length && plug.every((x) => x === true)) setRunBadge(R, "", fastL(R, "Nhanh · đã thử bằng số, máy đang kiểm", "Fast · checked by substitution, engine still checking"));
-    const stepTasks = R.useAG === false ? [] : P.checks.map((c, i) => Object.assign({}, c.task, { id: "s" + i }));
+    const stepTasks = R.useAG === false ? [] : P.checks.map((c, i) => Object.assign({}, c.task, { id: "s" + i, step: true }));
     if (tasks.length || stepTasks.length) fastStage(R, 0.7, fastL(R, "Máy đang kiểm đáp án", "The engine is checking the answer"));
     const ansP = answerP || fastEngineAnswer(R, P);
     const stepP = stepTasks.length ? ALG.run({ mode: "solve", tasks: stepTasks, seconds: FAST.stepSeconds }, (FAST.stepSeconds + 20) * 1000) : null;

@@ -137,7 +137,8 @@
       if (r.certificate) line += ". Certificate: " + r.certificate;
       if (r.sos) line += ". SOS: " + r.sos + " (a ready-made proof: P is the numerator after clearing denominators)";
       if (r.isolated) line += ". Isolating the parameter: $" + r.isolated + "$";
-      if (r.argmin && r.status === "false") line += ". Counterexample: " + JSON.stringify(r.argmin);
+      if (r.argmin && r.status === "false" && !/fails at/.test(r.evidence || "")) line += ". Counterexample: " + JSON.stringify(r.argmin);
+      if (r.tightness && r.tightness.tight && r.tightness.text) line += ". Tightness: " + r.tightness.text;
       if (r.at) line += ". Attained at " + Object.entries(r.at).map(([k, v]) => k + " = " + v).join(", ");
       if (r.closed_form) line += ". Closed form: $" + r.closed_form + "$";
       if (r.period) line += ". Period " + r.period;
