@@ -167,11 +167,24 @@
     steps.filter((st) => st.check === "alg" && !(st.task && typeof st.task === "object")).forEach((st) => Object.assign(st, { status: "unchecked", note: "no task" }));
     if (algSteps.length) {
       runStatus(R, "The algebra solver is checking " + algSteps.length + " algebraic step" + (algSteps.length > 1 ? "s" : "") + "…");
-      const out = await ALG.run({ mode: "solve", tasks: algSteps.map((st, i) => Object.assign({ id: "s" + i }, st.task)), seconds: Math.min(40, 6 + 3 * algSteps.length) }, 90000);
+      const out = await ALG.run({ mode: "solve", tasks: algSteps.map((st, i) => Object.assign({ id: "s" + i, step: true }, st.task, stepEquality(R, st))), seconds: Math.min(40, 6 + 3 * algSteps.length) }, 90000);
       if (signal.aborted) throw { code: "cancelled" };
       algSteps.forEach((st, i) => applyStepResult(st, (out && out.results && out.results[i]) || { status: out.status || "error", message: out.message }));
     }
     return steps;
+  }
+  // the problem's own equality case (from the solver stage), for an inequality step of the same part: the engine then
+  // reports a step that is true but not an equality there (it loses, so a chain through it can't reach a tight target)
+  function stepEquality(R, st) {
+    const t = st.task || {};
+    if (String(t.kind || "").toLowerCase() !== "prove" || !/[<>]/.test(String(t.goal || ""))) return {};
+    const S = R.solver;
+    if (!S || !S.results) return {};
+    const hits = S.results.map((r, i) => ({ r, t: S.tasks[i] || {} })).filter(({ r, t: mt }) => mt.kind === "prove" && r && r.equality && r.argmin && ["proven", "holds_numerically"].includes(r.status));
+    const same = hits.filter(({ t: mt }) => (mt.part || "") === (st.part || ""));
+    const h = same.length === 1 ? same[0] : hits.length === 1 ? hits[0] : null;
+    if (!h) return {};
+    return { equality_at: h.r.argmin, equality_ray: !!(h.r.tightness && h.r.tightness.homogeneous) };
   }
   // one algebra step's engine result → its status (proven, numeric, false, unchecked) and note
   function applyStepResult(st, r) {
@@ -184,6 +197,11 @@
     else if (lv === "EXACT" || lv.startsWith("EXACT") || lv === "COMPUTED") Object.assign(st, { status: "proven", note: r.evidence || (r.certificate ? "certificate: " + r.certificate : "checked exactly") });
     else if (lv === "NUMERIC EVIDENCE ONLY" || lv.startsWith("VERIFIED ON SMALL") || lv.startsWith("PATTERN")) Object.assign(st, { status: "numeric", note: r.evidence || "holds in every numeric test" });
     else Object.assign(st, { status: "unchecked", note: r.message || "the solver couldn't settle it" });
+    if (r.lossy && st.status !== "false") {
+      st.lossy = r.lossy;
+      const ln = (r.notes || []).find((x) => /^true, but it is not an equality/.test(x));
+      if (ln) st.note = (st.note ? st.note + "; " : "") + ln;
+    }
   }
   const STEP_WORDS = { config: "DEPENDS ON THE CONFIGURATION (needs a justification or a case split)", proven: "PROVED (exact)", general: "TRUE IN GENERAL (own figure + random figures)", numeric: "NUMERICALLY TRUE", figure: "TRUE IN THE FIGURE", false: "FALSE", unchecked: "NOT CHECKED", skip: "" };
   function stepsSummary(S) {
@@ -233,6 +251,9 @@
     [/substituting (.+?), every coefficient is non-negative/, "đặt $1, mọi hệ số đều không âm"],
     // solver.py: extremum, identity, inequality
     [/the bound holds by /, "cận đúng nhờ: "], [/ and is attained at /, "; dấu bằng đạt tại "],
+    [/the inequality fails at the problem's equality case/, "bất đẳng thức sai tại điểm xảy ra dấu bằng của bài"],
+    [/true, but it is not an equality at the problem's equality case (.+?) \(left side (.+?), right side (.+?)\): it loses there, so a chain of estimates through it cannot reach a target that is an equality at that point/, "đúng, nhưng không xảy ra dấu bằng tại điểm dấu bằng của bài $1 (vế trái $2, vế phải $3): bước này làm mất ở đó, nên chuỗi đánh giá đi qua nó không thể tới được bất đẳng thức cần chứng minh"],
+    [/: left side (.+?), right side (.+?)(?= \(exact|$)/, ": vế trái $1, vế phải $2"], [/ \(exact point, checked to 50 digits\)/, " (điểm chính xác, đã kiểm tới 50 chữ số)"],
     [/the inequality fails at/, "bất đẳng thức sai tại"], [/the two sides differ, e\.g\. by/, "hai vế khác nhau, ví dụ lệch"],
     [/the difference simplifies to 0 exactly/, "hiệu rút gọn chính xác về 0"],
     [/zero to 30\+ digits at (\d+) random points/, "bằng 0 tới hơn 30 chữ số tại $1 điểm ngẫu nhiên"],

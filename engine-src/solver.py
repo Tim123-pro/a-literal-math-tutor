@@ -1261,6 +1261,209 @@ def _lemma_search(task, R, loc, free, rngs, argd, rnd, t_end):
         R.method("lemma library search", "chain found, some premises only checked numerically", t0, " | ".join(chain))
         R.note("a chain of named inequalities works numerically: " + " ; ".join(chain))
 
+# ---------------------------------------------------------------- step check helpers (2.8.0): readable counterexamples, tightness
+def _num_text(v):
+    """A value for a note: exact when it is a small rational, else 6 significant digits."""
+    try:
+        q = sp.nsimplify(v, rational=False) if not isinstance(v, sp.Basic) else v
+        if isinstance(q, sp.Rational) and abs(q.q) <= 1000 and abs(q.p) < 10 ** 9: return sp.sstr(q)
+        f = _evalf(q, None, 30)
+        return ("%.6g" % f) if f is not None else str(q)
+    except Exception:
+        return str(v)
+
+def _sides(goal, loc):
+    a, op, b = _split_rel(str(goal))
+    if op is None: return None
+    return _expr(a, loc), _expr(b, loc)
+
+def _in_domain(s, v, rngs, explicit):
+    if s.is_integer and v != int(v): return False
+    if s.is_positive and not v > 0: return False
+    if s.is_nonnegative and not v >= 0: return False
+    if explicit and s in rngs:
+        lo, hi = rngs[s]
+        if not (lo - 1e-12 <= v <= hi + 1e-12): return False
+    return True
+
+def _nice_counterexample(task, g, free, elim, rest, rngs, Fg, cons_f, x, deadline):
+    """A simple point where g < 0 (small integers and halves first, then the minimiser snapped and rescaled),
+    verified with 50-digit evaluation of the exact expression. Returns {symbol: Rational} for every variable or None."""
+    from fractions import Fraction as Fr
+    import itertools
+    explicit = isinstance(task.get("range"), dict) and bool(task.get("range"))
+    n = len(free)
+    cands = set()
+    def add(vals):
+        try:
+            t = tuple(Fr(v).limit_denominator(12) if not isinstance(v, Fr) else v for v in vals)
+            if all(_in_domain(s, float(v), rngs, explicit) for s, v in zip(free, t)): cands.add(t)
+        except Exception:
+            pass
+    if x is not None and n:
+        vecs = [list(x)] + [[v / abs(x[i]) for v in x] for i in range(n) if abs(x[i]) > 1e-6]
+        for vec in vecs:
+            for d in (1, 2, 3, 4):
+                add([Fr(round(v * d), d) for v in vec])
+            add([Fr(v).limit_denominator(10) for v in vec])
+    if 1 <= n <= 4:
+        def vals(s):
+            if s.is_integer: base = [1, 2, 3, 0, -1, 4, -2, 5]
+            elif s.is_positive: base = [1, 2, 3, Fr(1, 2), 4, 5]
+            elif s.is_nonnegative: base = [0, 1, 2, 3, Fr(1, 2), 4]
+            else: base = [0, 1, -1, 2, -2, 3, -3, Fr(1, 2)]
+            return base[:6 if n <= 3 else 4]
+        for t in itertools.product(*[vals(s) for s in free]): add(t)
+    def cost(t): return (sum(v.denominator for v in t), sum(abs(v.numerator) for v in t))      # integers first
+    tried = 0
+    for t in sorted(cands, key=cost):
+        if time.perf_counter() > deadline or tried >= 8: break
+        fv = [float(v) for v in t]
+        if any(c(*fv) is False for c in cons_f): continue
+        v = Fg(*fv)
+        if not (math.isfinite(v) and v < -1e-12): continue
+        tried += 1
+        subs = {s: sp.Rational(v_.numerator, v_.denominator) for s, v_ in zip(free, t)}
+        ex = _evalf(g, subs, 50)
+        if ex is None or not ex < -1e-40: continue
+        pt = dict(subs)
+        for s, val in elim.items():
+            pt[s] = sp.nsimplify(sp.sympify(val).subs(subs))
+        if not _constraints_ok(rest, subs): continue
+        return pt
+    return None
+
+def _relative_hessian(Fg, x, scale):
+    """Hessian of g/scale at x in relative coordinates (x_i x_j H_ij when every x_i > 0), by central differences."""
+    import numpy as np
+    n = len(x); x = np.array(x, dtype=float)
+    rel = all(v > 0 for v in x)
+    h = np.array([1e-3 * (abs(v) if rel else max(1.0, abs(v))) for v in x])
+    def F(y): return Fg(*y)
+    f0 = F(x)
+    H = np.zeros((n, n))
+    for i in range(n):
+        for j in range(i, n):
+            if i == j:
+                e = np.zeros(n); e[i] = h[i]
+                H[i, i] = (F(x + e) - 2 * f0 + F(x - e)) / h[i] ** 2
+            else:
+                ei = np.zeros(n); ei[i] = h[i]; ej = np.zeros(n); ej[j] = h[j]
+                H[i, j] = H[j, i] = (F(x + ei + ej) - F(x + ei - ej) - F(x - ei + ej) + F(x - ei - ej)) / (4 * h[i] * h[j])
+    if not np.all(np.isfinite(H)): return None, rel
+    if rel: H = H * np.outer(x, x)
+    return H / scale, rel
+
+def _tightness(R, task, loc, f, free, elim, Fg, cons_f, argd, x):
+    """Layer 1 of the algebra plan: how much room an inequality leaves at its equality case, so a solution
+    knows which estimates it can afford. Sets R.out['tightness'] = {at, eigen, nearby, homogeneous, tight, text}."""
+    import numpy as np
+    sd = _sides(task.get("goal"), loc)
+    if not sd or x is None: return
+    L, Rr = sd
+    allv = list(free) + list(elim.keys())
+    FR = _lam(Rr, allv)          # one side only: the other is R ± g (g = Fg, already compiled)
+    FE = [_lam(sp.sympify(val), free) for val in elim.values()]
+    sgn = 1.0 if _split_rel(str(task.get("goal")))[1] in (">=", ">") else -1.0
+    def sides_at(y):
+        r_ = FR(*(list(y) + [fe(*y) for fe in FE]))
+        return r_ + sgn * Fg(*y), r_
+    Lv, Rv = sides_at([float(v) for v in x])
+    if not (math.isfinite(Lv) and math.isfinite(Rv)): return
+    scale = max(abs(Lv), abs(Rv), 1e-12)
+    H, rel = _relative_hessian(Fg, x, scale)
+    if H is None: return
+    ev = sorted(float(e) for e in np.linalg.eigvalsh((H + H.T) / 2))
+    big = max(abs(e) for e in ev) if ev else 0
+    soft = [e for e in ev if e > 1e-6 * max(big, 1e-9)]
+    # LHS/RHS when one variable moves 20 % away from the equality case (the student-level picture of tightness)
+    nearby = None
+    if Lv > 0 and Rv > 0:
+        for i in range(len(free)):
+            for k in (1.2, 0.8):
+                y = [float(v) for v in x]; y[i] = y[i] * k if abs(y[i]) > 1e-9 else y[i] + (k - 1)
+                if any(c(*y) is False for c in cons_f): continue
+                l_, r_ = sides_at(y)
+                if not (math.isfinite(l_) and math.isfinite(r_)) or l_ <= 0 or r_ <= 0: continue
+                q = max(l_ / r_, r_ / l_)
+                if nearby is None or q < nearby[0]: nearby = (q, {str(s): round(v, 4) for s, v in zip(free, y)})
+    homog = False
+    if not elim and free:
+        rr = random.Random(3); ratios = []
+        for _ in range(3):
+            p = [rr.uniform(0.5, 2.0) for _ in free]
+            g1, g2 = Fg(*p), Fg(*[2 * v for v in p])
+            if math.isfinite(g1) and math.isfinite(g2) and abs(g1) > 1e-9: ratios.append(g2 / g1)
+        homog = len(ratios) >= 2 and max(ratios) - min(ratios) < 1e-6 * max(abs(r_) for r_ in ratios)
+    tight = (nearby is not None and nearby[0] < 1.005) or (soft and soft[0] < 0.02)
+    at_txt = ", ".join("%s = %s" % (k, _num_text(v)) for k, v in (R.out.get("equality_case") or {k: v for k, v in argd.items()}).items())
+    txt = "equality at " + at_txt
+    if nearby: txt += "; moving one variable by 20%% from there changes LHS/RHS only to %.5g (at %s)" % (nearby[0], ", ".join("%s = %s" % kv for kv in nearby[1].items()))
+    if soft: txt += "; second-order margin (eigenvalues of the %sHessian of (LHS - RHS)/RHS): %s" % ("relative " if rel else "", ", ".join("%.3g" % e for e in soft[:4]))
+    if tight: txt += ". VERY TIGHT: an estimate that is not exact to second order at the equality case (most AM-GM, Cauchy, Hölder, power-mean or tangent-line steps applied to whole terms) makes the inequality false; check every intermediate inequality numerically before using it"
+    R.set(tightness={"at": {k: float(v) for k, v in argd.items()}, "eigen": soft[:6], "nearby": nearby[0] if nearby else None, "homogeneous": homog, "tight": bool(tight), "text": txt})
+
+def _explain_counterexample(task, R, loc, g, free, elim, rest, rngs, Fg, cons_f, arg, t_end):
+    """Replace the minimiser's float point by a simple exact one when there is one, and give both sides there."""
+    pt = attempt(lambda: _nice_counterexample(task, g, free, elim, rest, rngs, Fg, cons_f, arg, min(t_end - 0.2, time.perf_counter() + 1.5)), 2.0, None)
+    sd = _sides(task.get("goal"), loc)
+    if pt is None:
+        if arg is None or not sd: return
+        pt = dict(zip(free, [sp.Float(v, 15) for v in arg]))
+        for s_, val in elim.items(): pt[s_] = sp.sympify(val).subs(pt)
+        exact = False
+    else:
+        exact = True
+    order = [str(raw).partition(":")[0].strip() for raw in task.get("vars") or []]
+    pt = dict(sorted(pt.items(), key=lambda kv: order.index(str(kv[0])) if str(kv[0]) in order else 99))
+    where = ", ".join("%s = %s" % (str(s_), sp.sstr(v) if exact else "%.6g" % float(v)) for s_, v in pt.items())
+    sides = ""
+    if sd:
+        Lv, Rv = sd[0].subs(pt), sd[1].subs(pt)
+        sides = ": left side %s, right side %s" % (_num_text(sp.nsimplify(Lv) if exact else Lv), _num_text(sp.nsimplify(Rv) if exact else Rv))
+    R.set(evidence="the inequality fails at " + where + sides + (" (exact point, checked to 50 digits)" if exact else ""),
+          argmin={str(s_): float(v) for s_, v in pt.items()})
+    if exact: R.set(counterexample={str(s_): _latex(v) for s_, v in pt.items()})
+
+def _lossy_check(R, task, loc, f, syms_d, cons, mn_ok):
+    """A true step whose two sides differ at the PROBLEM's equality case (task.equality_at) loses there: a chain
+    through it can't reach a tight target. Also catches a step that is false at that point."""
+    eq = task.get("equality_at")
+    if not isinstance(eq, dict) or not eq: return
+    if any(k not in eq for k in syms_d): return
+    sd = _sides(task.get("goal"), loc)
+    if not sd: return
+    L, Rr = sd
+    if L.is_number or Rr.is_number: return          # a sign fact (… > 0), not an estimate
+    base = {syms_d[k]: sp.Float(float(eq[k]), 20) for k in syms_d}
+    pts = [base]
+    if task.get("equality_ray"):
+        t = sp.Symbol("t", positive=True)
+        for ce, op in cons:
+            if op != "==": continue
+            try:
+                ray = sp.expand(ce.subs({s: t * v for s, v in base.items()}))
+                for r_ in sp.Poly(ray, t).nroots(n=20):
+                    if abs(sp.im(r_)) < 1e-12 and sp.re(r_) > 0: pts.append({s: v * sp.re(r_) for s, v in base.items()})
+            except Exception:
+                pass
+    for P in pts:
+        if any(not _in_domain(s, float(v), {}, False) for s, v in P.items()): continue
+        if cons and not _constraints_ok(cons, P, 1e-7): continue
+        Lv, Rv, fv = _evalf(L, P, 30), _evalf(Rr, P, 30), _evalf(f, P, 30)
+        if Lv is None or Rv is None or fv is None: return
+        scale = max(abs(Lv), abs(Rv), 1e-12)
+        where = ", ".join("%s = %s" % (str(s), _num_text(sp.nsimplify(float(v), tolerance=1e-9, rational=True))) for s, v in P.items())
+        if fv / scale < -1e-7:
+            R.set(status="false", answer_latex="\\text{counterexample}", argmin={str(s): float(v) for s, v in P.items()},
+                  counterexample={str(s): _latex(sp.nsimplify(float(v), tolerance=1e-9, rational=True)) for s, v in P.items()},
+                  evidence="the inequality fails at the problem's equality case %s: left side %s, right side %s" % (where, _num_text(sp.Float(Lv, 15)), _num_text(sp.Float(Rv, 15))))
+            return
+        if fv / scale > 1e-6 and mn_ok:
+            R.set(lossy={"at": {str(s): float(v) for s, v in P.items()}, "gap": fv / scale, "left": Lv, "right": Rv})
+            R.note("true, but it is not an equality at the problem's equality case %s (left side %s, right side %s): it loses there, so a chain of estimates through it cannot reach a target that is an equality at that point" % (where, _num_text(sp.Float(Lv, 15)), _num_text(sp.Float(Rv, 15))))
+        return
+
 def prove(task, R, budget_s):
     syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
     e, op = _rel(task.get("goal"), loc)
@@ -1295,13 +1498,28 @@ def prove(task, R, budget_s):
     if mn is not None and mn < -1e-7:
         R.set(status="false", min=mn, argmin=argd, answer_latex="\\text{counterexample}",
               evidence="the inequality fails at " + ", ".join("%s = %.6g" % kv for kv in argd.items()))
+        if not quick:
+            _explain_counterexample(task, R, loc, g, free, elim, rest, rngs, Fg, cons_f, arg, t_end)
         return
+    if not quick and (mn is None or mn >= -1e-7):
+        # the minimiser can stop at the equality case and miss a negative region: small exact points as a second net
+        pt = attempt(lambda: _nice_counterexample(task, g, free, elim, rest, rngs, Fg, cons_f, arg, time.perf_counter() + 0.8), 1.0, None)
+        if pt:
+            R.method("simple exact points", "counterexample", t0)
+            R.set(status="false", answer_latex="\\text{counterexample}")
+            _explain_counterexample(task, R, loc, g, free, elim, rest, rngs, Fg, cons_f, [float(pt[s_]) for s_ in free], t_end)
+            return
     if mn is not None and strict and abs(mn) < 1e-9:
         R.note("the difference reaches 0 numerically: the strict inequality may fail at the equality point")
     equality = mn is not None and abs(mn) < 1e-7
     R.set(status="holds_numerically" if mn is not None else "unknown", min=mn, argmin=argd, equality=equality)
     if equality:
         R.set(equality_case={k: _latex(attempt(recognise, 0.5, None, mpmath.mpf(v_), 2, 200, 1e-6) or sp.Float(v_, 6)) for k, v_ in argd.items()})
+    if not quick and task.get("equality_at"):
+        attempt(lambda: _lossy_check(R, task, loc, f, syms_d, cons, True), 2.0, None)
+        if R.out["status"] == "false": return
+    if equality and not quick and not task.get("step") and 1 <= len(free) <= 4 and time.perf_counter() < t_end - 1.0:
+        attempt(lambda: _tightness(R, task, loc, f, free, elim, Fg, cons_f, argd, arg), 1.5, None)
     # --- certificates, cheapest first
     def denom_sign_ok(den):
         if den.is_positive: return True

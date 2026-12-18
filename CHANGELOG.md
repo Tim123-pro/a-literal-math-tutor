@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.8.0 (18 Dec 2026): checking Claude's inequality steps (algebra plan, layers 1 + 5)
+
+- **Exact, simple counterexamples.** A false inequality (a step of Claude's solution, or the problem) is now refuted at a
+  simple point: small integers and halves first, then the minimiser's point snapped and rescaled, each checked with a
+  50-digit evaluation of the exact expression. The note gives both sides, e.g. the fake Hölder step of pr15: "fails at
+  a = 1, b = 1, c = 2: left side 989.033, right side 1008 (exact point …)". Under a constraint (a + b + c = 3) the
+  eliminated variable is part of the point. The repair prompts of Fast, Normal and Deep get this note as before.
+- **A second net for counterexamples.** The minimiser can stop at the equality case and miss a negative region
+  (a³+b³+c³ ≥ 3abc + (a−b)²(a+b+c), false at (1, 3, 2), was "holds numerically" in 1.9 s): the same small exact points
+  are now screened for every inequality (≈ 10 ms) and refute it in 0.03 s.
+- **Lossy steps.** The step check passes the problem's equality case (from the solver stage) to every inequality step of
+  the same part. A step that is true but not an equality there is reported ("true, but it is not an equality at the
+  problem's equality case …: a chain through it cannot reach the target"); it stays proved / numeric (a warning for the
+  reviewers and the repair, never a false step). Sign facts (… > 0) and identities are never called lossy. A step that
+  is false at that point is refuted there.
+- **Tightness of the problem.** For a prove task with an equality case: LHS/RHS when one variable moves 20 % away, the
+  relative Hessian of (LHS − RHS)/RHS (scale-free eigenvalues) and homogeneity. Very tight problems (pr15: 1.0002, eigenvalues
+  0.0208) get one line in the solver summary that every solve prompt reads, telling Claude that estimates not exact to
+  second order at the equality case will fail. Not computed for step tasks (`step: true`).
+- Numbers: solver eval 85 problems native 80 right / 5 unsure / 0 WRONG before and after; the 17 prove problems 11.23 →
+  11.38 s (mean of 3 runs, +9 ms per problem, within run-to-run noise of ±0.3 s). Six false intermediate inequalities: 2.7.0
+  refuted 5 (float points such as a = 12, b = 6.32769), 2.8.0 all 6 at exact simple points.
+- Tests: `dev-tests/test_ineq_steps.py` (engine), `dev-tests/e2e_ineq_steps.py` (Normal mode, mock Claude, real engine).
+
 ## 2.7.0 (18 Dec 2026): inequality lemma library for the algebra solver
 
 The algebra solver could only certify inequalities that are polynomial after clearing denominators; anything with a
