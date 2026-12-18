@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.9.0 (18 Dec 2026): research while solving
+
+Web search used to run once, before solving (problem + curriculum queries). Now the research engine is also a tool used
+WHILE solving, and only when the solver is really stuck (brief `claude/research-loop-brief.md`).
+
+- **`research` tool** (06f/06g) next to solve / check / sympy / geo_*: Deep's solve calls can look up a missing lemma,
+  theorem, formula or known result. One call = ≤ 3 queries, a 30 s deadline, cached per run; the useful lines (sharing
+  words with the question or carrying a formula / named result) are kept, ≤ 1500 chars, with source numbers; logged in
+  the checking panel and added to the sources panel under "Found while solving." The prompt says web results are
+  unverified: check them, never cite them as proven.
+- **Research when stuck** (`researchLoop`, 06g; used by `normalReview` in Normal, and by Deep after attempt 1 and the
+  escalation have failed). A gap is stuck when it survived one ordinary repair (a step still false / configuration-
+  dependent / only "holds numerically", a reviewer issue still open), a geometry goal the engines could not prove, or
+  Claude says it lacks a fact (`<missing>…</missing>` at the end of a research repair). Targeted queries are built from
+  the gap (its formula, then the step and the problem's topic), one light call reads the results into statements, each
+  with one machine check, and the **engines verify every finding before use**: algebra claims through the solver's
+  prove (with the 134-lemma library), geometry predicates with the exact check, then DDAR tries the gap's claim with the
+  true lemma assumed. A finding the engine refutes is dropped and reported ("dropped (the engine found it false)").
+- **Loop until solved**: research → repair with the verified findings (marked PROVED / TRUE in the figure / numeric /
+  NOT checked) → engines + reviewers → again. No fixed number of rounds or searches. Stops when the solution passes, when
+  the next round does not fit the budget, or when nothing new is found; what is still open is reported, no fake proof.
+- **Budget**: before every research round and every repair the round is estimated (repair prompt chars / 3.2 +
+  measured repair output + the search results kept + the most expensive review round measured in this run, + 20 %) and
+  compared with what is left: Normal 200k estimated tokens per run, Deep `DEEP.tokenBudget` and `DEEP.maxCalls`
+  (never the cap). The prompt must also fit `sample.limits().maxPromptBytes`. Carried context stays small: the open
+  problems, ≤ 4 findings, source numbers.
+- **No-progress guard** (not a round cap): a gap that gets nothing new twice is searched with a different query, then
+  reported open.
+- Unchanged: web off / not connected (same calls and prompts as 2.8.0), Fast mode, the ordinary repair's prompt, and
+  every run whose first repair fixes it.
+- Tests: `dev-tests/e2e_research_loop.py` (harness: `scenario.web` mocks Parallel Search; `window.__searches`).
+
 ## 2.8.0 (18 Dec 2026): checking Claude's inequality steps (algebra plan, layers 1 + 5)
 
 - **Exact, simple counterexamples.** A false inequality (a step of Claude's solution, or the problem) is now refuted at a
