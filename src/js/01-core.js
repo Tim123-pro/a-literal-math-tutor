@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.8.0";   // shown in Settings; see CHANGELOG.md (2.8.0: inequality step check: exact counterexamples, lossy steps, tightness)
+  const APP_VERSION = "2.9.0";   // shown in Settings; see CHANGELOG.md (2.9.0: research while solving)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -84,7 +84,7 @@
   };
 
   let sample = null, mcp = null, downloads = null;
-  let canImages = false, canTools = false, webReady = false;
+  let canImages = false, canTools = false, webReady = false, sampleLimits = null;
   let imageFile = null, imageUrl = null;
 
   // ---------- rendering helpers ----------

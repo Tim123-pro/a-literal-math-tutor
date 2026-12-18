@@ -129,6 +129,7 @@
         return [{ lemmas: lem, aux_points: aux, routes }, lem.length + " lemmas, " + aux.length + " points"];
       }
     });
+    if (researchReady(R)) list.push(researchTool(R, signal));   // 2.9.0: look up a missing fact (06g)
     list.push({
       name: "numeric",
       description: "Numeric tests in math.js syntax. op 'evaluate': items [{expr, vars}] (≤ 40); op 'sign_scan': expr, variable, from, to (sign runs of a one-variable expression); op 'integrate': expr, variable, from, to. Evidence only, never a proof.",
@@ -174,7 +175,7 @@
     }));
     const names = list.map((T) => T.name);
     const prompt = [
-      "ENGINE TOOLS (optional; at most " + ENGINE_TOOLS.maxCalls + " calls; several in one turn run at the same time): " + names.join(", ") + ". Call one when it REPLACES guessing or a long hand computation: solve or check an equation, inequality or value exactly, run a short SymPy computation" + (geo ? ", test geometry claims in the figure (geo_check), try a deduction (geo_prove), or get the lemmas and auxiliary points the engine found (geo_ideas)" : "") + ". Batch claims into one call. Do not call a tool for what you are already sure of. Write nothing before or between tool calls; after the last one write the complete answer in the required format. Never mention the tools in the solution: it must stand on its own as an answer-key solution.",
+      "ENGINE TOOLS (optional; at most " + ENGINE_TOOLS.maxCalls + " calls; several in one turn run at the same time): " + names.join(", ") + ". Call one when it REPLACES guessing or a long hand computation: solve or check an equation, inequality or value exactly, run a short SymPy computation" + (geo ? ", test geometry claims in the figure (geo_check), try a deduction (geo_prove), or get the lemmas and auxiliary points the engine found (geo_ideas)" : "") + (names.includes("research") ? ", or look up a fact, lemma, formula or known result you are really missing (research: only when one is missing; its web results are unverified, so check them and never cite them as proven)" : "") + ". Batch claims into one call. Do not call a tool for what you are already sure of. Write nothing before or between tool calls; after the last one write the complete answer in the required format. Never mention the tools in the solution: it must stand on its own as an answer-key solution.",
       geo ? "FORMAL STATEMENT for the geometry tools (use exactly these lowercase point names):\n" + formalText(R.ag.form, R.ag.aux || []) : ""
     ].filter(Boolean).join("\n");
     return {

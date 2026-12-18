@@ -212,7 +212,8 @@
     if (!R.steps && isSel(R)) renderStepsPanel(R);
     const S = R.steps && R.steps.steps ? R.steps.steps.filter((st) => st.status && st.status !== "skip") : [];
     rd.steps = S.length ? S.filter((st) => ["proven", "general", "numeric"].includes(st.status)).length + "/" + S.length : "";
-    stepsBad(R).forEach((st) => rd.engine.push({ severity: st.status === "false" ? "critical" : "major", where: (st.part ? st.part + ") " : "") + (st.say || st.pred || ""), issue: st.status === "false" ? dl(R, "SAI theo máy kiểm: ", "FALSE in the engine check: ") + (isVi(R) ? viNote(st.note) : st.note || "") : dl(R, "phụ thuộc cấu hình, cần lý giải hoặc chia trường hợp: ", "depends on the configuration; needs a justification or a case split: ") + (isVi(R) ? viNote(st.note) : st.note || ""), engine: true, real: true, who: "engine" }));
+    stepsBad(R).forEach((st) => rd.engine.push({ severity: st.status === "false" ? "critical" : "major", where: (st.part ? st.part + ") " : "") + (st.say || st.pred || ""), issue: st.status === "false" ? dl(R, "SAI theo máy kiểm: ", "FALSE in the engine check: ") + (isVi(R) ? viNote(st.note) : st.note || "") : dl(R, "phụ thuộc cấu hình, cần lý giải hoặc chia trường hợp: ", "depends on the configuration; needs a justification or a case split: ") + (isVi(R) ? viNote(st.note) : st.note || ""), engine: true, real: true, who: "engine", task: st.task || null, pred: st.pred || "", part: st.part || "" }));
+    rd.numeric = S.filter((st) => st.status === "numeric").map((st) => ({ say: st.say || "", task: st.task || null, part: st.part || "" }));   // research gaps (06g)
     if (rd.engine.length) {
       rd.skipped = true; rd.blocking = rd.engine.slice();
       normalShow(R, false);
@@ -276,8 +277,8 @@
   }
 
   // ---------- one located repair ----------
-  function normalRepairPrompt(ctx, solution, issues) {
-    return [
+  function normalRepairPrompt(ctx, solution, issues, extra) {
+    const parts = [
       "Your solution below was checked by exact engines and two independent reviewers, and they found the problems listed. Fix exactly these problems: correct each error, add each missing case, condition or justification" + (noLimits(ctx) ? "" : ", and replace a method beyond what the student knows by one within it (or, when it is truly needed, name it clearly as beyond what they have learnt)") + ". Keep every other line word for word, and the same sections, format and language.",
       "The PROBLEM is fixed: never change, weaken or reinterpret what it asks or assumes to make a step work. If a step can't be repaired, replace it with a correct argument for the same conclusion.",
       "",
@@ -299,13 +300,23 @@
       NO_TOOL_TALK,
       NO_FILLER,
       "OUTPUT the complete corrected solution only, starting with its first '## ' heading (the same sections: ## Problem, ## Answer, ## Solution" + (ctx.alt ? ", ## Another solution if present" : "") + (ctx.stuck ? ", ## Your sticking point" : "") + ", ## Key ideas used). Write in " + ctx.lang + "."
-    ].join("\n");
+    ];
+    // research while solving (06g): the findings after the problem list, and the <missing> line at the end
+    if (extra && extra.findings && extra.findings.length) parts.splice(parts.indexOf("THE PROBLEMS (one marked (engine) comes from an exact engine check: it is real; if you still disagree, re-check whether the engine's task translates the problem correctly):") + 3, 0, researchFindingsBlock(extra.findings, extra.R || {}), "");
+    if (extra && extra.missing) parts.push(RESEARCH_MISSING);
+    return parts.join("\n");
   }
-  async function normalRepair(R, solution, issues, signal) {
+  async function normalRepair(R, solution, issues, signal, extra) {
     runStatus(R, dl(R, "Có " + issues.length + " vấn đề cần sửa. Claude sửa đúng những chỗ đó, rồi máy và hai người kiểm duyệt kiểm lại…", issues.length + " problem" + (issues.length > 1 ? "s" : "") + " to fix. Claude repairs exactly those, then the engines and both reviewers check again…"));
     try {
-      const res = await nAsk(R, normalRepairPrompt(R.ctx, solution, issues), modelOptsFor(R, { effort: "high", signal }));
-      const out = String(res.text || "").trim().replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, "$1").trim();
+      const res = await nAsk(R, normalRepairPrompt(R.ctx, solution, issues, extra ? Object.assign({ R }, extra) : undefined), modelOptsFor(R, { effort: "high", signal }));
+      let txt = String(res.text || "");
+      if (extra && extra.missing) {   // what Claude says it still lacks becomes a research gap (06g)
+        const miss = [...txt.matchAll(/<missing>([\s\S]*?)<\/missing>/gi)].map((m) => m[1].trim()).filter(Boolean).slice(0, 3);
+        if (R.normal) R.normal.missing = miss;
+        txt = txt.replace(/<missing>[\s\S]*?<\/missing>/gi, "");
+      }
+      const out = txt.trim().replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, "$1").trim();
       if (!/^##\s/m.test(out) || out.length < solution.length * 0.5) return null;
       return cleanFiller(out.slice(out.search(/^##\s/m)));
     } catch (e) {
@@ -317,23 +328,35 @@
   // ---------- the whole check of Normal mode ----------
   // returns { solution, outcome }: verified | fixed | unverified (a real problem is still open) | partial (no problem
   // found, but a reviewer didn't finish) | unchecked (neither reviewer could be read)
-  async function normalReview(R, solution, research, resolveP, signal) {
-    const N = R.normal = { rounds: [], outcome: "", open: [], own: "", repaired: false, t0: Date.now() };
+  // opts.loop ("normal" | "deep"): research while solving when a problem survives the repair (06g); web off: no change
+  async function normalReview(R, solution, research, resolveP, signal, opts) {
+    const N = R.normal = { rounds: [], outcome: "", open: [], own: "", repaired: false, t0: Date.now(), cost: { round: [], repair: [] } };
     R.stepRepairs = 0;
+    let snap = rSnap(R);
     let rd = await normalRound(R, solution, research, resolveP, signal);
+    N.cost.round.push(rDiff(R, snap));
     if (rd.blocking.length && N.rounds.length <= NORMAL.repairs) {
       const first = rd;
       setRunBadge(R, "fixed", dl(R, "Đang sửa", "Repairing"));
+      snap = rSnap(R);
       const fixed = await normalRepair(R, solution, first.blocking, signal);
+      N.cost.repair.push(rDiff(R, snap));
       if (fixed) {
         solution = fixed; N.repaired = true;
         if (first.skipped) R.stepRepairs = 1;
         setRunSolution(R, solution, false);
         setRunBadge(R, "fixed", dl(R, "Đã sửa, đang kiểm lại", "Corrected, re-checking"));
         saveRunSoon(R);
+        snap = rSnap(R);
         rd = await normalRound(R, solution, research, resolveP, signal);
+        N.cost.round.push(rDiff(R, snap));
       } else N.repairFailed = true;
     }
+    if (opts && opts.loop && rd.blocking.length && N.repaired && researchReady(R)) {
+      solution = await researchLoop(R, solution, research, resolveP, signal, opts.loop);
+      rd = N.rounds[N.rounds.length - 1];
+    }
+    N.solution = solution;
     N.open = rd.blocking;
     const noneRead = rd.reviewers.every((rv) => rv.status === "error" || rv.status === "unreadable");
     N.outcome = rd.blocking.length ? "unverified" : rd.complete ? (N.repaired ? "fixed" : "verified") : noneRead ? "unchecked" : "partial";
@@ -347,7 +370,7 @@
     const B = {
       verified: ["ok", dl(R, "Đã kiểm · 2 người kiểm duyệt đều đạt", "Verified by 2 reviewers"), dl(R, "Máy không thấy bước nào sai, và cả hai người kiểm duyệt độc lập đều không thấy vấn đề nghiêm trọng.", "The engines found no false step, and both independent reviewers found no serious problem.")],
       fixed: ["fixed", dl(R, "Đã sửa, rồi 2 người kiểm duyệt đều đạt", "Corrected, then verified by 2 reviewers"), dl(R, "Bản nháp đầu có vấn đề; Claude đã sửa đúng chỗ đó, rồi máy và cả hai người kiểm duyệt kiểm lại bản sửa và cho đạt.", "The first draft had problems; Claude fixed exactly those, then the engines and both reviewers checked the correction and passed it.")],
-      unverified: ["bad", dl(R, "Chưa kiểm chứng đầy đủ", "Not fully verified"), dl(R, "Vẫn còn vấn đề chưa giải quyết" + (N.repaired ? " sau một lần sửa" : "") + ". Đọc kỹ các vấn đề bên dưới lời giải.", "Problems are still open" + (N.repaired ? " after one repair" : "") + ". Read them under the solution before you rely on it.")],
+      unverified: ["bad", dl(R, "Chưa kiểm chứng đầy đủ", "Not fully verified"), dl(R, "Vẫn còn vấn đề chưa giải quyết" + (N.repaired ? (N.repairs > 1 ? " sau " + N.repairs + " lần sửa" : " sau một lần sửa") : "") + ". Đọc kỹ các vấn đề bên dưới lời giải.", "Problems are still open" + (N.repaired ? (N.repairs > 1 ? " after " + N.repairs + " repairs" : " after one repair") : "") + ". Read them under the solution before you rely on it.")],
       partial: ["fixed", dl(R, "Chưa kiểm chứng đầy đủ", "Not fully verified"), dl(R, "Không ai thấy vấn đề nghiêm trọng, nhưng một người kiểm duyệt chưa xem xong.", "No one found a serious problem, but one reviewer didn't finish.")],
       unchecked: ["", dl(R, "Chưa kiểm chứng", "Not verified"), dl(R, "Không đọc được kết quả của người kiểm duyệt nào.", "Neither reviewer's report could be read.")]
     }[N.outcome];
@@ -365,7 +388,7 @@
     if (!N) return;
     const checks = [];
     N.rounds.forEach((rd, i) => {
-      if (N.rounds.length > 1) checks.push(...(i ? [""] : []), "**" + (i ? dl(R, "Lần kiểm 2 (bản đã sửa)", "Check 2 (the corrected version)") : dl(R, "Lần kiểm 1 (bản nháp đầu)", "Check 1 (the first draft)")) + "**", "");
+      if (N.rounds.length > 1) checks.push(...(i ? [""] : []), "**" + (i ? (i > 1 ? dl(R, "Lần kiểm " + (i + 1) + " (bản sửa với tài liệu tìm được)", "Check " + (i + 1) + " (repaired with what research found)") : dl(R, "Lần kiểm 2 (bản đã sửa)", "Check 2 (the corrected version)")) : dl(R, "Lần kiểm 1 (bản nháp đầu)", "Check 1 (the first draft)")) + "**", "");
       checks.push("- " + dl(R, "Máy kiểm từng bước: ", "Engine step check: ") + (rd.steps ? rd.steps + dl(R, " khẳng định đã kiểm", " claims checked") : dl(R, "không có khẳng định nào kiểm được", "nothing it could check")) + (rd.engine.length ? " — " + dl(R, rd.engine.length + " bước sai hoặc chưa đủ, nên bỏ qua người kiểm duyệt và sửa ngay", rd.engine.length + " failed, so the reviewers were skipped and the repair started at once") : ""));
       rd.engine.forEach((f) => checks.push("  - ✗ " + normalFlagLine(R, f)));
       if (rd.skipped) return;
@@ -382,6 +405,7 @@
           : M.status === "working" ? "… " + dl(R, "đang xem", "working") : dl(R, "không đọc được, nên mọi lỗi vẫn được tính", "couldn't be read, so every flag still counts")));
       }
     });
+    if (R.research && N.research !== false) checks.push(...researchLines(R));
     if (!final) {
       // while the check runs, only the "what was checked" list changes
       R.checks = checks.join("\n") || "-";
@@ -397,7 +421,7 @@
   function normalRecord(N) {
     const fl = (f) => ({ severity: f.severity, where: f.where || "", issue: f.issue || "", who: f.who || "", engine: !!f.engine, real: f.real !== false, tested: f.tested || "", why: f.why || "", meta: f.metaDropped ? "not_real" : f.metaMinor ? "minor" : f.meta !== undefined ? "real" : "" });
     return {
-      outcome: N.outcome || "", repaired: !!N.repaired, seconds: N.seconds || 0, own: N.own || "",
+      outcome: N.outcome || "", repaired: !!N.repaired, repairs: N.repairs || (N.repaired ? 1 : 0), seconds: N.seconds || 0, own: N.own || "",
       rounds: (N.rounds || []).map((rd) => ({ n: rd.n, skipped: !!rd.skipped, steps: rd.steps || "", engine: rd.engine.map(fl), blocking: rd.blocking.map(fl), meta: rd.meta ? Object.assign({}, rd.meta) : null, reviewers: rd.reviewers.map((rv) => ({ id: rv.id, status: rv.status, score: rv.score === undefined ? null : rv.score, flags: rv.flags.map(fl), note: rv.note || "" })) })),
       open: (N.open || []).map(fl)
     };

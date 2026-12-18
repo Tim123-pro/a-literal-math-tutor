@@ -126,6 +126,21 @@ try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH
     terminate() {}
   }
   if (!window.__REAL_WORKER) window.Worker = FakeWorker;
-  window.claude = { use: async (name) => (name === "sample" ? sample : name === "db" ? db : name === "user" ? user : null) };
+  // web search (2.9.0): only when the scenario has web: {routes: [[needle in the queries/objective, payload]], fallback}
+  // the payload is what Parallel Search returns ({results: [{url, title, excerpts}]}); every search is in window.__searches
+  const searches = []; window.__searches = searches;
+  const mcp = !(window.__SCENARIO && window.__SCENARIO.web) ? null : {
+    listTools: async () => ({ servers: [{ server: "Parallel Search", authStatus: "ok" }] }),
+    callTool: async (server, name, input) => {
+      const W = window.__SCENARIO.web, hay = JSON.stringify(input.search_queries || []) + " " + (input.objective || "");
+      const rec = { at: Date.now(), queries: input.search_queries, objective: input.objective, route: null };
+      searches.push(rec);
+      await new Promise((r) => setTimeout(r, W.delay || 200));
+      for (const [needle, payload] of (W.routes || [])) if (hay.includes(needle)) { rec.route = needle; return { payload }; }
+      rec.route = "fallback";
+      return { payload: W.fallback || { results: [] } };
+    }
+  };
+  window.claude = { use: async (name) => (name === "sample" ? sample : name === "db" ? db : name === "user" ? user : name === "mcp" ? mcp : null) };
 })();
 </script>
