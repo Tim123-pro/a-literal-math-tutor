@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.1 (18 Dec 2026): settings text
+
+- "Web search" now says what 2.9.0 does: a search before solving, and while solving (Normal, Deep) more searches only when stuck, checked by the engines, within the token budget; none in Fast.
+- "Use the proof engines" mentions the named theorems (2.6.0), the learned auxiliary-point order (2.10.0), the 134-lemma inequality library with roots (2.7.0) and the inequality step check with counterexamples (2.8.0).
+- No behaviour change.
+
 ## 2.10.0 (18 Dec 2026): learned order for the auxiliary-point search, switched on (plan step E5)
 
 The owner trained the ranker on Colab (`train/colab/aux_ranker.ipynb`, 10 000 random figures + the eval set: 114

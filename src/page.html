@@ -118,13 +118,13 @@
       <label class="toggle" for="useAG">
         <input type="checkbox" id="useAG" checked>
         <span>Use the proof engines
-          <small>AlphaGeometry 2's symbolic engine tries to prove geometry statements, first searching standard auxiliary points itself, then with Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that can certify inequalities. Both run in your browser; the first use downloads about 10–20 MB.</small>
+          <small>AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Both run in your browser; the first use downloads about 10–20 MB.</small>
         </span>
       </label>
       <label class="toggle" for="useWeb">
         <input type="checkbox" id="useWeb" checked>
         <span>Web search
-          <small>On: before solving, the app looks up known solutions to the problem and your curriculum. Off (no-web mode): nothing is looked up online, so the solution shows what Claude and the proof engines can do on their own.</small>
+          <small>On: before solving, the app looks up known solutions to the problem and your curriculum. While solving (Normal and Deep), it searches again only when Claude and the engines are really stuck on a step, for a missing lemma, formula or known result; the engines check what it finds before it is used, and the searches stay within the run's token budget. Fast mode doesn't search while solving. Off (no-web mode): nothing is looked up online, so the solution shows what Claude and the proof engines can do on their own.</small>
           <small id="webStatus">Checking for a web search connector…</small>
         </span>
       </label>
@@ -164,7 +164,7 @@
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
-      <p class="footnote" id="appVersion">Math Path Tutor 2.0.0 · Deep thinking v2</p>
+      <p class="footnote" id="appVersion">Math Path Tutor 2.10.1</p>
     </div>
 
     <div class="preview" id="preview" hidden>
