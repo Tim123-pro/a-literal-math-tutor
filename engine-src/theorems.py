@@ -37,6 +37,10 @@ class _Fig:
         self.scale = max(1e-9, max(xs) - min(xs)) if xs else 1.0
         self.names = [p.name for p in self.pts]
         self._seen_fact = set()
+        self._lines = None
+        self._circles = None
+        self._mids = None
+        self._inter = None
 
     def coll(self, a, b, c):
         (ax, ay), (bx, by), (cx, cy) = self.xy[a], self.xy[b], self.xy[c]
@@ -74,6 +78,99 @@ class _Fig:
         ang = lambda w: math.atan2(self.xy[w][1] - vy, self.xy[w][0] - vx)
         d = (2 * ang(i) - ang(p) - ang(q)) % math.pi
         return min(d, math.pi - d) < 1e-7
+
+    def isogonal(self, v, p, q, x, y):
+        """Lines vx and vy are isogonal with respect to lines vp and vq: angle(vp, vx) = angle(vy, vq) mod pi."""
+        (vx, vy) = self.xy[v]
+        ang = lambda w: math.atan2(self.xy[w][1] - vy, self.xy[w][0] - vx)
+        d = (ang(x) + ang(y) - ang(p) - ang(q)) % math.pi
+        return min(d, math.pi - d) < 1e-7
+
+    def lines(self):
+        """Maximal collinear sets of >= 3 points, cached per figure."""
+        if self._lines is not None:
+            return self._lines
+        out, seen = [], set()
+        ns = self.names
+        n = len(ns)
+        for i in range(n):
+            for j in range(i + 1, n):
+                if (ns[i], ns[j]) in seen:
+                    continue
+                pts = [ns[i], ns[j]]
+                for k in range(j + 1, n):
+                    if self.coll(ns[i], ns[j], ns[k]):
+                        pts.append(ns[k])
+                if len(pts) >= 3:
+                    for u, v in itertools.combinations(pts, 2):
+                        seen.add((u, v))
+                    out.append(tuple(pts))
+        self._lines = out
+        return out
+
+    def pair_inters(self):
+        """Map frozenset((a, b)) -> set of named points on line ab (when >= 3 points lie on ab)."""
+        if self._inter is not None:
+            return self._inter
+        mp = {}
+        for L in self.lines():
+            s = frozenset(L)
+            for u, v in itertools.combinations(L, 2):
+                mp[(u, v)] = mp[(v, u)] = s
+        self._inter = mp
+        return mp
+
+    def inter_pts(self, a, b, c, d, excl=()):
+        """Named points on both line ab and line cd (not in excl)."""
+        mp = self.pair_inters()
+        s1, s2 = mp.get((a, b)), mp.get((c, d))
+        if not s1 or not s2 or s1 is s2:
+            return ()
+        return [x for x in (s1 & s2) if x not in excl]
+
+    def circles(self):
+        """Maximal concyclic sets of >= 4 points as (circ_tuple, frozenset(names)), cached per figure."""
+        if self._circles is not None:
+            return self._circles
+        out, sets = [], []
+        ns = self.names
+        n = len(ns)
+        for i in range(n):
+            if guard.expired():
+                break
+            for j in range(i + 1, n):
+                for k in range(j + 1, n):
+                    a, b, c = ns[i], ns[j], ns[k]
+                    if any(a in s and b in s and c in s for s in sets):
+                        continue
+                    circ = self.circle(a, b, c)
+                    if not circ:
+                        continue
+                    pts = [a, b, c]
+                    for m in range(k + 1, n):
+                        if self.on_circle(ns[m], circ):
+                            pts.append(ns[m])
+                    if len(pts) >= 4:
+                        fs = frozenset(pts)
+                        sets.append(fs)
+                        out.append((circ, fs))
+        self._circles = out
+        return out
+
+    def mids(self):
+        """Map (u, v) (u < v) -> list of named midpoints of segment uv."""
+        if self._mids is not None:
+            return self._mids
+        mp = {}
+        ns = self.names
+        for i, u in enumerate(ns):
+            for v in ns[i + 1:]:
+                ms = [m for m in ns if m not in (u, v) and self.mid(m, u, v)]
+                if ms:
+                    key = (u, v) if u < v else (v, u)
+                    mp[key] = ms
+        self._mids = mp
+        return mp
 
     def same(self, a, b):
         return self.dist(a, b) < TOL * self.scale
@@ -261,7 +358,424 @@ def _orth_reflection(F):
     return out
 
 
-FINDERS = (_simson, _miquel, _nine_point, _euler, _trillium, _menelaus_ceva, _orth_reflection)
+def _pascal(F):
+    out, seen = [], set()
+    for _, cset in F.circles():
+        if len(cset) < 6:
+            continue
+        cpts = sorted(cset)
+        # Precompute chord pairs on this circle that meet at a named point outside the 4 endpoints
+        chord_hits = {}
+        pairs = list(itertools.combinations(cpts, 2))
+        for i, (u, v) in enumerate(pairs):
+            for w, z in pairs[i + 1:]:
+                if u in (w, z) or v in (w, z):
+                    continue
+                ps = F.inter_pts(u, v, w, z, (u, v, w, z))
+                if ps:
+                    chord_hits.setdefault((u, v), []).append((w, z, ps))
+                    chord_hits.setdefault((w, z), []).append((u, v, ps))
+        if len(chord_hits) < 3:
+            continue
+        for (a, b), hits in chord_hits.items():
+            for d, e, ps in hits:
+                if a > d:
+                    continue
+                rem = [x for x in cpts if x not in (a, b, d, e)]
+                for c in rem:
+                    for f in rem:
+                        if c == f:
+                            continue
+                        qs = F.inter_pts(b, c, e, f, (a, b, c, d, e, f))
+                        if not qs:
+                            continue
+                        rs = F.inter_pts(c, d, f, a, (a, b, c, d, e, f))
+                        if not rs:
+                            continue
+                        for p in ps:
+                            if p in (c, f):
+                                continue
+                            for q in qs:
+                                if q == p:
+                                    continue
+                                for r in rs:
+                                    if r in (p, q) or not F.coll(p, q, r):
+                                        continue
+                                    sig = (frozenset((a, b, c, d, e, f)), frozenset((p, q, r)))
+                                    if sig in seen:
+                                        continue
+                                    seen.add(sig)
+                                    out.append(("Pascal's theorem", [a, b, c, d, e, f, p, q, r],
+                                                ["cyclic %s %s %s %s" % (a, b, c, d), "cyclic %s %s %s %s" % (a, b, c, e), "cyclic %s %s %s %s" % (a, b, c, f),
+                                                 "coll %s %s %s" % (a, b, p), "coll %s %s %s" % (d, e, p),
+                                                 "coll %s %s %s" % (b, c, q), "coll %s %s %s" % (e, f, q),
+                                                 "coll %s %s %s" % (c, d, r), "coll %s %s %s" % (f, a, r)],
+                                                ["coll %s %s %s" % (p, q, r)]))
+    return out
+
+
+def _butterfly(F):
+    out, seen = [], set()
+    mids = F.mids()
+    for _, cset in F.circles():
+        if len(cset) < 6:
+            continue
+        cpts = sorted(cset)
+        for p, q in itertools.combinations(cpts, 2):
+            for m in mids.get((p, q), ()):
+                if m in cset:
+                    continue
+                chords = [(u, v) for u, v in itertools.combinations(cpts, 2) if u not in (p, q) and v not in (p, q) and F.coll(u, m, v)]
+                if len(chords) < 2:
+                    continue
+                for (a, b), (c, d) in itertools.combinations(chords, 2):
+                    if a in (c, d) or b in (c, d):
+                        continue
+                    for aa, bb, cc, dd in ((a, b, c, d), (a, b, d, c)):
+                        excl = (p, q, a, b, c, d, m)
+                        xs = F.inter_pts(aa, dd, p, q, excl)
+                        ys = F.inter_pts(bb, cc, p, q, excl)
+                        for x in xs:
+                            for y in ys:
+                                if x == y or not F.mid(m, x, y):
+                                    continue
+                                sig = (m, frozenset((x, y)))
+                                if sig in seen:
+                                    continue
+                                seen.add(sig)
+                                out.append(("butterfly theorem", [p, q, m, aa, bb, cc, dd, x, y],
+                                            ["cyclic %s %s %s %s" % (p, q, aa, bb), "cyclic %s %s %s %s" % (p, q, aa, cc), "cyclic %s %s %s %s" % (p, q, aa, dd),
+                                             "coll %s %s %s" % (p, m, q), "cong %s %s %s %s" % (p, m, m, q),
+                                             "coll %s %s %s" % (aa, m, bb), "coll %s %s %s" % (cc, m, dd),
+                                             "coll %s %s %s" % (aa, dd, x), "coll %s %s %s" % (p, q, x),
+                                             "coll %s %s %s" % (bb, cc, y), "coll %s %s %s" % (p, q, y)],
+                                            ["cong %s %s %s %s" % (m, x, m, y)]))
+    return out
+
+
+def _radical_axis(F):
+    out, seen = [], set()
+    # Part A: radical centre (three common chords of three circles are concurrent)
+    circs = F.circles()
+    if len(circs) >= 3:
+        for (c1, s1), (c2, s2), (c3, s3) in itertools.combinations(circs, 3):
+            s12, s23, s31 = sorted(s1 & s2), sorted(s2 & s3), sorted(s3 & s1)
+            if len(s12) < 2 or len(s23) < 2 or len(s31) < 2:
+                continue
+            for x1, y1 in itertools.combinations(s12, 2):
+                for x2, y2 in itertools.combinations(s23, 2):
+                    if x2 in (x1, y1) or y2 in (x1, y1):
+                        continue
+                    for x3, y3 in itertools.combinations(s31, 2):
+                        if x3 in (x1, y1, x2, y2) or y3 in (x1, y1, x2, y2):
+                            continue
+                        # Lines x1y1 and x2y2 must be distinct
+                        if F.coll(x1, y1, x2) and F.coll(x1, y1, y2):
+                            continue
+                        excl = (x1, y1, x2, y2, x3, y3)
+                        for z in F.inter_pts(x1, y1, x2, y2, excl):
+                            if not F.coll(x3, y3, z):
+                                continue
+                            cy = ["cyclic %s %s %s %s" % (x1, y1, x3, y3),
+                                  "cyclic %s %s %s %s" % (x1, y1, x2, y2),
+                                  "cyclic %s %s %s %s" % (x2, y2, x3, y3)]
+                            for (u1, v1), (u2, v2), (u3, v3) in (
+                                ((x1, y1), (x2, y2), (x3, y3)),
+                                ((x2, y2), (x3, y3), (x1, y1)),
+                                ((x3, y3), (x1, y1), (x2, y2)),
+                            ):
+                                sig = ("rc", z, frozenset((u3, v3)))
+                                if sig in seen:
+                                    continue
+                                seen.add(sig)
+                                out.append(("radical centre", [x1, y1, x2, y2, x3, y3, z],
+                                            cy + ["coll %s %s %s" % (u1, v1, z), "coll %s %s %s" % (u2, v2, z)],
+                                            ["coll %s %s %s" % (u3, v3, z)]))
+    # Part B: radical axis equal tangents from a point M on the common chord PQ of two circles (o1, o2)
+    by_centre = {}
+    for o in F.names:
+        rad = {}
+        for x in F.names:
+            if x == o:
+                continue
+            d = F.dist(o, x)
+            for k, lst in rad.items():
+                if abs(d - k) < TOL * F.scale:
+                    lst.append(x)
+                    break
+            else:
+                rad[d] = [x]
+        big = [lst for lst in rad.values() if len(lst) >= 3]
+        if big:
+            by_centre[o] = big
+    centres = sorted(by_centre)
+    for i, o1 in enumerate(centres):
+        for o2 in centres[i + 1:]:
+            if F.same(o1, o2):
+                continue
+            for pts1 in by_centre[o1]:
+                s1 = set(pts1)
+                for pts2 in by_centre[o2]:
+                    shared = sorted(s1 & set(pts2))
+                    if len(shared) < 2:
+                        continue
+                    for p, q in itertools.combinations(shared, 2):
+                        for m in F.names:
+                            if m in (o1, o2, p, q) or not F.coll(p, q, m):
+                                continue
+                            t1s = [t for t in pts1 if t not in (p, q, m) and F.perp(o1, t, t, m)]
+                            t2s = [t for t in pts2 if t not in (p, q, m) and F.perp(o2, t, t, m)]
+                            for t1 in t1s:
+                                for t2 in t2s:
+                                    if t1 == t2 or abs(F.dist(m, t1) - F.dist(m, t2)) > TOL * F.scale:
+                                        continue
+                                    sig = ("ra", m, frozenset((t1, t2)))
+                                    if sig in seen:
+                                        continue
+                                    seen.add(sig)
+                                    out.append(("radical axis", [o1, o2, p, q, m, t1, t2],
+                                                ["cong %s %s %s %s" % (o1, p, o1, q), "cong %s %s %s %s" % (o1, p, o1, t1),
+                                                 "cong %s %s %s %s" % (o2, p, o2, q), "cong %s %s %s %s" % (o2, p, o2, t2),
+                                                 "coll %s %s %s" % (p, q, m), "perp %s %s %s %s" % (o1, t1, t1, m), "perp %s %s %s %s" % (o2, t2, t2, m)],
+                                                ["cong %s %s %s %s" % (m, t1, m, t2)]))
+    return out
+
+
+def _desargues(F):
+    out, seen = [], set()
+    lines = F.lines()
+    by_pt = {}
+    for idx, L in enumerate(lines):
+        for x in L:
+            by_pt.setdefault(x, []).append(idx)
+    for o, lidxs in by_pt.items():
+        if len(lidxs) < 3:
+            continue
+        for i1, i2, i3 in itertools.combinations(lidxs, 3):
+            r1 = [x for x in lines[i1] if x != o]
+            r2 = [x for x in lines[i2] if x != o]
+            r3 = [x for x in lines[i3] if x != o]
+            if len(r1) < 2 or len(r2) < 2 or len(r3) < 2:
+                continue
+            for a, a2 in itertools.combinations(r1, 2):
+                for b, b2 in itertools.permutations(r2, 2):
+                    if b in (a, a2) or b2 in (a, a2):
+                        continue
+                    rs = F.inter_pts(a, b, a2, b2, (o, a, b, a2, b2))
+                    if not rs:
+                        continue
+                    for c, c2 in itertools.permutations(r3, 2):
+                        if c in (a, a2, b, b2) or c2 in (a, a2, b, b2):
+                            continue
+                        if F.coll(a, b, c) or F.coll(a2, b2, c2):
+                            continue
+                        excl = (o, a, b, c, a2, b2, c2)
+                        ps = F.inter_pts(b, c, b2, c2, excl)
+                        if not ps:
+                            continue
+                        qs = F.inter_pts(c, a, c2, a2, excl)
+                        if not qs:
+                            continue
+                        for p in ps:
+                            for q in qs:
+                                if q == p:
+                                    continue
+                                for r in rs:
+                                    if r in (p, q, c, c2) or not F.coll(p, q, r):
+                                        continue
+                                    sig = (o, frozenset((p, q, r)))
+                                    if sig in seen:
+                                        continue
+                                    seen.add(sig)
+                                    out.append(("Desargues' theorem", [o, a, b, c, a2, b2, c2, p, q, r],
+                                                ["coll %s %s %s" % (o, a, a2), "coll %s %s %s" % (o, b, b2), "coll %s %s %s" % (o, c, c2),
+                                                 "coll %s %s %s" % (b, c, p), "coll %s %s %s" % (b2, c2, p),
+                                                 "coll %s %s %s" % (c, a, q), "coll %s %s %s" % (c2, a2, q),
+                                                 "coll %s %s %s" % (a, b, r), "coll %s %s %s" % (a2, b2, r)],
+                                                ["coll %s %s %s" % (p, q, r)]))
+    return out
+
+
+def _pappus(F):
+    out, seen = [], set()
+    lines = F.lines()
+    for i, L1 in enumerate(lines):
+        s1_all = set(L1)
+        for L2 in lines[i + 1:]:
+            s2_all = set(L2)
+            S1 = [x for x in L1 if x not in s2_all]
+            S2 = [x for x in L2 if x not in s1_all]
+            if len(S1) < 3 or len(S2) < 3:
+                continue
+            for a, b, c in itertools.combinations(S1, 3):
+                for d, e, f in itertools.permutations(S2, 3):
+                    excl = (a, b, c, d, e, f)
+                    ps = F.inter_pts(a, e, b, d, excl)
+                    if not ps:
+                        continue
+                    qs = F.inter_pts(a, f, c, d, excl)
+                    if not qs:
+                        continue
+                    rs = F.inter_pts(b, f, c, e, excl)
+                    if not rs:
+                        continue
+                    for p in ps:
+                        for q in qs:
+                            if q == p:
+                                continue
+                            for r in rs:
+                                if r in (p, q) or not F.coll(p, q, r):
+                                    continue
+                                sig = (frozenset((a, b, c, d, e, f)), frozenset((p, q, r)))
+                                if sig in seen:
+                                    continue
+                                seen.add(sig)
+                                out.append(("Pappus' theorem", [a, b, c, d, e, f, p, q, r],
+                                            ["coll %s %s %s" % (a, b, c), "coll %s %s %s" % (d, e, f),
+                                             "coll %s %s %s" % (a, e, p), "coll %s %s %s" % (b, d, p),
+                                             "coll %s %s %s" % (a, f, q), "coll %s %s %s" % (c, d, q),
+                                             "coll %s %s %s" % (b, f, r), "coll %s %s %s" % (c, e, r)],
+                                            ["coll %s %s %s" % (p, q, r)]))
+    return out
+
+
+def _symmedian(F):
+    out, seen = [], set()
+    mids = F.mids()
+    if not mids:
+        return out
+    get_mids = lambda u, v: mids.get((u, v) if u < v else (v, u), ())
+    # Part A: tangents to (ABC) at B and C meet at T -> AT is the A-symmedian
+    for a, b, c in itertools.permutations(F.names, 3):
+        if b > c or F.coll(a, b, c):
+            continue
+        ms = get_mids(b, c)
+        if not ms:
+            continue
+        circ = F.circle(a, b, c)
+        if not circ:
+            continue
+        os_ = [o for o in F.names if o not in (a, b, c) and abs(F.xy[o][0] - circ[0]) + abs(F.xy[o][1] - circ[1]) < TOL * F.scale]
+        if not os_:
+            continue
+        for o in os_:
+            ts = [t for t in F.names if t not in (a, b, c, o) and F.perp(o, b, b, t) and F.perp(o, c, c, t)]
+            for t in ts:
+                for m in ms:
+                    if t == m or not F.isogonal(a, b, c, m, t):
+                        continue
+                    sig = ("sym_tan", a, b, c, m, t)
+                    if sig in seen:
+                        continue
+                    seen.add(sig)
+                    out.append(("symmedian point (Lemoine)", [a, b, c, o, m, t],
+                                ["cong %s %s %s %s" % (o, a, o, b), "cong %s %s %s %s" % (o, a, o, c),
+                                 "coll %s %s %s" % (b, m, c), "cong %s %s %s %s" % (b, m, m, c),
+                                 "perp %s %s %s %s" % (o, b, b, t), "perp %s %s %s %s" % (o, c, c, t)],
+                                ["eqangle %s %s %s %s %s %s %s %s" % (a, b, a, m, a, t, a, c)]))
+    # Part B: three symmedians concur at the Lemoine point K
+    for a, b, c in itertools.combinations(F.names, 3):
+        if F.coll(a, b, c):
+            continue
+        mas, mbs, mcs = get_mids(b, c), get_mids(c, a), get_mids(a, b)
+        if not (mas and mbs and mcs):
+            continue
+        for ma, mb, mc in itertools.product(mas, mbs, mcs):
+            if len({ma, mb, mc}) < 3:
+                continue
+            mprem = ["coll %s %s %s" % (b, ma, c), "cong %s %s %s %s" % (b, ma, ma, c),
+                     "coll %s %s %s" % (c, mb, a), "cong %s %s %s %s" % (c, mb, mb, a),
+                     "coll %s %s %s" % (a, mc, b), "cong %s %s %s %s" % (a, mc, mc, b)]
+            for k in F.names:
+                if k in (a, b, c, ma, mb, mc):
+                    continue
+                if not (F.isogonal(a, b, c, ma, k) and F.isogonal(b, c, a, mb, k) and F.isogonal(c, a, b, mc, k)):
+                    continue
+                ea = "eqangle %s %s %s %s %s %s %s %s" % (a, b, a, ma, a, k, a, c)
+                eb = "eqangle %s %s %s %s %s %s %s %s" % (b, c, b, mb, b, k, b, a)
+                ec = "eqangle %s %s %s %s %s %s %s %s" % (c, a, c, mc, c, k, c, b)
+                for p1, p2, con in ((ea, eb, ec), (eb, ec, ea), (ec, ea, eb)):
+                    sig = ("sym_k", a, b, c, k, con)
+                    if sig in seen:
+                        continue
+                    seen.add(sig)
+                    out.append(("symmedian point (Lemoine)", [a, b, c, ma, mb, mc, k], mprem + [p1, p2], [con]))
+    return out
+
+
+def _feuerbach(F):
+    out, seen = [], set()
+    mids = F.mids()
+    if not mids:
+        return out
+    get_mids = lambda u, v: mids.get((u, v) if u < v else (v, u), ())
+    for a, b, c in itertools.combinations(F.names, 3):
+        if F.coll(a, b, c):
+            continue
+        mas, mbs, mcs = get_mids(b, c), get_mids(c, a), get_mids(a, b)
+        if not (mas and mbs and mcs):
+            continue
+        inc_list = [i for i in F.names if i not in (a, b, c) and F.bisects(a, b, c, i) and F.bisects(b, a, c, i)]
+        if not inc_list:
+            continue
+        for ma, mb, mc in itertools.product(mas, mbs, mcs):
+            if len({ma, mb, mc}) < 3:
+                continue
+            nc = F.circle(ma, mb, mc)
+            if not nc:
+                continue
+            ns_ = [n for n in F.names if n not in (a, b, c, ma, mb, mc) and abs(F.xy[n][0] - nc[0]) + abs(F.xy[n][1] - nc[1]) < TOL * F.scale]
+            if not ns_:
+                continue
+            mprem = ["coll %s %s %s" % (b, ma, c), "cong %s %s %s %s" % (b, ma, ma, c),
+                     "coll %s %s %s" % (c, mb, a), "cong %s %s %s %s" % (c, mb, mb, a),
+                     "coll %s %s %s" % (a, mc, b), "cong %s %s %s %s" % (a, mc, mc, b)]
+            for n in ns_:
+                for i in inc_list:
+                    if i in (ma, mb, mc, n) or F.same(n, i):
+                        continue
+                    # Find a touch point d of circle (i) on any side of triangle abc
+                    touch = None
+                    for u, v in ((b, c), (c, a), (a, b)):
+                        ds = _feet(F, i, u, v)
+                        if ds:
+                            touch = (u, v, ds[0])
+                            break
+                    if not touch:
+                        continue
+                    tu, tv, d = touch
+                    r_inc = F.dist(i, d)
+                    r_np = nc[2]
+                    for fe in F.names:
+                        if fe in (a, b, c, n, i):
+                            continue
+                        if abs(F.dist(n, fe) - r_np) > TOL * F.scale or abs(F.dist(i, fe) - r_inc) > TOL * F.scale or not F.coll(n, i, fe):
+                            continue
+                        base = mprem + [
+                            "cong %s %s %s %s" % (n, ma, n, mb), "cong %s %s %s %s" % (n, ma, n, mc),
+                            "eqangle %s %s %s %s %s %s %s %s" % (a, b, a, i, a, i, a, c),
+                            "eqangle %s %s %s %s %s %s %s %s" % (b, a, b, i, b, i, b, c),
+                            "coll %s %s %s" % (tu, tv, d), "perp %s %s %s %s" % (i, d, tu, tv),
+                        ]
+                        pts = [a, b, c, ma, mb, mc, n, i, d, fe]
+                        for tag, extra, concl in (
+                            ("coll", ["cong %s %s %s %s" % (n, fe, n, ma), "cong %s %s %s %s" % (i, fe, i, d)],
+                             ["coll %s %s %s" % (n, i, fe)]),
+                            ("np", ["coll %s %s %s" % (n, i, fe), "cong %s %s %s %s" % (i, fe, i, d)],
+                             ["cong %s %s %s %s" % (n, fe, n, ma), "cyclic %s %s %s %s" % (ma, mb, mc, fe)]),
+                            ("inc", ["coll %s %s %s" % (n, i, fe), "cong %s %s %s %s" % (n, fe, n, ma)],
+                             ["cong %s %s %s %s" % (i, fe, i, d)]),
+                        ):
+                            sig = ("fe", tag, n, i, fe)
+                            if sig in seen:
+                                continue
+                            seen.add(sig)
+                            out.append(("Feuerbach's theorem", pts, base + extra, concl))
+    return out
+
+
+FINDERS = (_simson, _miquel, _nine_point, _euler, _trillium, _menelaus_ceva, _orth_reflection,
+           _pascal, _butterfly, _radical_axis, _desargues, _pappus, _symmedian, _feuerbach)
 _CONFIGS = {}
 
 
@@ -334,5 +848,9 @@ def name_of(claim, used):
         if w[0] in ("cong", "rconst", "para", "perp") and len(w) >= 5 and len(f) >= 5:
             segs = lambda t: frozenset((frozenset(t[1:3]), frozenset(t[3:5])))
             if segs(w) == segs(f) and w[5:] in (f[5:], []):
+                return it
+        if w[0] == "eqangle" and len(w) >= 9 and len(f) >= 9:
+            ang = lambda t: frozenset(((frozenset(t[1:3]), frozenset(t[3:5])), (frozenset(t[5:7]), frozenset(t[7:9]))))
+            if ang(w) == ang(f):
                 return it
     return None
