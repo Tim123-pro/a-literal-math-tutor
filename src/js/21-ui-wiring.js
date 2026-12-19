@@ -443,6 +443,7 @@
     await Store.init();
     await FactCache.init();
     await PathTracks.init();
+    if (typeof Variants !== "undefined") await Variants.init();
     gwStoreReady();
     matsLoad();
     renderStoreNote();

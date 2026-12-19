@@ -661,6 +661,9 @@ def run_json(s):
             elif job.get("mode") == "solve":
                 import solver
                 out = solver.run_solve(job)
+            elif job.get("mode") == "variants":
+                import variants
+                out = variants.run(job)
             else: out = run(job)
     except Deadline:
         out = {"status": "timeout", "message": "stopped at the time limit"}
