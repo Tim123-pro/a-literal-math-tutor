@@ -249,6 +249,179 @@
     const box = q("#storeAlert"); if (box && !box.hidden) box.querySelector("span").textContent = storeText(box.dataset.msg || Store.note);
   }
 
+  // ---------- KB prerequisites graph & reusable theorem tracks (Job 9) ----------
+  const KBPrereqs = {
+    graph: null,
+    byName: null,
+    load() {
+      if (this.graph) return this.graph;
+      this.graph = {};
+      this.byName = new Map();
+      try {
+        const elKb = q("#kb-prereqs");
+        if (elKb && elKb.textContent) this.graph = JSON.parse(elKb.textContent) || {};
+      } catch (e) { this.graph = {}; }
+      Object.entries(this.graph).forEach(([id, info]) => {
+        if (!info) return;
+        [info.en, info.vi, id].forEach((nm) => {
+          const k = Hub.norm(nm);
+          if (k) this.byName.set(k, id);
+        });
+      });
+      return this.graph;
+    },
+    resolveId(name) {
+      this.load();
+      if (!name) return null;
+      if (this.graph[name]) return name;
+      const n = Hub.norm(name);
+      if (!n) return null;
+      if (this.byName.has(n)) return this.byName.get(n);
+      for (const [k, id] of this.byName.entries()) {
+        if (n.length >= 5 && (k.includes(n) || n.includes(k))) return id;
+      }
+      return null;
+    },
+    label(id, vi) {
+      this.load();
+      const info = this.graph[id];
+      return info ? (vi ? (info.vi || info.en) : (info.en || info.vi)) : id;
+    },
+    // Topologically order theorems with their KB `uses` prerequisites first; drop prerequisites already in coveredSet.
+    orderWithPrereqs(items, coveredSet, vi) {
+      this.load();
+      const ordered = [];
+      const seen = new Set();
+      const dropped = [];
+      const addItem = (name, kbId, isPrereq) => {
+        const norm = Hub.norm(name);
+        const key = kbId || norm;
+        if (!key || seen.has(key)) return;
+        if (isPrereq && coveredSet && (coveredSet.has(norm) || (kbId && coveredSet.has(kbId)))) {
+          dropped.push(name);
+          seen.add(key);
+          return;
+        }
+        seen.add(key);
+        ordered.push({ name, kbId: kbId || null, isPrereq: !!isPrereq });
+      };
+      const visitKb = (id, isPrereq, visiting) => {
+        if (!id || !this.graph[id] || visiting.has(id)) return;
+        visiting.add(id);
+        (this.graph[id].uses || []).forEach((dep) => visitKb(dep, true, visiting));
+        visiting.delete(id);
+        addItem(this.label(id, vi), id, isPrereq);
+      };
+      (items || []).forEach((raw) => {
+        const name = typeof raw === "string" ? raw : (raw && raw.name) || "";
+        const kbId = (raw && raw.kbId) || this.resolveId(name);
+        if (kbId && this.graph[kbId]) {
+          visitKb(kbId, false, new Set());
+        } else if (name) {
+          addItem(name, null, false);
+        }
+      });
+      return { theorems: ordered, dropped };
+    }
+  };
+
+  function trackLevelKey(ctx) {
+    const raw = String((ctx && ((ctx.profile && ctx.profile.summary) || ctx.bg)) || "").toLowerCase().trim();
+    if (!raw) return "general";
+    const m = raw.match(/(?:grade|lop|lớp)\s*(\d{1,2})/);
+    if (m) return "g" + m[1];
+    if (/olympiad|imo|hsg|chuyên|chuyen/.test(raw)) return "olympiad";
+    return "lv-" + hashStr(raw.slice(0, 120));
+  }
+
+  const PathTracks = {
+    VERSION: 1,
+    MAX: 40,
+    MAX_BYTES: 200000,
+    ready: false,
+    entries: new Map(),
+    saveTimer: null,
+    keyFor(name, lang, level) {
+      const kbId = KBPrereqs.resolveId(name);
+      const base = kbId || Hub.norm(name);
+      const l = /vietnamese/i.test(String(lang || "")) ? "vi" : "en";
+      return base ? (base + "|" + l + "|" + String(level || "general")) : "";
+    },
+    async init() {
+      this.entries.clear();
+      this.ready = true;
+      if (Store.mode === "none") return;
+      try {
+        const res = await Store.readKV("path-tracks");
+        const v = res && res.ok ? res.v : null;
+        if (!v || v.version !== this.VERSION || !Array.isArray(v.entries)) return;
+        v.entries.slice(-this.MAX).forEach((e) => {
+          if (e && e.key && Array.isArray(e.steps) && e.steps.length) this.entries.set(e.key, e);
+        });
+      } catch (e) {}
+    },
+    get(name, lang, level) {
+      const k = this.keyFor(name, lang, level);
+      if (!k || !this.entries.has(k)) return null;
+      const e = this.entries.get(k);
+      // LRU refresh
+      this.entries.delete(k);
+      this.entries.set(k, e);
+      return e;
+    },
+    put(name, lang, level, steps, mcqs) {
+      const k = this.keyFor(name, lang, level);
+      if (!k || !Array.isArray(steps) || !steps.length) return;
+      const kbId = KBPrereqs.resolveId(name);
+      const rec = {
+        key: k,
+        name: String(name || ""),
+        kbId: kbId || null,
+        lang: /vietnamese/i.test(String(lang || "")) ? "vi" : "en",
+        level: String(level || "general"),
+        steps: JSON.parse(JSON.stringify(steps)),
+        mcqs: Array.isArray(mcqs) ? JSON.parse(JSON.stringify(mcqs.map((m) => ({
+          topic: m.topic, q: m.q, options: m.options, correct: m.correct, why: m.why
+        })))) : [],
+        savedAt: Date.now()
+      };
+      if (this.entries.has(k)) this.entries.delete(k);
+      this.entries.set(k, rec);
+      while (this.entries.size > this.MAX) this.entries.delete(this.entries.keys().next().value);
+      this.saveSoon();
+    },
+    coveredSet(lang, level) {
+      const set = new Set();
+      const l = /vietnamese/i.test(String(lang || "")) ? "vi" : "en";
+      for (const e of this.entries.values()) {
+        if (e.lang === l && (!level || e.level === level || e.level === "general")) {
+          if (e.kbId) set.add(e.kbId);
+          const n = Hub.norm(e.name);
+          if (n) set.add(n);
+        }
+      }
+      for (const m of Hub.mechs.values()) {
+        if (m && m.uses && m.uses.length && m.chain && m.chain.length) {
+          const n = Hub.norm(m.name);
+          if (n) set.add(n);
+          const kbId = KBPrereqs.resolveId(m.name);
+          if (kbId) set.add(kbId);
+        }
+      }
+      return set;
+    },
+    saveSoon() {
+      if (Store.mode === "none") return;
+      clearTimeout(this.saveTimer);
+      this.saveTimer = setTimeout(() => {
+        this.saveTimer = null;
+        const arr = [...this.entries.values()];
+        while (arr.length > 4 && byteSize({ version: this.VERSION, entries: arr }) > this.MAX_BYTES) arr.shift();
+        Store.setKV("path-tracks", { version: this.VERSION, entries: arr });
+      }, 400);
+    }
+  };
+
   // ---------- the hub: every mechanic used across problems ----------
   const Hub = {
     mechs: new Map(),

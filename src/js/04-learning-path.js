@@ -1,3 +1,113 @@
+  // ---------- actually-used theorems & KB prerequisite ordering (Job 9) ----------
+  function usedTheoremsFor(R) {
+    const raw = [];
+    const seen = new Set();
+    const push = (name, kbId) => {
+      const s = String(name || "").trim();
+      const k = kbId || Hub.norm(s);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      raw.push({ name: s || k, kbId: kbId || null });
+    };
+    const vi = isVi(R);
+    // 1. Named geometry theorems from AlphaGeometry / DDAR
+    if (R && R.ag) {
+      (R.ag.theorems || []).forEach((th) => {
+        if (th && th.name) push(th.name);
+      });
+      (R.ag.goals || []).forEach((g) => {
+        if (g && g.theorem) push(typeof g.theorem === "string" ? g.theorem : g.theorem.name);
+      });
+    }
+    // 2. Solver results: theorem_chain (Job 6), lemma_chain, proof_bank
+    if (R && R.solver && Array.isArray(R.solver.results)) {
+      R.solver.results.forEach((r) => {
+        if (!r || r.status !== "proven") return;
+        if (r.theorem_chain) {
+          const used = r.theorem_chain.theorems_used || [];
+          if (used.length) {
+            used.forEach((u) => push(vi ? (u.name_vi || u.name) : (u.name || u.name_vi), u.id));
+          } else if (r.theorem_chain.theorem_name) {
+            push(vi ? (r.theorem_chain.theorem_name_vi || r.theorem_chain.theorem_name) : r.theorem_chain.theorem_name, r.theorem_chain.theorem_id);
+          }
+        }
+        if (r.certificate === "lemma_chain" || /lemma/i.test(String(r.certificate || ""))) {
+          const ev = String(r.evidence || "");
+          const fams = [
+            [/AM[-–\s]?GM|Cô-si/i, "ineq_amgm_3", vi ? "Bất đẳng thức Cô-si (AM-GM)" : "AM-GM inequality"],
+            [/Cauchy|Bunyakovsky|Engel|CS/i, "ineq_cs_3", vi ? "Bất đẳng thức Cauchy–Schwarz" : "Cauchy–Schwarz inequality"],
+            [/Schur/i, "ineq_schur_3", vi ? "Bất đẳng thức Schur" : "Schur's inequality"],
+            [/Hölder|Holder/i, null, vi ? "Bất đẳng thức Hölder" : "Hölder's inequality"],
+            [/Minkowski/i, "ineq_minkowski_2", vi ? "Bất đẳng thức Minkowski" : "Minkowski inequality"],
+            [/Nesbitt/i, "ineq_nesbitt_3", vi ? "Bất đẳng thức Nesbitt" : "Nesbitt's inequality"],
+            [/Bernoulli/i, "ineq_bernoulli", vi ? "Bất đẳng thức Bernoulli" : "Bernoulli's inequality"],
+            [/Chebyshev/i, null, vi ? "Bất đẳng thức Chebyshev" : "Chebyshev's sum inequality"],
+            [/tangent/i, "ineq_tangent_sqrt", vi ? "Phương pháp tiếp tuyến" : "Tangent-line method"]
+          ];
+          fams.forEach(([re, kbId, label]) => { if (re.test(ev)) push(label, kbId); });
+        }
+        if (r.proof_bank) {
+          const pb = r.proof_bank;
+          if (pb.statement) push(pb.statement);
+          else if (pb.entry) push(pb.entry);
+        }
+      });
+    }
+    if (!raw.length) return { theorems: [], dropped: [] };
+    const covered = typeof PathTracks !== "undefined" ? PathTracks.coveredSet(R.ctx.lang, trackLevelKey(R.ctx)) : new Set();
+    const res = typeof KBPrereqs !== "undefined" ? KBPrereqs.orderWithPrereqs(raw, covered, vi) : { theorems: raw.map((x) => ({ name: x.name, kbId: x.kbId, isPrereq: false })), dropped: [] };
+    // Keep the fixed list focused (at most 5 theorems)
+    return { theorems: res.theorems.slice(0, 5), dropped: res.dropped };
+  }
+
+  // Extract a simple computational verification task from a quiz MCQ (when marked with <engine> or an explicit numeric/equality claim)
+  function mcqEngineTask(m) {
+    if (!m) return null;
+    if (m.engine && typeof m.engine === "object" && m.engine.kind) return m.engine;
+    const ans = Array.isArray(m.options) && m.correct != null ? String(m.options[m.correct] || "") : "";
+    const qText = String(m.q || "");
+    // Only auto-check clean explicit evaluation questions like "Compute / Evaluate / What is the value of $expr$"
+    if (!/\b(value of|equals|evaluate|compute|tính giá trị|bằng bao nhiêu)\b/i.test(qText)) return null;
+    const mExpr = qText.match(/\$([^$]{2,60})\$/);
+    const mAns = ans.match(/^\s*\$?\s*([-+]?\d+(?:\s*\/\s*\d+)?)\s*\$?\s*$/);
+    if (!mExpr || !mAns) return null;
+    const expr = mExpr[1].replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1)/($2)").replace(/\\sqrt\{([^{}]+)\}/g, "sqrt($1)").replace(/\\cdot/g, "*").replace(/\^/g, "**");
+    if (/[\\a-zA-Z]{2,}/.test(expr.replace(/sqrt|sin|cos|tan|log|exp|pi/g, ""))) return null;
+    if (/[a-zA-Z]/.test(expr.replace(/sqrt|sin|cos|tan|log|exp|pi/g, ""))) return null;
+    return { kind: "evaluate", goal: expr, claim: mAns[1].replace(/\s+/g, "") };
+  }
+
+  async function checkPlanMcqs(R, signal) {
+    if (!R || !R.view || !Array.isArray(R.view.mcqs) || !R.view.mcqs.length) return;
+    if (ALG.state === "failed") return;
+    const toCheck = [];
+    R.view.mcqs.forEach((m, idx) => {
+      const task = mcqEngineTask(m);
+      if (task) toCheck.push({ idx, m, task });
+    });
+    if (!toCheck.length) return;
+    try {
+      const out = await ALG.run({ mode: "solve", tasks: toCheck.map((x, i) => Object.assign({ id: "q" + i }, x.task)), seconds: Math.min(20, 4 + 3 * toCheck.length) }, 45000);
+      if (signal && signal.aborted) return;
+      const badIndices = new Set();
+      toCheck.forEach((x, i) => {
+        const r = out && out.results && out.results[i];
+        if (!r) return;
+        const cc = r.claim_check;
+        const bad = r.status === "false" || (cc && (cc.matches === false || cc.count_matches === false || (cc.invalid && cc.invalid.length)));
+        if (bad) badIndices.add(x.idx);
+      });
+      if (!badIndices.size) return;
+      // Drop refuted quiz questions so a wrong computational answer is never shown
+      R.view.mcqs = R.view.mcqs.filter((_, idx) => !badIndices.has(idx));
+      if (isSel(R)) {
+        el.quiz.innerHTML = "";
+        R.view.mcqs.forEach((m, i) => el.quiz.appendChild(mcqCard(m, i)));
+        updateScore();
+      }
+    } catch (e) {}
+  }
+
   // ---------- quiz answers feed the hub ----------
   function onQuizAnswered(R, m, ok) {
     if (!R || R.demo) return;
@@ -45,7 +155,7 @@
       solutionFinal: !!R.solutionFinal,
       badge: R.badge, solMeta: R.solMeta, checks: R.checks, issues: R.issues, issuesLabel: R.issuesLabel, checkSummary: R.checkSummary,
       sources: R.sources, toolLog: R.toolLog.slice(-60), engineTools: R.engineTools || null, research: R.research ? researchRecord(R.research) : null, earlyFormat: R.earlyFormat || null, statusText: R.statusText, statusError: R.statusError,
-      plan: v.plan, mcqs: v.mcqs, tracks: v.tracks.map((tr) => ({ status: tr.status, steps: tr.steps, error: tr.error || null })),
+      plan: v.plan, mcqs: v.mcqs, tracks: v.tracks.map((tr) => ({ status: tr.status, steps: tr.steps, error: tr.error || null, reused: !!tr.reused })),
       done: [...v.done], review: [...v.review], answered: v.answered, correct: v.correct, pos: v.pos, activeQ: v.activeQ,
       sectionPractice: v.sectionPractice, mechMap: R.mechMap, mechInfo: R.mechInfo || [],
       ag: R.ag || null, alg: R.alg || null, useAG: R.useAG !== false,
@@ -86,7 +196,7 @@
     v.plan = rec.plan || null;
     R.ctx.plan = v.plan;
     v.mcqs = rec.mcqs || [];
-    v.tracks = (rec.tracks || []).map((tr) => ({ status: tr.status === "writing" || tr.status === "pending" ? (tr.steps && tr.steps.length ? "done" : "error") : tr.status, steps: tr.steps || [], error: tr.error || (tr.status === "writing" || tr.status === "pending" ? "This part wasn't finished." : null) }));
+    v.tracks = (rec.tracks || []).map((tr) => ({ status: tr.status === "writing" || tr.status === "pending" ? (tr.steps && tr.steps.length ? "done" : "error") : tr.status, steps: tr.steps || [], reused: !!tr.reused, error: tr.error || (tr.status === "writing" || tr.status === "pending" ? "This part wasn't finished." : null) }));
     v.done = new Set(rec.done || []);
     v.review = new Set(rec.review || []);
     v.answered = rec.answered || 0; v.correct = rec.correct || 0;
@@ -202,7 +312,9 @@
     const n = stepCount(t);
     let d = 0;
     for (let s = 0; s < n; s++) if (view.done.has(t + "-" + s)) d++;
-    return d === n ? "Done ✓" : d ? d + " of " + n + " done" : "";
+    const reusedLbl = tr.reused ? (uiVi() ? "từ lộ trình trước của bạn" : "from your earlier path") : "";
+    const prog = d === n ? "Done ✓" : d ? d + " of " + n + " done" : "";
+    return prog && reusedLbl ? prog + " · " + reusedLbl : (prog || reusedLbl);
   }
   function renderOverview() {
     const box = el.overview;
