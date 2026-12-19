@@ -24,14 +24,14 @@
   el.stuckToggle.addEventListener("click", () => {
     if (toggleSection(el.stuckToggle, el.stuckField, "− Not stuck on a specific part", "+ I'm stuck on a specific part")) el.stuck.focus();
   });
-  el.settingsToggle.addEventListener("click", () => toggleSection(el.settingsToggle, el.settings, "Hide settings", "Settings"));
+  el.settingsToggle.addEventListener("click", () => toggleSection(el.settingsToggle, el.settings, uiL("Ẩn cài đặt", "Hide settings"), uiL("Cài đặt", "Settings")));
   el.toPath.addEventListener("click", () => { selectTab("path"); showNode(view.pos); scrollToTabs(); });
 
   // ---------- model picker ----------
   function renderModelChoice() {
     const m = modelInfo();
     el.modelSel.value = m.id;
-    el.modelHint.textContent = m.note;
+    el.modelHint.textContent = uiVi() && MODEL_NOTE_VI[m.id] ? MODEL_NOTE_VI[m.id] : m.note;
     el.modelLink.textContent = "Model: " + m.name.replace(/^Claude /, "") + (el.useWeb.checked ? "" : " · no web") + " · change";
   }
   function fillModels(allowInherit) {
@@ -52,7 +52,7 @@
     renderModelChoice();
   });
   el.modelLink.addEventListener("click", () => {
-    if (el.settings.hidden) toggleSection(el.settingsToggle, el.settings, "Hide settings", "Settings");
+    if (el.settings.hidden) toggleSection(el.settingsToggle, el.settings, uiL("Ẩn cài đặt", "Hide settings"), uiL("Cài đặt", "Settings"));
     el.modelSel.focus();
   });
   el.removePhoto.addEventListener("click", () => setImage(null));
@@ -461,7 +461,7 @@
     try { downloads = hasClaude ? await window.claude.use("downloads") : null; } catch (e) { downloads = null; }
     if (!sample) {
       el.runBtn.disabled = true;
-      el.webStatus.textContent = "Needs Claude.";
+      setWebStatus("webStatusNeedsClaude");
       setStatus("Open this page on claude.ai to solve problems with Claude. The example below still works.");
       document.querySelectorAll('[data-act="check"], [data-act="more"], .sect-btn, [data-act="gen"]').forEach((b) => (b.hidden = true));
       await saved;
@@ -481,18 +481,17 @@
 
     if (!mcp) {
       webReady = false;
-      el.webStatus.textContent = "Web search isn't available in this view. Solutions are still checked twice.";
-      el.webStatus.className = "warn";
+      setWebStatus("webStatusUnavailable", true);
     } else {
       try {
         const lt = await mcp.listTools(SEARCH_SERVER);
         const srv = (lt.servers || []).find((s) => s.server === SEARCH_SERVER);
-        if (!srv) { webReady = false; el.webStatus.textContent = "Add Parallel Search in claude.ai Settings → Connectors to turn this on."; el.webStatus.className = "warn"; }
-        else if (srv.authStatus === "needs_reauth") { webReady = false; el.webStatus.textContent = "Reconnect Parallel Search in claude.ai Settings → Connectors."; el.webStatus.className = "warn"; }
-        else { webReady = true; el.webStatus.textContent = "Uses your Parallel Search connector. The first search asks your permission."; el.webStatus.className = ""; }
+        if (!srv) { webReady = false; setWebStatus("webStatusMissing", true); }
+        else if (srv.authStatus === "needs_reauth") { webReady = false; setWebStatus("webStatusReauth", true); }
+        else { webReady = true; setWebStatus("webStatusReady", false); }
       } catch (e) {
         webReady = true;
-        el.webStatus.textContent = "Uses your Parallel Search connector if it's connected.";
+        setWebStatus("webStatusMaybe");
       }
     }
     await saved;

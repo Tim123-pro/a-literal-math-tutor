@@ -291,6 +291,7 @@
       issues.map((f) => "- [" + f.severity + "]" + (f.engine ? " (engine)" : "") + (f.where ? " " + f.where + ":" : "") + " " + f.issue).join("\n"),
       "",
       ctx.solverText ? ctx.solverText + "\n" : "",
+      ctx.knownProof ? ctx.knownProof + "\n" : "",
       ctx.stepsText ? ctx.stepsText + "\n" : "",
       RULES,
       "",
@@ -352,7 +353,7 @@
         N.cost.round.push(rDiff(R, snap));
       } else N.repairFailed = true;
     }
-    if (opts && opts.loop && rd.blocking.length && N.repaired && researchReady(R)) {
+    if (opts && opts.loop && rd.blocking.length && N.repaired && (researchReady(R) || escalateReady(R))) {
       solution = await researchLoop(R, solution, research, resolveP, signal, opts.loop);
       rd = N.rounds[N.rounds.length - 1];
     }

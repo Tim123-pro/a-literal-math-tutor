@@ -24,11 +24,18 @@
     roundTokens: 25000,     // a review round, until measured
     roundCalls: 4,
     verifySeconds: 15,      // engine check of one batch of findings
-    stall: 2                // research rounds in a row with nothing new for a gap → change the query; once more → open
+    stall: 2,               // research rounds in a row with nothing new for a gap → change the query; once more → open
+    // 2.13.0: before a gap is reported open, the engines try their own strategies on it (radical-inequality brief)
+    escalate: true,
+    escalateWebOff: true,   // also when web search is off (engines only: no extra Claude call unless a proof is found)
+    escalateSeconds: 40,    // one engine job for all the gaps (Normal)
+    escalateSecondsDeep: 150 // Deep adds the interval-arithmetic proof ("proved by computer")
   };
   if (window.__RESEARCH_TEST) Object.assign(RESEARCH, window.__RESEARCH_TEST);   // test pages only
 
   function researchReady(R) { return RESEARCH.on && !!R && R.useWeb !== false && !R.quick && R.mode !== "fast" && !!mcp && webReady && !!sample; }
+  // the engines' own strategies on a stuck gap (2.13.0): no web needed
+  function escalateReady(R) { return RESEARCH.escalate && !!R && !R.quick && R.mode !== "fast" && R.useAG !== false && typeof ALG !== "undefined" && ALG.state !== "failed" && (RESEARCH.escalateWebOff || researchReady(R)); }
   function researchState(R) {
     if (!R.research) R.research = { searches: 0, cached: 0, readers: 0, rounds: 0, repairs: 0, found: 0, verified: 0, dropped: [], findings: [], gaps: [], stop: "", est: [], loops: 0 };
     if (!R.researchCache) R.researchCache = new Map();
@@ -301,6 +308,61 @@
     return fresh.filter((f) => f.status !== "false");
   }
 
+  // ---------- escalate before giving up (2.13.0): the engines' own strategies on every stuck algebra claim ----------
+  // In order: the verified proof bank, the SOS module for radical inequalities, a substitution x = t^2 for variables
+  // under square roots, and in Deep an interval-arithmetic proof ("proved by computer"). One engine job for all the
+  // claims (no Claude call); a claim proved here becomes a PROVED finding for the next repair, with the proof.
+  async function researchEscalate(R, gaps, signal, mode) {
+    const S = researchState(R);
+    const E = S.esc = S.esc || { tried: 0, proved: 0, claims: [], seconds: 0 };
+    const cands = [];
+    // claims the engines have not refuted: steps that only hold numerically, reviewer issues with a claim
+    gaps.forEach((G) => { if (!G.escalated && G.task && G.task.goal && (G.kind === "numeric" || G.kind === "review")) cands.push(G); });
+    // the problem's own claims the solver could not prove (once per run)
+    const sol = R.solver;
+    if (sol && sol.results && !S.escMain) {
+      S.escMain = true;
+      sol.results.forEach((r, i) => {
+        const t = sol.tasks[i] || {};
+        if (t.kind === "prove" && r && r.status === "holds_numerically") {
+          const G = { id: S.gaps.length + 1, kind: "main", text: dl(R, "chính bài toán", "the problem itself") + (t.part ? " (" + t.part + ")" : "") + ": " + (t.plain || t.goal), task: t, pred: "", part: t.part || "", rounds: [], tries: 0, nothing: 0, open: false, closed: false, findings: 0 };
+          S.gaps.push(G); cands.unshift(G);
+        }
+      });
+    }
+    const todo = cands.filter((G, i, a) => a.findIndex((x) => x.task.goal === G.task.goal) === i).slice(0, 4);
+    if (!todo.length) return [];
+    todo.forEach((G) => { G.escalated = true; });
+    const deep = mode === "deep";
+    const strategies = ["bank", "sos", "subst"].concat(deep ? ["interval"] : []);
+    const secs = deep ? RESEARCH.escalateSecondsDeep : RESEARCH.escalateSeconds;
+    runStatus(R, dl(R, "Web không giúp được: máy thử các cách của chính nó (lời giải đã lưu, SOS, đổi biến" + (deep ? ", chứng minh bằng số học khoảng" : "") + ") cho " + todo.length + " chỗ vướng…", "Research brought nothing: the engines try their own strategies (stored proofs, SOS, substitution" + (deep ? ", interval arithmetic" : "") + ") on " + todo.length + " stuck point" + (todo.length > 1 ? "s" : "") + "…"));
+    const t0 = Date.now();
+    const tasks = todo.map((G, i) => ({ id: "e" + i, part: G.part || "", kind: "prove", goal: String(G.task.goal), vars: G.task.vars || [], given: G.task.given || [], plain: String(G.task.plain || G.task.goal).slice(0, 80), escalate: strategies }));
+    const out = await toolDeadline(ALG.run({ mode: "solve", tasks, seconds: secs }, (secs + 30) * 1000), secs + 20, signal);
+    if (signal && signal.aborted) throw { code: "cancelled" };
+    E.seconds += Math.round((Date.now() - t0) / 1000);
+    E.tried += todo.length;
+    const found = [];
+    todo.forEach((G, i) => {
+      const r = out && out.results && out.results[i];
+      const how = r && r.status === "proven" ? r.certificate || "" : "";
+      E.claims.push({ claim: String(G.task.goal).slice(0, 160), how: how || "", tried: ((r && r.escalation) || []).map((x) => x.strategy + ":" + x.result).join(" ") });
+      R.toolLog.push(["engine strategies", rPlain(G.task.plain || G.task.goal).slice(0, 70) + " → " + (how ? dl(R, "chứng minh được (" + how + ")", "proved (" + how + ")") : dl(R, "chưa được", "not proved"))]);
+      if (!how) return;
+      E.proved++;
+      const pb = r.proof_bank, ep = r.engine_proof;
+      const proof = ep && ep.en ? ep.en : pb ? (isVi(R) ? pb.vi : pb.en) : String(r.evidence || "");
+      const f = { gap: G, statement: (G.kind === "main" ? dl(R, "Bài toán: ", "The problem: ") : "") + rMath(G.task.goal), use: G.kind === "main" ? dl(R, "chứng minh toàn bộ bài toán", "proves the whole problem") : dl(R, "chứng minh chỗ vướng", "proves the stuck step"),
+        source: "", status: "proven", how, engine: true, computer: !!(ep && ep.computer), proof: proof.slice(0, 6000) };
+      G.findings++;
+      S.findings.push(f); S.verified++;
+      found.push(f);
+    });
+    if (isSel(R)) renderToolLog(R);
+    return found;
+  }
+
   // ---------- the budget: estimate the next round, compare with what is left ----------
   function researchLeft(R, mode) {
     if (mode === "deep") return { tokens: DEEP.tokenBudget - rTok(R), calls: DEEP.maxCalls - deepUsed(R) };
@@ -339,8 +401,8 @@
     const src = (f) => { const G = (R.sources || []).find((g) => g.research); return f.source ? " (source " + f.source + (G && G.results.length ? ")" : ")") : ""; };
     const W = { proven: "PROVED by the exact algebra engine", figure: "TRUE in this figure (exact check)", numeric: "holds numerically, not proved", unchecked: "NOT checked by the engines" };
     return [
-      "WHAT RESEARCH FOUND for the problems that survived the first repair (web results, checked by the exact engines as marked). A statement marked NOT checked or not proved must be proved in the solution or not used; never present it as proven; a standard named theorem may be cited by name:",
-      findings.map((f) => "- [" + W[f.status] + (f.closes ? "; with it the deduction engine proves the gap" : "") + "] " + f.statement + (f.use ? " — use: " + f.use : "") + src(f)).join("\n")
+      "WHAT RESEARCH FOUND for the problems that survived the first repair (web results, checked by the exact engines as marked; a statement marked PROVED by the engine's own strategy was proved by the engines themselves, with its proof). A statement marked NOT checked or not proved must be proved in the solution or not used; never present it as proven; a standard named theorem may be cited by name:",
+      findings.map((f) => "- [" + (f.engine ? (f.computer ? "PROVED BY COMPUTER (interval arithmetic): in the solution say in one line that this part was verified by computer (máy chứng minh), do not invent a hand proof" : "PROVED by the engine's own strategy (" + f.how + "): write it as an ordinary proof from the outline below") : W[f.status]) + (f.closes ? "; with it the deduction engine proves the gap" : "") + "] " + f.statement + (f.use ? " — use: " + f.use : "") + src(f) + (f.proof ? "\n  PROOF:\n" + String(f.proof).split("\n").map((l) => "    " + l).join("\n") : "")).join("\n")
     ].join("\n");
   }
   const RESEARCH_MISSING = "If you still lack a fact, lemma, formula or known result to close one of these problems, end your reply with <missing>the exact statement you need</missing> (one tag each); it will be looked up.";
@@ -358,7 +420,7 @@
       const pri = { missing: 0, step: 1, review: 2, goal: 3, numeric: 4 };
       let live = gaps.filter((G) => G.stuck && !G.open).sort((a, b) => pri[a.kind] - pri[b.kind]);
       let got = [];
-      while (live.length) {
+      while (live.length && researchReady(R)) {
         const take = live.slice(0, RESEARCH.gapsPerRound);
         if (!researchFits(R, N, solution, rd.blocking, take.length, mode)) { S.stop = "budget"; break; }
         got = await researchStep(R, take, signal);
@@ -366,6 +428,8 @@
         live = live.filter((G) => !G.open);
       }
       if (S.stop === "budget") break;
+      // research brought nothing (or there is no web): the engines' own strategies before anything is reported open
+      if (!got.length && escalateReady(R)) got = await researchEscalate(R, gaps.filter((G) => G.stuck || G.kind === "numeric"), signal, mode);
       // nothing new to give the repair and no new problem to repair the ordinary way: what is left is open
       if (!got.length && !fresh.length) { S.stop = "open"; break; }
       if (!researchFits(R, N, solution, rd.blocking, 0, mode)) { S.stop = "budget"; break; }
@@ -392,15 +456,17 @@
   // the lines of the checking panel
   function researchLines(R) {
     const S = R.research;
-    if (!S || !(S.rounds || S.byTool)) return [];
-    const W = { solved: dl(R, "đã giải quyết được mọi chỗ vướng", "every stuck point was resolved"), budget: dl(R, "dừng vì vòng tiếp theo không vừa ngân sách token", "stopped: the next round would not fit the token budget"), open: dl(R, "không tìm được gì mới cho những chỗ còn lại", "nothing new found for what is left"), repair: dl(R, "bản sửa không đọc được", "the repair could not be read") };
-    const out = ["- " + dl(R, "Tìm tài liệu trong lúc giải: ", "Research while solving: ") + dl(R, S.searches + " lần tìm, " + S.found + " kết quả, " + S.verified + " được máy xác nhận, " + S.dropped.length + " bị bỏ vì sai, " + (S.repairs || 0) + " lần sửa", S.searches + " searches, " + S.found + " findings, " + S.verified + " confirmed by the engines, " + S.dropped.length + " dropped as false, " + (S.repairs || 0) + " repairs") + (S.byTool ? dl(R, " · Claude tự tìm " + S.byTool + " lần", " · Claude looked up " + S.byTool + " itself") : "") + (S.stop ? " — " + (W[S.stop] || S.stop) : "")];
+    if (!S || !(S.rounds || S.byTool || (S.esc && S.esc.tried))) return [];
+    const W = { solved: dl(R, "đã giải quyết được mọi chỗ vướng", "every stuck point was resolved"), noweb: "", budget: dl(R, "dừng vì vòng tiếp theo không vừa ngân sách token", "stopped: the next round would not fit the token budget"), open: dl(R, "không tìm được gì mới cho những chỗ còn lại", "nothing new found for what is left"), repair: dl(R, "bản sửa không đọc được", "the repair could not be read") };
+    const out = [S.searches || S.byTool ? "- " + dl(R, "Tìm tài liệu trong lúc giải: ", "Research while solving: ") + dl(R, S.searches + " lần tìm, " + S.found + " kết quả, " + S.verified + " được máy xác nhận, " + S.dropped.length + " bị bỏ vì sai, " + (S.repairs || 0) + " lần sửa", S.searches + " searches, " + S.found + " findings, " + S.verified + " confirmed by the engines, " + S.dropped.length + " dropped as false, " + (S.repairs || 0) + " repairs") + (S.byTool ? dl(R, " · Claude tự tìm " + S.byTool + " lần", " · Claude looked up " + S.byTool + " itself") : "") + (S.stop ? " — " + (W[S.stop] || S.stop) : "") : "- " + dl(R, "Trước khi bỏ cuộc (không có web): ", "Before giving up (no web): ") + dl(R, (S.repairs || 0) + " lần sửa", (S.repairs || 0) + " repairs") + (S.stop ? " — " + (W[S.stop] || S.stop) : "")];
+    if (S.esc && S.esc.tried) out.push("  - " + dl(R, "Máy tự thử các cách của nó cho " + S.esc.tried + " chỗ vướng, chứng minh được " + S.esc.proved, "The engines' own strategies on " + S.esc.tried + " stuck point" + (S.esc.tried > 1 ? "s" : "") + ": " + S.esc.proved + " proved") + " (" + S.esc.seconds + " s)" + S.esc.claims.filter((c) => c.how).slice(0, 3).map((c) => "; " + rPlain(c.claim).slice(0, 60) + " — " + (c.how === "interval" ? dl(R, "máy chứng minh (số học khoảng)", "proved by computer (interval arithmetic)") : c.how)).join(""));
     S.dropped.slice(0, 3).forEach((d) => out.push("  - ✗ " + dl(R, "bỏ (máy kiểm thấy sai): ", "dropped (the engine found it false): ") + rPlain(d.statement).slice(0, 140) + (d.why ? " — " + d.why : "")));
     (S.open || []).slice(0, 3).forEach((t) => out.push("  - " + dl(R, "còn mở: ", "still open: ") + rPlain(t).slice(0, 160)));
     return out;
   }
   function researchRecord(S) {
     if (!S) return null;
-    return { searches: S.searches, cached: S.cached, readers: S.readers, rounds: S.rounds, repairs: S.repairs || 0, found: S.found, verified: S.verified, byTool: S.byTool || 0, stop: S.stop || "", dropped: S.dropped.slice(0, 6), open: (S.open || []).slice(0, 6), est: S.est.slice(-8),
+    if (!S.searches && !S.rounds && !S.byTool && !(S.esc && S.esc.tried) && !S.repairs && (!S.stop || S.stop === "open")) return null;   // nothing happened (web off, nothing to try)
+    return { esc: S.esc ? { tried: S.esc.tried, proved: S.esc.proved, seconds: S.esc.seconds, claims: S.esc.claims.slice(0, 6) } : null, searches: S.searches, cached: S.cached, readers: S.readers, rounds: S.rounds, repairs: S.repairs || 0, found: S.found, verified: S.verified, byTool: S.byTool || 0, stop: S.stop || "", dropped: S.dropped.slice(0, 6), open: (S.open || []).slice(0, 6), est: S.est.slice(-8),
       findings: S.findings.slice(0, 8).map((f) => ({ statement: f.statement.slice(0, 300), status: f.status, closes: !!f.closes, source: f.source || "" })) };
   }

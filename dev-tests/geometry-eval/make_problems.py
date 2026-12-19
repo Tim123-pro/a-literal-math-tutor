@@ -382,6 +382,50 @@ add("n08", "named", "Menelaus: a line meets BC, CA, AB at D, E, F with BD : DC =
     TRI + "\nd = OnLine(b, c, 3/2)\ne = OnLine(c, a, 1/3)\nf = LL(d, e, a, b)", "a b c d e f",
     "coll b c d, rconst b d d c 3/1, coll c e a, rconst c e e a 1/2, coll d e f, coll a b f", ["rconst a f f b 2/3"], ["true"])
 
+# ------------------------------------------------------------------ more named theorems (theorems.py: Pascal, butterfly, radical centre, Desargues, Pappus, symmedian, Feuerbach)
+add("g01", "named", "Pascal's theorem: opposite sides of a cyclic hexagon meet at three collinear points",
+    "o = Pt(0.0, 0.0)\na = Pt(1.0, 0.2)\nb = OnCircle(o, a, 62)\nc = OnCircle(o, a, 128)\nd = OnCircle(o, a, 189)\ne = OnCircle(o, a, 251)\nf = OnCircle(o, a, 311)\n"
+    "p = LL(a, b, d, e)\nq = LL(b, c, e, f)\nr = LL(c, d, f, a)", "o a b c d e f p q r",
+    "cong o a o b, cong o a o c, cong o a o d, cong o a o e, cong o a o f, coll a b p, coll d e p, coll b c q, coll e f q, coll c d r, coll f a r",
+    ["coll p q r"], ["true"])
+add("g02", "named", "Butterfly theorem: chords AB, CD through midpoint M of PQ give MX = MY",
+    "o = Pt(0.0, 0.0)\np = Pt(0.95, 0.32)\nq = OnCircle(o, p, 145)\nm = Mid(p, q)\n"
+    "a = OnCircle(o, p, 68)\nb = LCOther(a, m, o, p, a)\nc = OnCircle(o, p, 114)\nd = LCOther(c, m, o, p, c)\n"
+    "x = LL(a, d, p, q)\ny = LL(b, c, p, q)", "o p q m a b c d x y",
+    "cong o p o q, cong o p o a, cong o p o b, cong o p o c, cong o p o d, coll p m q, cong p m m q, coll a m b, coll c m d, coll a d x, coll p q x, coll b c y, coll p q y",
+    ["cong m x m y"], ["true"])
+add("g03", "named", "Radical centre: three pairwise-intersecting circles have concurrent radical axes",
+    C3 + "z = LL(x1, y1, x2, y2)", "x1 y1 x2 y2 x3 y3 z",
+    "cyclic x1 y1 x3 y3, cyclic x1 y1 x2 y2, cyclic x2 y2 x3 y3, coll x1 y1 z, coll x2 y2 z",
+    ["coll x3 y3 z"], ["true"])
+add("g04", "named", "Desargues' theorem: triangles perspective from O have collinear intersections of corresponding sides",
+    "o = Pt(0.0, 0.0)\na = Pt(-0.9, 0.4)\nb = Pt(0.2, 1.1)\nc = Pt(1.0, 0.3)\n"
+    "a2 = OnLine(o, a, 1.65)\nb2 = OnLine(o, b, 0.58)\nc2 = OnLine(o, c, 1.42)\n"
+    "p = LL(b, c, b2, c2)\nq = LL(c, a, c2, a2)\nr = LL(a, b, a2, b2)", "o a b c a2 b2 c2 p q r",
+    "coll o a a2, coll o b b2, coll o c c2, coll b c p, coll b2 c2 p, coll c a q, coll c2 a2 q, coll a b r, coll a2 b2 r",
+    ["coll p q r"], ["true"])
+add("g05", "named", "Pappus' theorem: cross-intersections of three points on each of two lines are collinear",
+    "a = Pt(-1.0, -0.3)\nb = Pt(0.1, -0.15)\nc = OnLine(a, b, 1.7)\n"
+    "d = Pt(-0.8, 0.85)\ne = Pt(0.35, 0.6)\nf = OnLine(d, e, 1.85)\n"
+    "p = LL(a, e, b, d)\nq = LL(a, f, c, d)\nr = LL(b, f, c, e)", "a b c d e f p q r",
+    "coll a b c, coll d e f, coll a e p, coll b d p, coll a f q, coll c d q, coll b f r, coll c e r",
+    ["coll p q r"], ["true"])
+add("g06", "named", "Symmedian point (Lemoine): lines from A, B to circumcircle tangent intersections meet at K, so CK is the C-symmedian",
+    TRI + "\no = Circumcenter(a, b, c)\nma = Mid(b, c)\nmb = Mid(c, a)\nmc = Mid(a, b)\n"
+    "ta = LL(b, Rotate(o, b, 90), c, Rotate(o, c, 90))\ntb = LL(c, Rotate(o, c, 90), a, Rotate(o, a, 90))\nk = LL(a, ta, b, tb)",
+    "a b c o ma mb mc ta tb k",
+    "cong o a o b, cong o a o c, coll b ma c, cong b ma ma c, coll c mb a, cong c mb mb a, coll a mc b, cong a mc mc b, "
+    "perp o b b ta, perp o c c ta, perp o c c tb, perp o a a tb, coll a k ta, coll b k tb",
+    ["eqangle c a c mc c k c b"], ["true"])
+add("g07", "named", "Feuerbach's theorem: the nine-point circle and the incircle are tangent at the Feuerbach point",
+    TRI + "\nma = Mid(b, c)\nmb = Mid(c, a)\nmc = Mid(a, b)\nn = Circumcenter(ma, mb, mc)\n"
+    "i = Incenter(a, b, c)\nd = Foot(i, b, c)\nfe = LC(n, i, i, d, 1)",
+    "a b c ma mb mc n i d fe",
+    "coll b ma c, cong b ma ma c, coll c mb a, cong c mb mb a, coll a mc b, cong a mc mc b, "
+    "cong n ma n mb, cong n ma n mc, eqangle a b a i a i a c, eqangle b a b i b i b c, "
+    "coll b c d, perp i d b c, coll n i fe, cong i fe i d",
+    ["cong n fe n ma"], ["true"])
+
 # ------------------------------------------------------------------ rejects (translation mistakes the numeric check must catch)
 add("r01", "reject", "Goal false in the figure: midpoint of the wrong side",
     T + "m = Mid(a, b)\nn = Mid(a, c)", "a b c m n",

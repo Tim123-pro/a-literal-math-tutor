@@ -1,5 +1,115 @@
 # Changelog
 
+## 2.14.0 (19 Dec 2026): Antigravity's five jobs, reviewed and integrated
+
+- **Geometry, 7 more named theorems** (#110): Pascal, butterfly, radical axis/centre, Desargues, Pappus, symmedian
+  (Lemoine), Feuerbach, with eval problems g01–g07. Geometry eval 136/136 right (was 135 + 1 unsure), 0 WRONG; the 7 new
+  goals are now proved by deduction (were exact-check only; g07 34.6 s unsure → 0.25 s). The 129 older goals: native
+  23.2 → 22.9 s; Chrome 21.3 → 22.1 s and 24.6 s in two runs (+4 %–15 %, noisy); whole set in Chrome 66.7 → 26.6 s.
+- **IneqMath, all 83 named theorems** (#106; was 32), CC BY-SA 4.0.
+- **Solver eval +30 problems** ag01–ag30 (#108), expected answers checked numerically (`check_ag.py`): the engine gets
+  22 right, 8 unsure (prove problems it can't certify yet), 0 WRONG.
+- **`dev-tests/test_auto.py` fixed** (#107): no longer imports a missing module; ALL PASS.
+- **Settings in Vietnamese** (#109) when the UI language is Vietnamese, including the 2.11–2.13 sentences.
+
+## 2.13.1 (19 Dec 2026): no process notes in the answer key (radical-inequality brief, fix 4)
+
+Reviewer B noticed (minor) that the pr15 answer key mixed in process notes: "Hướng suy nghĩ" paragraphs and failed
+attempts, with "chưa có lời giải hoàn chỉnh" inside the solution.
+- **Prompt** (`NO_PROCESS`, in `keyRules`, so in every solve and repair prompt of the answer-key style): the
+  one-sentence "> Hướng suy nghĩ" line states the key idea of the finished solution; nothing else about how the
+  solution was searched, no approaches tried or abandoned, no failed attempts; an unfinished part goes in ONE short
+  note after the solution under "## Phần chưa giải được" ("## Not yet solved"): one or two sentences naming the claim
+  still unproved.
+- **Reviewers** (`keyPresentation`): process notes are a presentation breach; the separate note is not.
+- **Safety net** (`stripProcessNotes`, applied in `setRunSolution` in the answer-key style only): inside the solution,
+  a second "Hướng suy nghĩ" block, a process heading (Hướng suy nghĩ khác, Nhận xét, Ghi chú, Thought process, …) with
+  its paragraph, lines narrating attempts ("Ta thử …", "… thất bại", "we tried …") are removed; the mathematics (also
+  "Thử lại", figures, display math) stays; sentences saying a part is unsolved become ONE "## Phần chưa giải được"
+  note (sentences about attempts are not copied). Idempotent. The detailed style is not touched.
+- Cost: the same Claude calls; ~+280 prompt tokens per Normal run (the rule).
+- Tests: `node dev-tests/test_process_notes.js`, `dev-tests/e2e_key_process.py [OLD.html]`.
+
+## 2.13.0 (19 Dec 2026): engine strategies before giving up (radical-inequality brief, fix 3)
+
+The research loop used to report a gap "open" as soon as web research brought nothing, with most of the budget left,
+and with web search off it never ran at all. Now, before anything is reported open, the engines try their own
+strategies on every stuck algebra claim (`researchEscalate`, 06g; `task.escalate` in `solver.prove`):
+
+1. the verified proof bank (2.11.0), 2. the SOS module for radical inequalities (2.12.0), 3. a substitution x = t^2
+   for every variable under a square root, then the ordinary prove on what is left (new: proves e.g. Schur with
+   square roots, a^2+b^2+c^2 + 2 sqrt(abc)(sqrt a + sqrt b + sqrt c) >= 2(ab+bc+ca), which the solver stage only
+   gets "holds numerically"), 4. **Deep only**: an interval-arithmetic proof (`engine-src/ivproof.py`, generalising
+   `dev-tests/ivproof_pr15.py`): symmetry and homogeneity checked exactly on the factor forms, the radical
+   denominators cleared, WLOG c = 1 = max; at an equality case a = b = c the interval Hessian is positive definite on a
+   corner square, and branch and bound with outward rounding shows f > 0 on the rest of the triangle. pr15: 8.5 s
+   natively, 19.6 s in Chrome (the prototype took ~70 s).
+- What is tried: the claims of the stuck gaps that the engines have not refuted (steps that only hold numerically,
+  reviewer issues with a claim) and, once per run, the problem's own claims the solver stage could not prove. One
+  engine job for all (Normal 40 s, Deep 150 s), no Claude call. A proved claim becomes a PROVED finding for the next
+  repair, with its proof outline; an interval proof is marked PROVED BY COMPUTER and the repair is told to say so in
+  one line (máy chứng minh), never to invent a hand proof. Only when everything fails is the gap reported open.
+- Also with web search off (`RESEARCH.escalateWebOff`, on): the engines only, so a run that ends open costs exactly
+  the same Claude calls as before; only a run where an engine strategy finds a proof gets the extra repair + check.
+- Checking panel: "The engines' own strategies on n stuck points: m proved"; saved with the run (`research.esc`).
+- Tests: `dev-tests/test_escalate.py`, `dev-tests/e2e_escalate.py [OLD.html]`.
+
+## 2.12.0 (19 Dec 2026): SOS module for symmetric inequalities with radicals (radical-inequality brief, fix 2)
+
+The engine now proves pr15 by itself (proof bank switched off: 1.5–2.0 s natively, 3.5 s in Chrome), with the method
+of the owner's hand proof, automated: `engine-src/sos_radical.py`.
+
+1. **Clear the radical denominators**: a multiplier M > 0 (from the factor forms of the left terms) makes the left side
+   a sum of three alpha_i beta_i (square roots of polynomials).
+2. **Lagrange form**: the right side times M, squared, must be k · (sum alpha_i^2)(sum beta_i beta_j) with k <= 1, or
+   k · (sum alpha_i^2) · GM(beta_i beta_j) with k <= 3 (then AM-GM); every split of the factors into alpha and beta is
+   tried, and the check is exact (canonical factor forms, or the exact radical test).
+3. **SOS form**: Lagrange's identity (checked once as a polynomial identity) and, for each pair, the rational identities
+   beta_i^2 - beta_j^2 = d·D_beta, gamma_i^2 - gamma_j^2 = d·D_gamma (d = b-c, c-a, a-b) give
+   S_a(b-c)^2 + S_b(c-a)^2 + S_c(a-b)^2 >= 0 with S = T1/(beta_i+beta_j)^2 - T2/(gamma_i+gamma_j)^2.
+4. **Symmetry** checked exactly (canonical factor forms); WLOG a >= b >= c; the four standard SOS criteria are screened
+   numerically and the first one whose claims are all proved is used.
+5. **Claims**: S_k >= 0 by gamma >= kappa·beta (kappa^2 rational, a polynomial check) and N_k >= 0, or by a bound search
+   on T1 (gamma_i+gamma_j)^2 - T2 (beta_i+beta_j)^2: each radical (product of irreducible factors) whose coefficient
+   has a proven sign is replaced by a lower or upper bound from a small library (AM-GM, GM >= HM, Cauchy–Schwarz on a
+   product of two-term sums of the same degree, sqrt >= 0), each screened numerically on 130 points first; the sum
+   claims S_k + S_l >= 0 by the brief's case split on the sign of N. Every polynomial left is closed by the Buffalo Way
+   (a = c+s+t, b = c+t) with positive coefficients or weighted AM-GM (`cert_amgm`).
+- Also proves, for example: lemma (2) of pr15 in square-root form, pr15 with the constant 2.9, the a^2+ab+b^2 variant
+  (0.2–0.6 s natively). Rejects false variants, cyclic-only ones and other forms in ~20 ms on average.
+- In `solver.prove`: for a non-strict goal in 3 positive variables with radicals that holds numerically, before the
+  lemma search (which is lossy on tight radical goals). Result `proven`, certificate `sos_radical`, the outline in
+  `engine_proof`; like the proof bank's KNOWN PROOF it goes only to the prompts that write a solution
+  ("PROOF FOUND BY THE ENGINE"), Claude writes it as an ordinary solution.
+- Tests: `dev-tests/test_sos_radical.py`; `dev-tests/e2e_proof_bank.py --engine-proof` (engine without the bank).
+
+## 2.11.0 (19 Dec 2026): verified proof bank (brief `claude/radical-ineq-fix-brief.md`, fix 1)
+
+The app reduced pr15 (the cube-root inequality) to the right lemma and then gave up, although the owner had a full
+proof. Now proofs the app (or the owner) has are kept and recognised.
+
+- **`engine-src/proof_bank.py` + `proof_bank_data.py`**: each entry has its statements (the problem and every lemma a
+  step may state on its own: pr15 has the problem, (1), (2), (3)), a full answer-key solution (vi + en) and
+  machine-checkable certificates (exact identities, radical identities included, and polynomial positivity after the
+  substitution a = c+s+t, b = c+t, with the weighted AM-GM pairs written out; P3 is also re-found by `cert_amgm`).
+- **Recognition by fingerprint**: values at 8 fixed rational points of L − R and of log(L/R), each normalised, so the
+  usual rewritings still match (renamed variables, sides swapped, both sides multiplied by the same positive factor or
+  raised to a power, the cube root moved across). Confirmed at 12 fresh random points with 30 digits. The goal's
+  variables must be at least as restricted as the entry's (positive), a strict goal never matches a statement with an
+  equality case, and an entry with givens only matches the same givens. ~2 ms per lookup when nothing matches.
+- **Nothing trusted without a check**: on a match every certificate of the entry is re-checked in that run (17 for
+  pr15: 1.6 s natively, ≈ 2.5 s in Chrome, then cached by the worker). A failed certificate turns the entry off and is
+  reported ("a stored proof matched, but its check failed").
+- `solver.prove`: a match is `proven` with certificate `proof_bank` and the solution; step checks recognise lemmas too
+  (a step stating (2) is PROVED). The KNOWN PROOF (in the run's language) goes only to the prompts that write a
+  solution (solve, repair, Deep plan/solve/repair), not to the reviewers, to keep tokens down; the reviewers see that
+  the statement is proven.
+- New exact checker `proof_bank.radical_zero`: identities with square/cube roots of positive polynomials (each
+  irreducible factor gets one radical symbol; sound and complete for this class).
+- To add an entry: see the header of `proof_bank_data.py`, then `python3 engine-src/proof_bank.py --check`.
+- Tests: `dev-tests/test_proof_bank.py` (recognition, hypotheses, tampered certificates, no false matches on the eval
+  set), `dev-tests/e2e_proof_bank.py` (Normal run of pr15 with the real engine).
+
 ## 2.10.1 (18 Dec 2026): settings text
 
 - "Web search" now says what 2.9.0 does: a search before solving, and while solving (Normal, Deep) more searches only when stuck, checked by the engines, within the token budget; none in Fast.

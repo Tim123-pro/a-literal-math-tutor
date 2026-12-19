@@ -50,7 +50,9 @@ r = run({"kind": "prove", "vars": V, "given": ["a+b+c=3"], "goal": "a*b*c >= 1 +
 check(r["status"] == "false", "false at the (rescaled) equality case: " + r.get("evidence", "")[:120])
 
 t0 = time.perf_counter()
+solver._PB = False          # pr15 is in the proof bank since 2.11.0 (proven at once): measure the numeric path itself
 r = run({"kind": "prove", "vars": V, "goal": "sqrt((a**2+b**2)/(2*(b+c)*(c+a))) + sqrt((b**2+c**2)/(2*(c+a)*(a+b))) + sqrt((c**2+a**2)/(2*(a+b)*(b+c))) >= sqrt(3*(a**2+b**2+c**2))/((b+c)*(c+a)*(a+b))**(Rational(1,3))"}, 20)
+solver._PB = None
 T = r.get("tightness") or {}
 check(T.get("tight") and T.get("homogeneous") and T.get("nearby") and T["nearby"] < 1.001, "pr15 tightness: nearby ratio %s, eigen %s" % (T.get("nearby"), T.get("eigen")))
 print("   pr15 %.2f s: %s" % (time.perf_counter() - t0, T.get("text", "")[:160]))

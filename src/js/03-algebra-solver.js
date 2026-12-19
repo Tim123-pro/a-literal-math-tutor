@@ -99,13 +99,13 @@
     }
     signal.removeEventListener("abort", stopTr);
     if (!tasks || !tasks.length) {
-      R.solver = null; ctx.solverText = ""; if (isSel(R)) renderSolverPanel(R);
+      R.solver = null; ctx.solverText = ""; ctx.knownProof = ""; if (isSel(R)) renderSolverPanel(R);
       // nothing the solver could take: the certificate engine still gets inequality proofs
       if (looksIneqProof(ctx)) await algebraOnly(R, signal);
       return;
     }
     R.solver = { status: "done", tasks, results, scout: !!(R.scout && R.scout.used) };
-    ctx.solverText = solverSummary(R.solver);
+    ctx.solverText = solverSummary(R.solver); ctx.knownProof = knownProofText(R.solver, ctx.lang);
     if (isSel(R)) renderSolverPanel(R);
     saveRunSoon(R);
     // gap filling: an inequality the solver couldn't certify goes to the certificate engine (Claude's substitution)
@@ -124,6 +124,24 @@
     if (["holds_numerically", "solved_numeric", "value_numeric", "partial", "no_solution_in_range", "no_real_solution_found"].includes(st)) return "NUMERIC EVIDENCE ONLY";
     return "NOT SETTLED";
   }
+  // 2.11.0: a statement recognised in the verified proof bank comes with its full solution. It goes only to the
+  // prompts that WRITE a solution (solve, repair, Deep plan/solve), not to every reviewer, to keep tokens down.
+  function knownProofText(S, lang) {
+    if (!S || !S.results) return "";
+    const vi = /Vietnamese/.test(lang || "");
+    const out = [];
+    S.results.forEach((r, i) => {
+      const t = S.tasks[i] || {};
+      if (r && r.engine_proof && r.engine_proof.en) {
+        out.push("PROOF FOUND BY THE ENGINE for part " + (t.part || "?") + " (" + (t.plain || t.goal || "") + "): every identity was checked exactly and every polynomial inequality has a certificate, so it is PROVEN. Write the solution from it in the required presentation, in ordinary mathematical language: keep every step and every inequality it needs, state each bound as the named inequality it is, and do not mention an engine or a computer.\n" + r.engine_proof.en);
+        return;
+      }
+      const pb = r && r.proof_bank;
+      if (!pb) return;
+      out.push("KNOWN PROOF of part " + (t.part || "?") + " (" + (t.plain || t.goal || "") + "): every step was checked by computer and its certificates were re-checked in this run, so it is PROVEN. Write the solution from it in the required presentation, keep every step and every inequality it needs, and do not mention a stored proof or an engine." + (pb.renamed ? " The proof names the variables differently: " + pb.renamed + "." : "") + "\n" + String((vi ? pb.vi : pb.en) || pb.en || ""));
+    });
+    return out.join("\n\n");
+  }
   function solverSummary(S) {
     if (!S || !S.results || !S.results.length) return "";
     const lines = ["ALGEBRA SOLVER RESULTS (SymPy + mpmath portfolio in the student's browser; each answer was checked in the original statement). Use them: an EXACT result is certain, so your final answer must agree with it (if you disagree, re-check your own work: the engine substitutes back exactly). NUMERIC results are strong evidence, not proof. NOT SETTLED parts are yours to solve."];
@@ -136,6 +154,8 @@
       if (r.equality_case) line += ". Equality at " + Object.entries(r.equality_case).map(([k, v]) => k + " = " + v).join(", ");
       if (r.certificate) line += ". Certificate: " + r.certificate;
       if (r.sos) line += ". SOS: " + r.sos + " (a ready-made proof: P is the numerator after clearing denominators)";
+      if (r.proof_bank) line += ". A complete proof of it, checked by computer, is known (KNOWN PROOF below)";
+      if (r.engine_proof) line += ". The engine found a complete proof (PROOF FOUND BY THE ENGINE below)";
       if (r.isolated) line += ". Isolating the parameter: $" + r.isolated + "$";
       if (r.argmin && r.status === "false" && !/fails at/.test(r.evidence || "")) line += ". Counterexample: " + JSON.stringify(r.argmin);
       if (r.tightness && r.tightness.tight && r.tightness.text) line += ". Tightness: " + r.tightness.text;
@@ -211,7 +231,7 @@
       const algOk = R.alg && ["proven", "numeric", "holds_numerically", "locus"].includes(R.alg.status);
       if (!algOk && !R.quick) {
         try { await solverStage(R, signal); }
-        catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; R.solver = null; R.ctx.solverText = ""; }
+        catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; R.solver = null; R.ctx.solverText = ""; R.ctx.knownProof = ""; }
       }
     }
   }
@@ -220,7 +240,7 @@
     try { await solverStage(R, signal); }
     catch (e) {
       if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e;
-      R.solver = { status: "done", tasks: [], results: [] }; R.ctx.solverText = "";
+      R.solver = { status: "done", tasks: [], results: [] }; R.ctx.solverText = ""; R.ctx.knownProof = "";
       if (isSel(R)) renderSolverPanel(R);
       if (looksIneqProof(R.ctx)) await algebraOnly(R, signal);
     }
