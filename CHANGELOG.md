@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.14.0 (19 Dec 2026): Antigravity's five jobs, reviewed and integrated
+
+- **Geometry, 7 more named theorems** (#110): Pascal, butterfly, radical axis/centre, Desargues, Pappus, symmedian
+  (Lemoine), Feuerbach, with eval problems g01–g07. Geometry eval 136/136 right (was 135 + 1 unsure), 0 WRONG; the 7 new
+  goals are now proved by deduction (were exact-check only; g07 34.6 s unsure → 0.25 s). The 129 older goals: native
+  23.2 → 22.9 s; Chrome 21.3 → 22.1 s and 24.6 s in two runs (+4 %–15 %, noisy); whole set in Chrome 66.7 → 26.6 s.
+- **IneqMath, all 83 named theorems** (#106; was 32), CC BY-SA 4.0.
+- **Solver eval +30 problems** ag01–ag30 (#108), expected answers checked numerically (`check_ag.py`): the engine gets
+  22 right, 8 unsure (prove problems it can't certify yet), 0 WRONG.
+- **`dev-tests/test_auto.py` fixed** (#107): no longer imports a missing module; ALL PASS.
+- **Settings in Vietnamese** (#109) when the UI language is Vietnamese, including the 2.11–2.13 sentences.
+
 ## 2.13.1 (19 Dec 2026): no process notes in the answer key (radical-inequality brief, fix 4)
 
 Reviewer B noticed (minor) that the pr15 answer key mixed in process notes: "Hướng suy nghĩ" paragraphs and failed
