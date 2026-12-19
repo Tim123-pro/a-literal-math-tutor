@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.14.0";   // shown in Settings; see CHANGELOG.md (2.14.0: Antigravity jobs 1-5 integrated)
+  const APP_VERSION = "2.14.1";   // shown in Settings; see CHANGELOG.md (2.14.1: long formulas in the PDF break into lines)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },

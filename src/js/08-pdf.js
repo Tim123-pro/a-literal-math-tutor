@@ -25,9 +25,93 @@
       solution: find(/solution|lời giải|bài làm|cách giải/i, 2)
     };
   }
+  // ---------- long display formulas: break them into lines instead of shrinking them (2.14.1) ----------
+  // Splits at top-level + and − (and after the first relation), packs the terms into lines of about maxLen
+  // characters of TeX, and returns an aligned block; null when there is nothing to split.
+  function pdfSplitTex(tex, maxLen) {
+    if (/\\begin\{|\\\\/.test(tex)) return null;
+    const cuts = [];
+    let depth = 0, rel = -1;
+    for (let i = 0; i < tex.length; i++) {
+      const ch = tex[i];
+      if (ch === "\\" && (tex[i + 1] === "{" || tex[i + 1] === "}")) { i++; continue; }
+      if (ch === "{" || ch === "(" || ch === "[") depth++;
+      else if (ch === "}" || ch === ")" || ch === "]") depth--;
+      else if (ch === "\\" && /^\\(left|bigl|Bigl|biggl)/.test(tex.slice(i))) depth++;
+      else if (ch === "\\" && /^\\(right|bigr|Bigr|biggr)/.test(tex.slice(i))) depth--;
+      if (depth !== 0) continue;
+      if (rel < 0 && (ch === "=" || tex.startsWith("\\ge", i) || tex.startsWith("\\le", i) || ch === "<" || ch === ">")) { rel = i; continue; }
+      if ((ch === "+" || ch === "-") && i > 0) {
+        const before = tex.slice(0, i).trimEnd();
+        if (!before || /[=+\-({\^_,]$/.test(before) || /\\(ge|le|geq|leq|cdot|times)$/.test(before)) continue;   // unary sign
+        cuts.push(i);
+      }
+    }
+    if (cuts.length < 2) return null;
+    const pieces = []; let start = 0;
+    cuts.forEach((c) => { pieces.push(tex.slice(start, c)); start = c; });
+    pieces.push(tex.slice(start));
+    const lines = []; let cur = "";
+    pieces.forEach((pc) => {
+      if (cur && (cur + pc).length > maxLen) { lines.push(cur); cur = pc; } else cur += pc;
+    });
+    if (cur) lines.push(cur);
+    if (lines.length < 2) return null;
+    // the first line keeps the left side and the relation; the others start under the right side
+    let first = lines[0], lead = "";
+    if (rel >= 0 && rel < lines[0].length) {
+      const relEnd = tex.slice(rel).match(/^(=|\\geq?|\\leq?|<|>)/)[0].length + rel;
+      // "P_3 &= 192c^7 + …" and the next lines start under the right side
+      lead = lines[0].slice(0, rel) + "&" + lines[0].slice(rel, relEnd); first = lines[0].slice(relEnd);
+      return "\\begin{aligned}" + lead + " " + first + lines.slice(1).map((l) => " \\\\ &\\quad " + l.trim()).join("") + "\\end{aligned}";
+    }
+    return "\\begin{aligned}&" + first + lines.slice(1).map((l) => " \\\\ &\\quad " + l.trim()).join("") + "\\end{aligned}";
+  }
+  async function pdfBreakWideMath(sheet) {
+    if (!(window.MathJax && MathJax.startup && MathJax.startup.document && MathJax.tex2svgPromise)) return;
+    let items = [];
+    try { items = Array.from(MathJax.startup.document.getMathItemsWithin(sheet)); } catch (e) { return; }
+    for (const it of items) {
+      const box = it.typesetRoot;
+      if (!it.display || !box || !box.isConnected) continue;
+      const svg = box.querySelector("svg"); if (!svg) continue;
+      const avail = (box.parentElement || sheet).clientWidth || 720;
+      const old = svg.style.maxWidth; svg.style.maxWidth = "none";
+      const w = svg.getBoundingClientRect().width;
+      svg.style.maxWidth = old;
+      if (w <= avail * 1.02) continue;
+      const tex = String(it.math || "");
+      // characters per line in proportion to how much too wide it is
+      const split = pdfSplitTex(tex, Math.max(30, Math.floor(tex.length * avail / w * 0.9)));
+      let target = box;
+      if (split) {
+        try {
+          const node = await MathJax.tex2svgPromise(split, { display: true });
+          box.replaceWith(node); target = node;
+        } catch (e) { /* keep the original */ }
+      }
+      pdfFitWidth(target, avail);   // nothing to split, or still too wide: smaller, same shape
+    }
+  }
+  function pdfFitWidth(box, avail) {
+    const svg = box && box.querySelector("svg"); if (!svg) return;
+    svg.style.maxWidth = "none";
+    const r = svg.getBoundingClientRect(), vb = svg.viewBox && svg.viewBox.baseVal;
+    if (r.width <= avail * 1.02 || !vb || !vb.width) return;
+    svg.style.width = avail + "px";
+    svg.style.height = (avail * vb.height / vb.width) + "px";
+  }
   function svgToImg(svg, extraDefsRoot) {
-    const r = svg.getBoundingClientRect();
-    if (!r.width || !r.height) return;
+    const r0 = svg.getBoundingClientRect();
+    if (!r0.width || !r0.height) return;
+    // 2.14.1: a formula wider than the page used to be squeezed (max-width shrank the width, the height stayed):
+    // keep the SVG's own aspect ratio, scaling both directions together
+    let r = { width: r0.width, height: r0.height };
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    if (vb && vb.width && vb.height) {
+      const want = r0.width * vb.height / vb.width;
+      if (Math.abs(want - r0.height) > 0.5) r = { width: r0.width, height: want };
+    }
     const clone = svg.cloneNode(true);
     // MathJax keeps glyph shapes in one shared cache; copy the ones this formula uses into it
     const ids = new Set();
@@ -71,6 +155,7 @@
     if (window.__mjReady && window.MathJax && MathJax.typesetPromise) await MathJax.typesetPromise([sheet]);
     // the same size of math on every device (no phone shrinking or scrolling boxes)
     sheet.querySelectorAll("mjx-container").forEach((c) => { c.style.fontSize = ""; c.classList.remove("mjx-wide", "scrolls"); });
+    await pdfBreakWideMath(sheet);
     // the hidden copy of each formula for screen readers must not be drawn, nor the figure controls
     sheet.querySelectorAll("mjx-assistive-mml, .fig-ctl, .fig-how, .geo-halo, .geo-lens, .geo-lens-src, .geo-lens-ring, .geo-lens-tag").forEach((n) => n.remove());
     sheet.querySelectorAll("figcaption").forEach((fc) => { fc.textContent = fc.textContent.replace(/\s*·\s*$/, ""); });

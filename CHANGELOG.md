@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.14.1 (19 Dec 2026): long formulas in the PDF
+
+- A display formula wider than the page used to be squeezed sideways in the PDF (the image kept its height but lost width), so a long polynomial was unreadable. Now it breaks into aligned lines at its top-level + and − (`pdfSplitTex`, `pdfBreakWideMath` in 08-pdf.js), and a formula that still doesn't fit is scaled down evenly (`pdfFitWidth`); `svgToImg` always keeps the SVG's aspect ratio.
+- Checked in Chromium with local MathJax/html2canvas: the 33-term P₃ of the cube-root proof prints on 5 aligned lines; short formulas are unchanged.
+
 ## 2.14.0 (19 Dec 2026): Antigravity's five jobs, reviewed and integrated
 
 - **Geometry, 7 more named theorems** (#110): Pascal, butterfly, radical axis/centre, Desargues, Pappus, symmedian
