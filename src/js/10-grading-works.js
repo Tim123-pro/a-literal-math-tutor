@@ -794,7 +794,7 @@
       const stepsKey = gwHash(gwNumber(st.transcript) + "\n" + R0.ctx.solution);
       if (!(Array.isArray(st.steps) && st.stepsKey === stepsKey)) {
         st.stage = gwL("Engine đang kiểm từng khẳng định…", "The engines are checking every claim…"); gwRender();
-        try { st.steps = await stepCheckCore(R0, gwNumber(st.transcript), new AbortController().signal, R0.ctx.solution, true); st.stepsKey = Array.isArray(st.steps) ? stepsKey : ""; }
+        try { st.steps = await stepCheckStudent(R0, gwNumber(st.transcript), new AbortController().signal, R0.ctx.solution); st.stepsKey = Array.isArray(st.steps) ? stepsKey : ""; }
         catch (e) { if (e && isPermanent(e.code)) throw e; st.steps = null; st.stepsKey = ""; }
       }
       const twice = !!(GW.ws.settings && GW.ws.settings.double);

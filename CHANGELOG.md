@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.15.0 (19 Dec 2026): every question of a long student paper gets an engine check (grading)
+
+Grading audit finding 1 (17 Dec): the step breakdown of a student's work was one call with the first 16,000 characters
+and at most 18 steps, so the last questions of a long paper were never checked by the engines.
+- `stepCheckStudent` (15-step-check.js): a paper over 9,000 characters, or with more than 4 questions, is cut at its
+  question headings (Câu / Bài / Question / Problem / Phần / "2." …) into pieces of at most 12,000 characters and 4
+  questions; each piece gets its own breakdown + engine check, 2 at a time; line numbers stay those of the whole paper.
+  Used by Grade my work (12) and Grading works (10). Shorter papers: exactly as before (one call).
+- Mock e2e `dev-tests/grading-eval/e2e_long_paper.py` (8 questions, 23,400 characters): questions checked 6 → **8 of 8**,
+  breakdown calls 1 → 2 (in parallel), Grade my work 2.66 → 3.38 s scaled (≈ +14 s real, the two breakdowns share the
+  2 call slots with the mark scheme). `e2e_grading_speed.py` (short papers): unchanged (3.57/3.62 s, 12 calls, 1.25).
+
 ## 2.14.1 (19 Dec 2026): long formulas in the PDF
 
 - A display formula wider than the page used to be squeezed sideways in the PDF (the image kept its height but lost width), so a long polynomial was unreadable. Now it breaks into aligned lines at its top-level + and − (`pdfSplitTex`, `pdfBreakWideMath` in 08-pdf.js), and a formula that still doesn't fit is scaled down evenly (`pdfFitWidth`); `svgToImg` always keeps the SVG's aspect ratio.
