@@ -104,12 +104,12 @@
 
     <div class="settings" id="settings" hidden>
       <div class="field inline">
-        <label for="modelSel">Model</label>
+        <label for="modelSel" data-i18n="setModel">Model</label>
         <select id="modelSel"></select>
       </div>
       <p class="hint-text" id="modelHint"></p>
       <div class="field inline">
-        <label for="lang">Explanations in</label>
+        <label for="lang" data-i18n="setLang">Explanations in</label>
         <select id="lang">
           <option value="en">English</option>
           <option value="vi">Tiếng Việt</option>
@@ -117,53 +117,53 @@
       </div>
       <label class="toggle" for="useAG">
         <input type="checkbox" id="useAG" checked>
-        <span>Use the proof engines
-          <small>AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Symmetric three-variable inequalities with roots can be proved by an SOS method (sum of squares) with exact certificates. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
+        <span><span data-i18n="setUseAG">Use the proof engines</span>
+          <small data-i18n="setUseAGDesc">AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Symmetric three-variable inequalities with roots can be proved by an SOS method (sum of squares) with exact certificates. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
         </span>
       </label>
       <label class="toggle" for="useWeb">
         <input type="checkbox" id="useWeb" checked>
-        <span>Web search
-          <small>On: before solving, the app looks up known solutions to the problem and your curriculum. While solving (Normal and Deep), it searches again only when Claude and the engines are really stuck on a step, for a missing lemma, formula or known result; the engines check what it finds before it is used, and the searches stay within the run's token budget. Fast mode doesn't search while solving. Off (no-web mode): nothing is looked up online, so the solution shows what Claude and the proof engines can do on their own.</small>
+        <span><span data-i18n="setUseWeb">Web search</span>
+          <small data-i18n="setUseWebDesc">On: before solving, the app looks up known solutions to the problem and your curriculum. While solving (Normal and Deep), it searches again only when Claude and the engines are really stuck on a step, for a missing lemma, formula or known result; the engines check what it finds before it is used, and the searches stay within the run's token budget. Fast mode doesn't search while solving. Off (no-web mode): nothing is looked up online, so the solution shows what Claude and the proof engines can do on their own.</small>
           <small id="webStatus">Checking for a web search connector…</small>
         </span>
       </label>
       <label class="toggle" for="examStyle">
         <input type="checkbox" id="examStyle" checked>
-        <span>Exam-style write-up for geometry
-          <small>Used with “Detailed explanation” (the answer-key style always writes geometry this way). Geometry solutions are written the way a model answer looks on a Vietnamese exam sheet: a figure first, then each part a), b), c) line by line, with the reason in brackets after every statement, brace systems for “Xét … có:”, and numbered results (1), (2) used later. You can download it as a PDF.</small>
+        <span><span data-i18n="setExamStyle">Exam-style write-up for geometry</span>
+          <small data-i18n="setExamStyleDesc">Used with “Detailed explanation” (the answer-key style always writes geometry this way). Geometry solutions are written the way a model answer looks on a Vietnamese exam sheet: a figure first, then each part a), b), c) line by line, with the reason in brackets after every statement, brace systems for “Xét … có:”, and numbered results (1), (2) used later. You can download it as a PDF.</small>
         </span>
       </label>
       <label class="toggle" for="altSolution">
         <input type="checkbox" id="altSolution" checked>
-        <span>A second way to solve it
-          <small>After the shortest solution, a genuinely different method (another key idea, not a rewording), written just as briefly, when one exists. It comes from the same call, so it costs little extra. Not with the answer-key style, which has exactly one solution.</small>
+        <span><span data-i18n="setAltSol">A second way to solve it</span>
+          <small data-i18n="setAltSolDesc">After the shortest solution, a genuinely different method (another key idea, not a rewording), written just as briefly, when one exists. It comes from the same call, so it costs little extra. Not with the answer-key style, which has exactly one solution.</small>
         </span>
       </label>
       <label class="toggle" for="examPoints">
         <input type="checkbox" id="examPoints">
-        <span>Show the mark scheme (biểu điểm)
-          <small>In the exam-style and answer-key write-ups, each part shows its points, e.g. (1,0 điểm), and each key step shows its marks, e.g. (0,25đ), as in the official PTNK and Sở GD-ĐT TP.HCM answer keys.</small>
+        <span><span data-i18n="setExamPoints">Show the mark scheme (biểu điểm)</span>
+          <small data-i18n="setExamPointsDesc">In the exam-style and answer-key write-ups, each part shows its points, e.g. (1,0 điểm), and each key step shows its marks, e.g. (0,25đ), as in the official PTNK and Sở GD-ĐT TP.HCM answer keys.</small>
         </span>
       </label>
       <label class="toggle" for="autoPath">
         <input type="checkbox" id="autoPath">
-        <span>Build the learning path automatically
-          <small>Off: after solving you get the checked solution, and the learning path (theorems and steps) is written only when you press “Build the learning path”. This saves about half of the usage of a problem.</small>
+        <span><span data-i18n="setAutoPath">Build the learning path automatically</span>
+          <small data-i18n="setAutoPathDesc">Off: after solving you get the checked solution, and the learning path (theorems and steps) is written only when you press “Build the learning path”. This saves about half of the usage of a problem.</small>
         </span>
       </label>
       <label class="toggle" for="saveUsage">
         <input type="checkbox" id="saveUsage" checked>
-        <span>Save usage on small jobs
-          <small>When you pick Opus or Fable, small jobs (reading your background, extra practice, grading your answers, listing proof steps for the engine) go to Sonnet 5.5. Solving and checking always use your chosen model; planning does too, except after a Fast-mode solve. Fast mode itself always uses Sonnet 5.5 with low effort.</small>
+        <span><span data-i18n="setSaveUsage">Save usage on small jobs</span>
+          <small data-i18n="setSaveUsageDesc">When you pick Opus or Fable, small jobs (reading your background, extra practice, grading your answers, listing proof steps for the engine) go to Sonnet 5.5. Solving and checking always use your chosen model; planning does too, except after a Fast-mode solve. Fast mode itself always uses Sonnet 5.5 with low effort.</small>
         </span>
       </label>
       <div class="selftest">
-        <button type="button" class="ghost" id="selfTestBtn">Test the engines</button>
-        <span class="hint-text" id="selfTestSum">Runs AlphaGeometry 2 and the algebra engine on 23 known problems in your browser. Uses none of your Claude plan.</span>
+        <button type="button" class="ghost" id="selfTestBtn" data-i18n="setSelfTestBtn">Test the engines</button>
+        <span class="hint-text" id="selfTestSum" data-i18n="setSelfTestSum">Runs AlphaGeometry 2 and the algebra engine on 23 known problems in your browser. Uses none of your Claude plan.</span>
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
-      <p class="hint-text">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
+      <p class="hint-text" data-i18n="setAccountHint">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
       <p class="footnote" id="appVersion">Math Path Tutor 2.13.1</p>
     </div>
 
