@@ -1719,5 +1719,616 @@
   "expect": {
    "truth": false
   }
+ },
+ {
+  "id": "ag01",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove sqrt(a) + sqrt(b) + sqrt(c) >= ab + bc + ca for a, b, c > 0 with a + b + c = 3.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "given": [
+    "a + b + c = 3"
+   ],
+   "goal": "sqrt(a) + sqrt(b) + sqrt(c) >= a*b + b*c + c*a"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ag02",
+  "level": "hard",
+  "topic": "prove",
+  "problem": "Prove 1/(a^3(b+c)) + 1/(b^3(c+a)) + 1/(c^3(a+b)) >= 3/2 for a, b, c > 0 with abc = 1 (IMO 1995 P2).",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "given": [
+    "a*b*c = 1"
+   ],
+   "goal": "1/(a**3*(b + c)) + 1/(b**3*(c + a)) + 1/(c**3*(a + b)) >= Rational(3, 2)"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ag03",
+  "level": "olympiad",
+  "topic": "prove",
+  "problem": "Prove a/sqrt(a^2+8bc) + b/sqrt(b^2+8ca) + c/sqrt(c^2+8ab) >= 1 for a, b, c > 0 (IMO 2001 P2).",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "a/sqrt(a**2 + 8*b*c) + b/sqrt(b**2 + 8*c*a) + c/sqrt(c**2 + 8*a*b) >= 1"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ag04",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove a/(1+b^2) + b/(1+c^2) + c/(1+a^2) >= 3/2 for a, b, c > 0 with a + b + c = 3.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "given": [
+    "a + b + c = 3"
+   ],
+   "goal": "a/(1 + b**2) + b/(1 + c**2) + c/(1 + a**2) >= Rational(3, 2)"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ag05",
+  "level": "hard",
+  "topic": "prove",
+  "problem": "Prove sqrt(a/(b+c)) + sqrt(b/(c+a)) + sqrt(c/(a+b)) >= 2 for a, b, c > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "sqrt(a/(b + c)) + sqrt(b/(c + a)) + sqrt(c/(a + b)) >= 2"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ag06",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove sqrt(a^2-ab+b^2) + sqrt(b^2-bc+c^2) + sqrt(c^2-ca+a^2) >= a + b + c for a, b, c > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "sqrt(a**2 - a*b + b**2) + sqrt(b**2 - b*c + c**2) + sqrt(c**2 - c*a + a**2) >= a + b + c"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ag07",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove 1/(a^2+b+c) + 1/(b^2+c+a) + 1/(c^2+a+b) <= 1 for a, b, c > 0 with a + b + c = 3.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "given": [
+    "a + b + c = 3"
+   ],
+   "goal": "1/(a**2 + b + c) + 1/(b**2 + c + a) + 1/(c**2 + a + b) <= 1"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ag08",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove cbrt((a^3+b^3)/2) + cbrt((b^3+c^3)/2) + cbrt((c^3+a^3)/2) >= a + b + c for a, b, c > 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "((a**3 + b**3)/2)**(Rational(1, 3)) + ((b**3 + c**3)/2)**(Rational(1, 3)) + ((c**3 + a**3)/2)**(Rational(1, 3)) >= a + b + c"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ag09",
+  "level": "hard",
+  "topic": "prove",
+  "problem": "Prove cbrt((a^2+3)/4) + cbrt((b^2+3)/4) + cbrt((c^2+3)/4) >= 3 for a, b, c > 0 with a + b + c = 3.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "given": [
+    "a + b + c = 3"
+   ],
+   "goal": "((a**2 + 3)/4)**(Rational(1, 3)) + ((b**2 + 3)/4)**(Rational(1, 3)) + ((c**2 + 3)/4)**(Rational(1, 3)) >= 3"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ag10",
+  "level": "hard",
+  "topic": "prove",
+  "problem": "Prove 1/(a^2+a+1) + 1/(b^2+b+1) + 1/(c^2+c+1) >= 1 for a, b, c > 0 with abc = 1.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "given": [
+    "a*b*c = 1"
+   ],
+   "goal": "1/(a**2 + a + 1) + 1/(b**2 + b + 1) + 1/(c**2 + c + 1) >= 1"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ag11",
+  "level": "olympiad",
+  "topic": "prove",
+  "problem": "Prove (a^2+b^2+c^2)^2 >= 3(a^3*b + b^3*c + c^3*a) for a, b, c > 0 (Vasc's inequality).",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "(a**2 + b**2 + c**2)**2 >= 3*(a**3*b + b**3*c + c**3*a)"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ag12",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove sqrt(a^2+3) + sqrt(b^2+3) + sqrt(c^2+3) >= 6 for a, b, c > 0 with a + b + c = 3.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "given": [
+    "a + b + c = 3"
+   ],
+   "goal": "sqrt(a**2 + 3) + sqrt(b**2 + 3) + sqrt(c**2 + 3) >= 6"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "ag13",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Is a^3+b^3+c^3 >= 3abc + (a-b)^2(a+b+c) for all a, b, c > 0? (false)",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "a**3 + b**3 + c**3 >= 3*a*b*c + (a - b)**2*(a + b + c)"
+  },
+  "expect": {
+   "truth": false
+  }
+ },
+ {
+  "id": "ag14",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Is 1/sqrt(a^3+1) + 1/sqrt(b^3+1) + 1/sqrt(c^3+1) >= 3/sqrt(2) for a, b, c > 0 with abc = 1? (false)",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "given": [
+    "a*b*c = 1"
+   ],
+   "goal": "1/sqrt(a**3 + 1) + 1/sqrt(b**3 + 1) + 1/sqrt(c**3 + 1) >= 3/sqrt(2)"
+  },
+  "expect": {
+   "truth": false
+  }
+ },
+ {
+  "id": "ag15",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Is a^2*b + b^2*c + c^2*a <= 3 for all a, b, c > 0 with a + b + c = 3? (false)",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "given": [
+    "a + b + c = 3"
+   ],
+   "goal": "a**2*b + b**2*c + c**2*a <= 3"
+  },
+  "expect": {
+   "truth": false
+  }
+ },
+ {
+  "id": "ag16",
+  "level": "hard",
+  "topic": "prove",
+  "problem": "Is sqrt(a/(b+c)) + sqrt(b/(c+a)) + sqrt(c/(a+b)) >= 3/sqrt(2) for all a, b, c > 0? (false)",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "sqrt(a/(b + c)) + sqrt(b/(c + a)) + sqrt(c/(a + b)) >= 3/sqrt(2)"
+  },
+  "expect": {
+   "truth": false
+  }
+ },
+ {
+  "id": "ag17",
+  "level": "hard",
+  "topic": "prove",
+  "problem": "Is a^4+b^4+c^4 + 3abc(a+b+c) >= 4(a^2*b^2+b^2*c^2+c^2*a^2) for all a, b, c > 0? (false)",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "a**4 + b**4 + c**4 + 3*a*b*c*(a + b + c) >= 4*(a**2*b**2 + b**2*c**2 + c**2*a**2)"
+  },
+  "expect": {
+   "truth": false
+  }
+ },
+ {
+  "id": "ag18",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Is sqrt(a^2+b^2) + sqrt(b^2+c^2) + sqrt(c^2+a^2) >= sqrt(6(a^2+b^2+c^2)) for all a, b, c > 0? (false)",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive"
+   ],
+   "goal": "sqrt(a**2 + b**2) + sqrt(b**2 + c**2) + sqrt(c**2 + a**2) >= sqrt(6*(a**2 + b**2 + c**2))"
+  },
+  "expect": {
+   "truth": false
+  }
+ },
+ {
+  "id": "ag19",
+  "level": "medium",
+  "topic": "equation-radical",
+  "problem": "Solve sqrt(x + 2) + sqrt(7 - x) = 3.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "sqrt(x + 2) + sqrt(7 - x) = 3"
+  },
+  "expect": {
+   "sols": [
+    [
+     "-2"
+    ],
+    [
+     "7"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "ag20",
+  "level": "medium",
+  "topic": "equation-radical",
+  "problem": "Solve sqrt(2x^2 + 3x + 5) + sqrt(2x^2 - 3x + 5) = 3x.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "sqrt(2*x**2 + 3*x + 5) + sqrt(2*x**2 - 3*x + 5) = 3*x"
+  },
+  "expect": {
+   "sols": [
+    [
+     "4"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "ag21",
+  "level": "hard",
+  "topic": "equation-radical",
+  "problem": "Solve cbrt(x + 1) + cbrt(x + 2) = cbrt(2x + 3).",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "cbrt(x + 1) + cbrt(x + 2) = cbrt(2*x + 3)"
+  },
+  "expect": {
+   "sols": [
+    [
+     "-2"
+    ],
+    [
+     "-3/2"
+    ],
+    [
+     "-1"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "ag22",
+  "level": "hard",
+  "topic": "equation-radical",
+  "problem": "Solve x^2 + 3x + 1 = (x + 3)sqrt(x^2 + 1).",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**2 + 3*x + 1 = (x + 3)*sqrt(x**2 + 1)"
+  },
+  "expect": {
+   "sols": [
+    [
+     "-2*sqrt(2)"
+    ],
+    [
+     "2*sqrt(2)"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "ag23",
+  "level": "medium",
+  "topic": "equation-radical",
+  "problem": "Solve sqrt(x^2 - 2x + 5) + sqrt(x^2 - 2x + 10) = 5.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "sqrt(x**2 - 2*x + 5) + sqrt(x**2 - 2*x + 10) = 5"
+  },
+  "expect": {
+   "sols": [
+    [
+     "1"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "ag24",
+  "level": "olympiad",
+  "topic": "equation-radical",
+  "problem": "Solve sqrt(2x - 1) + x^2 - 3x + 1 = 0.",
+  "task": {
+   "kind": "equation",
+   "vars": [
+    "x"
+   ],
+   "goal": "sqrt(2*x - 1) + x**2 - 3*x + 1 = 0"
+  },
+  "expect": {
+   "sols": [
+    [
+     "2 - sqrt(2)"
+    ],
+    [
+     "1"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "ag25",
+  "level": "medium",
+  "topic": "parameter",
+  "problem": "Find m such that x^2 - 2(m+1)x + m^2 + 2 = 0 has two distinct positive roots.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**2 - 2*(m + 1)*x + m**2 + 2 = 0",
+   "given": [
+    "x > 0"
+   ],
+   "want": "count",
+   "count": 2
+  },
+  "expect": {
+   "set": "Interval.open(Rational(1, 2), oo)"
+  }
+ },
+ {
+  "id": "ag26",
+  "level": "medium",
+  "topic": "parameter",
+  "problem": "Find m such that mx^2 - 2(m-1)x + m - 3 = 0 has at least one real root.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "m*x**2 - 2*(m - 1)*x + m - 3 = 0",
+   "want": "has_solution"
+  },
+  "expect": {
+   "set": "Interval(-1, oo)"
+  }
+ },
+ {
+  "id": "ag27",
+  "level": "medium",
+  "topic": "parameter",
+  "problem": "Find m such that (m-1)x^2 + 2(m-1)x + m + 2 >= 0 for all real x.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "(m - 1)*x**2 + 2*(m - 1)*x + m + 2 >= 0",
+   "want": "all_x"
+  },
+  "expect": {
+   "set": "Interval(1, oo)"
+  }
+ },
+ {
+  "id": "ag28",
+  "level": "hard",
+  "topic": "parameter",
+  "problem": "Find m such that x^3 - 3x^2 + 2 - m = 0 has exactly 2 distinct roots in [0, 3].",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "x**3 - 3*x**2 + 2 - m = 0",
+   "given": [
+    "x >= 0",
+    "x <= 3"
+   ],
+   "want": "count",
+   "count": 2
+  },
+  "expect": {
+   "set": "Interval.Lopen(-2, 2)"
+  }
+ },
+ {
+  "id": "ag29",
+  "level": "hard",
+  "topic": "parameter",
+  "problem": "Find m such that sqrt(x) + sqrt(4 - x) = m has a real solution.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "sqrt(x) + sqrt(4 - x) = m",
+   "given": [
+    "x >= 0",
+    "x <= 4"
+   ],
+   "want": "has_solution"
+  },
+  "expect": {
+   "set": "Interval(2, 2*sqrt(2))"
+  }
+ },
+ {
+  "id": "ag30",
+  "level": "hard",
+  "topic": "parameter",
+  "problem": "Find m such that (x^2 - 2x + 2)/(x - 1) = m has exactly 2 distinct solutions with x > 1.",
+  "task": {
+   "kind": "parameter",
+   "param": "m",
+   "vars": [
+    "x"
+   ],
+   "goal": "(x**2 - 2*x + 2)/(x - 1) = m",
+   "given": [
+    "x > 1"
+   ],
+   "want": "count",
+   "count": 2
+  },
+  "expect": {
+   "set": "Interval.open(2, oo)"
+  }
  }
 ]
