@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.12.0";   // shown in Settings; see CHANGELOG.md (2.12.0: SOS module for radical inequalities)
+  const APP_VERSION = "2.13.0";   // shown in Settings; see CHANGELOG.md (2.13.0: engine strategies before giving up)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },

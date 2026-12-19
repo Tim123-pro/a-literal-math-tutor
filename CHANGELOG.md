@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.13.0 (19 Dec 2026): engine strategies before giving up (radical-inequality brief, fix 3)
+
+The research loop used to report a gap "open" as soon as web research brought nothing, with most of the budget left,
+and with web search off it never ran at all. Now, before anything is reported open, the engines try their own
+strategies on every stuck algebra claim (`researchEscalate`, 06g; `task.escalate` in `solver.prove`):
+
+1. the verified proof bank (2.11.0), 2. the SOS module for radical inequalities (2.12.0), 3. a substitution x = t^2
+   for every variable under a square root, then the ordinary prove on what is left (new: proves e.g. Schur with
+   square roots, a^2+b^2+c^2 + 2 sqrt(abc)(sqrt a + sqrt b + sqrt c) >= 2(ab+bc+ca), which the solver stage only
+   gets "holds numerically"), 4. **Deep only**: an interval-arithmetic proof (`engine-src/ivproof.py`, generalising
+   `dev-tests/ivproof_pr15.py`): symmetry and homogeneity checked exactly on the factor forms, the radical
+   denominators cleared, WLOG c = 1 = max; at an equality case a = b = c the interval Hessian is positive definite on a
+   corner square, and branch and bound with outward rounding shows f > 0 on the rest of the triangle. pr15: 8.5 s
+   natively, 19.6 s in Chrome (the prototype took ~70 s).
+- What is tried: the claims of the stuck gaps that the engines have not refuted (steps that only hold numerically,
+  reviewer issues with a claim) and, once per run, the problem's own claims the solver stage could not prove. One
+  engine job for all (Normal 40 s, Deep 150 s), no Claude call. A proved claim becomes a PROVED finding for the next
+  repair, with its proof outline; an interval proof is marked PROVED BY COMPUTER and the repair is told to say so in
+  one line (máy chứng minh), never to invent a hand proof. Only when everything fails is the gap reported open.
+- Also with web search off (`RESEARCH.escalateWebOff`, on): the engines only, so a run that ends open costs exactly
+  the same Claude calls as before; only a run where an engine strategy finds a proof gets the extra repair + check.
+- Checking panel: "The engines' own strategies on n stuck points: m proved"; saved with the run (`research.esc`).
+- Tests: `dev-tests/test_escalate.py`, `dev-tests/e2e_escalate.py [OLD.html]`.
+
 ## 2.12.0 (19 Dec 2026): SOS module for symmetric inequalities with radicals (radical-inequality brief, fix 2)
 
 The engine now proves pr15 by itself (proof bank switched off: 1.5–2.0 s natively, 3.5 s in Chrome), with the method

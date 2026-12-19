@@ -774,7 +774,7 @@
         if (!esc && deepSpare(R) < 2) D.budgetStop = true;
         if (esc) main = esc;
         // still stuck after the ordinary attempts: research the open gaps until it passes or the budget ends (06g)
-        if (!esc && researchReady(R)) {
+        if (!esc && (researchReady(R) || escalateReady(R))) {
           try { const rs = await deepResearch(R, research); if (rs) main = rs; }
           catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; if (e && e.code === "deep_cap") D.capHit = true; else throw e; }
         }

@@ -353,7 +353,7 @@
         N.cost.round.push(rDiff(R, snap));
       } else N.repairFailed = true;
     }
-    if (opts && opts.loop && rd.blocking.length && N.repaired && researchReady(R)) {
+    if (opts && opts.loop && rd.blocking.length && N.repaired && (researchReady(R) || escalateReady(R))) {
       solution = await researchLoop(R, solution, research, resolveP, signal, opts.loop);
       rd = N.rounds[N.rounds.length - 1];
     }

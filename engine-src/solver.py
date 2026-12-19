@@ -1524,8 +1524,99 @@ def _sos_radical(task, R, loc, free, t_end):
           evidence="an SOS proof found by the engine (Lagrange form, SOS criteria, local bounds, Buffalo Way + AM-GM), every identity and polynomial checked exactly",
           engine_proof={"en": text, "kind": "sos_radical"})
 
+# ---------------------------------------------------------------- escalation (2.13.0)
+# Before the research loop reports a gap as open it hands the claim back with task["escalate"] = the strategies to
+# try in order, with the whole time budget: the proof bank, the SOS module, a substitution x = t^2 for variables
+# under square roots, and (Deep only) an interval-arithmetic proof ("proved by computer").
+ESCALATE = ("bank", "sos", "subst", "interval")
+
+def _subst(task, R, syms_d, loc, t_end):
+    """x = t^2 for every variable that appears under a square root, then the ordinary prove on what is left."""
+    a, op, b = _split_rel(str(task.get("goal")))
+    e = _expr(a, loc) - _expr(b, loc)
+    under = set()
+    for p_ in e.atoms(sp.Pow):
+        if p_.exp.is_Rational and not p_.exp.is_Integer and p_.exp.q % 2 == 0: under |= p_.base.free_symbols
+    xs = [v for v in syms_d.values() if v in under and v.is_positive]
+    if not xs: return False
+    sub = {v: sp.Symbol(str(v), positive=True) ** 2 for v in xs}
+    A2, B2 = sp.sympify(_expr(a, loc)).xreplace(sub), sp.sympify(_expr(b, loc)).xreplace(sub)
+    if any(p_.exp.is_Rational and not p_.exp.is_Integer and p_.exp.q % 2 == 0 for p_ in (A2 - B2).atoms(sp.Pow)) and \
+            len((A2 - B2).atoms(sp.Pow)) >= len(e.atoms(sp.Pow)):
+        return False                                        # no square root went away
+    t2 = dict(task, goal="%s %s %s" % (sp.sstr(A2), op, sp.sstr(B2)), given=[sp.sstr(_rel(g, loc)[0].xreplace(sub)) + " " + _rel(g, loc)[1] + " 0" for g in task.get("given") or []])
+    t2.pop("escalate", None); t2.pop("interval", None)
+    R2 = Result(t2)
+    try:
+        with budget(max(0.5, t_end - time.perf_counter())):
+            prove(t2, R2, max(0.5, t_end - time.perf_counter() - 0.2))
+    except Deadline:
+        pass
+    if R2.out["status"] != "proven": return False
+    names = ", ".join("%s = %s^2" % (v, v) for v in xs)
+    inner = (R2.out.get("engine_proof") or {}).get("en") or R2.out.get("evidence") or R2.out.get("certificate") or ""
+    R.set(status="proven", certificate="substitution", evidence="substituting %s (each > 0) removes the square roots; the result is proved: %s" % (names, R2.out.get("certificate")),
+          engine_proof={"en": "Substitute %s (each variable stays positive). The inequality becomes %s, which is proved: %s" % (names, t2["goal"], inner), "kind": "substitution"})
+    return True
+
+def _interval(task, R, syms_d, loc, t_end):
+    try:
+        import ivproof, sos_radical as SR
+    except Exception:
+        return False
+    syms = list(syms_d.values())
+    if len(syms) != 3 or not all(v.is_positive for v in syms) or task.get("given"): return False
+    a, op, b = _split_rel(str(task.get("goal")))
+    if op not in (">=", "<=", ">", "<"): return False
+    big, small = (_expr(a, loc), _expr(b, loc)) if op in (">=", ">") else (_expr(b, loc), _expr(a, loc))
+    ren = dict(zip(syms, SR.ABC))
+    prep, why = ivproof.prepare(sp.sympify(big).xreplace(ren), sp.sympify(small).xreplace(ren))
+    if not prep:
+        R.note("interval proof: " + why); return False
+    f, M, eq = prep
+    if eq and op in (">", "<"): return False                # strict, but equal at a = b = c
+    txt = ivproof.prove(f, SR.ABC, eq, t_end - 0.2)
+    if not txt: return False
+    names = [str(v) for v in syms]
+    R.set(status="proven", certificate="interval",
+          evidence="proved by computer: interval arithmetic with outward rounding (branch and bound, Hessian at the equality case)",
+          engine_proof={"en": ("Multiply both sides by M = %s > 0: it is f >= 0 with f = %s. " % (sp.sstr(M), sp.sstr(f)) if M != 1 else "") + txt +
+                        ("" if names == ["a", "b", "c"] else " (Here a, b, c stand for %s.)" % ", ".join(names)), "kind": "interval", "computer": True})
+    return True
+
+def _escalate(task, R, syms_d, loc, budget_s):
+    t_end = time.perf_counter() + budget_s
+    syms = list(syms_d.values())
+    a, op, b = _split_rel(str(task.get("goal")))
+    log = []
+    for st in [x for x in task.get("escalate") or [] if x in ESCALATE]:
+        if time.perf_counter() > t_end - 0.5: break
+        t0 = time.perf_counter()
+        ok = False
+        try:
+            if st == "bank":
+                ok = _bank_lookup(task, R, syms, loc, t_end)
+            elif st == "sos":
+                if op in (">=", "<=") and len(syms) == 3 and all(v.is_positive for v in syms) and not task.get("given"):
+                    _sos_radical(task, R, loc, syms, t_end)
+                    ok = R.out.get("status") == "proven"
+            elif st == "subst":
+                ok = _subst(task, R, syms_d, loc, t_end)
+            elif st == "interval":
+                ok = _interval(task, R, syms_d, loc, t_end)
+        except (Deadline, Exception) as e:
+            if isinstance(e, Deadline): log.append({"strategy": st, "result": "time", "seconds": round(time.perf_counter() - t0, 2)}); break
+            ok = False
+        log.append({"strategy": st, "result": "proved" if ok else "no", "seconds": round(time.perf_counter() - t0, 2)})
+        if ok: break
+    R.set(escalation=log)
+    if R.out.get("status") != "proven":
+        R.set(status="unknown", message="no engine strategy proved it (" + ", ".join(x["strategy"] for x in log) + ")")
+
 def prove(task, R, budget_s):
     syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
+    if task.get("escalate"):
+        return _escalate(task, R, syms_d, loc, budget_s)
     e, op = _rel(task.get("goal"), loc)
     cons = [_rel(g, loc) for g in task.get("given") or []]
     t_end = time.perf_counter() + budget_s
