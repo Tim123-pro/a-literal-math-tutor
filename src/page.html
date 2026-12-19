@@ -367,6 +367,21 @@
   </section>
   <p class="footnote" id="hubEmpty"></p>
   <ol class="mlist" id="hubList"></ol>
+  <section class="card" id="hubHomeworkSec" aria-label="Homework">
+    <div class="coach-actions">
+      <h3 class="grow" id="hubHwTitle">Homework</h3>
+      <select id="hwMinutes" aria-label="Homework duration">
+        <option value="10">10 min</option>
+        <option value="20" selected>20 min</option>
+        <option value="40">40 min</option>
+      </select>
+      <input type="date" id="hwDueDate" aria-label="Due date">
+      <button type="button" class="primary small" id="hwBuildBtn">Today's homework</button>
+    </div>
+    <p class="footnote" id="hwCostNote"></p>
+    <p class="footnote" id="hwStatus" role="status" aria-live="polite"></p>
+    <div id="hwList"></div>
+  </section>
   <section class="card" id="hubLessonsSec" aria-label="Lessons">
     <div class="coach-actions">
       <h3 class="grow" id="hubLessonsTitle">Lessons</h3>

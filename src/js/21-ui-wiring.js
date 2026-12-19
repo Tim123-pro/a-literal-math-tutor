@@ -158,7 +158,16 @@
   try { renderModelChoice(); } catch (e) {}
   el.pdfBtn.addEventListener("click", () => { if (selRun) downloadPdf(selRun); });
   if (q("#lessonFromSolBtn")) q("#lessonFromSolBtn").addEventListener("click", () => { if (typeof Lessons !== "undefined") Lessons.openPicker(selRun); });
-  if (q("#hubNewLessonBtn")) q("#hubNewLessonBtn").addEventListener("click", () => { if (typeof Lessons !== "undefined") { Lessons.pickerOpen = !Lessons.pickerOpen; Lessons.renderHubSection(); } });
+  if (q("#hubNewLessonBtn")) q("#hubNewLessonBtn").addEventListener("click", () => { if (typeof Lessons !== "undefined" && Lessons) { Lessons.pickerOpen = !Lessons.pickerOpen; Lessons.renderHubSection(); } });
+  if (q("#hwBuildBtn")) q("#hwBuildBtn").addEventListener("click", () => {
+    if (typeof Homework !== "undefined" && Homework) {
+      Homework.minutes = Number(q("#hwMinutes") && q("#hwMinutes").value) || 20;
+      Homework.dueDate = (q("#hwDueDate") && q("#hwDueDate").value) || Homework._defaultDue();
+      Homework.buildToday();
+    }
+  });
+  if (q("#hwMinutes")) q("#hwMinutes").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.minutes = Number(q("#hwMinutes").value) || 20; });
+  if (q("#hwDueDate")) q("#hwDueDate").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.dueDate = q("#hwDueDate").value; });
   el.walkBtn.addEventListener("click", () => { if (selRun) openWalk(selRun); });
   el.pathBtn.addEventListener("click", () => { if (selRun) buildPathNow(selRun); });
   el.form.addEventListener("submit", (e) => { e.preventDefault(); onBuild(); });
@@ -457,6 +466,7 @@
     if (typeof Learner !== "undefined" && Learner) await Learner.init();
     if (typeof Lessons !== "undefined" && Lessons) await Lessons.init();
     if (typeof Mistakes !== "undefined" && Mistakes) await Mistakes.init();
+    if (typeof Homework !== "undefined" && Homework) await Homework.init();
     if (!el.pageHistory.hidden) renderHistory();
     if (!el.pageHub.hidden) renderHub();
   }
