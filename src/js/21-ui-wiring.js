@@ -451,6 +451,7 @@
     const seen = new Set(History.list.map((p) => p.id));
     History.list = History.list.concat(probs.filter((p) => p && p.id && !seen.has(p.id)));
     mechs.forEach((m) => { if (m && m.id) Hub.mechs.set(m.id, normalizeMech(m)); });
+    if (typeof Learner !== "undefined") await Learner.init();
     if (!el.pageHistory.hidden) renderHistory();
     if (!el.pageHub.hidden) renderHub();
   }

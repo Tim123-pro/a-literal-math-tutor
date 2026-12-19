@@ -889,6 +889,7 @@
         } catch (e) { if (e && isPermanent(e.code)) st.result.double.adjFailed = true; }
       }
       st.at = Date.now(); st.history = st.history || [];
+      if (typeof Learner !== "undefined") Learner.recordGwResult(test, st);
     } catch (e) {
       st.error = e && e.code === "bad_output" ? gwL("Kết quả chấm không đọc được, bấm Chấm lại.", "The grading came back unreadable; press Grade again.") : (e && e.message) || errorCopy(e);
     }

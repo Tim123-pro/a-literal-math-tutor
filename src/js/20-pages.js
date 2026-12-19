@@ -117,7 +117,16 @@
     const term = Hub.norm(el.hubSearch.value);
     const sort = el.hubSort.value;
     let items = [...Hub.mechs.values()].filter((m) => !term || Hub.norm(m.name + " " + m.summary + " " + m.statement).includes(term));
+    const nowTs = Date.now();
     const by = {
+      review: (a, b) => {
+        const da = typeof Learner !== "undefined" && Learner.isDue(a.id, nowTs) ? 0 : 1;
+        const db = typeof Learner !== "undefined" && Learner.isDue(b.id, nowTs) ? 0 : 1;
+        if (da !== db) return da - db;
+        const ma = typeof Learner !== "undefined" ? (Learner.masteryOf(a.id) ?? (mechScore(a) ?? 0.5)) : (mechScore(a) ?? 0.5);
+        const mb = typeof Learner !== "undefined" ? (Learner.masteryOf(b.id) ?? (mechScore(b) ?? 0.5)) : (mechScore(b) ?? 0.5);
+        return ma - mb || b.quiz.wrong - a.quiz.wrong;
+      },
       used: (a, b) => b.uses.length - a.uses.length || b.lastSeen - a.lastSeen,
       recent: (a, b) => b.lastSeen - a.lastSeen,
       weak: (a, b) => ((mechScore(a) ?? 2) - (mechScore(b) ?? 2)) || b.quiz.wrong - a.quiz.wrong,
@@ -136,8 +145,12 @@
     li.id = "mech-" + m.id;
     const n = m.quiz.right + m.quiz.wrong;
     const open = hubOpen.has(m.id);
+    const lState = typeof Learner !== "undefined" ? Learner.mechs.get(m.id) : null;
+    const mastery = lState ? lState.mastery : mechScore(m);
+    const due = typeof Learner !== "undefined" && Learner.isDue(m.id);
     li.innerHTML =
       '<button type="button" class="mhead" aria-expanded="' + open + '"><span class="mname md"></span><span class="mstats"></span></button>' +
+      '<div class="mbar-row" hidden><span class="mbar" aria-hidden="true"><span class="mbar-fill"></span></span><span class="mbar-pct"></span><span class="badge fixed mdue" hidden></span></div>' +
       '<div class="md msum"></div>' +
       '<div class="mbody"' + (open ? "" : " hidden") + '>' +
         '<div class="statement md mstate"></div>' +
@@ -153,7 +166,21 @@
       m.uses.length + (m.uses.length === 1 ? " problem" : " problems") +
       " · quiz " + (n ? m.quiz.right + "/" + n : "—") +
       " · practised " + m.practiced;
-    if (pct !== null && pct < 0.6) li.classList.add("weak");
+    if (mastery !== null) {
+      const mp = Math.round(mastery * 100);
+      const row = li.querySelector(".mbar-row");
+      row.hidden = false;
+      const fill = row.querySelector(".mbar-fill");
+      fill.style.width = mp + "%";
+      fill.classList.add(mp >= 75 ? "good" : mp < 60 ? "low" : "mid");
+      row.querySelector(".mbar-pct").textContent = uiL("Mức nắm vững: ", "Mastery: ") + mp + "%";
+      if (due) {
+        const db = row.querySelector(".mdue");
+        db.hidden = false;
+        db.textContent = uiL("ôn lại hôm nay", "due today");
+      }
+    }
+    if ((mastery !== null && mastery < 0.6) || (pct !== null && pct < 0.6)) li.classList.add("weak");
     setMD(li.querySelector(".msum"), m.summary || "");
     li.querySelector(".msum").hidden = !m.summary;
     const head = li.querySelector(".mhead");
