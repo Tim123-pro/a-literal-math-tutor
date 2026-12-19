@@ -334,9 +334,9 @@
     if (!todo.length) return [];
     todo.forEach((G) => { G.escalated = true; });
     const deep = mode === "deep";
-    const strategies = ["bank", "sos", "subst"].concat(deep ? ["interval"] : []);
+    const strategies = ["bank", "sos", "subst", "lemmas"].concat(deep ? ["interval"] : []);
     const secs = deep ? RESEARCH.escalateSecondsDeep : RESEARCH.escalateSeconds;
-    runStatus(R, dl(R, "Web không giúp được: máy thử các cách của chính nó (lời giải đã lưu, SOS, đổi biến" + (deep ? ", chứng minh bằng số học khoảng" : "") + ") cho " + todo.length + " chỗ vướng…", "Research brought nothing: the engines try their own strategies (stored proofs, SOS, substitution" + (deep ? ", interval arithmetic" : "") + ") on " + todo.length + " stuck point" + (todo.length > 1 ? "s" : "") + "…"));
+    runStatus(R, dl(R, "Web không giúp được: máy thử các cách của chính nó (lời giải đã lưu, SOS, đổi biến, thêm bổ đề" + (deep ? ", chứng minh bằng số học khoảng" : "") + ") cho " + todo.length + " chỗ vướng…", "Research brought nothing: the engines try their own strategies (stored proofs, SOS, substitution, more lemmas" + (deep ? ", interval arithmetic" : "") + ") on " + todo.length + " stuck point" + (todo.length > 1 ? "s" : "") + "…"));
     const t0 = Date.now();
     const tasks = todo.map((G, i) => ({ id: "e" + i, part: G.part || "", kind: "prove", goal: String(G.task.goal), vars: G.task.vars || [], given: G.task.given || [], plain: String(G.task.plain || G.task.goal).slice(0, 80), escalate: strategies }));
     const out = await toolDeadline(ALG.run({ mode: "solve", tasks, seconds: secs }, (secs + 30) * 1000), secs + 20, signal);

@@ -164,7 +164,7 @@
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text" data-i18n="setAccountHint">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
-      <p class="footnote" id="appVersion">Math Path Tutor 2.15.0</p>
+      <p class="footnote" id="appVersion">Math Path Tutor 2.16.0</p>
     </div>
 
     <div class="preview" id="preview" hidden>
@@ -410,6 +410,7 @@
 
 <!-- AlphaGeometry 2 symbolic engine (Google DeepMind, Apache License 2.0) and the bridge that runs it -->
 <script type="application/json" id="selftest-suite">{{include:src/data/selftest-suite.json}}</script>
+<script type="application/json" id="kb-prereqs">{{include:src/data/kb-prereqs.json}}</script>
 <script type="text/plain" data-pyfile="parse.py">{{include:engine-src/parse.py}}</script>
 <script type="text/plain" data-pyfile="numericals.py">{{include:engine-src/numericals.py}}</script>
 <script type="text/plain" data-pyfile="elimination.py">{{include:engine-src/elimination.py}}</script>
@@ -444,6 +445,10 @@
 {{include:engine-src/sos_radical.py}}</script>
 <script type="text/plain" data-pyfile="ivproof.py">
 {{include:engine-src/ivproof.py}}</script>
+<script type="text/plain" data-pyfile="fact_cache.py">
+{{include:engine-src/fact_cache.py}}</script>
+<script type="text/plain" data-pyfile="theorem_kb.py">
+{{include:engine-src/theorem_kb.py}}</script>
 <script type="text/plain" data-pyfile="solver.py">
 {{include:engine-src/solver.py}}</script>
 <script type="text/plain" data-pyfile="alg_runner.py">

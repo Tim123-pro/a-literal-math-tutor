@@ -106,6 +106,7 @@
     }
     R.solver = { status: "done", tasks, results, scout: !!(R.scout && R.scout.used) };
     ctx.solverText = solverSummary(R.solver); ctx.knownProof = knownProofText(R.solver, ctx.lang);
+    if (typeof FactCache !== "undefined") ctx.provenFacts = FactCache.relevantBlock(R, 600);
     if (isSel(R)) renderSolverPanel(R);
     saveRunSoon(R);
     // gap filling: an inequality the solver couldn't certify goes to the certificate engine (Claude's substitution)
@@ -153,6 +154,7 @@
       if (r.evidence) line += ". " + r.evidence;
       if (r.equality_case) line += ". Equality at " + Object.entries(r.equality_case).map(([k, v]) => k + " = " + v).join(", ");
       if (r.certificate) line += ". Certificate: " + r.certificate;
+      if (r.theorem_chain && r.theorem_chain.theorem_name) line += ". Cite theorem directly: " + r.theorem_chain.theorem_name + (r.theorem_chain.statement ? " (" + r.theorem_chain.statement + ")" : "");
       if (r.sos) line += ". SOS: " + r.sos + " (a ready-made proof: P is the numerator after clearing denominators)";
       if (r.proof_bank) line += ". A complete proof of it, checked by computer, is known (KNOWN PROOF below)";
       if (r.engine_proof) line += ". The engine found a complete proof (PROOF FOUND BY THE ENGINE below)";
@@ -279,6 +281,7 @@
 
       stage = "solve";
       runStage(R, "solve");
+      if (typeof FactCache !== "undefined" && !ctx.provenFacts) ctx.provenFacts = FactCache.relevantBlock(R, 600);
       runStatus(R, "Solving with " + modelNameFor(R) + ". The first words usually appear within a minute or two…");
       // reviewer B solves the problem on its own at the same time, never seeing the main solution (06d-normal-review.js)
       const resolveP = normalResolve(R, signal);
@@ -354,6 +357,11 @@
       runStatus(R, "Finding the theorems this solution stands on, and how to build each from your background…");
       R.view.planPending = true;
       R.view.plan = { start: "", theorems: [], finish: "" };
+      if (typeof usedTheoremsFor === "function") {
+        const usedInfo = usedTheoremsFor(R);
+        ctx.usedTheorems = usedInfo.theorems;
+        ctx.coveredPrereqs = usedInfo.dropped;
+      }
       if (isSel(R)) { renderOverview(); showNode(R.view.pos); }
       const planRes = await sample(planPrompt(ctx), heavyOptsFor(R, { effort: "medium", signal, onText: ({ text }) => applyPlan(R, text, false) }));
       const plan = applyPlan(R, planRes.text, true);
@@ -361,6 +369,7 @@
         if (isSel(R)) showRaw(planRes.text);
         throw { code: "bad_plan" };
       }
+      if (typeof checkPlanMcqs === "function") await checkPlanMcqs(R, signal);
       ctx.plan = R.view.plan;
       await mapMechanics(R, signal);
       Hub.recordUse(R);

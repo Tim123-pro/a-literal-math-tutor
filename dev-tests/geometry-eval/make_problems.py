@@ -426,6 +426,72 @@ add("g07", "named", "Feuerbach's theorem: the nine-point circle and the incircle
     "coll b c d, perp i d b c, coll n i fe, cong i fe i d",
     ["cong n fe n ma"], ["true"])
 
+# ------------------------------------------------------------------ round 2 named theorems (Job 8: Stewart, power, Van Aubel, Napoleon, Carnot, Newton line, Gauss line, Brocard)
+add("g08", "named", "Stewart's theorem: sides 7, 8, 9 with BD : DC = 1 : 2 give cevian AD = 6 (AD : BC = 2 : 3)",
+    "b = Pt(0.0, 0.0)\nc = Pt(0.9, 0.0)\na = Pt(0.36666666666666664, 0.5962847939999439)\nd = OnLine(b, c, 1/3)",
+    "a b c d",
+    "rconst a b b c 7/9, rconst a c b c 8/9, coll b d c, rconst b d d c 1/2",
+    ["rconst a d b c 2/3"], ["true"])
+add("g09", "named", "Power of a point (tangent-secant): PT^2 = PA * PB",
+    "o = Pt(0.0, 0.0)\nr = Pt(1.0, 0.0)\np = Pt(2.5, 0.3)\nt = Tangent(p, o, r, 0)\nq = Pt(0.1, -0.4)\na = LC(p, q, o, r, 1)\nb = LCOther(p, q, o, r, a)",
+    "o p t a b",
+    "cong o t o a, cong o t o b, perp o t t p, coll p a b",
+    ["eqratio p t p a p b p t"], ["true"])
+add("g10", "named", "Van Aubel's theorem: centres of external squares on a quadrilateral give PR = QS and PR perpendicular to QS",
+    "a = Pt(-0.9, -0.4)\nb = Pt(0.8, -0.6)\nc = Pt(1.1, 0.7)\nd = Pt(-0.5, 0.9)\n"
+    "p = Mid(a, Rotate(a, b, 90))\nq = Mid(b, Rotate(b, c, 90))\nr = Mid(c, Rotate(c, d, 90))\ns = Mid(d, Rotate(d, a, 90))",
+    "a b c d p q r s",
+    "perp p a p b, cong p a p b, perp q b q c, cong q b q c, perp r c r d, cong r c r d, perp s d s a, cong s d s a",
+    ["cong p r q s", "perp p r q s"], ["true", "true"])
+add("g11", "named", "Napoleon's theorem: centres of external equilateral triangles on ABC form an equilateral triangle",
+    "a = Pt(-0.8, -0.5)\nb = Pt(1.0, -0.4)\nc = Pt(0.1, 1.1)\n"
+    "a2 = Rotate(c, b, 60)\nb2 = Rotate(a, c, 60)\nc2 = Rotate(b, a, 60)\n"
+    "p = Circumcenter(b, c, a2)\nq = Circumcenter(c, a, b2)\nr = Circumcenter(a, b, c2)",
+    "a b c a2 b2 c2 p q r",
+    "cong b c b a2, cong b c c a2, cong p b p c, cong p b p a2, "
+    "cong c a c b2, cong c a a b2, cong q c q a, cong q c q b2, "
+    "cong a b a c2, cong a b b c2, cong r a r b, cong r a r c2",
+    ["cong p q q r", "cong p q r p"], ["true", "true"])
+add("g12", "named", "Carnot's theorem: perpendiculars at D, E, F with BD = EA, DC = AF, CE = FB are concurrent",
+    "a = Pt(-0.7, 0.9)\nb = Pt(-1.0, -0.5)\nc = Pt(1.1, -0.3)\n"
+    "p = Pt(0.1, 0.2)\nd = Foot(p, b, c)\ne = Foot(p, c, a)\nf = Foot(p, a, b)\n"
+    "d2 = ReflectPoint(d, Mid(b, c))\ne2 = ReflectPoint(e, Mid(c, a))\nf2 = ReflectPoint(f, Mid(a, b))\n"
+    "q = LL(d2, PerpPoint(d2, b, c), e2, PerpPoint(e2, c, a))",
+    "a b c p d e f d2 e2 f2 q",
+    "coll b c d, perp p d b c, coll c a e, perp p e c a, coll a b f, perp p f a b, "
+    "coll b c d2, cong b d c d2, cong c d b d2, coll c a e2, cong c e a e2, cong a e c e2, "
+    "coll a b f2, cong a f b f2, cong b f a f2, perp q d2 b c, perp q e2 c a",
+    ["perp q f2 a b"], ["true"])
+add("g13", "named", "Newton line: in a tangential quadrilateral, the midpoints of the diagonals and the incentre are collinear",
+    "i = Pt(0.0, 0.0)\nr0 = Pt(1.0, 0.0)\nt1 = OnCircle(i, r0, 20)\nt2 = OnCircle(i, r0, 115)\nt3 = OnCircle(i, r0, 205)\nt4 = OnCircle(i, r0, 305)\n"
+    "a = LL(t4, PerpPoint(t4, i, t4), t1, PerpPoint(t1, i, t1))\n"
+    "b = LL(t1, PerpPoint(t1, i, t1), t2, PerpPoint(t2, i, t2))\n"
+    "c = LL(t2, PerpPoint(t2, i, t2), t3, PerpPoint(t3, i, t3))\n"
+    "d = LL(t3, PerpPoint(t3, i, t3), t4, PerpPoint(t4, i, t4))\n"
+    "m = Mid(a, c)\nn = Mid(b, d)",
+    "a b c d i t1 t2 t3 t4 m n",
+    "coll a b t1, perp i t1 a b, coll b c t2, perp i t2 b c, coll c d t3, perp i t3 c d, coll d a t4, perp i t4 d a, "
+    "cong i t1 i t2, cong i t1 i t3, cong i t1 i t4, coll a m c, cong a m m c, coll b n d, cong b n n d",
+    ["coll m n i"], ["true"])
+add("g14", "named", "Newton-Gauss line: midpoints of the three diagonals of a complete quadrilateral are collinear",
+    "a = Pt(-0.9, -0.4)\nb = Pt(0.7, -0.5)\nc = Pt(1.0, 0.6)\nd = Pt(-0.4, 0.9)\n"
+    "e = LL(a, b, c, d)\nf = LL(a, d, b, c)\nm = Mid(a, c)\nn = Mid(b, d)\nl = Mid(e, f)",
+    "a b c d e f m n l",
+    "coll a b e, coll c d e, coll a d f, coll b c f, "
+    "coll a m c, cong a m m c, coll b n d, cong b n n d, coll e l f, cong e l l f",
+    ["coll m n l"], ["true"])
+add("g15", "named", "Brocard's theorem: for cyclic ABCD on (O), O is the orthocentre of PQR (P=AB∩CD, Q=BC∩DA, R=AC∩BD)",
+    "o = Pt(0.0, 0.0)\na = Pt(1.0, 0.1)\nb = OnCircle(o, a, 85)\nc = OnCircle(o, a, 165)\nd = OnCircle(o, a, 260)\n"
+    "p = LL(a, b, c, d)\nq = LL(b, c, d, a)\nr = LL(a, c, b, d)",
+    "o a b c d p q r",
+    "cong o a o b, cong o a o c, cong o a o d, coll a b p, coll c d p, coll b c q, coll d a q, coll a c r, coll b d r",
+    ["perp o p q r", "perp o q r p"], ["true", "true"])
+add("g16", "named", "Angle bisector theorem: internal bisector AD of triangle ABC divides BC in ratio DB : DC = AB : AC",
+    TRI + "\nd = LL(a, Bisector(b, a, c), b, c)",
+    "a b c d",
+    "coll b c d, eqangle a b a d a d a c",
+    ["eqratio d b d c a b a c"], ["true"])
+
 # ------------------------------------------------------------------ rejects (translation mistakes the numeric check must catch)
 add("r01", "reject", "Goal false in the figure: midpoint of the wrong side",
     T + "m = Mid(a, b)\nn = Mid(a, c)", "a b c m n",

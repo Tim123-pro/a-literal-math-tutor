@@ -19,7 +19,7 @@
   // keep going), a stalled file is retried, and finished files are kept in the browser's Cache Storage so
   // later visits load from disk. A second worker is opened only when files come from that cache.
   const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "exact_check.py", "lemmas.py", "aux_model.py", "aux_model_data.py", "theorems.py", "ag_runner.py"];
-  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "proof_bank_data.py", "proof_bank.py", "sos_radical.py", "ivproof.py", "solver.py"];
+  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "proof_bank_data.py", "proof_bank.py", "sos_radical.py", "ivproof.py", "fact_cache.py", "theorem_kb.py", "solver.py"];
   const ENGINE_MB = { geo: 28, alg: 18 };       // approximate download for each stage (first visit only, uncompressed)
   const STALL_MS = 90000;                        // no bytes and no step for this long → give up and report it
   const ENGINE_WORKER_SRC = [
@@ -153,7 +153,7 @@
   function makeWorker(n) {
     const W = {
       worker: null, seq: 0, waiting: new Map(), stages: { geo: null, alg: null }, stageState: { geo: "idle", alg: "idle" },
-      error: "", source: "", cached: 0, n,
+      error: "", source: "", cached: 0, n, cacheSeeded: false,
       boot() {
         if (this.worker) return true;
         try { this.worker = new Worker(URL.createObjectURL(new Blob([ENGINE_WORKER_SRC], { type: "text/javascript" }))); }
@@ -233,12 +233,25 @@
         this.worker = null;
         this.waiting.forEach((w) => { clearTimeout(w.timer); w.reject(new Error(msg)); });
         this.waiting.clear();
+        this.cacheSeeded = false;
         showEngineLoad();
       },
       async run(stage, module, job, timeoutMs) {
         try { await this.load(stage); }
         catch (e) { return { status: "engine_unavailable", message: this.error || String(e.message || e) }; }
-        try { return await this.call({ type: "run", module, job }, timeoutMs || 180000); }
+        let sendJob = job;
+        if (module === "alg_runner" && job && job.mode === "solve" && !this.cacheSeeded && typeof FactCache !== "undefined" && FactCache.ready) {
+          const seed = FactCache.exportSeed();
+          if (seed && seed.entries && seed.entries.length) sendJob = Object.assign({}, job, { cache_seed: seed });
+          this.cacheSeeded = true;
+        }
+        try {
+          const res = await this.call({ type: "run", module, job: sendJob }, timeoutMs || 180000);
+          if (res && Array.isArray(res.cache_updates) && res.cache_updates.length && typeof FactCache !== "undefined") {
+            FactCache.ingest(res.cache_updates);
+          }
+          return res;
+        }
         catch (e) { return { status: e.message === "timeout" ? "timeout" : "engine_unavailable", message: this.error || String(e.message || e) }; }
       }
     };

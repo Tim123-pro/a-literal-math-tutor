@@ -1210,6 +1210,7 @@ def _cert_univariate(num, den, s, lo_strict, cons):
 
 # ---------------------------------------------------------------- inequality lemma library (2.7.0)
 LEMMA_SEARCH_SECONDS = 2.5   # cap: the step check calls prove for every step
+LEMMA_SEARCH_SECONDS_EXT = 8.0   # escalation strategy "lemmas": all lemmas, more time
 _IL = None
 def _ineq_lib():
     global _IL
@@ -1245,7 +1246,9 @@ def _lemma_search(task, R, loc, free, rngs, argd, rnd, t_end):
             am = il.cert_amgm(num, list(free), min(t_end - 0.2, time.perf_counter() + 2.0))
             if am: return ("buffalo_amgm", "Buffalo Way + weighted AM-GM: " + am)
         return None
-    res = il.search(Lg, Rg, list(free), pts, closer, min(t_end - 0.3, time.perf_counter() + min(LEMMA_SEARCH_SECONDS, max(1.0, (t_end - time.perf_counter()) * 0.8))))
+    ext = bool(task.get("extended_lemmas"))   # 2.16.0: the extended set only when a claim is stuck (escalation)
+    cap = LEMMA_SEARCH_SECONDS_EXT if ext else LEMMA_SEARCH_SECONDS
+    res = il.search(Lg, Rg, list(free), pts, closer, min(t_end - 0.3, time.perf_counter() + min(cap, max(1.0, (t_end - time.perf_counter()) * 0.8))), extended=ext)
     steps = res.get("steps") if res else None
     if not steps:
         R.method("lemma library search", "none", t0, "%d lemma applications tried (134 scaling lemmas)" % (res or {}).get("tried", 0)); return
@@ -1475,6 +1478,24 @@ def _proof_bank():
             _PB = False
     return _PB or None
 
+def _fc_cacheable(out):
+    """Only plain proven / false results go into the fact cache. A result that carries its own proof (proof bank,
+    SOS, substitution, interval ... with engine_proof / a stored solution) is not: a cache hit would drop that proof,
+    and the proof bank already re-checks and caches its entries itself."""
+    if out.get("engine_proof") or out.get("solution") or out.get("bank"):
+        return False
+    return str(out.get("certificate") or "") not in ("proof_bank", "sos_radical", "interval")
+_FC = None
+def _fact_cache():
+    global _FC
+    if _FC is None:
+        try:
+            import fact_cache as _m
+            _FC = _m
+        except Exception:
+            _FC = False
+    return _FC or None
+
 BANK_SECONDS = 8.0    # the first match re-checks every certificate of the entry (cached for the worker's lifetime)
 def _bank_lookup(task, R, syms, loc, t_end):
     """A goal (or a lemma of a stored proof) recognised in the verified proof bank: proven, with the stored solution."""
@@ -1528,7 +1549,7 @@ def _sos_radical(task, R, loc, free, t_end):
 # Before the research loop reports a gap as open it hands the claim back with task["escalate"] = the strategies to
 # try in order, with the whole time budget: the proof bank, the SOS module, a substitution x = t^2 for variables
 # under square roots, and (Deep only) an interval-arithmetic proof ("proved by computer").
-ESCALATE = ("bank", "sos", "subst", "interval")
+ESCALATE = ("bank", "sos", "subst", "lemmas", "interval")
 
 def _subst(task, R, syms_d, loc, t_end):
     """x = t^2 for every variable that appears under a square root, then the ordinary prove on what is left."""
@@ -1602,6 +1623,10 @@ def _escalate(task, R, syms_d, loc, budget_s):
                     ok = R.out.get("status") == "proven"
             elif st == "subst":
                 ok = _subst(task, R, syms_d, loc, t_end)
+            elif st == "lemmas":                       # the ordinary prove again, with every lemma and more time
+                t2 = dict(task); t2.pop("escalate", None); t2["extended_lemmas"] = True
+                prove(t2, R, max(1.0, t_end - time.perf_counter() - 0.3))
+                ok = R.out.get("status") == "proven"
             elif st == "interval":
                 ok = _interval(task, R, syms_d, loc, t_end)
         except (Deadline, Exception) as e:
@@ -1617,6 +1642,24 @@ def prove(task, R, budget_s):
     syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
     if task.get("escalate"):
         return _escalate(task, R, syms_d, loc, budget_s)
+    # Proven-fact cache (Job 7): O(1) hit when assumptions are the same or stronger
+    fc = _fact_cache()
+    if fc is not None and not task.get("equality_at"):
+        t_fc = time.perf_counter()
+        hit = attempt(lambda: fc.lookup_task(task), 0.15, None)
+        if hit and hit.get("status") in ("proven", "false"):
+            if hit["status"] == "proven":
+                R.set(status="proven", certificate=hit.get("certificate") or "exact",
+                      evidence=hit.get("evidence") or ("cached proof (%s)" % (hit.get("certificate") or "exact")),
+                      from_cache=True)
+                R.method("fact cache", "hit", t_fc, hit.get("certificate") or "proven")
+            else:
+                R.set(status="false", answer_latex="\\text{counterexample}",
+                      evidence=hit.get("evidence") or "cached counterexample", from_cache=True)
+                if hit.get("counterexample"): R.set(counterexample=hit["counterexample"])
+                if hit.get("argmin"): R.set(argmin=hit["argmin"])
+                R.method("fact cache", "hit (false)", t_fc)
+            return
     e, op = _rel(task.get("goal"), loc)
     cons = [_rel(g, loc) for g in task.get("given") or []]
     t_end = time.perf_counter() + budget_s
@@ -1770,11 +1813,24 @@ def prove(task, R, budget_s):
             and all(s_.is_positive for s_ in free) and time.perf_counter() < t_end - 1.0 \
             and any(p_.exp.is_Rational and not p_.exp.is_Integer for p_ in g.atoms(sp.Pow)):
         attempt(lambda: _sos_radical(task, R, loc, free, t_end), max(0.5, t_end - time.perf_counter() - 0.3), None)
+    # theorem KB (Job 6): instantiate + backward-chain general theorems (algebra, NT, trig, metric geometry, inequalities)
+    if R.out["status"] == "holds_numerically" and not quick and time.perf_counter() < t_end - 0.5:
+        def _try_kb():
+            import theorem_kb
+            kb_deadline = min(t_end - 0.3, time.perf_counter() + 0.45)
+            res = theorem_kb.prove_task(task, deadline=kb_deadline, max_depth=1, skip_ineq_lib=True)
+            if res and res.get("status") == "proven":
+                R.set(status="proven", certificate="theorem_chain", evidence=res["evidence"], theorem_chain=res)
+                R.method("theorem KB", "proved", t0, res["theorem_name"])
+        t0 = time.perf_counter()
+        attempt(_try_kb, min(0.6, max(0.3, t_end - time.perf_counter() - 0.3)), None)
     if R.out["status"] == "holds_numerically" and not quick and not rest and not elim and time.perf_counter() < t_end - 1.0:
         attempt(lambda: _lemma_search(task, R, loc, free, rngs, argd, rnd, t_end), max(0.5, t_end - time.perf_counter() - 0.3), None)
     # SOS-Schur hint for three symmetric variables: report the Schur-like decomposition test numerically
     if R.out["status"] != "proven" and len(free) == 3 and equality:
         R.note("equality at %s: try SOS / Schur / tangent-line around that point" % ", ".join("%s=%.4g" % kv for kv in argd.items()))
+    if fc is not None and R.out.get("status") in ("proven", "false") and not R.out.get("from_cache") and _fc_cacheable(R.out):
+        attempt(lambda: fc.store_task(task, R.out), 0.15, None)
 
 def prove_identity(task, R, budget_s, e, syms, cons):
     t0 = time.perf_counter()
@@ -1794,8 +1850,26 @@ def prove_identity(task, R, budget_s, e, syms, cons):
     t0 = time.perf_counter()
     z = _is_zero_exact(e, max(1.0, budget_s * 0.7)) if not cons else None
     R.method("exact simplification", "proved" if z else "not finished", t0)
+    if not z and budget_s > 0.5:
+        t_kb = time.perf_counter()
+        def _try_kb_id():
+            import theorem_kb
+            res = theorem_kb.prove_task(task, seconds=min(2.0, budget_s * 0.45))
+            if res and res.get("status") == "proven":
+                R.set(status="proven", certificate="theorem_chain", evidence=res["evidence"], theorem_chain=res)
+                R.method("theorem KB", "proved", t_kb, res["theorem_name"])
+                return True
+            return False
+        if attempt(_try_kb_id, min(2.2, max(0.5, budget_s * 0.5)), False):
+            fc = _fact_cache()
+            if fc is not None and R.out.get("status") == "proven" and not R.out.get("from_cache") and _fc_cacheable(R.out):
+                attempt(lambda: fc.store_task(task, R.out), 0.15, None)
+            return
     R.set(status="proven" if z else ("holds_numerically" if got else "unknown"),
           evidence="the difference simplifies to 0 exactly" if z else "zero to 30+ digits at %d random points" % got)
+    fc = _fact_cache()
+    if fc is not None and R.out.get("status") in ("proven", "false") and not R.out.get("from_cache") and _fc_cacheable(R.out):
+        attempt(lambda: fc.store_task(task, R.out), 0.15, None)
 
 # ================================================================ EXTREMUM
 def extremum(task, R, budget_s):
@@ -2887,6 +2961,12 @@ def run_solve(job):
     tasks = job.get("tasks") or []
     total = float(job.get("seconds") or 20)
     t_start = time.perf_counter()
+    fc = _fact_cache()
+    if fc is not None and isinstance(job.get("cache_seed"), dict):
+        try:
+            fc.import_entries(job["cache_seed"])
+        except Exception:
+            pass
     out = []
     with budget(total + 2):
         for i, task in enumerate(tasks):
@@ -2899,6 +2979,13 @@ def run_solve(job):
             if fn is None:
                 R.set(status="unsupported", notes=["unknown kind " + kind]); out.append(R.out); continue
             t0 = time.perf_counter()
+            hit_ex = fc.lookup_exact_task(task) if (fc is not None and kind not in ("prove", "inequality", "identity")) else None
+            if hit_ex is not None:
+                R.out.update(hit_ex)
+                R.out["from_cache"] = True
+                R.out["seconds"] = round(time.perf_counter() - t0, 2)
+                out.append(R.out)
+                continue
             try:
                 with budget(share):
                     fn(task, R, share * 0.9)
@@ -2910,6 +2997,20 @@ def run_solve(job):
             except Exception as e:
                 R.set(status="error", message=(type(e).__name__ + ": " + str(e))[:200])
             if task.get("claim") and R.out["status"] not in ("bad_input", "error", "unsupported"): _claim_after(task, R, kind)
+            if fc is not None and not R.out.get("from_cache"):
+                if kind in ("prove", "inequality", "identity") and R.out.get("status") in ("proven", "false") and _fc_cacheable(R.out):
+                    attempt(lambda: fc.store_task(task, R.out), 0.15, None)
+                elif kind not in ("prove", "inequality", "identity"):
+                    try: fc.store_exact_task(task, R.out)
+                    except Exception: pass
             R.out["seconds"] = round(time.perf_counter() - t0, 2)
             out.append(R.out)
-    return {"status": "done", "results": out, "seconds": round(time.perf_counter() - t_start, 2)}
+    res = {"status": "done", "results": out, "seconds": round(time.perf_counter() - t_start, 2)}
+    if fc is not None:
+        try:
+            updates = fc.pop_new_entries()
+            if updates:
+                res["cache_updates"] = updates
+        except Exception:
+            pass
+    return res

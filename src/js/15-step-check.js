@@ -133,6 +133,7 @@
     if (!steps) return null;
     R.steps = { steps, at: Date.now() };
     R.ctx.stepsText = stepsSummary(R.steps);
+    if (typeof FactCache !== "undefined") R.ctx.provenFacts = FactCache.relevantBlock(R, 600);
     if (isSel(R)) renderStepsPanel(R);
     saveRunSoon(R);
     return R.steps;
@@ -263,7 +264,7 @@
   }
   // Vietnamese for the notes under each checked step. Notes come from the geometry step check (JS) and from
   // solver.py (evidence, certificate messages, errors); LaTeX inside them is left alone. Longer patterns first.
-  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way", buffalo_amgm: "Buffalo Way + AM-GM có trọng số (hệ số hữu tỉ chính xác)", lemma_chain: "chuỗi bất đẳng thức có tên (AM-GM, Cauchy–Schwarz, Hölder, …)", proof_bank: "lời giải đã lưu, vừa được kiểm lại", sos_radical: "SOS cho bất đẳng thức chứa căn" };
+  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way", buffalo_amgm: "Buffalo Way + AM-GM có trọng số (hệ số hữu tỉ chính xác)", lemma_chain: "chuỗi bất đẳng thức có tên (AM-GM, Cauchy–Schwarz, Hölder, …)", theorem_chain: "chuỗi định lý (KB)", proof_bank: "lời giải đã lưu, vừa được kiểm lại", sos_radical: "SOS cho bất đẳng thức chứa căn" };
   const VI_NOTES = [
     // geometry step check
     [/ \(in the figure written for the check\)/, " (trên hình dựng riêng để kiểm)"],

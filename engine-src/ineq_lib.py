@@ -26,9 +26,10 @@ def family(name):
 
 # ---------------------------------------------------------------- compiling the lemmas
 class Lemma:
-    __slots__ = ("name", "dir", "params", "core_in", "core_out", "hyps", "arity", "kpos")
+    __slots__ = ("name", "dir", "params", "core_in", "core_out", "hyps", "arity", "kpos", "extra")
     def __init__(s, L):
         s.name, s.dir = L["name"], L["dir"]
+        s.extra = bool(L.get("source"))
         syms = {v: sp.Symbol("_" + v) for v in L["vars"]}
         loc = dict(syms); loc["sqrt"] = sp.sqrt
         I = sp.sympify(L["input"], locals=loc); O = sp.sympify(L["output"], locals=loc)
@@ -56,15 +57,25 @@ class Lemma:
         s.arity = len(s.core_in.args) if s.core_in.is_Add else 1
 
 _LIB = None
-def lib():
-    global _LIB
-    if _LIB is None:
+_LIB_EXT = None
+def lib(extended=False):
+    """The compiled lemmas. Lemmas with a "source" (added after the NeqLIPS import, 2.16.0) are the extended set:
+    on the eval set they prove nothing the 134 don't, and they make a failing search run to its time cap, so they are
+    used only when a claim is stuck (escalation strategy "lemmas")."""
+    global _LIB, _LIB_EXT
+    if _LIB_EXT is None:
+        allc = _compile_all()
+        _LIB_EXT = allc
+        _LIB = [x for x in allc if not getattr(x, "extra", False)]
+    return _LIB_EXT if extended else _LIB
+
+def _compile_all():
+    if True:
         out = []
         for L in LEMMAS:
             try: out.append(Lemma(L))
             except Exception: pass
-        _LIB = out
-    return _LIB
+        return out
 
 # ---------------------------------------------------------------- structural matcher
 def _same(a, b):
@@ -171,11 +182,11 @@ def hyps_ok(lem, B, k):
 # ---------------------------------------------------------------- applying lemmas to one side
 def _terms(S): return list(S.args) if S.is_Add else [S]
 
-def apply_side(S, side_dir, limit=400, deadline=None):
+def apply_side(S, side_dir, limit=400, deadline=None, extended=False):
     """All (new_side, lemma, binding, premise_status) for lemmas of direction side_dir applied to side S."""
     out, seen = [], set()
     T = _terms(S)
-    for lem in lib():
+    for lem in lib(extended):
         if lem.dir != side_dir: continue
         P = set(lem.params)
         groups = []
@@ -240,7 +251,7 @@ def complexity(e):
     return radicals * 10 + sp.count_ops(e)
 
 # ---------------------------------------------------------------- the search
-def search(L, R, free, pts, closer, deadline, beam=6, depth=3, log=None):
+def search(L, R, free, pts, closer, deadline, beam=6, depth=3, log=None, extended=False):
     """Prove L <= R. closer(L, R) -> (name, text) or None. Returns dict with steps or None."""
     start = (L, R, [])
     frontier = [start]; seen = {sp.srepr((L, R))}
@@ -256,7 +267,7 @@ def search(L, R, free, pts, closer, deadline, beam=6, depth=3, log=None):
                             "proved": all(s["premises"] == "proved" for s in steps)}
             if d == depth: continue
             for side_dir, S in (("left", Lc), ("right", Rc)):
-                for new, lem, B, st in apply_side(S, side_dir, deadline=deadline):
+                for new, lem, B, st in apply_side(S, side_dir, deadline=deadline, extended=extended):
                     tried += 1
                     L2, R2 = (new, Rc) if side_dir == "left" else (Lc, new)
                     key = sp.srepr((L2, R2))
