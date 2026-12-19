@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.13.1 (19 Dec 2026): no process notes in the answer key (radical-inequality brief, fix 4)
+
+Reviewer B noticed (minor) that the pr15 answer key mixed in process notes: "Hướng suy nghĩ" paragraphs and failed
+attempts, with "chưa có lời giải hoàn chỉnh" inside the solution.
+- **Prompt** (`NO_PROCESS`, in `keyRules`, so in every solve and repair prompt of the answer-key style): the
+  one-sentence "> Hướng suy nghĩ" line states the key idea of the finished solution; nothing else about how the
+  solution was searched, no approaches tried or abandoned, no failed attempts; an unfinished part goes in ONE short
+  note after the solution under "## Phần chưa giải được" ("## Not yet solved"): one or two sentences naming the claim
+  still unproved.
+- **Reviewers** (`keyPresentation`): process notes are a presentation breach; the separate note is not.
+- **Safety net** (`stripProcessNotes`, applied in `setRunSolution` in the answer-key style only): inside the solution,
+  a second "Hướng suy nghĩ" block, a process heading (Hướng suy nghĩ khác, Nhận xét, Ghi chú, Thought process, …) with
+  its paragraph, lines narrating attempts ("Ta thử …", "… thất bại", "we tried …") are removed; the mathematics (also
+  "Thử lại", figures, display math) stays; sentences saying a part is unsolved become ONE "## Phần chưa giải được"
+  note (sentences about attempts are not copied). Idempotent. The detailed style is not touched.
+- Cost: the same Claude calls; ~+280 prompt tokens per Normal run (the rule).
+- Tests: `node dev-tests/test_process_notes.js`, `dev-tests/e2e_key_process.py [OLD.html]`.
+
 ## 2.13.0 (19 Dec 2026): engine strategies before giving up (radical-inequality brief, fix 3)
 
 The research loop used to report a gap "open" as soon as web research brought nothing, with most of the budget left,
