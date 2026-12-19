@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.11.0 (19 Dec 2026): verified proof bank (brief `claude/radical-ineq-fix-brief.md`, fix 1)
+
+The app reduced pr15 (the cube-root inequality) to the right lemma and then gave up, although the owner had a full
+proof. Now proofs the app (or the owner) has are kept and recognised.
+
+- **`engine-src/proof_bank.py` + `proof_bank_data.py`**: each entry has its statements (the problem and every lemma a
+  step may state on its own: pr15 has the problem, (1), (2), (3)), a full answer-key solution (vi + en) and
+  machine-checkable certificates (exact identities, radical identities included, and polynomial positivity after the
+  substitution a = c+s+t, b = c+t, with the weighted AM-GM pairs written out; P3 is also re-found by `cert_amgm`).
+- **Recognition by fingerprint**: values at 8 fixed rational points of L − R and of log(L/R), each normalised, so the
+  usual rewritings still match (renamed variables, sides swapped, both sides multiplied by the same positive factor or
+  raised to a power, the cube root moved across). Confirmed at 12 fresh random points with 30 digits. The goal's
+  variables must be at least as restricted as the entry's (positive), a strict goal never matches a statement with an
+  equality case, and an entry with givens only matches the same givens. ~2 ms per lookup when nothing matches.
+- **Nothing trusted without a check**: on a match every certificate of the entry is re-checked in that run (17 for
+  pr15: 1.6 s natively, ≈ 2.5 s in Chrome, then cached by the worker). A failed certificate turns the entry off and is
+  reported ("a stored proof matched, but its check failed").
+- `solver.prove`: a match is `proven` with certificate `proof_bank` and the solution; step checks recognise lemmas too
+  (a step stating (2) is PROVED). The KNOWN PROOF (in the run's language) goes only to the prompts that write a
+  solution (solve, repair, Deep plan/solve/repair), not to the reviewers, to keep tokens down; the reviewers see that
+  the statement is proven.
+- New exact checker `proof_bank.radical_zero`: identities with square/cube roots of positive polynomials (each
+  irreducible factor gets one radical symbol; sound and complete for this class).
+- To add an entry: see the header of `proof_bank_data.py`, then `python3 engine-src/proof_bank.py --check`.
+- Tests: `dev-tests/test_proof_bank.py` (recognition, hypotheses, tampered certificates, no false matches on the eval
+  set), `dev-tests/e2e_proof_bank.py` (Normal run of pr15 with the real engine).
+
 ## 2.10.1 (18 Dec 2026): settings text
 
 - "Web search" now says what 2.9.0 does: a search before solving, and while solving (Normal, Deep) more searches only when stuck, checked by the engines, within the token budget; none in Fast.

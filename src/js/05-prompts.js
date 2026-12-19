@@ -367,6 +367,7 @@
       ctx.agText ? ctx.agText + "\n" : "",
       ctx.algText ? ctx.algText + "\n" : "",
       ctx.solverText ? ctx.solverText + "\n" : "",
+      ctx.knownProof ? ctx.knownProof + "\n" : "",
       RULES,
       "",
       noLimits(ctx)

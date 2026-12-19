@@ -991,7 +991,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
       <label class="toggle" for="useAG">
         <input type="checkbox" id="useAG" checked>
         <span>Use the proof engines
-          <small>AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Both run in your browser; the first use downloads about 10–20 MB.</small>
+          <small>AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
         </span>
       </label>
       <label class="toggle" for="useWeb">
@@ -1037,7 +1037,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
-      <p class="footnote" id="appVersion">Math Path Tutor 2.10.1</p>
+      <p class="footnote" id="appVersion">Math Path Tutor 2.11.0</p>
     </div>
 
     <div class="preview" id="preview" hidden>
@@ -8576,6 +8576,459 @@ def theorem_note(families, chars=220):
             out.append("%s: %s" % (fam, st[:chars] + ("…" if len(st) > chars else "")))
     return out
 </script>
+<script type="text/plain" data-pyfile="proof_bank_data.py">
+# Verified proof bank: data (read by proof_bank.py). One entry per solved problem; every lemma of a proof that a
+# student's (or Claude's) step might state on its own is a separate statement of the same entry, so a sub-claim is
+# recognised too. Statements are SymPy strings in the entry's own variable names; "vars" gives their domain.
+#
+# An entry is used only after EVERY certificate in "certs" has been re-checked by the engine in the same run
+# (proof_bank.verify). Certificate kinds:
+#   identity     {"lhs", "rhs"}: lhs - rhs is 0 exactly (radicands factored, then expanded)
+#   poly_nonneg  {"poly", "sub", "gaps", "amgm"?}: after the substitution every coefficient is >= 0, once the listed
+#                weighted AM-GM pairs [w, l1, m1, l2, m2, n] (w*(l1*m1 + l2*m2 - n) >= 0, l1 + l2 = 1, exponents of
+#                n = l1*exponents of m1 + l2*exponents of m2) are taken away; with "search": true ineq_lib.cert_amgm
+#                must also find a covering by itself
+# To add an entry: copy the block below, write the statements, the solution (steps, vi + en) and the certificates,
+# then run `python3 engine-src/proof_bank.py --check` (every certificate re-checked, every statement fingerprinted).
+
+ENTRIES = [
+{
+    "id": "cuberoot-pair-sums",
+    "title": "sum sqrt((a^2+b^2)/(2(b+c)(c+a))) >= sqrt(3(a^2+b^2+c^2))/cbrt((a+b)(b+c)(c+a))",
+    "source": "solver-eval pr15; the owner's hand proof (19 Dec 2026), checked by computer",
+    "vars": ["a:positive", "b:positive", "c:positive"],
+    "equality": "a = b = c",
+    "statements": [
+        {"id": "problem", "goal": "sqrt((a**2+b**2)/(2*(b+c)*(c+a))) + sqrt((b**2+c**2)/(2*(c+a)*(a+b))) + sqrt((c**2+a**2)/(2*(a+b)*(b+c))) >= sqrt(3*(a**2+b**2+c**2))/((a+b)*(b+c)*(c+a))**Rational(1,3)", "from": 0},
+        {"id": "(1)", "goal": "sqrt((a**2+b**2)*(a+b)) + sqrt((b**2+c**2)*(b+c)) + sqrt((c**2+a**2)*(c+a)) >= sqrt(6*(a**2+b**2+c**2))*((a+b)*(b+c)*(c+a))**Rational(1,6)", "from": 1},
+        {"id": "(2)", "goal": "(sqrt((a**2+b**2)*(a+b)) + sqrt((b**2+c**2)*(b+c)) + sqrt((c**2+a**2)*(c+a)))**2 >= 2*(a**2+b**2+c**2)*(sqrt((a+b)*(b+c)) + sqrt((b+c)*(c+a)) + sqrt((c+a)*(a+b)))", "from": 2},
+        {"id": "(3)", "goal": "(a**2+b**2+c**2)*((sqrt(a+b)-sqrt(b+c))**2 + (sqrt(b+c)-sqrt(c+a))**2 + (sqrt(c+a)-sqrt(a+b))**2) >= (a+b)*(b+c)*(sqrt((a**2+b**2)/(a+b)) - sqrt((b**2+c**2)/(b+c)))**2 + (b+c)*(c+a)*(sqrt((b**2+c**2)/(b+c)) - sqrt((c**2+a**2)/(c+a)))**2 + (c+a)*(a+b)*(sqrt((c**2+a**2)/(c+a)) - sqrt((a**2+b**2)/(a+b)))**2", "from": 2},
+    ],
+    "intro": {
+        "vi": "Đặt $x=a+b,\\ y=b+c,\\ z=c+a$, $P=xyz$, $S=a^2+b^2+c^2$, $q=ab+bc+ca$. Ta có $xy=q+b^2,\\ yz=q+c^2,\\ zx=q+a^2$.",
+        "en": "Let $x=a+b,\\ y=b+c,\\ z=c+a$, $P=xyz$, $S=a^2+b^2+c^2$, $q=ab+bc+ca$. Then $xy=q+b^2,\\ yz=q+c^2,\\ zx=q+a^2$.",
+    },
+    "steps": [
+        {"vi": "**Bước 1.** Nhân hai vế với $\\sqrt{2P}>0$, bất đẳng thức tương đương với\n$$\\sqrt{(a^2+b^2)(a+b)}+\\sqrt{(b^2+c^2)(b+c)}+\\sqrt{(c^2+a^2)(c+a)}\\ \\ge\\ \\sqrt{6S}\\,\\sqrt[6]{P}.\\qquad(1)$$",
+         "en": "**Step 1.** Multiplying both sides by $\\sqrt{2P}>0$, the inequality is equivalent to\n$$\\sqrt{(a^2+b^2)(a+b)}+\\sqrt{(b^2+c^2)(b+c)}+\\sqrt{(c^2+a^2)(c+a)}\\ \\ge\\ \\sqrt{6S}\\,\\sqrt[6]{P}.\\qquad(1)$$"},
+        {"vi": "**Bước 2.** Theo AM-GM, $\\sqrt[3]{P}=\\sqrt[3]{\\sqrt{xy}\\cdot\\sqrt{yz}\\cdot\\sqrt{zx}}\\le\\dfrac{\\sqrt{xy}+\\sqrt{yz}+\\sqrt{zx}}{3}$. Do đó, để có (1) ta chỉ cần chứng minh\n$$\\Big(\\sqrt{(a^2+b^2)(a+b)}+\\sqrt{(b^2+c^2)(b+c)}+\\sqrt{(c^2+a^2)(c+a)}\\Big)^2\\ \\ge\\ 2S\\big(\\sqrt{xy}+\\sqrt{yz}+\\sqrt{zx}\\big).\\qquad(2)$$",
+         "en": "**Step 2.** By AM-GM, $\\sqrt[3]{P}=\\sqrt[3]{\\sqrt{xy}\\cdot\\sqrt{yz}\\cdot\\sqrt{zx}}\\le\\dfrac{\\sqrt{xy}+\\sqrt{yz}+\\sqrt{zx}}{3}$. Hence (1) follows from\n$$\\Big(\\sqrt{(a^2+b^2)(a+b)}+\\sqrt{(b^2+c^2)(b+c)}+\\sqrt{(c^2+a^2)(c+a)}\\Big)^2\\ \\ge\\ 2S\\big(\\sqrt{xy}+\\sqrt{yz}+\\sqrt{zx}\\big).\\qquad(2)$$"},
+        {"vi": "**Bước 3 (đưa về dạng SOS).** Đặt $\\alpha_1=\\sqrt{a^2+b^2},\\ \\alpha_2=\\sqrt{b^2+c^2},\\ \\alpha_3=\\sqrt{c^2+a^2}$; $\\beta_1=\\sqrt x,\\ \\beta_2=\\sqrt y,\\ \\beta_3=\\sqrt z$; $\\gamma_i=\\dfrac{\\alpha_i}{\\beta_i}$. Khi đó $\\alpha_1^2+\\alpha_2^2+\\alpha_3^2=2S$ và theo đẳng thức Lagrange\n$$\\Big(\\sum\\alpha_i\\beta_i\\Big)^2-\\sum\\alpha_i^2\\sum_{i<j}\\beta_i\\beta_j=S\\sum_{i<j}(\\beta_i-\\beta_j)^2-\\sum_{i<j}\\beta_i^2\\beta_j^2(\\gamma_i-\\gamma_j)^2.$$\nVới cặp $(1,2)$: $\\beta_1-\\beta_2=\\dfrac{a-c}{\\beta_1+\\beta_2}$, $\\gamma_1^2-\\gamma_2^2=\\dfrac{a^2+b^2}{a+b}-\\dfrac{b^2+c^2}{b+c}=\\dfrac{(a-c)(q-b^2)}{q+b^2}$, $\\beta_1^2\\beta_2^2=q+b^2$; tương tự cho hai cặp còn lại. Vậy (2) tương đương với\n$$S_a(b-c)^2+S_b(c-a)^2+S_c(a-b)^2\\ge0,$$\ntrong đó\n$$S_a=\\frac{S}{(\\sqrt x+\\sqrt z)^2}-\\frac{(q-a^2)^2}{(q+a^2)(\\gamma_1+\\gamma_3)^2},\\quad S_b=\\frac{S}{(\\sqrt x+\\sqrt y)^2}-\\frac{(q-b^2)^2}{(q+b^2)(\\gamma_1+\\gamma_2)^2},\\quad S_c=\\frac{S}{(\\sqrt y+\\sqrt z)^2}-\\frac{(q-c^2)^2}{(q+c^2)(\\gamma_2+\\gamma_3)^2}.$$",
+         "en": "**Step 3 (SOS form).** Let $\\alpha_1=\\sqrt{a^2+b^2},\\ \\alpha_2=\\sqrt{b^2+c^2},\\ \\alpha_3=\\sqrt{c^2+a^2}$; $\\beta_1=\\sqrt x,\\ \\beta_2=\\sqrt y,\\ \\beta_3=\\sqrt z$; $\\gamma_i=\\dfrac{\\alpha_i}{\\beta_i}$. Then $\\alpha_1^2+\\alpha_2^2+\\alpha_3^2=2S$, and by Lagrange's identity\n$$\\Big(\\sum\\alpha_i\\beta_i\\Big)^2-\\sum\\alpha_i^2\\sum_{i<j}\\beta_i\\beta_j=S\\sum_{i<j}(\\beta_i-\\beta_j)^2-\\sum_{i<j}\\beta_i^2\\beta_j^2(\\gamma_i-\\gamma_j)^2.$$\nFor the pair $(1,2)$: $\\beta_1-\\beta_2=\\dfrac{a-c}{\\beta_1+\\beta_2}$, $\\gamma_1^2-\\gamma_2^2=\\dfrac{a^2+b^2}{a+b}-\\dfrac{b^2+c^2}{b+c}=\\dfrac{(a-c)(q-b^2)}{q+b^2}$, $\\beta_1^2\\beta_2^2=q+b^2$; the other pairs are alike. So (2) is equivalent to\n$$S_a(b-c)^2+S_b(c-a)^2+S_c(a-b)^2\\ge0,$$\nwhere\n$$S_a=\\frac{S}{(\\sqrt x+\\sqrt z)^2}-\\frac{(q-a^2)^2}{(q+a^2)(\\gamma_1+\\gamma_3)^2},\\quad S_b=\\frac{S}{(\\sqrt x+\\sqrt y)^2}-\\frac{(q-b^2)^2}{(q+b^2)(\\gamma_1+\\gamma_2)^2},\\quad S_c=\\frac{S}{(\\sqrt y+\\sqrt z)^2}-\\frac{(q-c^2)^2}{(q+c^2)(\\gamma_2+\\gamma_3)^2}.$$"},
+        {"vi": "**Bước 4.** Bất đẳng thức đối xứng nên giả sử $a\\ge b\\ge c$, và đặt $a=c+s+t,\\ b=c+t$ với $s,t\\ge0$.\n\n*$S_b\\ge0$.* Vì $2(a^2+b^2)\\ge(a+b)^2$ nên $\\gamma_i\\ge\\dfrac{\\beta_i}{\\sqrt2}$, suy ra $(\\gamma_1+\\gamma_2)^2\\ge\\dfrac{(\\sqrt x+\\sqrt y)^2}{2}$ và $S_b\\ge\\dfrac{N_b}{(\\sqrt x+\\sqrt y)^2}$ với $N_b=S-\\dfrac{2(q-b^2)^2}{q+b^2}$. Ta có\n$$(q+b^2)N_b=2c(2c^3-c^2s+s^3)+18c^3t+c^2t(7s+30t)+2c(2s^2t+8st^2+10t^3)+t(s^3+2s^2t+6st^2+4t^3)\\ge0$$\nvì $2c^3+s^3\\ge3c^2s\\ge c^2s$ (AM-GM).\n\n*$S_a\\ge0$.* Ta có $(\\sqrt x+\\sqrt z)^2\\le2(x+z)=2(2a+b+c)$ và $(\\gamma_1+\\gamma_3)^2\\ge4\\gamma_1\\gamma_3$. Theo Cauchy-Schwarz $(a^2+b^2)(a^2+c^2)\\ge(a^2+bc)^2$ nên $\\gamma_1\\gamma_3\\ge\\dfrac{a^2+bc}{\\sqrt{xz}}$; lại có $xz=(a+b)(a+c)\\ge(a+\\sqrt{bc})^2$ và $\\sqrt{bc}\\ge\\dfrac{2bc}{b+c}$ nên $\\sqrt{xz}\\ge\\dfrac{a(b+c)+2bc}{b+c}$. Vì $q+a^2=xz$,\n$$S_a\\ge\\frac{S}{2(2a+b+c)}-\\frac{(q-a^2)^2(b+c)}{4(a^2+bc)\\big(a(b+c)+2bc\\big)}\\ge0,$$\nbởi $P_2=2S(a^2+bc)\\big(a(b+c)+2bc\\big)-(q-a^2)^2(2a+b+c)(b+c)$, sau phép đặt trên, bằng\n$$16c^6+c^5(88s+92t)+c^4(144s^2+364st+210t^2)+c^3(84s^3+414s^2t+570st^2+240t^3)+c^2(16s^4+158s^3t+420s^2t^2+418st^3+142t^4)+c(16s^4t+90s^3t^2+174s^2t^3+140st^4+40t^5)+3s^4t^2+14s^3t^3+23s^2t^4+16st^5+4t^6\\ge0.$$\n\n*$S_b+S_c\\ge0$.* Tương tự $S_c\\ge\\dfrac{N_c}{(\\sqrt y+\\sqrt z)^2}$ với $N_c=S-\\dfrac{2(q-c^2)^2}{q+c^2}$. Nếu $N_c\\ge0$ thì $S_c\\ge0$. Nếu $N_c<0$, dùng $(\\sqrt x+\\sqrt y)^2\\le2(a+2b+c)$ (vì $N_b\\ge0$) và $(\\sqrt y+\\sqrt z)^2\\ge a+b+2c$:\n$$S_b+S_c\\ge\\frac{N_b}{2(a+2b+c)}+\\frac{N_c}{a+b+2c}\\ge0,$$\nvì $P_3=(q+b^2)N_b\\,(q+c^2)(a+b+2c)+2(q+c^2)N_c\\,(q+b^2)(a+2b+c)\\ge0$: sau phép đặt,\n$$P_3=192c^7+48c^6s+544c^6t-48c^5s^2-200c^5st+464c^5t^2+84c^4s^3-156c^4s^2t-644c^4st^2+40c^4t^3+72c^3s^4+292c^3s^3t+12c^3s^2t^2-470c^3st^3-72c^3t^4+12c^2s^5+140c^2s^4t+373c^2s^3t^2+263c^2s^2t^3+2c^2st^4+32c^2t^5+12cs^5t+86cs^4t^2+196cs^3t^3+188cs^2t^4+100cst^5+40ct^6+3s^5t^2+17s^4t^3+36s^3t^4+38s^2t^5+24st^6+8t^7,$$\nvà sáu hạng tử âm được bù bởi các bất đẳng thức AM-GM có trọng số sau (mỗi bất đẳng thức nhân với hệ số ghi trước nó): $48:\\ \\tfrac13c^7+\\tfrac23c^4s^3\\ge c^5s^2$; $24:\\ \\tfrac12c^7+\\tfrac12c^3s^2t^2\\ge c^5st$; $116:\\ \\tfrac34c^6t+\\tfrac14c^2s^4t\\ge c^5st$; $60:\\ \\tfrac45c^6t+\\tfrac15cs^5t\\ge c^5st$; $78:\\ \\tfrac13c^6t+\\tfrac23c^3s^3t\\ge c^4s^2t$; $78:\\ \\tfrac23c^4s^3+\\tfrac13c^4t^3\\ge c^4s^2t$; $123:\\ \\tfrac12c^7+\\tfrac12cs^2t^4\\ge c^4st^2$; $\\tfrac{275}{4}:\\ \\tfrac23c^6t+\\tfrac13s^3t^4\\ge c^4st^2$; $\\tfrac{1809}{4}:\\ \\tfrac23c^5t^2+\\tfrac13c^2s^3t^2\\ge c^4st^2$; $120:\\ \\tfrac25c^6s+\\tfrac35cst^5\\ge c^3st^3$; $76:\\ \\tfrac12c^6t+\\tfrac12s^2t^5\\ge c^3st^3$; $253:\\ \\tfrac12c^5t^2+\\tfrac12cs^2t^4\\ge c^3st^3$; $21:\\ \\tfrac23c^4t^3+\\tfrac13cs^3t^3\\ge c^3st^3$; $72:\\ \\tfrac12c^5t^2+\\tfrac12ct^6\\ge c^3t^4$. Sau khi trừ đi các bất đẳng thức này, mọi hệ số còn lại đều không âm.",
+         "en": "**Step 4.** The inequality is symmetric, so assume $a\\ge b\\ge c$ and write $a=c+s+t,\\ b=c+t$ with $s,t\\ge0$.\n\n*$S_b\\ge0$.* Since $2(a^2+b^2)\\ge(a+b)^2$, $\\gamma_i\\ge\\dfrac{\\beta_i}{\\sqrt2}$, so $(\\gamma_1+\\gamma_2)^2\\ge\\dfrac{(\\sqrt x+\\sqrt y)^2}{2}$ and $S_b\\ge\\dfrac{N_b}{(\\sqrt x+\\sqrt y)^2}$ with $N_b=S-\\dfrac{2(q-b^2)^2}{q+b^2}$. Now\n$$(q+b^2)N_b=2c(2c^3-c^2s+s^3)+18c^3t+c^2t(7s+30t)+2c(2s^2t+8st^2+10t^3)+t(s^3+2s^2t+6st^2+4t^3)\\ge0$$\nbecause $2c^3+s^3\\ge3c^2s\\ge c^2s$ (AM-GM).\n\n*$S_a\\ge0$.* We have $(\\sqrt x+\\sqrt z)^2\\le2(x+z)=2(2a+b+c)$ and $(\\gamma_1+\\gamma_3)^2\\ge4\\gamma_1\\gamma_3$. By Cauchy-Schwarz $(a^2+b^2)(a^2+c^2)\\ge(a^2+bc)^2$, so $\\gamma_1\\gamma_3\\ge\\dfrac{a^2+bc}{\\sqrt{xz}}$; also $xz=(a+b)(a+c)\\ge(a+\\sqrt{bc})^2$ and $\\sqrt{bc}\\ge\\dfrac{2bc}{b+c}$, so $\\sqrt{xz}\\ge\\dfrac{a(b+c)+2bc}{b+c}$. Since $q+a^2=xz$,\n$$S_a\\ge\\frac{S}{2(2a+b+c)}-\\frac{(q-a^2)^2(b+c)}{4(a^2+bc)\\big(a(b+c)+2bc\\big)}\\ge0,$$\nbecause $P_2=2S(a^2+bc)\\big(a(b+c)+2bc\\big)-(q-a^2)^2(2a+b+c)(b+c)$ becomes, after the substitution,\n$$16c^6+c^5(88s+92t)+c^4(144s^2+364st+210t^2)+c^3(84s^3+414s^2t+570st^2+240t^3)+c^2(16s^4+158s^3t+420s^2t^2+418st^3+142t^4)+c(16s^4t+90s^3t^2+174s^2t^3+140st^4+40t^5)+3s^4t^2+14s^3t^3+23s^2t^4+16st^5+4t^6\\ge0.$$\n\n*$S_b+S_c\\ge0$.* Likewise $S_c\\ge\\dfrac{N_c}{(\\sqrt y+\\sqrt z)^2}$ with $N_c=S-\\dfrac{2(q-c^2)^2}{q+c^2}$. If $N_c\\ge0$, then $S_c\\ge0$. If $N_c<0$, use $(\\sqrt x+\\sqrt y)^2\\le2(a+2b+c)$ (as $N_b\\ge0$) and $(\\sqrt y+\\sqrt z)^2\\ge a+b+2c$:\n$$S_b+S_c\\ge\\frac{N_b}{2(a+2b+c)}+\\frac{N_c}{a+b+2c}\\ge0,$$\nbecause $P_3=(q+b^2)N_b\\,(q+c^2)(a+b+2c)+2(q+c^2)N_c\\,(q+b^2)(a+2b+c)\\ge0$: after the substitution\n$$P_3=192c^7+48c^6s+544c^6t-48c^5s^2-200c^5st+464c^5t^2+84c^4s^3-156c^4s^2t-644c^4st^2+40c^4t^3+72c^3s^4+292c^3s^3t+12c^3s^2t^2-470c^3st^3-72c^3t^4+12c^2s^5+140c^2s^4t+373c^2s^3t^2+263c^2s^2t^3+2c^2st^4+32c^2t^5+12cs^5t+86cs^4t^2+196cs^3t^3+188cs^2t^4+100cst^5+40ct^6+3s^5t^2+17s^4t^3+36s^3t^4+38s^2t^5+24st^6+8t^7,$$\nand its six negative terms are covered by these weighted AM-GM inequalities (each multiplied by the number before it): $48:\\ \\tfrac13c^7+\\tfrac23c^4s^3\\ge c^5s^2$; $24:\\ \\tfrac12c^7+\\tfrac12c^3s^2t^2\\ge c^5st$; $116:\\ \\tfrac34c^6t+\\tfrac14c^2s^4t\\ge c^5st$; $60:\\ \\tfrac45c^6t+\\tfrac15cs^5t\\ge c^5st$; $78:\\ \\tfrac13c^6t+\\tfrac23c^3s^3t\\ge c^4s^2t$; $78:\\ \\tfrac23c^4s^3+\\tfrac13c^4t^3\\ge c^4s^2t$; $123:\\ \\tfrac12c^7+\\tfrac12cs^2t^4\\ge c^4st^2$; $\\tfrac{275}{4}:\\ \\tfrac23c^6t+\\tfrac13s^3t^4\\ge c^4st^2$; $\\tfrac{1809}{4}:\\ \\tfrac23c^5t^2+\\tfrac13c^2s^3t^2\\ge c^4st^2$; $120:\\ \\tfrac25c^6s+\\tfrac35cst^5\\ge c^3st^3$; $76:\\ \\tfrac12c^6t+\\tfrac12s^2t^5\\ge c^3st^3$; $253:\\ \\tfrac12c^5t^2+\\tfrac12cs^2t^4\\ge c^3st^3$; $21:\\ \\tfrac23c^4t^3+\\tfrac13cs^3t^3\\ge c^3st^3$; $72:\\ \\tfrac12c^5t^2+\\tfrac12ct^6\\ge c^3t^4$. After subtracting them every coefficient left is non-negative."},
+        {"vi": "**Bước 5 (kết luận).** Vì $S_a\\ge0,\\ S_b\\ge0$ và $(a-c)^2\\ge(a-b)^2$,\n$$S_a(b-c)^2+S_b(c-a)^2+S_c(a-b)^2\\ge S_b(a-b)^2+S_c(a-b)^2=(S_b+S_c)(a-b)^2\\ge0.$$\nVậy (2), (1) và bất đẳng thức đã cho được chứng minh. Đẳng thức xảy ra khi và chỉ khi $a=b=c$.",
+         "en": "**Step 5 (conclusion).** Since $S_a\\ge0,\\ S_b\\ge0$ and $(a-c)^2\\ge(a-b)^2$,\n$$S_a(b-c)^2+S_b(c-a)^2+S_c(a-b)^2\\ge S_b(a-b)^2+S_c(a-b)^2=(S_b+S_c)(a-b)^2\\ge0.$$\nSo (2), (1) and the given inequality hold. Equality holds if and only if $a=b=c$."},
+    ],
+    "certs": [
+        {"claim": "step 1: the left side times sqrt(2P)", "kind": "identity",
+         "lhs": "(sqrt((a**2+b**2)/(2*(b+c)*(c+a))) + sqrt((b**2+c**2)/(2*(c+a)*(a+b))) + sqrt((c**2+a**2)/(2*(a+b)*(b+c))))*sqrt(2*(a+b)*(b+c)*(c+a))",
+         "rhs": "sqrt((a**2+b**2)*(a+b)) + sqrt((b**2+c**2)*(b+c)) + sqrt((c**2+a**2)*(c+a))"},
+        {"claim": "step 1: the right side times sqrt(2P)", "kind": "identity",
+         "lhs": "sqrt(3*(a**2+b**2+c**2))/((a+b)*(b+c)*(c+a))**Rational(1,3)*sqrt(2*(a+b)*(b+c)*(c+a))",
+         "rhs": "sqrt(6*(a**2+b**2+c**2))*((a+b)*(b+c)*(c+a))**Rational(1,6)"},
+        {"claim": "step 3: Lagrange's identity in the form used", "kind": "identity", "vars": ["x1", "x2", "x3", "y1", "y2", "y3"],
+         "lhs": "(x1*y1+x2*y2+x3*y3)**2 - (x1**2+x2**2+x3**2)*(y1*y2+y2*y3+y3*y1)",
+         "rhs": "(x1**2+x2**2+x3**2)*((y1-y2)**2+(y2-y3)**2+(y3-y1)**2)/2 - (y1*y2*(x1/y1-x2/y2))**2 - (y2*y3*(x2/y2-x3/y3))**2 - (y3*y1*(x3/y3-x1/y1))**2"},
+        {"claim": "step 3: gamma_1^2 - gamma_2^2", "kind": "identity",
+         "lhs": "(a**2+b**2)/(a+b) - (b**2+c**2)/(b+c)", "rhs": "(a-c)*(a*b+b*c+c*a-b**2)/(a*b+b*c+c*a+b**2)"},
+        {"claim": "step 3: x*y = q + b^2", "kind": "identity", "lhs": "(a+b)*(b+c)", "rhs": "a*b+b*c+c*a+b**2"},
+        {"claim": "step 3: (2) minus its right side is the SOS form (pair (1,2) term)", "kind": "identity",
+         "lhs": "(a**2+b**2+c**2)*(sqrt(a+b)-sqrt(b+c))**2 - (a+b)*(b+c)*(sqrt((a**2+b**2)/(a+b)) - sqrt((b**2+c**2)/(b+c)))**2",
+         "rhs": "(a-c)**2*((a**2+b**2+c**2)/(sqrt(a+b)+sqrt(b+c))**2 - (a*b+b*c+c*a-b**2)**2/((a*b+b*c+c*a+b**2)*(sqrt((a**2+b**2)/(a+b))+sqrt((b**2+c**2)/(b+c)))**2))"},
+        {"claim": "step 4: 2(a^2+b^2) - (a+b)^2 = (a-b)^2", "kind": "identity", "lhs": "2*(a**2+b**2) - (a+b)**2", "rhs": "(a-b)**2"},
+        {"claim": "step 4: (q+b^2) N_b in s, t", "kind": "identity", "vars": ["c", "s", "t"],
+         "lhs": "((a**2+b**2+c**2)*(a*b+b*c+c*a+b**2) - 2*(a*b+b*c+c*a-b**2)**2).subs({a: c+s+t, b: c+t})",
+         "rhs": "2*c*(2*c**3 - c**2*s + s**3) + 18*c**3*t + c**2*t*(7*s+30*t) + 2*c*(2*s**2*t+8*s*t**2+10*t**3) + t*(s**3+2*s**2*t+6*s*t**2+4*t**3)"},
+        {"claim": "step 4: N_b >= 0 (P1)", "kind": "poly_nonneg",
+         "poly": "(a**2+b**2+c**2)*(a*b+b*c+c*a+b**2) - 2*(a*b+b*c+c*a-b**2)**2", "sub": {"a": "c+s+t", "b": "c+t"}, "gaps": ["c", "s", "t"],
+         "amgm": [[2, "2/3", "c**4", "1/3", "c*s**3", "c**3*s"]]},
+        {"claim": "step 4: Cauchy-Schwarz (a^2+b^2)(a^2+c^2) - (a^2+bc)^2", "kind": "identity", "lhs": "(a**2+b**2)*(a**2+c**2) - (a**2+b*c)**2", "rhs": "a**2*(b-c)**2"},
+        {"claim": "step 4: (a+b)(a+c) - (a+sqrt(bc))^2", "kind": "identity", "lhs": "(a+b)*(a+c) - (a+sqrt(b*c))**2", "rhs": "a*(sqrt(b)-sqrt(c))**2"},
+        {"claim": "step 4: (b+c) sqrt(bc) - 2bc", "kind": "identity", "lhs": "(b+c)*sqrt(b*c) - 2*b*c", "rhs": "sqrt(b*c)*(sqrt(b)-sqrt(c))**2"},
+        {"claim": "step 4: q + a^2 = (a+b)(a+c)", "kind": "identity", "lhs": "a*b+b*c+c*a+a**2", "rhs": "(a+b)*(a+c)"},
+        {"claim": "step 4: P2 >= 0 (every coefficient positive)", "kind": "poly_nonneg",
+         "poly": "2*(a**2+b**2+c**2)*(a**2+b*c)*(a*(b+c)+2*b*c) - (a*b+b*c+c*a-a**2)**2*(2*a+b+c)*(b+c)", "sub": {"a": "c+s+t", "b": "c+t"}, "gaps": ["c", "s", "t"]},
+        {"claim": "step 4: P2 in s, t", "kind": "identity", "vars": ["c", "s", "t"],
+         "lhs": "(2*(a**2+b**2+c**2)*(a**2+b*c)*(a*(b+c)+2*b*c) - (a*b+b*c+c*a-a**2)**2*(2*a+b+c)*(b+c)).subs({a: c+s+t, b: c+t})",
+         "rhs": "16*c**6 + c**5*(88*s+92*t) + c**4*(144*s**2+364*s*t+210*t**2) + c**3*(84*s**3+414*s**2*t+570*s*t**2+240*t**3) + c**2*(16*s**4+158*s**3*t+420*s**2*t**2+418*s*t**3+142*t**4) + c*(16*s**4*t+90*s**3*t**2+174*s**2*t**3+140*s*t**4+40*t**5) + 3*s**4*t**2+14*s**3*t**3+23*s**2*t**4+16*s*t**5+4*t**6"},
+        {"claim": "step 4: P3 >= 0 (14 weighted AM-GM pairs)", "kind": "poly_nonneg", "search": True,
+         "poly": "((a**2+b**2+c**2)*(a*b+b*c+c*a+b**2) - 2*(a*b+b*c+c*a-b**2)**2)*(a*b+b*c+c*a+c**2)*(a+b+2*c) + 2*((a**2+b**2+c**2)*(a*b+b*c+c*a+c**2) - 2*(a*b+b*c+c*a-c**2)**2)*(a*b+b*c+c*a+b**2)*(a+2*b+c)",
+         "sub": {"a": "c+s+t", "b": "c+t"}, "gaps": ["c", "s", "t"],
+         "amgm": [[48, "1/3", "c**7", "2/3", "c**4*s**3", "c**5*s**2"], [24, "1/2", "c**7", "1/2", "c**3*s**2*t**2", "c**5*s*t"],
+                  [116, "3/4", "c**6*t", "1/4", "c**2*s**4*t", "c**5*s*t"], [60, "4/5", "c**6*t", "1/5", "c*s**5*t", "c**5*s*t"],
+                  [78, "1/3", "c**6*t", "2/3", "c**3*s**3*t", "c**4*s**2*t"], [78, "2/3", "c**4*s**3", "1/3", "c**4*t**3", "c**4*s**2*t"],
+                  [123, "1/2", "c**7", "1/2", "c*s**2*t**4", "c**4*s*t**2"], ["275/4", "2/3", "c**6*t", "1/3", "s**3*t**4", "c**4*s*t**2"],
+                  ["1809/4", "2/3", "c**5*t**2", "1/3", "c**2*s**3*t**2", "c**4*s*t**2"], [120, "2/5", "c**6*s", "3/5", "c*s*t**5", "c**3*s*t**3"],
+                  [76, "1/2", "c**6*t", "1/2", "s**2*t**5", "c**3*s*t**3"], [253, "1/2", "c**5*t**2", "1/2", "c*s**2*t**4", "c**3*s*t**3"],
+                  [21, "2/3", "c**4*t**3", "1/3", "c*s**3*t**3", "c**3*s*t**3"], [72, "1/2", "c**5*t**2", "1/2", "c*t**6", "c**3*t**4"]]},
+        {"claim": "step 4: P3 in s, t", "kind": "identity", "vars": ["c", "s", "t"],
+         "lhs": "(((a**2+b**2+c**2)*(a*b+b*c+c*a+b**2) - 2*(a*b+b*c+c*a-b**2)**2)*(a*b+b*c+c*a+c**2)*(a+b+2*c) + 2*((a**2+b**2+c**2)*(a*b+b*c+c*a+c**2) - 2*(a*b+b*c+c*a-c**2)**2)*(a*b+b*c+c*a+b**2)*(a+2*b+c)).subs({a: c+s+t, b: c+t})",
+         "rhs": "192*c**7 + 48*c**6*s + 544*c**6*t - 48*c**5*s**2 - 200*c**5*s*t + 464*c**5*t**2 + 84*c**4*s**3 - 156*c**4*s**2*t - 644*c**4*s*t**2 + 40*c**4*t**3 + 72*c**3*s**4 + 292*c**3*s**3*t + 12*c**3*s**2*t**2 - 470*c**3*s*t**3 - 72*c**3*t**4 + 12*c**2*s**5 + 140*c**2*s**4*t + 373*c**2*s**3*t**2 + 263*c**2*s**2*t**3 + 2*c**2*s*t**4 + 32*c**2*t**5 + 12*c*s**5*t + 86*c*s**4*t**2 + 196*c*s**3*t**3 + 188*c*s**2*t**4 + 100*c*s*t**5 + 40*c*t**6 + 3*s**5*t**2 + 17*s**4*t**3 + 36*s**3*t**4 + 38*s**2*t**5 + 24*s*t**6 + 8*t**7"},
+    ],
+},
+]
+</script>
+<script type="text/plain" data-pyfile="proof_bank.py">
+"""Verified proof bank (2.11.0): problems the app has solved before, with a full answer-key solution and machine-checkable
+certificates. `lookup(task)` recognises a goal (or a lemma of a stored proof, e.g. a step of Claude's solution) by a
+numeric fingerprint, then RE-VERIFIES every certificate of the entry in this run before the solver reports the goal as
+proven. Nothing is trusted without that check: a certificate that fails turns the entry off (reported, never used).
+
+Fingerprint of a statement L >= R (the bigger side minus the smaller side, whatever way it was written): its values at
+8 fixed rational points, in two forms that survive the usual rewritings,
+  D = L - R                (adding the same term to both sides, multiplying by a constant)
+  Q = log(L / R)           (multiplying both sides by the same positive expression, raising both to a power)
+each divided by its largest absolute value. A goal matches when D or Q agrees with the entry's to 1e-6 for some
+renaming of the variables, and the match is confirmed at 12 fresh random points with 30 digits.
+The entry's hypotheses must hold for the goal: its variables are at least as restricted (positive) and it has every
+given of the entry; a strict goal never matches a statement with an equality case.
+
+Data: proof_bank_data.py. Command line: python3 proof_bank.py --check   (re-check every entry, print fingerprints)
+"""
+import math, itertools, random, time
+from fractions import Fraction as Fr
+import sympy as sp
+import mpmath
+
+try:
+    import proof_bank_data as _data
+except Exception:            # the page may not ship the data file
+    _data = None
+
+POINTS = {   # fixed, generic (no two coordinates equal, no equality case)
+    1: [(Fr(1, 3),), (Fr(1, 2),), (Fr(2),), (Fr(3),), (Fr(5, 2),), (Fr(7),), (Fr(2, 7),), (Fr(11, 3),)],
+    2: [(1, 2), (3, 1), (2, 5), (Fr(1, 2), 3), (4, Fr(3, 2)), (7, 2), (Fr(2, 3), Fr(5, 4)), (5, 9)],
+    3: [(1, 2, 3), (2, 1, 5), (3, 7, 2), (1, Fr(3, 2), 4), (5, 3, 1), (2, 9, 4), (7, 2, 6), (Fr(1, 2), 5, 8)],
+    4: [(1, 2, 3, 4), (2, 1, 5, 3), (3, 7, 2, 1), (1, Fr(3, 2), 4, 2), (5, 3, 1, 7), (2, 9, 4, 6), (7, 2, 6, 3), (Fr(1, 2), 5, 8, 2)],
+}
+TOL = 1e-6
+_VERIFIED = {}     # entry id -> (ok, report) for this process (the worker keeps it between runs)
+_FP = {}           # (entry id, statement id) -> fingerprint
+
+
+def entries():
+    return list(getattr(_data, "ENTRIES", []) or [])
+
+
+# ---------------------------------------------------------------- parsing
+def _syms(vars_):
+    out = {}
+    for raw in vars_:
+        name, _, d = str(raw).partition(":")
+        d = d.strip().lower() or "positive"
+        kw = {"positive": True} if d in ("positive", "pos") else {"nonnegative": True} if d.startswith("nonneg") else {"real": True}
+        out[name.strip()] = sp.Symbol(name.strip(), **kw)
+    return out
+
+
+def _loc(syms):
+    loc = {"sqrt": sp.sqrt, "cbrt": lambda x: sp.real_root(x, 3), "root": lambda x, n: sp.real_root(x, n), "Rational": sp.Rational}
+    loc.update(syms)
+    return loc
+
+
+def _split(goal):
+    """'L op R' -> (big, small, strict) as strings, so that the claim is big >= small (or >)."""
+    s = str(goal)
+    depth = 0
+    for i, ch in enumerate(s):
+        if ch in "([{": depth += 1
+        elif ch in ")]}": depth -= 1
+        elif depth == 0:
+            for op in (">=", "<=", ">", "<", "≥", "≤"):
+                if s.startswith(op, i):
+                    a, b = s[:i], s[i + len(op):]
+                    if op in (">=", ">", "≥"): return a, b, op == ">"
+                    return b, a, op == "<"
+    return None
+
+
+# ---------------------------------------------------------------- fingerprints
+def _compile(big, small, syms, mp=False):
+    mod = "mpmath" if mp else "math"
+    return sp.lambdify(syms, big, mod), sp.lambdify(syms, small, mod)
+
+
+def _vectors(big, small, syms, points, fns=None, mp=False):
+    """D and Q at the points; None where undefined. Floats for the fingerprint (fast in Pyodide), mpmath with 30
+    digits for the confirmation."""
+    fb, fs = fns or _compile(big, small, syms, mp)
+    D, Q = [], []
+    with mpmath.workdps(30):
+        for p in points:
+            try:
+                if mp:
+                    x = [mpmath.mpf(Fr(v).numerator) / Fr(v).denominator for v in p]
+                    L, R = fb(*x), fs(*x)
+                    if isinstance(L, mpmath.mpc) or isinstance(R, mpmath.mpc):
+                        if abs(mpmath.im(L)) > 1e-25 or abs(mpmath.im(R)) > 1e-25: return None, None
+                        L, R = mpmath.re(L), mpmath.re(R)
+                    L, R = mpmath.mpf(L), mpmath.mpf(R)
+                    if not (mpmath.isfinite(L) and mpmath.isfinite(R)): return None, None
+                    D.append(L - R); Q.append(mpmath.log(L / R) if L > 0 and R > 0 else None)
+                else:
+                    x = [float(Fr(v)) for v in p]
+                    L, R = fb(*x), fs(*x)
+                    if isinstance(L, complex) or isinstance(R, complex): return None, None
+                    L, R = float(L), float(R)
+                    if not (math.isfinite(L) and math.isfinite(R)): return None, None
+                    D.append(L - R); Q.append(math.log(L / R) if L > 0 and R > 0 else None)
+            except Exception:
+                return None, None
+    return _norm(D), (_norm(Q) if all(q is not None for q in Q) else None)
+
+
+def _norm(v):
+    m = max(abs(x) for x in v)
+    if m < 1e-13: return None                          # identically 0 there: not an inequality worth matching
+    return [float(x / m) for x in v]
+
+
+def _close(u, v):
+    return u is not None and v is not None and len(u) == len(v) and max(abs(x - y) for x, y in zip(u, v)) < TOL
+
+
+def _statement(entry, st):
+    syms = _syms(entry["vars"])
+    sp_ = _split(st["goal"])
+    loc = _loc(syms)
+    return syms, sp.sympify(sp_[0], locals=loc), sp.sympify(sp_[1], locals=loc), sp_[2]
+
+
+def fingerprint(entry, st):
+    key = (entry["id"], st["id"])
+    if key not in _FP:
+        syms, big, small, strict = _statement(entry, st)
+        names = [str(v).partition(":")[0].strip() for v in entry["vars"]]
+        sl = [syms[n] for n in names]
+        _FP[key] = _vectors(big, small, sl, POINTS.get(len(sl), []))
+    return _FP[key]
+
+
+# ---------------------------------------------------------------- exact checks
+def _pos_factor(f, syms):
+    """f is positive for positive syms: every coefficient >= 0 (and f is not 0)."""
+    try:
+        P = sp.Poly(f, *syms)
+        return P.is_zero is False and all(c >= 0 for c in P.coeffs())
+    except Exception:
+        return False
+
+
+def radical_zero(expr, syms):
+    """Exact zero test for an expression built from rational functions and rational powers of POSITIVE
+    polynomials in positive syms. Each radicand is factored; every irreducible factor f (and every prime) gets one
+    symbol r_f = f^(1/D_f); the numerator is reduced with r_f^D_f = f. Sound (only true relations are used) and
+    complete for distinct irreducible factors (Kummer). Returns True, False, or None (outside this class)."""
+    expr = sp.sympify(expr)
+    pows = [p for p in expr.atoms(sp.Pow) if p.exp.is_Rational and not p.exp.is_Integer]
+    if any(pp.exp.is_Rational and not pp.exp.is_Integer for q in pows for pp in q.base.atoms(sp.Pow)):
+        return None                                                     # nested radicals
+    parts = {}
+    for p in pows:
+        c, fl = sp.factor_list(sp.together(p.base))
+        num, den = sp.fraction(sp.nsimplify(c))
+        if not (num.is_Integer and den.is_Integer) or num <= 0: return None
+        fs = [(sp.Integer(q), m) for q, m in sp.factorint(int(num)).items()] + [(sp.Integer(q), -m) for q, m in sp.factorint(int(den)).items()]
+        for f, m in fl:
+            if not _pos_factor(f, syms):
+                if f.free_symbols and sp.Poly(f, *syms).is_zero is False and all(cc <= 0 for cc in sp.Poly(f, *syms).coeffs()) and m % 2 == 0:
+                    f = -f
+                else:
+                    return None
+            fs.append((f, m))
+        parts[p] = fs
+    den_of = {}
+    for p, fs in parts.items():
+        for f, m in fs:
+            r = sp.Rational(m) * p.exp
+            den_of[f] = sp.ilcm(den_of.get(f, 1), r.q)
+    rs = {f: sp.Symbol("r%d" % i, positive=True) for i, f in enumerate(den_of)}
+    rep = {}
+    for p, fs in parts.items():
+        val = sp.Integer(1)
+        for f, m in fs:
+            r = sp.Rational(m) * p.exp
+            k = sp.floor(r)
+            val *= f ** k * rs[f] ** int((r - k) * den_of[f])
+        rep[p] = val
+    e = expr.xreplace(rep)
+    num = sp.expand(sp.fraction(sp.together(e))[0])
+    gens = list(rs.values())
+    for _ in range(12):
+        if num == 0: return True
+        try:
+            P = sp.Poly(num, *gens) if gens else None
+        except Exception:
+            return None
+        if P is None: return sp.expand(num) == 0
+        changed = False; out = 0
+        for mono, cf in P.terms():
+            term = cf
+            for (f, r), e_ in zip(rs.items(), mono):
+                D = den_of[f]
+                if e_ >= D: changed = True; term *= f ** (e_ // D) * r ** (e_ % D)
+                else: term *= r ** e_
+            out += term
+        num = sp.expand(out)
+        if not changed: break
+    return num == 0
+
+
+def _cert_identity(c, syms):
+    loc = _loc(syms)
+    d = sp.sympify(c["lhs"], locals=loc) - sp.sympify(c["rhs"], locals=loc)
+    if d.atoms(sp.Pow) and any(p.exp.is_Rational and not p.exp.is_Integer for p in d.atoms(sp.Pow)):
+        return radical_zero(d, list(syms.values())) is True
+    return sp.simplify(sp.together(sp.expand(d))) == 0
+
+
+def _fr(x): return Fr(str(x))
+
+
+def _cert_poly(c, syms):
+    loc = _loc(syms)
+    P = sp.sympify(c["poly"], locals=loc)
+    sub = {syms[k]: sp.sympify(v, locals=loc) for k, v in (c.get("sub") or {}).items()}
+    gaps = [syms[g] for g in c["gaps"]]
+    E = sp.Poly(sp.expand(P.xreplace(sub)), *gaps)
+    rest = {m: _fr(cf) for m, cf in E.terms()}
+    for w, l1, m1, l2, m2, n in c.get("amgm") or []:
+        w, l1, l2 = _fr(w), _fr(l1), _fr(l2)
+        if w < 0 or l1 < 0 or l2 < 0 or l1 + l2 != 1: return False
+        e1, e2, en = [sp.Poly(sp.sympify(m, locals=loc), *gaps).monoms()[0] for m in (m1, m2, n)]
+        if any(l1 * x + l2 * y != z for x, y, z in zip(e1, e2, en)): return False
+        for mono, cf in ((e1, -w * l1), (e2, -w * l2), (en, w)):
+            rest[mono] = rest.get(mono, Fr(0)) + cf
+    if any(v < 0 for v in rest.values()): return False
+    if c.get("search"):
+        import ineq_lib
+        names = [s for s in ("a", "b", "c") if s in syms]
+        if len(names) != 3: return False
+        a, b, c_ = (syms[n] for n in names)
+        ab = sp.symbols("a b c", nonnegative=True)
+        Pn = sp.expand(P.xreplace(dict(zip((a, b, c_), ab))))
+        if not ineq_lib.cert_amgm(Pn, list(ab), perms=[tuple(ab)]): return False
+    return True
+
+
+def verify(entry, deadline=None):
+    """Re-check every certificate of the entry. (ok, report)."""
+    if entry["id"] in _VERIFIED: return _VERIFIED[entry["id"]]
+    t0 = time.perf_counter()
+    base = list(entry["vars"]) + ["s:nonnegative", "t:nonnegative"]
+    lines, ok = [], True
+    for c in entry.get("certs") or []:
+        if deadline and time.perf_counter() > deadline: return False, "not finished in time"
+        syms = _syms(base + list(c.get("vars") or []))
+        try:
+            good = _cert_identity(c, syms) if c["kind"] == "identity" else _cert_poly(c, syms) if c["kind"] == "poly_nonneg" else False
+        except Exception as e:
+            good = False
+        lines.append(("ok  " if good else "FAIL ") + c.get("claim", c["kind"]))
+        ok = ok and good
+        if not good: break
+    rep = "%d certificates re-checked in %.2f s" % (len(lines), time.perf_counter() - t0) if ok else "certificate failed: " + lines[-1][5:]
+    _VERIFIED[entry["id"]] = (ok, rep)
+    return ok, rep
+
+
+# ---------------------------------------------------------------- lookup
+def _domain_ok(goal_syms, given_pos, entry):
+    """Every entry variable's domain must contain the goal variable's."""
+    for raw, s in zip(entry["vars"], goal_syms):
+        d = (str(raw).partition(":")[2].strip().lower() or "positive")
+        pos = bool(s.is_positive) or str(s) in given_pos
+        nonneg = pos or bool(s.is_nonnegative)
+        if d in ("positive", "pos") and not pos: return False
+        if d.startswith("nonneg") and not nonneg: return False
+    return True
+
+
+def _confirm(entry, st, big, small, goal_syms, perm):
+    """The same fingerprint relation (D or Q proportional) at 12 fresh random points, 30 digits."""
+    esyms, ebig, esmall, _ = _statement(entry, st)
+    names = [str(v).partition(":")[0].strip() for v in entry["vars"]]
+    el = [esyms[n] for n in names]
+    rnd = random.Random(20261219)
+    pts = []
+    for _ in range(12):
+        pts.append(tuple(Fr(rnd.randint(1, 4000), rnd.randint(1, 1000)) for _ in el))
+    gpts = [tuple(p[perm[i]] for i in range(len(goal_syms))) for p in pts]
+    eD, eQ = _vectors(ebig, esmall, el, pts, mp=True)
+    gD, gQ = _vectors(big, small, list(goal_syms), gpts, mp=True)
+    return _close(eD, gD) or _close(eQ, gQ)
+
+
+def lookup(task, goal_syms, loc, deadline=None):
+    """Find a bank statement equal to the task's goal. Returns a dict for the solver result, or None."""
+    if not entries(): return None
+    sp_ = _split(task.get("goal") or "")
+    if not sp_: return None
+    try:
+        big, small = sp.sympify(sp_[0], locals=loc), sp.sympify(sp_[1], locals=loc)
+    except Exception:
+        return None
+    strict = sp_[2]
+    n = len(goal_syms)
+    if n not in POINTS or (big - small).free_symbols - set(goal_syms): return None
+    given = task.get("given") or []
+    given_pos = set()
+    for g in given:
+        m = str(g).replace(" ", "")
+        for op in (">0", ">=0"):
+            if m.endswith(op) and m[:-len(op)].isidentifier(): given_pos.add(m[:-len(op)])
+    fns = None
+    for e in entries():
+        if len(e["vars"]) != n or e.get("given"): continue
+        cand = []
+        for st in e["statements"]:
+            if strict and e.get("equality"): continue
+            fp = fingerprint(e, st)
+            if fp == (None, None): continue
+            cand.append((st, fp))
+        if not cand: continue
+        if fns is None: fns = _compile(big, small, list(goal_syms))
+        for perm in itertools.permutations(range(n)):
+            gs = [goal_syms[perm.index(i)] for i in range(n)]          # entry variable i <- goal variable gs[i]
+            if not _domain_ok(gs, given_pos, e): continue
+            pts = [tuple(p[perm[i]] for i in range(n)) for p in POINTS[n]]
+            gD, gQ = _vectors(big, small, list(goal_syms), pts, fns)
+            if gD is None and gQ is None: continue                    # undefined at these points
+            for st, (eD, eQ) in cand:
+                if not (_close(gD, eD) or _close(gQ, eQ)): continue
+                if not _confirm(e, st, big, small, goal_syms, perm): continue
+                ok, rep = verify(e, deadline)
+                if not ok: return {"failed": True, "entry": e["id"], "report": rep}
+                k = int(st.get("from", 0))
+                rename = {str(goal_syms[perm.index(i)]) for i in range(n)}
+                return {"entry": e["id"], "statement": st["id"], "title": e["title"], "report": rep,
+                        "equality": e.get("equality", ""),
+                        "renamed": ", ".join("%s → %s" % (str(v).partition(":")[0].strip(), str(gs[i])) for i, v in enumerate(e["vars"]) if str(v).partition(":")[0].strip() != str(gs[i])),
+                        "vi": _solution(e, k, "vi"), "en": _solution(e, k, "en")}
+    return None
+
+
+def _solution(e, k, lang):
+    intro = (e.get("intro") or {}).get(lang, "")
+    steps = [s.get(lang, "") for s in e.get("steps", [])][k:]
+    return "\n\n".join([intro] + steps).strip()
+
+
+if __name__ == "__main__":
+    import sys
+    if "--check" in sys.argv:
+        bad = 0
+        for e in entries():
+            _VERIFIED.pop(e["id"], None)
+            ok, rep = verify(e)
+            print("%-24s %s  %s" % (e["id"], "OK  " if ok else "FAIL", rep)); bad += not ok
+            for st in e["statements"]:
+                D, Q = fingerprint(e, st)
+                print("   %-8s D %s" % (st["id"], "none" if D is None else " ".join("%.4f" % x for x in D)))
+        sys.exit(1 if bad else 0)
+</script>
 <script type="text/plain" data-pyfile="solver.py">
 """Portfolio solver for high-school and olympiad algebra, run in the browser (Pyodide, SymPy 1.13, mpmath, numpy).
 
@@ -10043,6 +10496,38 @@ def _lossy_check(R, task, loc, f, syms_d, cons, mn_ok):
             R.note("true, but it is not an equality at the problem's equality case %s (left side %s, right side %s): it loses there, so a chain of estimates through it cannot reach a target that is an equality at that point" % (where, _num_text(sp.Float(Lv, 15)), _num_text(sp.Float(Rv, 15))))
         return
 
+_PB = None
+def _proof_bank():
+    global _PB
+    if _PB is None:
+        try:
+            import proof_bank as _m
+            _PB = _m if _m.entries() else False
+        except Exception:
+            _PB = False
+    return _PB or None
+
+BANK_SECONDS = 8.0    # the first match re-checks every certificate of the entry (cached for the worker's lifetime)
+def _bank_lookup(task, R, syms, loc, t_end):
+    """A goal (or a lemma of a stored proof) recognised in the verified proof bank: proven, with the stored solution."""
+    pb = _proof_bank()
+    if not pb: return False
+    t0 = time.perf_counter()
+    left = max(0.5, min(BANK_SECONDS, t_end - time.perf_counter() - 0.2))
+    hit = attempt(lambda: pb.lookup(task, syms, loc, deadline=time.perf_counter() + left), left + 0.5, None)
+    if not hit:
+        return False
+    if hit.get("failed"):
+        R.method("proof bank", "not used", t0, "entry %s: %s" % (hit["entry"], hit["report"]))
+        R.note("a stored proof matched, but its check failed (%s), so it was not used" % hit["report"])
+        return False
+    R.method("proof bank", "proved", t0, "entry %s, statement %s: %s" % (hit["entry"], hit["statement"], hit["report"]))
+    R.set(status="proven", certificate="proof_bank",
+          evidence="a stored proof of this statement, re-checked now (proof bank: %s)" % hit["report"],
+          proof_bank={"entry": hit["entry"], "statement": hit["statement"], "equality": hit["equality"],
+                      "renamed": hit["renamed"], "vi": hit["vi"], "en": hit["en"]})
+    return True
+
 def prove(task, R, budget_s):
     syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
     e, op = _rel(task.get("goal"), loc)
@@ -10052,6 +10537,8 @@ def prove(task, R, budget_s):
     if op == "==":
         return prove_identity(task, R, budget_s, e, syms, cons)
     if op not in (">=", ">", "<=", "<"): raise BadInput("goal must be an inequality or an identity")
+    if not task.get("_bound_check") and _bank_lookup(task, R, syms, loc, t_end):
+        return
     f = e if op in (">=", ">") else -e                       # want f >= 0 (or > 0)
     strict = op in (">", "<")
     g, rest, free, elim = _eliminate_equalities(f, cons, syms)
@@ -12458,7 +12945,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.10.1";   // shown in Settings; see CHANGELOG.md (2.10.1: settings text describes 2.6–2.10)
+  const APP_VERSION = "2.11.0";   // shown in Settings; see CHANGELOG.md (2.11.0: verified proof bank)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -13323,13 +13810,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     }
     signal.removeEventListener("abort", stopTr);
     if (!tasks || !tasks.length) {
-      R.solver = null; ctx.solverText = ""; if (isSel(R)) renderSolverPanel(R);
+      R.solver = null; ctx.solverText = ""; ctx.knownProof = ""; if (isSel(R)) renderSolverPanel(R);
       // nothing the solver could take: the certificate engine still gets inequality proofs
       if (looksIneqProof(ctx)) await algebraOnly(R, signal);
       return;
     }
     R.solver = { status: "done", tasks, results, scout: !!(R.scout && R.scout.used) };
-    ctx.solverText = solverSummary(R.solver);
+    ctx.solverText = solverSummary(R.solver); ctx.knownProof = knownProofText(R.solver, ctx.lang);
     if (isSel(R)) renderSolverPanel(R);
     saveRunSoon(R);
     // gap filling: an inequality the solver couldn't certify goes to the certificate engine (Claude's substitution)
@@ -13348,6 +13835,20 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (["holds_numerically", "solved_numeric", "value_numeric", "partial", "no_solution_in_range", "no_real_solution_found"].includes(st)) return "NUMERIC EVIDENCE ONLY";
     return "NOT SETTLED";
   }
+  // 2.11.0: a statement recognised in the verified proof bank comes with its full solution. It goes only to the
+  // prompts that WRITE a solution (solve, repair, Deep plan/solve), not to every reviewer, to keep tokens down.
+  function knownProofText(S, lang) {
+    if (!S || !S.results) return "";
+    const vi = /Vietnamese/.test(lang || "");
+    const out = [];
+    S.results.forEach((r, i) => {
+      const pb = r && r.proof_bank;
+      if (!pb) return;
+      const t = S.tasks[i] || {};
+      out.push("KNOWN PROOF of part " + (t.part || "?") + " (" + (t.plain || t.goal || "") + "): every step was checked by computer and its certificates were re-checked in this run, so it is PROVEN. Write the solution from it in the required presentation, keep every step and every inequality it needs, and do not mention a stored proof or an engine." + (pb.renamed ? " The proof names the variables differently: " + pb.renamed + "." : "") + "\n" + String((vi ? pb.vi : pb.en) || pb.en || ""));
+    });
+    return out.join("\n\n");
+  }
   function solverSummary(S) {
     if (!S || !S.results || !S.results.length) return "";
     const lines = ["ALGEBRA SOLVER RESULTS (SymPy + mpmath portfolio in the student's browser; each answer was checked in the original statement). Use them: an EXACT result is certain, so your final answer must agree with it (if you disagree, re-check your own work: the engine substitutes back exactly). NUMERIC results are strong evidence, not proof. NOT SETTLED parts are yours to solve."];
@@ -13360,6 +13861,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (r.equality_case) line += ". Equality at " + Object.entries(r.equality_case).map(([k, v]) => k + " = " + v).join(", ");
       if (r.certificate) line += ". Certificate: " + r.certificate;
       if (r.sos) line += ". SOS: " + r.sos + " (a ready-made proof: P is the numerator after clearing denominators)";
+      if (r.proof_bank) line += ". A complete proof of it, checked by computer, is known (KNOWN PROOF below)";
       if (r.isolated) line += ". Isolating the parameter: $" + r.isolated + "$";
       if (r.argmin && r.status === "false" && !/fails at/.test(r.evidence || "")) line += ". Counterexample: " + JSON.stringify(r.argmin);
       if (r.tightness && r.tightness.tight && r.tightness.text) line += ". Tightness: " + r.tightness.text;
@@ -13435,7 +13937,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const algOk = R.alg && ["proven", "numeric", "holds_numerically", "locus"].includes(R.alg.status);
       if (!algOk && !R.quick) {
         try { await solverStage(R, signal); }
-        catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; R.solver = null; R.ctx.solverText = ""; }
+        catch (e) { if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e; R.solver = null; R.ctx.solverText = ""; R.ctx.knownProof = ""; }
       }
     }
   }
@@ -13444,7 +13946,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     try { await solverStage(R, signal); }
     catch (e) {
       if (e && (e.code === "cancelled" || isPermanent(e.code))) throw e;
-      R.solver = { status: "done", tasks: [], results: [] }; R.ctx.solverText = "";
+      R.solver = { status: "done", tasks: [], results: [] }; R.ctx.solverText = ""; R.ctx.knownProof = "";
       if (isSel(R)) renderSolverPanel(R);
       if (looksIneqProof(R.ctx)) await algebraOnly(R, signal);
     }
@@ -14878,6 +15380,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       ctx.agText ? ctx.agText + "\n" : "",
       ctx.algText ? ctx.algText + "\n" : "",
       ctx.solverText ? ctx.solverText + "\n" : "",
+      ctx.knownProof ? ctx.knownProof + "\n" : "",
       RULES,
       "",
       noLimits(ctx)
@@ -15573,7 +16076,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     F.note = B[3]; F.offerNormal = !!B[3];
     if (outcome === "geo_open" && geo && geo.status === "proven") F.note = "";
     // engine panels: the answer check (solver panel) and the marked steps (step-check panel)
-    if (res && res.tasks.length) { R.solver = { status: "done", tasks: res.tasks.map((t, i) => Object.assign({}, t, res.claims[i] ? { claim: res.claims[i] } : {})), results: res.results.map((r) => r || { status: "timeout", message: "the engine didn't answer in time" }) }; R.ctx.solverText = solverSummary(R.solver); }
+    if (res && res.tasks.length) { R.solver = { status: "done", tasks: res.tasks.map((t, i) => Object.assign({}, t, res.claims[i] ? { claim: res.claims[i] } : {})), results: res.results.map((r) => r || { status: "timeout", message: "the engine didn't answer in time" }) }; R.ctx.solverText = solverSummary(R.solver); R.ctx.knownProof = knownProofText(R.solver, R.ctx.lang); }
     if (res && res.steps.length) { R.steps = { steps: res.steps, at: Date.now() }; R.ctx.stepsText = stepsSummary(R.steps); }
     if (isSel(R)) { renderSolverPanel(R); renderStepsPanel(R); }
     const checks = [];
@@ -15692,8 +16195,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   const DEEP_SPIRIT = "The goal is the BEST solution: the shortest, cleanest, most creative correct one, in the spirit of Lê Bá Khánh Trình's special-prize solution at IMO 1979 — a short, clever argument that makes the problem look easy, not a long calculation that happens to work.";
 
   // ---------- shared prompt pieces ----------
-  function deepEngineFacts(ctx) {
-    const t = [ctx.agText, ctx.algText, ctx.solverText, ctx.tirText].filter(Boolean).join("\n\n");
+  function deepEngineFacts(ctx, noProof) {
+    const t = [ctx.agText, ctx.algText, ctx.solverText, noProof ? "" : ctx.knownProof, ctx.tirText].filter(Boolean).join("\n\n");
     return t ? t + "\n" : "";
   }
   function deepKnown(ctx) {
@@ -15968,6 +16471,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       deepEngineReport(R, C),
       ctx.solverText ? "\n" + ctx.solverText : "",
+      ctx.knownProof ? "\n" + ctx.knownProof : "",
       "",
       RULES,
       "",
@@ -16115,7 +16619,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
       "",
-      deepEngineFacts(ctx),
+      deepEngineFacts(ctx, true),
       "Write 1 to " + DEEP.tirPrograms + " programs:",
       "- kind \"answer\": when the problem asks for a value, a set or a count, compute it by TWO genuinely different methods (two programs); they are compared (a self-consistency vote).",
       "- kind \"claim\": a key fact the solution will need, tested exactly or on several random instances. Geometry: put the figure in coordinates (exact SymPy numbers where you can: Rational, sqrt), construct every point from the givens, and test the claim (concyclic, collinear, perpendicular, equal lengths, a common point) on 3 different random configurations; print the residuals. Inequality: the equality case and random values.",
@@ -16891,6 +17395,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       issues.map((f) => "- [" + f.severity + "]" + (f.engine ? " (engine)" : "") + (f.where ? " " + f.where + ":" : "") + " " + f.issue).join("\n"),
       "",
       ctx.solverText ? ctx.solverText + "\n" : "",
+      ctx.knownProof ? ctx.knownProof + "\n" : "",
       ctx.stepsText ? ctx.stepsText + "\n" : "",
       RULES,
       "",
@@ -17737,7 +18242,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   // keep going), a stalled file is retried, and finished files are kept in the browser's Cache Storage so
   // later visits load from disk. A second worker is opened only when files come from that cache.
   const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "exact_check.py", "lemmas.py", "aux_model.py", "aux_model_data.py", "theorems.py", "ag_runner.py"];
-  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "solver.py"];
+  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "proof_bank_data.py", "proof_bank.py", "solver.py"];
   const ENGINE_MB = { geo: 28, alg: 18 };       // approximate download for each stage (first visit only, uncompressed)
   const STALL_MS = 90000;                        // no bytes and no step for this long → give up and report it
   const ENGINE_WORKER_SRC = [
@@ -21622,7 +22127,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   // Vietnamese for the notes under each checked step. Notes come from the geometry step check (JS) and from
   // solver.py (evidence, certificate messages, errors); LaTeX inside them is left alone. Longer patterns first.
-  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way", buffalo_amgm: "Buffalo Way + AM-GM có trọng số (hệ số hữu tỉ chính xác)", lemma_chain: "chuỗi bất đẳng thức có tên (AM-GM, Cauchy–Schwarz, Hölder, …)" };
+  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way", buffalo_amgm: "Buffalo Way + AM-GM có trọng số (hệ số hữu tỉ chính xác)", lemma_chain: "chuỗi bất đẳng thức có tên (AM-GM, Cauchy–Schwarz, Hölder, …)", proof_bank: "lời giải đã lưu, vừa được kiểm lại" };
   const VI_NOTES = [
     // geometry step check
     [/ \(in the figure written for the check\)/, " (trên hình dựng riêng để kiểm)"],
@@ -21644,6 +22149,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     [/^no task$/, "bước này không có bài toán cho bộ giải"],
     [/^certificate: (\w+)$/, (m, c) => "chứng chỉ: " + (VI_CERT[c] || c)],
     // solver.py: inequality certificates
+    [/a stored proof of this statement, re-checked now \(proof bank: (\d+) certificates re-checked in ([\d.]+) s\)/, "có lời giải đã lưu cho mệnh đề này, vừa kiểm lại ($1 chứng chỉ, $2 s)"],
     [/after clearing positive denominators every coefficient is non-negative/, "sau khi khử các mẫu dương, mọi hệ số đều không âm"],
     [/one variable: the numerator has no real root of odd multiplicity in the domain \(Sturm count\) and is positive at a test point/, "một biến: tử số không có nghiệm thực bội lẻ trong miền (đếm Sturm) và dương tại một điểm thử"],
     [/sum of squares \(SOS\), checked exactly: after clearing positive denominators the numerator P satisfies/, "tổng bình phương (SOS), đã kiểm chính xác: sau khi khử các mẫu dương, tử số P thỏa"],

@@ -75,8 +75,8 @@
   const DEEP_SPIRIT = "The goal is the BEST solution: the shortest, cleanest, most creative correct one, in the spirit of Lê Bá Khánh Trình's special-prize solution at IMO 1979 — a short, clever argument that makes the problem look easy, not a long calculation that happens to work.";
 
   // ---------- shared prompt pieces ----------
-  function deepEngineFacts(ctx) {
-    const t = [ctx.agText, ctx.algText, ctx.solverText, ctx.tirText].filter(Boolean).join("\n\n");
+  function deepEngineFacts(ctx, noProof) {
+    const t = [ctx.agText, ctx.algText, ctx.solverText, noProof ? "" : ctx.knownProof, ctx.tirText].filter(Boolean).join("\n\n");
     return t ? t + "\n" : "";
   }
   function deepKnown(ctx) {
@@ -351,6 +351,7 @@
       "",
       deepEngineReport(R, C),
       ctx.solverText ? "\n" + ctx.solverText : "",
+      ctx.knownProof ? "\n" + ctx.knownProof : "",
       "",
       RULES,
       "",
@@ -498,7 +499,7 @@
       "",
       "PROBLEM:", ctx.problemRaw || ctx.problem,
       "",
-      deepEngineFacts(ctx),
+      deepEngineFacts(ctx, true),
       "Write 1 to " + DEEP.tirPrograms + " programs:",
       "- kind \"answer\": when the problem asks for a value, a set or a count, compute it by TWO genuinely different methods (two programs); they are compared (a self-consistency vote).",
       "- kind \"claim\": a key fact the solution will need, tested exactly or on several random instances. Geometry: put the figure in coordinates (exact SymPy numbers where you can: Rational, sqrt), construct every point from the givens, and test the claim (concyclic, collinear, perpendicular, equal lengths, a common point) on 3 different random configurations; print the residuals. Inequality: the equality case and random values.",

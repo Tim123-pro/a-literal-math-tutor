@@ -1464,6 +1464,38 @@ def _lossy_check(R, task, loc, f, syms_d, cons, mn_ok):
             R.note("true, but it is not an equality at the problem's equality case %s (left side %s, right side %s): it loses there, so a chain of estimates through it cannot reach a target that is an equality at that point" % (where, _num_text(sp.Float(Lv, 15)), _num_text(sp.Float(Rv, 15))))
         return
 
+_PB = None
+def _proof_bank():
+    global _PB
+    if _PB is None:
+        try:
+            import proof_bank as _m
+            _PB = _m if _m.entries() else False
+        except Exception:
+            _PB = False
+    return _PB or None
+
+BANK_SECONDS = 8.0    # the first match re-checks every certificate of the entry (cached for the worker's lifetime)
+def _bank_lookup(task, R, syms, loc, t_end):
+    """A goal (or a lemma of a stored proof) recognised in the verified proof bank: proven, with the stored solution."""
+    pb = _proof_bank()
+    if not pb: return False
+    t0 = time.perf_counter()
+    left = max(0.5, min(BANK_SECONDS, t_end - time.perf_counter() - 0.2))
+    hit = attempt(lambda: pb.lookup(task, syms, loc, deadline=time.perf_counter() + left), left + 0.5, None)
+    if not hit:
+        return False
+    if hit.get("failed"):
+        R.method("proof bank", "not used", t0, "entry %s: %s" % (hit["entry"], hit["report"]))
+        R.note("a stored proof matched, but its check failed (%s), so it was not used" % hit["report"])
+        return False
+    R.method("proof bank", "proved", t0, "entry %s, statement %s: %s" % (hit["entry"], hit["statement"], hit["report"]))
+    R.set(status="proven", certificate="proof_bank",
+          evidence="a stored proof of this statement, re-checked now (proof bank: %s)" % hit["report"],
+          proof_bank={"entry": hit["entry"], "statement": hit["statement"], "equality": hit["equality"],
+                      "renamed": hit["renamed"], "vi": hit["vi"], "en": hit["en"]})
+    return True
+
 def prove(task, R, budget_s):
     syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
     e, op = _rel(task.get("goal"), loc)
@@ -1473,6 +1505,8 @@ def prove(task, R, budget_s):
     if op == "==":
         return prove_identity(task, R, budget_s, e, syms, cons)
     if op not in (">=", ">", "<=", "<"): raise BadInput("goal must be an inequality or an identity")
+    if not task.get("_bound_check") and _bank_lookup(task, R, syms, loc, t_end):
+        return
     f = e if op in (">=", ">") else -e                       # want f >= 0 (or > 0)
     strict = op in (">", "<")
     g, rest, free, elim = _eliminate_equalities(f, cons, syms)
