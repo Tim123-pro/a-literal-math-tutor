@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "description": "12 seeded student profiles for evaluating personalized lessons and homework (Job 10).",
+  "cases": [
+    {
+      "id": "S01",
+      "tier": "grade9",
+      "lang": "vi",
+      "present": "key",
+      "bg": "Lớp 9 ôn thi vào lớp 10 TP.HCM: hằng đẳng thức, phương trình bậc hai, định lí Vi-ét, hệ phương trình, bất đẳng thức Cô-si 2 số, đường tròn và tứ giác nội tiếp.",
+      "known_theorems": ["alg_square_diff", "alg_square_sum", "alg_diff_squares", "alg_vieta_2", "ineq_amgm_2", "geom_pythagoras"],
+      "target_lesson": {"id": "ineq_cs_2", "name": "Bất đẳng thức Cauchy–Schwarz (Bunyakovsky)"},
+      "problem": "Cho $a, b > 0$ thỏa mãn $a + b = 2$. Tìm giá trị nhỏ nhất của $P = a^2 + b^2$.",
+      "hub_mechanics": [
+        {"id": "m-vi-et", "name": "Định lí Vi-ét", "summary": "Tổng và tích hai nghiệm phương trình bậc hai", "statement": "$x_1+x_2=-b/a, x_1x_2=c/a$ khi $\\Delta \\ge 0$", "chain": ["Phương trình bậc hai", "Công thức nghiệm", "Định lí Vi-ét"], "uses": [{"pid": "p1", "title": "Tìm m để x1^2+x2^2=10", "at": 1734000000000}], "quiz": {"right": 2, "wrong": 3}, "practiced": 4, "extra": [], "firstSeen": 1733500000000, "lastSeen": 1734200000000},
+        {"id": "m-co-si-2", "name": "Bất đẳng thức Cô-si (AM-GM) 2 số", "summary": "$a+b \\ge 2\\sqrt{ab}$ với $a,b > 0$", "statement": "$a + b \\ge 2\\sqrt{ab}$", "chain": ["Hằng đẳng thức $(a-b)^2 \\ge 0$", "Bất đẳng thức Cô-si 2 số"], "uses": [{"pid": "p2", "title": "Min 1/x + 4/y", "at": 1734100000000}], "quiz": {"right": 4, "wrong": 1}, "practiced": 5, "extra": [], "firstSeen": 1733600000000, "lastSeen": 1734300000000},
+        {"id": "m-dkxd", "name": "Điều kiện xác định phương trình chứa căn", "summary": "Đặt điều kiện $A \\ge 0$ và $B \\ge 0$ trước khi bình phương", "statement": "$\\sqrt{A} = B \\Leftrightarrow B \\ge 0 \\text{ và } A = B^2$", "chain": ["Căn bậc hai số học", "Điều kiện xác định"], "uses": [{"pid": "p3", "title": "Giải sqrt(x+3)=x-3", "at": 1734150000000}], "quiz": {"right": 1, "wrong": 2}, "practiced": 2, "extra": [], "firstSeen": 1733700000000, "lastSeen": 1734150000000}
+      ],
+      "mistake_history": [
+        {"tag": "delta_before_vieta", "source": "grade_my_work", "text": "Dùng hệ thức Vi-ét nhưng quên xét điều kiện $\\Delta \\ge 0$."},
+        {"tag": "delta_before_vieta", "source": "practice", "text": "Thiếu bước kiểm tra $\\Delta = m^2 - 4m \\ge 0$ trước khi thay tổng tích."},
+        {"tag": "equality_case", "source": "grade_my_work", "text": "Kết luận giá trị nhỏ nhất nhưng chưa chỉ ra dấu bằng xảy ra khi nào."}
+      ]
+    },
+    {
+      "id": "S02",
+      "tier": "grade9",
+      "lang": "vi",
+      "present": "key",
+      "bg": "Học sinh lớp 9 thi chuyên Toán PTNK: hằng đẳng thức bậc 3, Vi-ét, Cô-si 2 và 3 số, tam giác đồng dạng, tứ giác nội tiếp, định lí Py-ta-go.",
+      "known_theorems": ["alg_square_diff", "alg_vieta_2", "alg_sum_cubes_3", "ineq_amgm_2", "ineq_amgm_3", "geom_pythagoras", "geom_angle_bisector"],
+      "target_lesson": {"id": "geom_power_of_point", "name": "Phương tích của một điểm đối với đường tròn"},
+      "problem": "Từ điểm $P$ ngoài đường tròn $(O)$ kẻ tiếp tuyến $PT$ và cát tuyến $PAB$. Chứng minh $PT^2 = PA \\cdot PB$.",
+      "hub_mechanics": [
+        {"id": "m-tu-giac-nt", "name": "Tứ giác nội tiếp", "summary": "Tổng hai góc đối bằng 180 độ", "statement": "$\\widehat{A} + \\widehat{C} = 180^\\circ$", "chain": ["Góc nội tiếp", "Tứ giác nội tiếp"], "uses": [{"pid": "p4", "title": "Chứng minh 4 điểm đồng viên", "at": 1734100000000}], "quiz": {"right": 5, "wrong": 0}, "practiced": 6, "extra": [], "firstSeen": 1733200000000, "lastSeen": 1734400000000},
+        {"id": "m-co-si-3", "name": "Bất đẳng thức Cô-si (AM-GM) 3 số", "summary": "$a+b+c \\ge 3\\sqrt[3]{abc}$", "statement": "$a+b+c \\ge 3\\sqrt[3]{abc}$ với $a,b,c > 0$", "chain": ["Hằng đẳng thức $a^3+b^3+c^3-3abc$", "Cô-si 3 số"], "uses": [{"pid": "p5", "title": "Chứng minh abc <= 1", "at": 1734120000000}], "quiz": {"right": 2, "wrong": 2}, "practiced": 3, "extra": [], "firstSeen": 1733400000000, "lastSeen": 1734120000000},
+        {"id": "m-pytago", "name": "Định lí Py-ta-go", "summary": "$a^2 + b^2 = c^2$ trong tam giác vuông", "statement": "$a^2 + b^2 = c^2$", "chain": ["Tam giác vuông", "Định lí Py-ta-go"], "uses": [{"pid": "p6", "title": "Tính độ dài đường cao", "at": 1734050000000}], "quiz": {"right": 4, "wrong": 0}, "practiced": 4, "extra": [], "firstSeen": 1733100000000, "lastSeen": 1734050000000},
+        {"id": "m-dong-dang", "name": "Tam giác đồng dạng (g.g)", "summary": "Hai góc tương ứng bằng nhau", "statement": "$\\triangle ABC \\sim \\triangle DEF$", "chain": ["Tỉ lệ cạnh", "Đồng dạng g.g"], "uses": [{"pid": "p7", "title": "Chứng minh hệ thức cạnh", "at": 1734200000000}], "quiz": {"right": 3, "wrong": 1}, "practiced": 5, "extra": [], "firstSeen": 1733150000000, "lastSeen": 1734200000000}
+      ],
+      "mistake_history": [
+        {"tag": "figure_only", "source": "grade_my_work", "text": "Nhìn hình suy ra $M$ nằm giữa $B$ và $C$ mà không chứng minh thứ tự điểm."},
+        {"tag": "missing_case", "source": "grading_works", "text": "Chỉ xét trường hợp góc nhọn, bỏ sót trường hợp góc tù."}
+      ]
+    },
+    {
+      "id": "S03",
+      "tier": "grade9",
+      "lang": "vi",
+      "present": "detail",
+      "bg": "",
+      "known_theorems": ["alg_square_diff", "alg_vieta_2", "ineq_amgm_2"],
+      "target_lesson": {"id": "ineq_engel_2", "name": "Bất đẳng thức Cộng mẫu số (Cauchy–Schwarz dạng Engel)"},
+      "problem": "Với $a, b > 0$, chứng minh $\\frac{1}{a} + \\frac{1}{b} \\ge \\frac{4}{a+b}$.",
+      "hub_mechanics": [
+        {"id": "m-hdt", "name": "Hằng đẳng thức bình phương của hiệu", "summary": "$(a-b)^2 = a^2 - 2ab + b^2 \\ge 0$", "statement": "$(a-b)^2 \\ge 0$", "chain": ["Nhân đa thức", "Bình phương của hiệu"], "uses": [{"pid": "p8", "title": "Chứng minh a^2+b^2>=2ab", "at": 1734000000000}], "quiz": {"right": 3, "wrong": 0}, "practiced": 3, "extra": [], "firstSeen": 1733500000000, "lastSeen": 1734000000000},
+        {"id": "m-pt-can", "name": "Phương trình chứa căn thức", "summary": "Đặt ẩn phụ hoặc bình phương hai vế có điều kiện", "statement": "$\\sqrt{f(x)} = g(x)$", "chain": ["ĐKXĐ", "Phương trình căn"], "uses": [{"pid": "p9", "title": "Giải sqrt(2x+1)=x-1", "at": 1734100000000}], "quiz": {"right": 1, "wrong": 3}, "practiced": 2, "extra": [], "firstSeen": 1733800000000, "lastSeen": 1734100000000},
+        {"id": "m-bpt-bac2", "name": "Bất phương trình tích và phân thức", "summary": "Lập bảng xét dấu", "statement": "$\\frac{A(x)}{B(x)} \\ge 0$", "chain": ["Nghiệm nhị thức", "Bảng xét dấu"], "uses": [{"pid": "p10", "title": "Giải (x-1)/(x+2)>=0", "at": 1734200000000}], "quiz": {"right": 2, "wrong": 1}, "practiced": 3, "extra": [], "firstSeen": 1733900000000, "lastSeen": 1734200000000}
+      ],
+      "mistake_history": [
+        {"tag": "domain_condition", "source": "practice", "text": "Quên điều kiện xác định mẫu thức khác 0 và biểu thức trong căn không âm."},
+        {"tag": "domain_condition", "source": "grade_my_work", "text": "Bình phương hai vế mà không đặt điều kiện $x - 1 \\ge 0$, nhận nghiệm ngoại lai."},
+        {"tag": "ineq_sign_flip", "source": "practice", "text": "Nhân chéo bất đẳng thức với biểu thức chưa biết dấu."}
+      ]
+    },
+    {
+      "id": "S04",
+      "tier": "grade9",
+      "lang": "en",
+      "present": "detail",
+      "bg": "Grade 9 algebra and Euclidean geometry: quadratic formula, Vieta's formulas, completing the square, Pythagorean theorem, similar triangles.",
+      "known_theorems": ["alg_square_diff", "alg_square_sum", "alg_vieta_2", "geom_pythagoras"],
+      "target_lesson": {"id": "ineq_amgm_2", "name": "AM-GM inequality (2 variables)"},
+      "problem": "For $x > 0$, find the minimum value of $x + \\frac{9}{x}$.",
+      "hub_mechanics": [
+        {"id": "m-quad", "name": "Completing the square", "summary": "Rewrite $ax^2+bx+c$ as $a(x-h)^2+k$", "statement": "$x^2+bx = (x+b/2)^2 - b^2/4$", "chain": ["Binomial square", "Completing the square"], "uses": [{"pid": "p11", "title": "Min of x^2 - 6x + 11", "at": 1734000000000}], "quiz": {"right": 4, "wrong": 0}, "practiced": 4, "extra": [], "firstSeen": 1733300000000, "lastSeen": 1734100000000},
+        {"id": "m-vieta-en", "name": "Vieta's formulas (quadratic)", "summary": "Sum and product of roots", "statement": "$r_1+r_2=-b/a, r_1r_2=c/a$", "chain": ["Factoring quadratics", "Vieta's formulas"], "uses": [{"pid": "p12", "title": "Roots sum of squares", "at": 1734120000000}], "quiz": {"right": 2, "wrong": 2}, "practiced": 3, "extra": [], "firstSeen": 1733500000000, "lastSeen": 1734120000000},
+        {"id": "m-pyth-en", "name": "Pythagorean theorem", "summary": "$a^2+b^2=c^2$ in a right triangle", "statement": "$a^2+b^2=c^2$", "chain": ["Right triangles", "Pythagorean theorem"], "uses": [{"pid": "p13", "title": "3-4-5 diagonal", "at": 1734050000000}], "quiz": {"right": 3, "wrong": 0}, "practiced": 2, "extra": [], "firstSeen": 1733400000000, "lastSeen": 1734050000000}
+      ],
+      "mistake_history": [
+        {"tag": "arithmetic", "source": "practice", "text": "Sign error expanding $(x - 3)^2 = x^2 - 3x + 9$ instead of $x^2 - 6x + 9$."},
+        {"tag": "equality_case", "source": "grade_my_work", "text": "Claimed minimum is 6 without verifying $x = 3$ achieves it."}
+      ]
+    },
+    {
+      "id": "S05",
+      "tier": "grade10_12",
+      "lang": "vi",
+      "present": "key",
+      "bg": "Toán lớp 10 GDPT 2018: bất đẳng thức Cô-si, Bunyakovsky, hàm số bậc hai, định lí sin và cô-sin trong tam giác, hệ tọa độ Oxy.",
+      "known_theorems": ["alg_square_diff", "alg_vieta_2", "ineq_amgm_2", "ineq_amgm_3", "ineq_cs_2", "trig_pythag", "geom_law_of_cosines", "geom_law_of_sines"],
+      "target_lesson": {"id": "geom_stewart", "name": "Định lí Stewart và công thức đường trung tuyến Apollonius"},
+      "problem": "Tam giác $ABC$ có $AB = 7, AC = 8, BC = 9$. Lấy $D$ trên $BC$ sao cho $BD = 3, DC = 6$. Tính $AD$.",
+      "hub_mechanics": [
+        {"id": "m-cosin", "name": "Định lí cô-sin", "summary": "$c^2 = a^2 + b^2 - 2ab\\cos C$", "statement": "$c^2 = a^2 + b^2 - 2ab\\cos C$", "chain": ["Tích vô hướng", "Định lí cô-sin"], "uses": [{"pid": "p14", "title": "Tính cạnh tam giác", "at": 1734100000000}], "quiz": {"right": 3, "wrong": 1}, "practiced": 4, "extra": [], "firstSeen": 1733400000000, "lastSeen": 1734200000000},
+        {"id": "m-cs2", "name": "Bất đẳng thức Bunyakovsky (Cauchy–Schwarz) 2 cặp", "summary": "$(a^2+b^2)(x^2+y^2) \\ge (ax+by)^2$", "statement": "$(a^2+b^2)(x^2+y^2) \\ge (ax+by)^2$", "chain": ["Hằng đẳng thức Lagrange", "Bunyakovsky 2 cặp"], "uses": [{"pid": "p15", "title": "Max 3x+4y với x^2+y^2=25", "at": 1734150000000}], "quiz": {"right": 2, "wrong": 2}, "practiced": 3, "extra": [], "firstSeen": 1733600000000, "lastSeen": 1734150000000},
+        {"id": "m-sin", "name": "Định lí sin", "summary": "$a/\\sin A = 2R$", "statement": "$\\frac{a}{\\sin A} = \\frac{b}{\\sin B} = \\frac{c}{\\sin C} = 2R$", "chain": ["Góc nội tiếp", "Định lí sin"], "uses": [{"pid": "p16", "title": "Tính bán kính R", "at": 1734180000000}], "quiz": {"right": 4, "wrong": 0}, "practiced": 3, "extra": [], "firstSeen": 1733500000000, "lastSeen": 1734180000000}
+      ],
+      "mistake_history": [
+        {"tag": "ineq_sign_flip", "source": "grade_my_work", "text": "Nhân hai vế với $a - b$ mà không xét $a - b > 0$ hay $a - b < 0$."},
+        {"tag": "ineq_sign_flip", "source": "grading_works", "text": "Đổi dấu bất đẳng thức sai khi chia cho $-2$."}
+      ]
+    },
+    {
+      "id": "S06",
+      "tier": "grade10_12",
+      "lang": "vi",
+      "present": "detail",
+      "bg": "Toán lớp 11–12: đạo hàm, khảo sát hàm số, hàm mũ và logarit, công thức lượng giác, cấp số cộng và cấp số nhân.",
+      "known_theorems": ["trig_pythag", "trig_sin_2x", "trig_cos_2x", "ineq_amgm_2", "ineq_amgm_3", "alg_square_diff"],
+      "target_lesson": {"id": "ineq_tangent_exp", "name": "Phương pháp tiếp tuyến (hàm mũ $e^x \\ge 1+x$ và $\\ln x \\le x-1$)"},
+      "problem": "Chứng minh $e^{x^2} \\ge 1 + x^2$ với mọi số thực $x$ và suy ra $\\ln(1+t) \\le t$ với mọi $t > -1$.",
+      "hub_mechanics": [
+        {"id": "m-dao-ham", "name": "Khảo sát đơn điệu bằng đạo hàm", "summary": "$f'(x) \\ge 0$ suy ra $f$ đồng biến", "statement": "Nếu $f'(x) \\ge 0$ trên $K$ thì $f$ đồng biến trên $K$", "chain": ["Định nghĩa đạo hàm", "Dấu đạo hàm"], "uses": [{"pid": "p17", "title": "Tìm cực trị hàm bậc 3", "at": 1734200000000}], "quiz": {"right": 5, "wrong": 0}, "practiced": 5, "extra": [], "firstSeen": 1733100000000, "lastSeen": 1734350000000},
+        {"id": "m-nhan-doi", "name": "Công thức nhân đôi lượng giác", "summary": "$\\sin 2x = 2\\sin x\\cos x$, $\\cos 2x = 2\\cos^2 x - 1$", "statement": "$\\sin 2x = 2\\sin x\\cos x$", "chain": ["Công thức cộng", "Công thức nhân đôi"], "uses": [{"pid": "p18", "title": "Giải pt lượng giác", "at": 1734100000000}], "quiz": {"right": 1, "wrong": 3}, "practiced": 2, "extra": [], "firstSeen": 1733700000000, "lastSeen": 1734100000000},
+        {"id": "m-log", "name": "Biến đổi logarit cơ bản", "summary": "$\\log_a(xy) = \\log_a x + \\log_a y$ với $x,y > 0$", "statement": "$\\ln(xy) = \\ln x + \\ln y$", "chain": ["Hàm mũ", "Logarit"], "uses": [{"pid": "p19", "title": "Giải phương trình logarit", "at": 1734250000000}], "quiz": {"right": 3, "wrong": 1}, "practiced": 4, "extra": [], "firstSeen": 1733400000000, "lastSeen": 1734250000000}
+      ],
+      "mistake_history": [
+        {"tag": "domain_condition", "source": "grade_my_work", "text": "Giải phương trình $\\ln(x-1) + \\ln(x+1) = 0$ nhưng quên điều kiện $x > 1$."},
+        {"tag": "missing_case", "source": "practice", "text": "Bỏ sót nghiệm $\\cos x = 0$ khi chia hai vế cho $\\cos x$."}
+      ]
+    },
+    {
+      "id": "S07",
+      "tier": "grade10_12",
+      "lang": "en",
+      "present": "detail",
+      "bg": "High school Precalculus / AP Calculus AB: derivatives, chain rule, trig identities, AM-GM, Cauchy-Schwarz, polynomials.",
+      "known_theorems": ["alg_square_diff", "ineq_amgm_2", "ineq_cs_2", "trig_pythag", "trig_sin_add", "trig_cos_add"],
+      "target_lesson": {"id": "ineq_bernoulli", "name": "Bernoulli's inequality"},
+      "problem": "Prove that $(1 + x)^n \\ge 1 + nx$ for all $x \\ge -1$ and natural numbers $n \\ge 1$.",
+      "hub_mechanics": [
+        {"id": "m-trig-add", "name": "Sine angle-addition formula", "summary": "$\\sin(x+y) = \\sin x\\cos y + \\cos x\\sin y$", "statement": "$\\sin(x+y)=\\sin x\\cos y+\\cos x\\sin y$", "chain": ["Unit circle", "Angle addition"], "uses": [{"pid": "p20", "title": "Prove sin(2x)=2sin(x)cos(x)", "at": 1734000000000}], "quiz": {"right": 3, "wrong": 1}, "practiced": 3, "extra": [], "firstSeen": 1733300000000, "lastSeen": 1734000000000},
+        {"id": "m-cs2-en", "name": "Cauchy–Schwarz inequality (2 pairs)", "summary": "$(a^2+b^2)(x^2+y^2) \\ge (ax+by)^2$", "statement": "$(a^2+b^2)(x^2+y^2) \\ge (ax+by)^2$", "chain": ["Dot product", "Cauchy–Schwarz"], "uses": [{"pid": "p21", "title": "Bound 2a+3b", "at": 1734150000000}], "quiz": {"right": 2, "wrong": 3}, "practiced": 2, "extra": [], "firstSeen": 1733600000000, "lastSeen": 1734150000000},
+        {"id": "m-induction", "name": "Mathematical induction", "summary": "Base case + inductive step $P(k) \\Rightarrow P(k+1)$", "statement": "$P(1) \\land (\\forall k, P(k) \\Rightarrow P(k+1)) \\Rightarrow \\forall n, P(n)$", "chain": ["Well-ordering", "Induction"], "uses": [{"pid": "p22", "title": "Sum of first n cubes", "at": 1734200000000}], "quiz": {"right": 4, "wrong": 1}, "practiced": 4, "extra": [], "firstSeen": 1733200000000, "lastSeen": 1734200000000}
+      ],
+      "mistake_history": [
+        {"tag": "unjustified_step", "source": "grade_my_work", "text": "Assumed $1 + x > 0$ without checking the boundary case $x = -1$."},
+        {"tag": "notation", "source": "practice", "text": "Wrote $\\sin^2 x + \\cos^2 y = 1$ mixing two angle variables."}
+      ]
+    },
+    {
+      "id": "S08",
+      "tier": "grade10_12",
+      "lang": "en",
+      "present": "detail",
+      "bg": "",
+      "known_theorems": ["alg_square_diff", "alg_diff_squares", "ineq_amgm_2", "geom_pythagoras"],
+      "target_lesson": {"id": "ineq_minkowski_2", "name": "Minkowski inequality (2D)"},
+      "problem": "Minimize $\\sqrt{x^2 + 1} + \\sqrt{(4-x)^2 + 9}$ over real $x$.",
+      "hub_mechanics": [
+        {"id": "m-dist", "name": "Coordinate distance formula", "summary": "$d = \\sqrt{(x_2-x_1)^2 + (y_2-y_1)^2}$", "statement": "$d(A,B) = \\sqrt{\\Delta x^2 + \\Delta y^2}$", "chain": ["Pythagoras", "Distance formula"], "uses": [{"pid": "p23", "title": "Shortest path reflection", "at": 1734100000000}], "quiz": {"right": 4, "wrong": 0}, "practiced": 4, "extra": [], "firstSeen": 1733400000000, "lastSeen": 1734100000000},
+        {"id": "m-rad-eq", "name": "Radical equations", "summary": "Isolate radical, square, and check extraneous roots", "statement": "$\\sqrt{A} = B \\Rightarrow B \\ge 0$", "chain": ["Square roots", "Extraneous roots"], "uses": [{"pid": "p24", "title": "Solve sqrt(x+3)=x-3", "at": 1734120000000}], "quiz": {"right": 1, "wrong": 2}, "practiced": 2, "extra": [], "firstSeen": 1733700000000, "lastSeen": 1734120000000},
+        {"id": "m-amgm-en", "name": "AM-GM inequality (2 variables)", "summary": "$a+b \\ge 2\\sqrt{ab}$", "statement": "$a+b \\ge 2\\sqrt{ab}$ for $a,b>0$", "chain": ["$(a-b)^2 \\ge 0$", "AM-GM"], "uses": [{"pid": "p25", "title": "Min x + 1/x", "at": 1734200000000}], "quiz": {"right": 3, "wrong": 1}, "practiced": 3, "extra": [], "firstSeen": 1733500000000, "lastSeen": 1734200000000}
+      ],
+      "mistake_history": [
+        {"tag": "domain_condition", "source": "practice", "text": "Forgot to check $x - 3 \\ge 0$, kept extraneous root $x = 1$."},
+        {"tag": "arithmetic", "source": "grade_my_work", "text": "Computed $\\sqrt{16 + 9} = 7$ instead of $5$."}
+      ]
+    },
+    {
+      "id": "S09",
+      "tier": "olympiad",
+      "lang": "vi",
+      "present": "key",
+      "bg": "Đội tuyển HSG Quốc gia (VMO): AM-GM, Cauchy–Schwarz, Engel, Chebyshev, đồng bậc hóa, hình học phẳng nâng cao (phương tích, trục đẳng phương, phép vị tự).",
+      "known_theorems": ["ineq_amgm_2", "ineq_amgm_3", "ineq_cs_2", "ineq_cs_3", "ineq_engel_2", "ineq_sq_ge_pair", "geom_power_of_point"],
+      "target_lesson": {"id": "ineq_schur_3", "name": "Bất đẳng thức Schur bậc 3 và phương pháp p-q-r"},
+      "problem": "Cho $a,b,c > 0$ thỏa mãn $a+b+c = 3$. Chứng minh $a^2+b^2+c^2 + abc \\ge 4$.",
+      "hub_mechanics": [
+        {"id": "m-engel", "name": "Bất đẳng thức Engel (Cộng mẫu số)", "summary": "$\\sum \\frac{x_i^2}{a_i} \\ge \\frac{(\\sum x_i)^2}{\\sum a_i}$", "statement": "$\\frac{x^2}{a}+\\frac{y^2}{b} \\ge \\frac{(x+y)^2}{a+b}$", "chain": ["Cauchy–Schwarz", "Engel"], "uses": [{"pid": "p26", "title": "Nesbitt 3 biến", "at": 1734100000000}], "quiz": {"right": 5, "wrong": 0}, "practiced": 6, "extra": [], "firstSeen": 1733000000000, "lastSeen": 1734300000000},
+        {"id": "m-homog", "name": "Đồng bậc hóa bất đẳng thức", "summary": "Nhân với điều kiện $a+b+c=3$ để đưa về đồng bậc", "statement": "Đưa mọi hạng tử về cùng bậc", "chain": ["Chuẩn hóa", "Đồng bậc hóa"], "uses": [{"pid": "p27", "title": "VMO bất đẳng thức", "at": 1734200000000}], "quiz": {"right": 2, "wrong": 2}, "practiced": 3, "extra": [], "firstSeen": 1733500000000, "lastSeen": 1734200000000},
+        {"id": "m-power-vi", "name": "Phương tích và trục đẳng phương", "summary": "$PA \\cdot PB = PO^2 - R^2$", "statement": "$\\mathcal{P}_{P/(O)} = PO^2 - R^2$", "chain": ["Tam giác đồng dạng", "Phương tích"], "uses": [{"pid": "p28", "title": "Ba đường tròn đồng quy", "at": 1734250000000}], "quiz": {"right": 4, "wrong": 1}, "practiced": 5, "extra": [], "firstSeen": 1733100000000, "lastSeen": 1734250000000},
+        {"id": "m-pqr-basic", "name": "Biểu diễn đối xứng cơ bản p-q-r", "summary": "$p=a+b+c, q=ab+bc+ca, r=abc$", "statement": "$a^2+b^2+c^2 = p^2 - 2q$", "chain": ["Đa thức đối xứng", "p-q-r"], "uses": [{"pid": "p29", "title": "Chứng minh p^2 >= 3q", "at": 1734260000000}], "quiz": {"right": 3, "wrong": 1}, "practiced": 2, "extra": [], "firstSeen": 1733600000000, "lastSeen": 1734260000000}
+      ],
+      "mistake_history": [
+        {"tag": "unjustified_step", "source": "step_check", "text": "Khẳng định $q^2 \\ge 3pr$ nhưng chưa dẫn chứng từ $(ab-bc)^2+(bc-ca)^2+(ca-ab)^2 \\ge 0$."},
+        {"tag": "equality_case", "source": "review_flag", "text": "Bỏ sót trường hợp dấu bằng biên $(a,b,c)=(2,1,0)$ khi xét $a,b,c \\ge 0$."}
+      ]
+    },
+    {
+      "id": "S10",
+      "tier": "olympiad",
+      "lang": "vi",
+      "present": "detail",
+      "bg": "HSG Số học bậc THPT: chia hết, đồng dư, thuật toán Euclid, định lí Bézout, định lí Fermat nhỏ.",
+      "known_theorems": ["nt_bezout", "nt_fermat_little", "nt_gcd_lcm", "alg_diff_squares"],
+      "target_lesson": {"id": "nt_lte_odd", "name": "Bổ đề nâng lũy thừa (Lifting The Exponent — LTE)"},
+      "problem": "Tìm số mũ lớn nhất của $3$ chia hết cho $7^{2025} - 4^{2025}$.",
+      "hub_mechanics": [
+        {"id": "m-fermat", "name": "Định lí Fermat nhỏ", "summary": "$a^{p-1} \\equiv 1 \\pmod p$ với $p$ nguyên tố, $p \\nmid a$", "statement": "$a^p \\equiv a \\pmod p$", "chain": ["Hệ thặng dư thu gọn", "Định lí Fermat nhỏ"], "uses": [{"pid": "p30", "title": "Tìm số dư 2^100 mod 13", "at": 1734000000000}], "quiz": {"right": 4, "wrong": 0}, "practiced": 5, "extra": [], "firstSeen": 1733000000000, "lastSeen": 1734200000000},
+        {"id": "m-bezout", "name": "Định lí Bézout và thuật toán Euclid", "summary": "$\\gcd(a,b) = ax + by$", "statement": "$\\exists x,y \\in \\mathbb{Z}: ax+by=\\gcd(a,b)$", "chain": ["Chia có dư", "Bézout"], "uses": [{"pid": "p31", "title": "Phương trình nghiệm nguyên ax+by=c", "at": 1734150000000}], "quiz": {"right": 2, "wrong": 2}, "practiced": 3, "extra": [], "firstSeen": 1733300000000, "lastSeen": 1734150000000},
+        {"id": "m-mod", "name": "Số học đồng dư", "summary": "$a \\equiv b \\pmod m$ bảo toàn cộng và nhân", "statement": "$a \\equiv b \\pmod m \\Rightarrow a^k \\equiv b^k \\pmod m$", "chain": ["Chia hết", "Đồng dư"], "uses": [{"pid": "p32", "title": "Chứng minh không có nghiệm nguyên", "at": 1734220000000}], "quiz": {"right": 3, "wrong": 1}, "practiced": 4, "extra": [], "firstSeen": 1733100000000, "lastSeen": 1734220000000}
+      ],
+      "mistake_history": [
+        {"tag": "missing_case", "source": "grade_my_work", "text": "Quên xét trường hợp $p = 2$ khi áp dụng nâng lũy thừa."},
+        {"tag": "circular", "source": "review_flag", "text": "Dùng điều phải chứng minh $v_3(x^n-y^n) = v_3(x-y)+v_3(n)$ trong bước quy nạp mà chưa kiểm $3 \\nmid x$."}
+      ]
+    },
+    {
+      "id": "S11",
+      "tier": "olympiad",
+      "lang": "en",
+      "present": "detail",
+      "bg": "AMC 12 / AIME / USAMO prep: AM-GM, Cauchy-Schwarz, Engel, cyclic quads, power of a point, radical axis, modular arithmetic, Fermat's little theorem.",
+      "known_theorems": ["ineq_amgm_2", "ineq_amgm_3", "ineq_cs_2", "ineq_cs_3", "ineq_engel_2", "geom_power_of_point", "nt_fermat_little"],
+      "target_lesson": {"id": "ineq_nesbitt_3", "name": "Nesbitt's inequality and cyclic-sum bounding"},
+      "problem": "For $a, b, c > 0$, prove $\\frac{a}{b+c} + \\frac{b}{c+a} + \\frac{c}{a+b} \\ge \\frac{3}{2}$.",
+      "hub_mechanics": [
+        {"id": "m-cs3-en", "name": "Cauchy–Schwarz inequality (3 pairs)", "summary": "$(a^2+b^2+c^2)(x^2+y^2+z^2) \\ge (ax+by+cz)^2$", "statement": "$(\\sum a_i^2)(\\sum x_i^2) \\ge (\\sum a_i x_i)^2$", "chain": ["2-variable CS", "3-variable CS"], "uses": [{"pid": "p33", "title": "Titu's lemma sum", "at": 1734100000000}], "quiz": {"right": 4, "wrong": 1}, "practiced": 4, "extra": [], "firstSeen": 1733200000000, "lastSeen": 1734250000000},
+        {"id": "m-pop-en", "name": "Power of a point", "summary": "$PA \\cdot PB = PC \\cdot PD = PT^2$", "statement": "$PT^2 = PA \\cdot PB$", "chain": ["Similar triangles in circles", "Power of a point"], "uses": [{"pid": "p34", "title": "AIME chord length", "at": 1734150000000}], "quiz": {"right": 3, "wrong": 0}, "practiced": 5, "extra": [], "firstSeen": 1733100000000, "lastSeen": 1734150000000},
+        {"id": "m-flt-en", "name": "Fermat's little theorem", "summary": "$a^{p-1} \\equiv 1 \\pmod p$", "statement": "$p \\mid a^p - a$", "chain": ["Modular inverses", "Fermat's little theorem"], "uses": [{"pid": "p35", "title": "Remainder of 3^2025 mod 17", "at": 1734200000000}], "quiz": {"right": 1, "wrong": 2}, "practiced": 2, "extra": [], "firstSeen": 1733600000000, "lastSeen": 1734200000000}
+      ],
+      "mistake_history": [
+        {"tag": "unjustified_step", "source": "step_check", "text": "Applied Titu's lemma without verifying denominators $b+c, c+a, a+b > 0$."},
+        {"tag": "unjustified_step", "source": "grade_my_work", "text": "Assumed WLOG $a \\ge b \\ge c$ for a cyclic (non-symmetric) inequality."}
+      ]
+    },
+    {
+      "id": "S12",
+      "tier": "olympiad",
+      "lang": "en",
+      "present": "detail",
+      "bg": "",
+      "known_theorems": ["alg_square_diff", "alg_sum_cubes_3", "ineq_amgm_2", "ineq_cs_2", "geom_pythagoras"],
+      "target_lesson": {"id": "alg_sophie_germain", "name": "Sophie Germain's identity"},
+      "problem": "Prove that $n^4 + 4$ is composite for every integer $n > 1$.",
+      "hub_mechanics": [
+        {"id": "m-diff-sq", "name": "Difference of squares", "summary": "$a^2 - b^2 = (a-b)(a+b)$", "statement": "$a^2 - b^2 = (a-b)(a+b)$", "chain": ["Distributive law", "Difference of squares"], "uses": [{"pid": "p36", "title": "Factor x^4 - 16", "at": 1734000000000}], "quiz": {"right": 5, "wrong": 0}, "practiced": 5, "extra": [], "firstSeen": 1733100000000, "lastSeen": 1734200000000},
+        {"id": "m-cubes3", "name": "Sum of three cubes identity", "summary": "$a^3+b^3+c^3-3abc = (a+b+c)(a^2+b^2+c^2-ab-bc-ca)$", "statement": "$a^3+b^3+c^3-3abc = (a+b+c)(a^2+b^2+c^2-ab-bc-ca)$", "chain": ["Binomial cube", "Sum of three cubes"], "uses": [{"pid": "p37", "title": "If a+b+c=0 then a^3+b^3+c^3=3abc", "at": 1734150000000}], "quiz": {"right": 2, "wrong": 2}, "practiced": 2, "extra": [], "firstSeen": 1733500000000, "lastSeen": 1734150000000},
+        {"id": "m-prime-fac", "name": "Proving compositeness by factoring", "summary": "Show $N = A \\cdot B$ with $A > 1$ and $B > 1$", "statement": "$A > 1, B > 1 \\Rightarrow AB$ composite", "chain": ["Prime definition", "Factoring > 1"], "uses": [{"pid": "p38", "title": "Show 2^10 - 1 is composite", "at": 1734220000000}], "quiz": {"right": 2, "wrong": 1}, "practiced": 3, "extra": [], "firstSeen": 1733400000000, "lastSeen": 1734220000000}
+      ],
+      "mistake_history": [
+        {"tag": "missing_case", "source": "grade_my_work", "text": "Factored $n^4 + 4$ but forgot to verify both factors are strictly greater than 1 for $n > 1$."},
+        {"tag": "circular", "source": "practice", "text": "Assumed $n^4 + 4$ has a divisor $d > 1$ to show it factors."}
+      ]
+    }
+  ]
+}
