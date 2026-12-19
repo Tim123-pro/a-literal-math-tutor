@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.17.0 (19 Dec 2026): double grading is adjudicated; grades that need a teacher say so (grading)
+
+Grading audit finding 2 (17 Dec): double grading flagged parts that differ by more than 0.25 but never resolved them,
+and nothing told the teacher which grades to distrust.
+- **Adjudicator** (Grading works, double grading on): when the two gradings differ on some parts, ONE more call
+  ("You adjudicate between two independent gradings") sees both gradings of those parts with the paper, the key, the
+  teacher's rules and the engines' verdicts, and picks the first or the second, or says it is unsure. The marks stay the
+  chosen grading's items, added up in code. A picked part shows ⚖ with the reason and keeps the other grading (Agree /
+  Use …); an unsure part stays ⚑ for the teacher with the adjudicator's reason. No call when the gradings agree or
+  double grading is off. The marks appear as before; the adjudicator answers afterwards.
+- **"A teacher should check"** (both screens, no Claude call; `reviewFlags` in 12): a part is flagged only on a hard
+  signal: an item kept full marks although the engines found a claim FALSE in its lines; marks were lost on a line the
+  reader was unsure of ([?] or [a|b]); full marks for work that doesn't reach the goal; a judged mark more than 0.25
+  from the sum of its own items; two gradings differ and nobody decided. Grading works: a box on the student's card
+  (line links), a badge on the part and in the class table, lines in the report's teacher notes. Grade my work: "Worth
+  asking a teacher to check this mark".
+- Numbers (mocked, latencies real / 20): gradings that agree, or single grading: calls and time unchanged (2 / 1
+  grading calls; 1.97 vs 1.98 s, 1.96 vs 1.96 s). A paper with a disputed part: marks on screen at the same time
+  (1.99 s), adjudicated 1.4 s later (≈ one call, ~20 s real), +1 call, and the teacher no longer has to decide it by
+  hand. `e2e_grading_speed.py`, `e2e_long_paper.py`: unchanged. Tests: `node dev-tests/test_gw_review.js`,
+  `python3 dev-tests/grading-eval/e2e_adjudicate.py NEW.html [OLD.html]`.
+
 ## 2.16.0 (19 Dec 2026): Antigravity's round 2 (jobs 6–9), reviewed and integrated
 
 - **Theorem engine** (#115, `engine-src/theorem_kb.py`): a knowledge base of named theorems (identities, number theory,

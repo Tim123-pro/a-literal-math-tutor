@@ -129,6 +129,57 @@
     g.max = markNum(rubric.total) || (g.parts || []).reduce((a, p) => a + p.max, 0);
     return g;
   }
+  // ---------- "a teacher should look at this" (grading audit finding 2); no Claude call, used by both screens ----------
+  // A part is flagged only on a hard signal, so the flag stays rare: an item kept full marks although the engines found
+  // a claim FALSE in its lines; marks were lost on a line the reader was unsure of ([?] or [a|b]); full marks were given
+  // to work that doesn't reach the goal; a judged mark differs from the sum of its own items; or two
+  // gradings disagree and nobody has decided. parts: [{label, awarded, max, judged, reaches, items, mistakes,
+  // undecided, unsureWhy}] (the screen's own shape mapped onto this); numbered: the transcript as "L1: …" lines.
+  const UNSURE_READING = /\[\?\]|\[[^\[\]|\n]+\|[^\[\]\n]+\]/;
+  function refLines(where) {
+    const out = [];
+    String(where || "").replace(/\bL(\d{1,4})(?:\s*[–—-]\s*L?(\d{1,4}))?/g, (m, a, b) => {
+      const x = Number(a), y = b ? Number(b) : x, lo = Math.min(x, y), hi = Math.min(Math.max(x, y), lo + 40);
+      for (let i = lo; i <= hi; i++) out.push(i);
+      return m;
+    });
+    return out;
+  }
+  function reviewFlags(parts, steps, numbered, vi) {
+    const L = (a, b) => (vi ? a : b);
+    const falseAt = new Set((steps || []).filter((s) => s && s.status === "false" && s.line).map((s) => Number(s.line)));
+    const unsureAt = new Set();
+    String(numbered || "").split("\n").forEach((l) => { const m = l.match(/^L(\d+):\s?(.*)$/); if (m && UNSURE_READING.test(m[2])) unsureAt.add(Number(m[1])); });
+    const short = (t) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > 60 ? s.slice(0, 57) + "…" : s; };
+    const mk = (x) => fmtMark(x, vi);
+    const out = [];
+    (parts || []).forEach((P) => {
+      const items = P.items || [], mistakes = P.mistakes || [];
+      const hit = (where, set) => refLines(where).find((n) => set.has(n));
+      for (const it of items) {
+        const n = it.max > 0 && it.awarded >= it.max - 1e-9 ? hit(it.where, falseAt) : undefined;
+        if (n) { out.push({ label: P.label, key: P.key, kind: "engine", where: "L" + n, text: L("Engine thấy L" + n + " sai, nhưng ý “" + short(it.idea) + "” vẫn được đủ điểm.", "The engines found L" + n + " false, but the item “" + short(it.idea) + "” still got full marks.") }); break; }
+      }
+      let lost;
+      for (const it of items) { if (it.awarded < it.max - 1e-9) { lost = hit(it.where, unsureAt); if (lost) break; } }
+      if (!lost) for (const m of mistakes) { lost = hit(m.where, unsureAt); if (lost) break; }
+      if (lost) out.push({ label: P.label, key: P.key, kind: "reading", where: "L" + lost, text: L("Bị trừ điểm ở L" + lost + ", dòng máy đọc chưa chắc: xem lại bản chép và ảnh bài làm.", "Marks were lost on L" + lost + ", a line the reader was unsure of: check the transcript against the page.") });
+      if (P.reaches === false && P.max > 0 && P.awarded >= P.max - 1e-9) out.push({ label: P.label, key: P.key, kind: "goal", where: "", text: L("Được đủ điểm dù bài làm chưa tới đích.", "Full marks although the work doesn't reach the goal.") });
+      if (P.judged && items.length) {
+        const sum = q4(items.reduce((a, it) => a + (it.awarded || 0), 0));
+        if (Math.abs(sum - P.awarded) > 0.25 + 1e-9) out.push({ label: P.label, key: P.key, kind: "sum", where: "", text: L("Điểm theo đánh giá (" + mk(P.awarded) + ") khác tổng các ý (" + mk(sum) + ").", "The judged mark (" + mk(P.awarded) + ") differs from the sum of its items (" + mk(sum) + ").") });
+      }
+      if (P.undecided) out.push({ label: P.label, key: P.key, kind: "undecided", where: "", text: P.unsureWhy ? L("Hai lần chấm lệch nhau; trọng tài chưa chắc: ", "The two gradings differ; the adjudicator is unsure: ") + P.unsureWhy : L("Hai lần chấm lệch nhau, chưa ai quyết định.", "The two gradings differ and nobody has decided yet.") });
+    });
+    return out;
+  }
+  function gradeReview(G, vi) {
+    // Grade my work: the parts have one score; errors belong to the whole work
+    const r = G && G.result; if (!r) return [];
+    const parts = (r.parts || []).map((p) => ({ label: p.part ? (vi ? "Câu " : "Part ") + p.part : "", awarded: p.score, max: p.max, judged: false, reaches: p.direction === "wrong" ? false : undefined, items: p.items, mistakes: [] }));
+    parts.push({ label: "", awarded: 0, max: 0, items: [], mistakes: r.errors || [] });
+    return reviewFlags(parts, G.steps, G.transcript, vi);
+  }
   async function gradeRead(R) {
     const G = gradeOf(R);
     const files = gradeFiles.get(R) || [];
@@ -227,6 +278,14 @@
     });
     card.appendChild(parts);
     if (r.summary) { const s = document.createElement("div"); s.className = "md"; setMD(s, r.summary); card.appendChild(s); }
+    const rv = gradeReview(G, vi);
+    if (rv.length) {
+      const w = document.createElement("div"); w.className = "gw-flag grade-review";
+      const h = document.createElement("strong"); h.textContent = "⚠ " + (vi ? "Nên nhờ thầy cô xem lại điểm này" : "Worth asking a teacher to check this mark"); w.appendChild(h);
+      const ul = document.createElement("ul");
+      rv.forEach((x) => { const li = document.createElement("li"); setMD(li, (x.label ? "**" + x.label + ":** " : "") + x.text, true); ul.appendChild(li); });
+      w.appendChild(ul); card.appendChild(w);
+    }
     box.appendChild(card);
     const DIR = vi ? { right: "Đúng hướng", partly: "Đúng một phần", wrong: "Sai hướng" } : { right: "Right direction", partly: "Partly right", wrong: "Wrong direction" };
     r.parts.forEach((p) => {
