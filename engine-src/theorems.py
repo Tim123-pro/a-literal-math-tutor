@@ -14,6 +14,7 @@ Stdlib + numpy only (runs in the Pyodide worker).
 """
 import itertools
 import math
+from fractions import Fraction
 
 import guard
 from parse import AGPredicate
@@ -171,6 +172,11 @@ class _Fig:
                     mp[key] = ms
         self._mids = mp
         return mp
+
+    def orient(self, a, b, c):
+        (ax, ay), (bx, by), (cx, cy) = self.xy[a], self.xy[b], self.xy[c]
+        v = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+        return 1 if v > TOL * self.scale ** 2 else (-1 if v < -TOL * self.scale ** 2 else 0)
 
     def same(self, a, b):
         return self.dist(a, b) < TOL * self.scale
@@ -774,8 +780,408 @@ def _feuerbach(F):
     return out
 
 
+def _angle_bisector_named(F):
+    out, seen = [], set()
+    for a, b, c in itertools.permutations(F.names, 3):
+        if b > c or F.coll(a, b, c):
+            continue
+        for d in F.names:
+            if d in (a, b, c) or not F.coll(b, c, d) or not F.bisects(a, b, c, d):
+                continue
+            if abs(F.dist(d, b) * F.dist(a, c) - F.dist(d, c) * F.dist(a, b)) > TOL * F.scale ** 2:
+                continue
+            sig = (a, b, c, d)
+            if sig in seen:
+                continue
+            seen.add(sig)
+            out.append(("angle bisector theorem", [a, b, c, d],
+                        ["coll %s %s %s" % (b, c, d), "eqangle %s %s %s %s %s %s %s %s" % (a, b, a, d, a, d, a, c)],
+                        ["eqratio %s %s %s %s %s %s %s %s" % (d, b, d, c, a, b, a, c)]))
+    return out
+
+
+def _stewart_apollonius(F):
+    """Stewart's theorem (for any rational ratio BD:DC = p:q proven by DDAR) and Apollonius' median formula."""
+    out, seen = [], set()
+    # Only emit when D is between B and C AND |BD|/|DC| is numerically close to a small rational p/q (p+q <= 12)
+    for L in F.lines():
+        for b, c in itertools.combinations(L, 2):
+            dbc = F.dist(b, c)
+            if dbc < TOL * F.scale:
+                continue
+            for d in L:
+                if d in (b, c):
+                    continue
+                dbd, ddc = F.dist(b, d), F.dist(d, c)
+                if abs(dbd + ddc - dbc) > TOL * F.scale or ddc < TOL * F.scale:
+                    continue
+                r = dbd / ddc
+                frac = Fraction(r).limit_denominator(12)
+                if frac.numerator <= 0 or frac.numerator + frac.denominator > 12 or abs(r - float(frac)) > 1e-4:
+                    continue
+                for a in F.names:
+                    if a in L or F.coll(a, b, c):
+                        continue
+                    sig = (a, b, c, d)
+                    if sig in seen:
+                        continue
+                    seen.add(sig)
+                    name = "Apollonius' theorem" if F.mid(d, b, c) else "Stewart's theorem"
+                    out.append((name, [a, b, c, d], ["coll %s %s %s" % (b, d, c)], [("stewart", (a, b, c, d))]))
+    return out
+
+
+def _power_of_point_named(F):
+    """Tangent-secant power of a point (PT^2 = PA * PB) and named secant-secant."""
+    out, seen = [], set()
+    # Tangent-secant: circle centre o, tangent point t, secant p-a-b
+    by_c = {}
+    for o in F.names:
+        rad = {}
+        for x in F.names:
+            if x == o:
+                continue
+            d = F.dist(o, x)
+            for k, lst in rad.items():
+                if abs(d - k) < TOL * F.scale:
+                    lst.append(x)
+                    break
+            else:
+                rad[d] = [x]
+        big = [lst for lst in rad.values() if len(lst) >= 3]
+        if big:
+            by_c[o] = big
+    for o, groups in by_c.items():
+        for pts in groups:
+            for t in pts:
+                for a, b in itertools.combinations([x for x in pts if x != t], 2):
+                    for p in F.names:
+                        if p in (o, t, a, b) or not F.coll(p, a, b) or not F.perp(o, t, t, p):
+                            continue
+                        if abs(F.dist(p, t) ** 2 - F.dist(p, a) * F.dist(p, b)) > TOL * F.scale ** 2:
+                            continue
+                        sig = ("pow_ts", p, t, frozenset((a, b)))
+                        if sig in seen:
+                            continue
+                        seen.add(sig)
+                        out.append(("power of a point", [o, p, t, a, b],
+                                    ["cong %s %s %s %s" % (o, t, o, a), "cong %s %s %s %s" % (o, t, o, b),
+                                     "perp %s %s %s %s" % (o, t, t, p), "coll %s %s %s" % (p, a, b)],
+                                    ["eqratio %s %s %s %s %s %s %s %s" % (p, t, p, a, p, b, p, t)]))
+    return out
+
+
+def _van_aubel(F):
+    """Van Aubel's theorem: centres P, Q, R, S of squares built externally on sides AB, BC, CD, DA satisfy PR = QS and PR ⊥ QS."""
+    out, seen = [], set()
+    # Precompute all right-isosceles apexes p for each ordered pair (u, v): perp(p,u,p,v) & dist(p,u)=dist(p,v)
+    ri = {}
+    for u in F.names:
+        for v in F.names:
+            if u == v:
+                continue
+            ps = [p for p in F.names if p not in (u, v) and F.perp(p, u, p, v) and abs(F.dist(p, u) - F.dist(p, v)) < TOL * F.scale]
+            if ps:
+                ri[(u, v)] = ps
+    if len(ri) < 4:
+        return out
+    for a in F.names:
+        for b in F.names:
+            if (a, b) not in ri:
+                continue
+            for p in ri[(a, b)]:
+                ori = F.orient(a, b, p)
+                if ori == 0:
+                    continue
+                for c in F.names:
+                    if c in (a, b, p) or (b, c) not in ri:
+                        continue
+                    qs = [q for q in ri[(b, c)] if q not in (a, b, c, p) and F.orient(b, c, q) == ori]
+                    if not qs:
+                        continue
+                    for d in F.names:
+                        if d in (a, b, c, p) or (c, d) not in ri or (d, a) not in ri:
+                            continue
+                        if a > c or a > b or a > d:
+                            continue
+                        rs = [r for r in ri[(c, d)] if r not in (a, b, c, d, p) and F.orient(c, d, r) == ori]
+                        ss = [s for s in ri[(d, a)] if s not in (a, b, c, d, p) and F.orient(d, a, s) == ori]
+                        for q in qs:
+                            if q == d:
+                                continue
+                            for r in rs:
+                                if r == q:
+                                    continue
+                                for s in ss:
+                                    if s in (q, r):
+                                        continue
+                                    if abs(F.dist(p, r) - F.dist(q, s)) > TOL * F.scale or not F.perp(p, r, q, s):
+                                        continue
+                                    sig = (frozenset((p, r)), frozenset((q, s)))
+                                    if sig in seen:
+                                        continue
+                                    seen.add(sig)
+                                    out.append(("Van Aubel's theorem", [a, b, c, d, p, q, r, s],
+                                                ["perp %s %s %s %s" % (p, a, p, b), "cong %s %s %s %s" % (p, a, p, b),
+                                                 "perp %s %s %s %s" % (q, b, q, c), "cong %s %s %s %s" % (q, b, q, c),
+                                                 "perp %s %s %s %s" % (r, c, r, d), "cong %s %s %s %s" % (r, c, r, d),
+                                                 "perp %s %s %s %s" % (s, d, s, a), "cong %s %s %s %s" % (s, d, s, a)],
+                                                ["cong %s %s %s %s" % (p, r, q, s), "perp %s %s %s %s" % (p, r, q, s)]))
+    return out
+
+
+def _napoleon(F):
+    """Napoleon's theorem: centres P, Q, R of equilateral triangles erected externally on BC, CA, AB form an equilateral triangle."""
+    out, seen = [], set()
+    # Find equilateral triangles (u, v, w) with centre x (cong x u x v, cong x u x w)
+    eq_side = {}
+    for u, v in itertools.combinations(F.names, 2):
+        duv = F.dist(u, v)
+        for w in F.names:
+            if w in (u, v) or abs(F.dist(u, w) - duv) > TOL * F.scale or abs(F.dist(v, w) - duv) > TOL * F.scale:
+                continue
+            cx = (F.xy[u][0] + F.xy[v][0] + F.xy[w][0]) / 3.0
+            cy = (F.xy[u][1] + F.xy[v][1] + F.xy[w][1]) / 3.0
+            for x in F.names:
+                if x not in (u, v, w) and abs(F.xy[x][0] - cx) + abs(F.xy[x][1] - cy) < TOL * F.scale:
+                    eq_side.setdefault((u, v), []).append((w, x))
+                    eq_side.setdefault((v, u), []).append((w, x))
+    if len(eq_side) < 3:
+        return out
+    for a, b, c in itertools.combinations(F.names, 3):
+        if F.coll(a, b, c) or (b, c) not in eq_side or (c, a) not in eq_side or (a, b) not in eq_side:
+            continue
+        ori = F.orient(a, b, c)
+        for target_ori in (-ori, ori):
+            for a2, p in eq_side[(b, c)]:
+                if a2 in (a, b, c) or p in (a, b, c) or F.orient(b, c, p) != target_ori:
+                    continue
+                for b2, q in eq_side[(c, a)]:
+                    if b2 in (a, b, c, a2, p) or q in (a, b, c, a2, p) or F.orient(c, a, q) != target_ori:
+                        continue
+                    for c2, r in eq_side[(a, b)]:
+                        if c2 in (a, b, c, a2, b2, p, q) or r in (a, b, c, a2, b2, p, q) or F.orient(a, b, r) != target_ori:
+                            continue
+                        dpq = F.dist(p, q)
+                        if abs(F.dist(q, r) - dpq) > TOL * F.scale or abs(F.dist(r, p) - dpq) > TOL * F.scale:
+                            continue
+                        sig = frozenset((p, q, r))
+                        if sig in seen:
+                            continue
+                        seen.add(sig)
+                        out.append(("Napoleon's theorem", [a, b, c, p, q, r],
+                                    ["cong %s %s %s %s" % (b, c, b, a2), "cong %s %s %s %s" % (b, c, c, a2),
+                                     "cong %s %s %s %s" % (p, b, p, c), "cong %s %s %s %s" % (p, b, p, a2),
+                                     "cong %s %s %s %s" % (c, a, c, b2), "cong %s %s %s %s" % (c, a, a, b2),
+                                     "cong %s %s %s %s" % (q, c, q, a), "cong %s %s %s %s" % (q, c, q, b2),
+                                     "cong %s %s %s %s" % (a, b, a, c2), "cong %s %s %s %s" % (a, b, b, c2),
+                                     "cong %s %s %s %s" % (r, a, r, b), "cong %s %s %s %s" % (r, a, r, c2)],
+                                    ["cong %s %s %s %s" % (p, q, q, r), "cong %s %s %s %s" % (p, q, r, p)]))
+    return out
+
+
+def _carnot(F):
+    """Carnot's theorem on perpendiculars to triangle sides:
+    If D on BC, E on CA, F on AB, PD ⊥ BC, PE ⊥ CA, and |BD|^2 - |DC|^2 + |CE|^2 - |EA|^2 + |AF|^2 - |FB|^2 = 0
+    is proven in elim_dist_sq, then PF ⊥ AB."""
+    out, seen = [], set()
+    lines = F.lines()
+    if len(lines) < 3:
+        return out
+    on_line = lambda u, v: [x for x in F.names if x not in (u, v) and F.coll(u, v, x)]
+    for a, b, c in itertools.combinations(F.names, 3):
+        if F.coll(a, b, c):
+            continue
+        ds = [x for x in on_line(b, c) if x != a]
+        es = [x for x in on_line(c, a) if x != b]
+        fs = [x for x in on_line(a, b) if x != c]
+        if not (ds and es and fs):
+            continue
+        for d in ds:
+            for e in es:
+                if e == d:
+                    continue
+                for f in fs:
+                    if f in (d, e):
+                        continue
+                    val = (F.dist(b, d) ** 2 - F.dist(d, c) ** 2 + F.dist(c, e) ** 2
+                           - F.dist(e, a) ** 2 + F.dist(a, f) ** 2 - F.dist(f, b) ** 2)
+                    if abs(val) > TOL * F.scale ** 2:
+                        continue
+                    for p in F.names:
+                        if p in (a, b, c, d, e, f):
+                            continue
+                        if not (F.perp(p, d, b, c) and F.perp(p, e, c, a) and F.perp(p, f, a, b)):
+                            continue
+                        for (u1, v1, x1), (u2, v2, x2), (u3, v3, x3) in (
+                            ((b, c, d), (c, a, e), (a, b, f)),
+                            ((c, a, e), (a, b, f), (b, c, d)),
+                            ((a, b, f), (b, c, d), (c, a, e)),
+                        ):
+                            sig = ("carnot", p, x3, frozenset((u3, v3)))
+                            if sig in seen:
+                                continue
+                            seen.add(sig)
+                            out.append(("Carnot's theorem", [a, b, c, d, e, f, p],
+                                        ["coll %s %s %s" % (b, c, d), "coll %s %s %s" % (c, a, e), "coll %s %s %s" % (a, b, f),
+                                         "perp %s %s %s %s" % (p, x1, u1, v1), "perp %s %s %s %s" % (p, x2, u2, v2)],
+                                        [("carnot", (a, b, c, d, e, f, p, u3, v3, x3))]))
+    return out
+
+
+def _newton_line(F):
+    """Newton line: in a tangential quadrilateral ABCD (incircle centred I touching all 4 sides), midpoints M of AC, N of BD, and I are collinear."""
+    out, seen = [], set()
+    mids = F.mids()
+    if len(mids) < 2:
+        return out
+    get_mids = lambda u, v: mids.get((u, v) if u < v else (v, u), ())
+    # Find points I equidistant from >= 4 distinct lines via perpendicular feet
+    for i in F.names:
+        rad = {}
+        for x in F.names:
+            if x == i:
+                continue
+            d = F.dist(i, x)
+            for k, lst in rad.items():
+                if abs(d - k) < TOL * F.scale:
+                    lst.append(x)
+                    break
+            else:
+                rad[d] = [x]
+        for pts in rad.values():
+            if len(pts) < 4:
+                continue
+            # Each touch point t defines a tangent line perpendicular to it; find side vertices on those lines
+            for a, b, c, d in itertools.permutations(F.names, 4):
+                if a > b or a > c or a > d or b > d or i in (a, b, c, d):
+                    continue
+                ms, ns_ = get_mids(a, c), get_mids(b, d)
+                if not (ms and ns_):
+                    continue
+                if F.coll(a, b, c) or F.coll(b, c, d) or F.coll(c, d, a) or F.coll(d, a, b):
+                    continue
+                t1 = next((t for t in pts if t not in (a, b) and F.coll(a, b, t) and F.perp(i, t, a, b)), None)
+                if not t1: continue
+                t2 = next((t for t in pts if t not in (b, c, t1) and F.coll(b, c, t) and F.perp(i, t, b, c)), None)
+                if not t2: continue
+                t3 = next((t for t in pts if t not in (c, d, t1, t2) and F.coll(c, d, t) and F.perp(i, t, c, d)), None)
+                if not t3: continue
+                t4 = next((t for t in pts if t not in (d, a, t1, t2, t3) and F.coll(d, a, t) and F.perp(i, t, d, a)), None)
+                if not t4: continue
+                for m in ms:
+                    for n in ns_:
+                        if m == n or i in (m, n) or not F.coll(m, n, i):
+                            continue
+                        sig = frozenset((m, n, i))
+                        if sig in seen:
+                            continue
+                        seen.add(sig)
+                        out.append(("Newton line", [a, b, c, d, i, m, n],
+                                    ["coll %s %s %s" % (a, b, t1), "perp %s %s %s %s" % (i, t1, a, b),
+                                     "coll %s %s %s" % (b, c, t2), "perp %s %s %s %s" % (i, t2, b, c),
+                                     "coll %s %s %s" % (c, d, t3), "perp %s %s %s %s" % (i, t3, c, d),
+                                     "coll %s %s %s" % (d, a, t4), "perp %s %s %s %s" % (i, t4, d, a),
+                                     "cong %s %s %s %s" % (i, t1, i, t2), "cong %s %s %s %s" % (i, t1, i, t3), "cong %s %s %s %s" % (i, t1, i, t4),
+                                     "coll %s %s %s" % (a, m, c), "cong %s %s %s %s" % (a, m, m, c),
+                                     "coll %s %s %s" % (b, n, d), "cong %s %s %s %s" % (b, n, n, d)],
+                                    ["coll %s %s %s" % (m, n, i)]))
+    return out
+
+
+def _gauss_line(F):
+    """Newton–Gauss line: midpoints M of AC, N of BD, L of EF in complete quadrilateral ABCD (E = AB∩CD, F = AD∩BC) are collinear."""
+    out, seen = [], set()
+    mids = F.mids()
+    if len(mids) < 3:
+        return out
+    get_mids = lambda u, v: mids.get((u, v) if u < v else (v, u), ())
+    # Iterate over midpoints pairs directly so this runs in < 1 ms!
+    mid_pairs = [(u, v, m) for (u, v), ms in mids.items() for m in ms]
+    for i, (a, c, m) in enumerate(mid_pairs):
+        for b, d, n in mid_pairs[i + 1:]:
+            if len({a, b, c, d}) < 4 or m == n:
+                continue
+            if F.coll(a, b, c) or F.coll(b, c, d) or F.coll(c, d, a) or F.coll(d, a, b):
+                continue
+            excl = (a, b, c, d, m, n)
+            for bb, dd in ((b, d), (d, b)):
+                es = F.inter_pts(a, bb, c, dd, excl)
+                if not es:
+                    continue
+                fs = F.inter_pts(a, dd, bb, c, excl)
+                if not fs:
+                    continue
+                for e in es:
+                    for f in fs:
+                        if e == f:
+                            continue
+                        for l in get_mids(e, f):
+                            if l in (m, n) or not F.coll(m, n, l):
+                                continue
+                            sig = frozenset((m, n, l))
+                            if sig in seen:
+                                continue
+                            seen.add(sig)
+                            out.append(("Newton–Gauss line", [a, bb, c, dd, e, f, m, n, l],
+                                        ["coll %s %s %s" % (a, bb, e), "coll %s %s %s" % (c, dd, e),
+                                         "coll %s %s %s" % (a, dd, f), "coll %s %s %s" % (bb, c, f),
+                                         "coll %s %s %s" % (a, m, c), "cong %s %s %s %s" % (a, m, m, c),
+                                         "coll %s %s %s" % (bb, n, dd), "cong %s %s %s %s" % (bb, n, n, dd),
+                                         "coll %s %s %s" % (e, l, f), "cong %s %s %s %s" % (e, l, l, f)],
+                                        ["coll %s %s %s" % (m, n, l)]))
+    return out
+
+
+def _brocard(F):
+    """Brocard's theorem: for cyclic quadrilateral ABCD on circle (O), P = AB∩CD, Q = BC∩DA, R = AC∩BD -> O is orthocentre of PQR."""
+    out, seen = [], set()
+    for circ, cset in F.circles():
+        if len(cset) < 4:
+            continue
+        os_ = [o for o in F.names if o not in cset and abs(F.xy[o][0] - circ[0]) + abs(F.xy[o][1] - circ[1]) < TOL * F.scale]
+        if not os_:
+            continue
+        cpts = sorted(cset)
+        for a, b, c, d in itertools.combinations(cpts, 4):
+            # Try the 3 cyclic pairings of 4 points into opposite sides
+            for x1, x2, x3, x4 in ((a, b, c, d), (a, b, d, c), (a, c, b, d)):
+                excl = (x1, x2, x3, x4)
+                ps = F.inter_pts(x1, x2, x3, x4, excl)
+                if not ps:
+                    continue
+                qs = F.inter_pts(x2, x3, x4, x1, excl)
+                if not qs:
+                    continue
+                rs = F.inter_pts(x1, x3, x2, x4, excl)
+                if not rs:
+                    continue
+                for o in os_:
+                    for p in ps:
+                        if p == o: continue
+                        for q in qs:
+                            if q in (o, p): continue
+                            for r in rs:
+                                if r in (o, p, q) or F.coll(p, q, r): continue
+                                if not (F.perp(o, p, q, r) and F.perp(o, q, r, p) and F.perp(o, r, p, q)):
+                                    continue
+                                sig = (o, frozenset((p, q, r)))
+                                if sig in seen:
+                                    continue
+                                seen.add(sig)
+                                out.append(("Brocard's theorem", [o, x1, x2, x3, x4, p, q, r],
+                                            ["cong %s %s %s %s" % (o, x1, o, x2), "cong %s %s %s %s" % (o, x1, o, x3), "cong %s %s %s %s" % (o, x1, o, x4),
+                                             "coll %s %s %s" % (x1, x2, p), "coll %s %s %s" % (x3, x4, p),
+                                             "coll %s %s %s" % (x2, x3, q), "coll %s %s %s" % (x4, x1, q),
+                                             "coll %s %s %s" % (x1, x3, r), "coll %s %s %s" % (x2, x4, r)],
+                                            ["perp %s %s %s %s" % (o, p, q, r), "perp %s %s %s %s" % (o, q, r, p), "perp %s %s %s %s" % (o, r, p, q)]))
+    return out
+
+
 FINDERS = (_simson, _miquel, _nine_point, _euler, _trillium, _menelaus_ceva, _orth_reflection,
-           _pascal, _butterfly, _radical_axis, _desargues, _pappus, _symmedian, _feuerbach)
+           _pascal, _butterfly, _radical_axis, _desargues, _pappus, _symmedian, _feuerbach,
+           _angle_bisector_named, _stewart_apollonius, _power_of_point_named,
+           _van_aubel, _napoleon, _carnot, _newton_line, _gauss_line, _brocard)
 _CONFIGS = {}
 
 
@@ -789,6 +1195,50 @@ def _ratio_product(F, triples):
     if abs(rel.value - 1.0) > 1e-6 or d.elim_dist_mul.simplify(rel).is_one():
         return False
     return bool(d.elim_dist_mul.force_one(rel))
+
+
+def _stewart_apply(F, tup):
+    """If DDAR has proven |BD|/|DC| = p/q (rational), force Stewart's squared-length identity into elim_dist_sq."""
+    a, b, c, d = tup
+    dd = F.ddar
+    pa, pb, pc, pd = F.n2p[a], F.n2p[b], F.n2p[c], F.n2p[d]
+    # Check proven rational ratio |BD| / |DC| in elim_dist_mul
+    rat = dd.elim_dist_mul.simplify(dd.dist_mul_cache[pb, pd] / dd.dist_mul_cache[pd, pc])
+    rest, coef = rat.normalize()
+    if not rest.is_one():
+        return False, None
+    p, q = int(coef.numerator), int(coef.denominator)
+    if p <= 0 or q <= 0 or p + q > 20:
+        return False, None
+    # (p+q)^2 |AD|^2 - q(p+q) |AB|^2 - p(p+q) |AC|^2 + pq |BC|^2 = 0
+    s = p + q
+    sq = dd.pair_to_dist_sq
+    rel = sq[pa, pd] * (s * s) - sq[pa, pb] * (q * s) - sq[pa, pc] * (p * s) + sq[pb, pc] * (p * q)
+    if abs(rel.value) ** 2 >= 1e-12:
+        return False, None
+    dd.sq_used = True
+    if dd.elim_dist_sq.simplify(rel).is_zero():
+        return False, "stewart %s %s %s %s" % tup
+    changed = bool(dd.elim_dist_sq.force_zero(rel))
+    if changed:
+        dd.transfer_dist_sq_mul()
+    return changed, "stewart %s %s %s %s" % tup
+
+
+def _carnot_apply(F, tup):
+    """If DDAR's elim_dist_sq proves |BD|^2 - |DC|^2 + |CE|^2 - |EA|^2 + |AF|^2 - |FB|^2 = 0, force PF ⊥ AB."""
+    a, b, c, d, e, f, p, u3, v3, x3 = tup
+    dd = F.ddar
+    sq = dd.pair_to_dist_sq
+    pa, pb, pc, pd, pe, pf = F.n2p[a], F.n2p[b], F.n2p[c], F.n2p[d], F.n2p[e], F.n2p[f]
+    # Push any newly equal squared lengths from dist_mul first
+    dd.sq_used = True
+    dd.transfer_dist_sq_mul()
+    rel = sq[pb, pd] - sq[pd, pc] + sq[pc, pe] - sq[pe, pa] + sq[pa, pf] - sq[pf, pb]
+    if not dd.elim_dist_sq.simplify(rel).is_zero():
+        return False, None
+    pred = "perp %s %s %s %s" % (p, x3, u3, v3)
+    return F.force(pred), pred
 
 
 def apply(ddar):
@@ -819,17 +1269,35 @@ def apply(ddar):
             continue
         if i in done or not all(F.proven(x) for x in prem):
             continue
-        done.add(i)
+        fired = False
         for c in concl:
             if isinstance(c, tuple):
-                new = _ratio_product(F, c[1])
-                t = c[1]
-                fact = "(%s%s/%s%s)(%s%s/%s%s)(%s%s/%s%s) = 1" % (t[0][0], t[0][1], t[0][1], t[0][2], t[1][0], t[1][1], t[1][1], t[1][2], t[2][0], t[2][1], t[2][1], t[2][2])
+                kind = c[0]
+                if kind == "ratio":
+                    new = _ratio_product(F, c[1])
+                    t = c[1]
+                    fact = "(%s%s/%s%s)(%s%s/%s%s)(%s%s/%s%s) = 1" % (t[0][0], t[0][1], t[0][1], t[0][2], t[1][0], t[1][1], t[1][1], t[1][2], t[2][0], t[2][1], t[2][1], t[2][2])
+                    fired = True
+                elif kind == "stewart":
+                    new, fact = _stewart_apply(F, c[1])
+                    if fact is None:
+                        continue
+                    fired = True
+                elif kind == "carnot":
+                    new, fact = _carnot_apply(F, c[1])
+                    if fact is None:
+                        continue
+                    fired = True
+                else:
+                    continue
             else:
                 new = F.force(c)
                 fact = "cyclic " + " ".join(pts[4:]) if name == "nine-point circle" else c
+                fired = True
             changed = changed or new
             _record(ddar, name, pts, fact, new)
+        if fired:
+            done.add(i)
     return changed
 
 
@@ -852,5 +1320,9 @@ def name_of(claim, used):
         if w[0] == "eqangle" and len(w) >= 9 and len(f) >= 9:
             ang = lambda t: frozenset(((frozenset(t[1:3]), frozenset(t[3:5])), (frozenset(t[5:7]), frozenset(t[7:9]))))
             if ang(w) == ang(f):
+                return it
+        if w[0] == "eqratio" and len(w) >= 9 and len(f) >= 9:
+            rat = lambda t: frozenset(((frozenset(t[1:3]), frozenset(t[3:5])), (frozenset(t[5:7]), frozenset(t[7:9]))))
+            if rat(w) == rat(f):
                 return it
     return None

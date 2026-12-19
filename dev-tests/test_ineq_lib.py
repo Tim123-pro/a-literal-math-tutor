@@ -38,7 +38,7 @@ for lem in il.lib():
             bad.append(lem.name); break
         if n >= 300: break
     tested += n >= 30
-check(len(il.lib()) == 134 and not bad, "134 lemmas compiled, none fails numerically (%d tested on >= 30 points; bad: %s)" % (tested, bad[:5]))
+check(len(il.lib()) == 156 and not bad, "156 lemmas compiled, none fails numerically (%d tested on >= 30 points; bad: %s)" % (tested, bad[:5]))
 
 # 2. matcher
 a, b, c = sp.symbols("a b c", positive=True)

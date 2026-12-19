@@ -2338,6 +2338,216 @@
   ]
  },
  {
+  "id": "g08",
+  "level": "named",
+  "title": "Stewart's theorem: sides 7, 8, 9 with BD : DC = 1 : 2 give cevian AD = 6 (AD : BC = 2 : 3)",
+  "construction": "b = Pt(0.0, 0.0)\nc = Pt(0.9, 0.0)\na = Pt(0.36666666666666664, 0.5962847939999439)\nd = OnLine(b, c, 1/3)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "d"
+  ],
+  "facts": "rconst a b b c 7/9, rconst a c b c 8/9, coll b d c, rconst b d d c 1/2",
+  "goals": [
+   "rconst a d b c 2/3"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "g09",
+  "level": "named",
+  "title": "Power of a point (tangent-secant): PT^2 = PA * PB",
+  "construction": "o = Pt(0.0, 0.0)\nr = Pt(1.0, 0.0)\np = Pt(2.5, 0.3)\nt = Tangent(p, o, r, 0)\nq = Pt(0.1, -0.4)\na = LC(p, q, o, r, 1)\nb = LCOther(p, q, o, r, a)",
+  "points": [
+   "o",
+   "p",
+   "t",
+   "a",
+   "b"
+  ],
+  "facts": "cong o t o a, cong o t o b, perp o t t p, coll p a b",
+  "goals": [
+   "eqratio p t p a p b p t"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "g10",
+  "level": "named",
+  "title": "Van Aubel's theorem: centres of external squares on a quadrilateral give PR = QS and PR perpendicular to QS",
+  "construction": "a = Pt(-0.9, -0.4)\nb = Pt(0.8, -0.6)\nc = Pt(1.1, 0.7)\nd = Pt(-0.5, 0.9)\np = Mid(a, Rotate(a, b, 90))\nq = Mid(b, Rotate(b, c, 90))\nr = Mid(c, Rotate(c, d, 90))\ns = Mid(d, Rotate(d, a, 90))",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "d",
+   "p",
+   "q",
+   "r",
+   "s"
+  ],
+  "facts": "perp p a p b, cong p a p b, perp q b q c, cong q b q c, perp r c r d, cong r c r d, perp s d s a, cong s d s a",
+  "goals": [
+   "cong p r q s",
+   "perp p r q s"
+  ],
+  "expect": [
+   "true",
+   "true"
+  ]
+ },
+ {
+  "id": "g11",
+  "level": "named",
+  "title": "Napoleon's theorem: centres of external equilateral triangles on ABC form an equilateral triangle",
+  "construction": "a = Pt(-0.8, -0.5)\nb = Pt(1.0, -0.4)\nc = Pt(0.1, 1.1)\na2 = Rotate(c, b, 60)\nb2 = Rotate(a, c, 60)\nc2 = Rotate(b, a, 60)\np = Circumcenter(b, c, a2)\nq = Circumcenter(c, a, b2)\nr = Circumcenter(a, b, c2)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "a2",
+   "b2",
+   "c2",
+   "p",
+   "q",
+   "r"
+  ],
+  "facts": "cong b c b a2, cong b c c a2, cong p b p c, cong p b p a2, cong c a c b2, cong c a a b2, cong q c q a, cong q c q b2, cong a b a c2, cong a b b c2, cong r a r b, cong r a r c2",
+  "goals": [
+   "cong p q q r",
+   "cong p q r p"
+  ],
+  "expect": [
+   "true",
+   "true"
+  ]
+ },
+ {
+  "id": "g12",
+  "level": "named",
+  "title": "Carnot's theorem: perpendiculars at D, E, F with BD = EA, DC = AF, CE = FB are concurrent",
+  "construction": "a = Pt(-0.7, 0.9)\nb = Pt(-1.0, -0.5)\nc = Pt(1.1, -0.3)\np = Pt(0.1, 0.2)\nd = Foot(p, b, c)\ne = Foot(p, c, a)\nf = Foot(p, a, b)\nd2 = ReflectPoint(d, Mid(b, c))\ne2 = ReflectPoint(e, Mid(c, a))\nf2 = ReflectPoint(f, Mid(a, b))\nq = LL(d2, PerpPoint(d2, b, c), e2, PerpPoint(e2, c, a))",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "p",
+   "d",
+   "e",
+   "f",
+   "d2",
+   "e2",
+   "f2",
+   "q"
+  ],
+  "facts": "coll b c d, perp p d b c, coll c a e, perp p e c a, coll a b f, perp p f a b, coll b c d2, cong b d c d2, cong c d b d2, coll c a e2, cong c e a e2, cong a e c e2, coll a b f2, cong a f b f2, cong b f a f2, perp q d2 b c, perp q e2 c a",
+  "goals": [
+   "perp q f2 a b"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "g13",
+  "level": "named",
+  "title": "Newton line: in a tangential quadrilateral, the midpoints of the diagonals and the incentre are collinear",
+  "construction": "i = Pt(0.0, 0.0)\nr0 = Pt(1.0, 0.0)\nt1 = OnCircle(i, r0, 20)\nt2 = OnCircle(i, r0, 115)\nt3 = OnCircle(i, r0, 205)\nt4 = OnCircle(i, r0, 305)\na = LL(t4, PerpPoint(t4, i, t4), t1, PerpPoint(t1, i, t1))\nb = LL(t1, PerpPoint(t1, i, t1), t2, PerpPoint(t2, i, t2))\nc = LL(t2, PerpPoint(t2, i, t2), t3, PerpPoint(t3, i, t3))\nd = LL(t3, PerpPoint(t3, i, t3), t4, PerpPoint(t4, i, t4))\nm = Mid(a, c)\nn = Mid(b, d)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "d",
+   "i",
+   "t1",
+   "t2",
+   "t3",
+   "t4",
+   "m",
+   "n"
+  ],
+  "facts": "coll a b t1, perp i t1 a b, coll b c t2, perp i t2 b c, coll c d t3, perp i t3 c d, coll d a t4, perp i t4 d a, cong i t1 i t2, cong i t1 i t3, cong i t1 i t4, coll a m c, cong a m m c, coll b n d, cong b n n d",
+  "goals": [
+   "coll m n i"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "g14",
+  "level": "named",
+  "title": "Newton-Gauss line: midpoints of the three diagonals of a complete quadrilateral are collinear",
+  "construction": "a = Pt(-0.9, -0.4)\nb = Pt(0.7, -0.5)\nc = Pt(1.0, 0.6)\nd = Pt(-0.4, 0.9)\ne = LL(a, b, c, d)\nf = LL(a, d, b, c)\nm = Mid(a, c)\nn = Mid(b, d)\nl = Mid(e, f)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "d",
+   "e",
+   "f",
+   "m",
+   "n",
+   "l"
+  ],
+  "facts": "coll a b e, coll c d e, coll a d f, coll b c f, coll a m c, cong a m m c, coll b n d, cong b n n d, coll e l f, cong e l l f",
+  "goals": [
+   "coll m n l"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
+  "id": "g15",
+  "level": "named",
+  "title": "Brocard's theorem: for cyclic ABCD on (O), O is the orthocentre of PQR (P=AB∩CD, Q=BC∩DA, R=AC∩BD)",
+  "construction": "o = Pt(0.0, 0.0)\na = Pt(1.0, 0.1)\nb = OnCircle(o, a, 85)\nc = OnCircle(o, a, 165)\nd = OnCircle(o, a, 260)\np = LL(a, b, c, d)\nq = LL(b, c, d, a)\nr = LL(a, c, b, d)",
+  "points": [
+   "o",
+   "a",
+   "b",
+   "c",
+   "d",
+   "p",
+   "q",
+   "r"
+  ],
+  "facts": "cong o a o b, cong o a o c, cong o a o d, coll a b p, coll c d p, coll b c q, coll d a q, coll a c r, coll b d r",
+  "goals": [
+   "perp o p q r",
+   "perp o q r p"
+  ],
+  "expect": [
+   "true",
+   "true"
+  ]
+ },
+ {
+  "id": "g16",
+  "level": "named",
+  "title": "Angle bisector theorem: internal bisector AD of triangle ABC divides BC in ratio DB : DC = AB : AC",
+  "construction": "a = Pt(-0.9, -0.5)\nb = Pt(1.1, -0.6)\nc = Pt(0.25, 1.2)\nd = LL(a, Bisector(b, a, c), b, c)",
+  "points": [
+   "a",
+   "b",
+   "c",
+   "d"
+  ],
+  "facts": "coll b c d, eqangle a b a d a d a c",
+  "goals": [
+   "eqratio d b d c a b a c"
+  ],
+  "expect": [
+   "true"
+  ]
+ },
+ {
   "id": "r01",
   "level": "reject",
   "title": "Goal false in the figure: midpoint of the wrong side",
