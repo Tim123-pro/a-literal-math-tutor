@@ -140,6 +140,7 @@
     el.hubCount.textContent = Hub.mechs.size ? Hub.mechs.size + uiL(" mục", Hub.mechs.size === 1 ? " mechanic" : " mechanics") : "";
     items.forEach((m) => el.hubList.appendChild(mechCard(m)));
     if (typeof Lessons !== "undefined" && Lessons) Lessons.renderHubSection();
+    if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.renderHubSection();
   }
   function mechCard(m) {
     const li = document.createElement("li");

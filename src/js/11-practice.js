@@ -157,11 +157,12 @@
         }
       }
       A.result = g; A.attempts = (A.attempts || 0) + 1;
-      if (typeof Learner !== "undefined") {
+      if (typeof Learner !== "undefined" && Learner) {
         const li = parseInt(String(key).split(":")[0], 10);
         const lv = (P.set && P.set.levels && P.set.levels[li] && P.set.levels[li].level) || "apply";
         Learner.recordPracticeResult(R, item, lv, item.marks ? g.score / item.marks : 0, A.hints || 0);
       }
+      if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestPractice(R, item, g);
     } catch (e) {
       A.error = e && e.code === "bad_output" ? T(R, "Chưa chấm được, bấm Nộp lại nhé.", "Couldn't grade it; press Submit again.") : errorCopy(e).replace(" What finished is kept; press Build my path to try again.", "");
     }
