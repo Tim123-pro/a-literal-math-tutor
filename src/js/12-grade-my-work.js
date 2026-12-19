@@ -169,7 +169,7 @@
         rb.total = max;
         return rb;
       }) : Promise.resolve(G.rubric);
-      const stepsJob = stepCheckCore(R, numbered, ctl.signal, R.ctx.solution, true).then((s) => { if (G.busy === "check") renderGrade(R); return s; });
+      const stepsJob = stepCheckStudent(R, numbered, ctl.signal, R.ctx.solution).then((s) => { if (G.busy === "check") renderGrade(R); return s; });
       rubricJob.then(() => { if (G.busy === "rubric") { G.busy = "check"; renderGrade(R); } }, () => {});
       const [rb, steps] = await Promise.all([rubricJob, stepsJob]);
       G.rubric = rb; G.max = max; G.steps = steps;

@@ -137,6 +137,51 @@
     saveRunSoon(R);
     return R.steps;
   }
+  // ---------- a student's long paper: one step check per group of questions, in parallel (2.15.0) ----------
+  // One breakdown call used to take the first 16,000 characters and at most 18 steps, so the later questions of a
+  // long test got no engine check. A paper longer than STEP_PARTS.minChars is cut at its question headings
+  // ("Câu 2", "Bài 3", "Question 4", "2.", …) into pieces of at most STEP_PARTS.maxChars and maxQuestions questions
+  // (the breakdown gives at most 18 steps per call), each checked on its own,
+  // STEP_PARTS.parallel at a time; the line numbers (L12: …) stay those of the whole transcript.
+  const STEP_PARTS = { minChars: 9000, maxChars: 12000, maxQuestions: 4, parallel: 2 };
+  const Q_HEAD = /^(?:L\d+:\s*)?[\s*#>_-]*(?:(?:câu|bài|question|problem|exercise|phần|part)\s*\d+|\d+\s*[.)]\s)/i;
+  function splitStudentWork(text, maxChars, maxQ) {
+    maxQ = maxQ || 1e9;
+    const lines = String(text || "").split("\n");
+    const groups = [];
+    let cur = [];
+    lines.forEach((l) => {
+      if (Q_HEAD.test(l) && cur.some((x) => x.trim())) { groups.push(cur.join("\n")); cur = []; }
+      cur.push(l);
+    });
+    if (cur.length) groups.push(cur.join("\n"));
+    const pieces = [];
+    let acc = "", nq = 0;
+    groups.forEach((g) => {
+      if (acc && (acc.length + g.length + 1 > maxChars || nq >= maxQ)) { pieces.push(acc); acc = g; nq = 1; }
+      else { acc = acc ? acc + "\n" + g : g; nq++; }
+    });
+    if (acc) pieces.push(acc);
+    return pieces;
+  }
+  async function stepCheckStudent(R, text, signal, figSource, ask) {
+    const t = String(text || "");
+    const pieces = splitStudentWork(t, STEP_PARTS.maxChars, STEP_PARTS.maxQuestions);
+    if (t.length <= STEP_PARTS.minChars && pieces.length <= 1) return stepCheckCore(R, t, signal, figSource, true, ask);
+    if (pieces.length < 2) return stepCheckCore(R, t, signal, figSource, true, ask);
+    const out = new Array(pieces.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < pieces.length) {
+        const i = next++;
+        const head = "[" + (isVi(R) ? "Phần " + (i + 1) + "/" + pieces.length + " của bài làm; các phần khác được kiểm riêng" : "Piece " + (i + 1) + " of " + pieces.length + " of the work; the other pieces are checked separately") + "]\n";
+        out[i] = await stepCheckCore(R, head + pieces[i], signal, figSource, true, ask);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(STEP_PARTS.parallel, pieces.length) }, worker));
+    const all = out.filter(Array.isArray).flat();
+    return all.length ? all : null;
+  }
   // the engine check itself, for the solution or for a student's own work (figure: the solution's, by name)
   // ask: optional stand-in for sample() (Deep thinking mode passes one that counts its calls)
   async function stepCheckCore(R, solution, signal, figSource, student, ask) {
