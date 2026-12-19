@@ -340,16 +340,42 @@
     if (isSel(R)) { updateSolTools(R); setMD(el.solution, text, false, solOpts(R)); if (final) { attachSolutionPractice(R); renderCoach(R); applyStudyVeil(R); renderWalk(R); renderGuide(R); } }
   }
 
-  async function writeTrack(R, t, signal) {
+  async function writeTrack(R, t, signal, forceRewrite) {
     const v = R.view;
     const tr = v.tracks[t];
-    tr.status = "writing"; tr.steps = []; tr.error = null;
+    const th = v.plan && v.plan.theorems[t];
+    tr.status = "writing"; tr.steps = []; tr.error = null; tr.reused = false;
     [...v.cardCache.keys()].forEach((k) => { if (k.startsWith(t + "-")) v.cardCache.delete(k); });
+    // Reuse a previously written lesson for the same (theorem, language, level) without a Claude call (Job 9)
+    if (!forceRewrite && th && typeof PathTracks !== "undefined" && typeof trackLevelKey === "function") {
+      const hit = PathTracks.get(th.name, R.ctx.lang, trackLevelKey(R.ctx));
+      if (hit && Array.isArray(hit.steps) && hit.steps.length) {
+        tr.steps = JSON.parse(JSON.stringify(hit.steps));
+        tr.status = "done";
+        tr.reused = true;
+        if (R.usage) R.usage.saved = (R.usage.saved || 0) + 1;
+        if (Array.isArray(hit.mcqs) && hit.mcqs.length && !v.mcqs.some((m) => m.thm === t + 1)) {
+          hit.mcqs.forEach((m) => {
+            const copy = Object.assign({}, m, { thm: t + 1 });
+            v.mcqs.push(copy);
+            if (isSel(R)) el.quiz.appendChild(mcqCard(copy, v.mcqs.length - 1));
+          });
+          if (isSel(R)) updateScore();
+        }
+        if (isSel(R)) { renderOverview(); renderUsage(R); if (v.pos.t === t) showNode(v.pos); }
+        Hub.recordUse(R);
+        saveRunSoon(R);
+        return;
+      }
+    }
     if (isSel(R)) { renderOverview(); if (v.pos.t === t) showNode(v.pos); }
     try {
       const res = await sample(trackPrompt(R.ctx, t), heavyOptsFor(R, { effort: "medium", signal, onText: ({ text }) => applyTrack(R, t, text, false) }));
       applyTrack(R, t, res.text, true);
       if (!tr.steps.length) { tr.status = "error"; tr.error = "This part came back in an unexpected format."; }
+      else if (th && typeof PathTracks !== "undefined" && typeof trackLevelKey === "function") {
+        PathTracks.put(th.name, R.ctx.lang, trackLevelKey(R.ctx), tr.steps, v.mcqs.filter((m) => m.thm === t + 1));
+      }
     } catch (e) {
       if (e && e.text) applyTrack(R, t, e.text, true);
       tr.status = tr.steps.length ? "done" : "error";
@@ -381,6 +407,6 @@
   async function retryTrack(R, t) {
     if (!sample || !R) return;
     const c = new AbortController();
-    try { await writeTrack(R, t, c.signal); } catch (e) { /* the card shows the error */ }
+    try { await writeTrack(R, t, c.signal, true); } catch (e) { /* the card shows the error */ }
   }
 

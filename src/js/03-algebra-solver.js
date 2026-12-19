@@ -355,6 +355,11 @@
       runStatus(R, "Finding the theorems this solution stands on, and how to build each from your background…");
       R.view.planPending = true;
       R.view.plan = { start: "", theorems: [], finish: "" };
+      if (typeof usedTheoremsFor === "function") {
+        const usedInfo = usedTheoremsFor(R);
+        ctx.usedTheorems = usedInfo.theorems;
+        ctx.coveredPrereqs = usedInfo.dropped;
+      }
       if (isSel(R)) { renderOverview(); showNode(R.view.pos); }
       const planRes = await sample(planPrompt(ctx), heavyOptsFor(R, { effort: "medium", signal, onText: ({ text }) => applyPlan(R, text, false) }));
       const plan = applyPlan(R, planRes.text, true);
@@ -362,6 +367,7 @@
         if (isSel(R)) showRaw(planRes.text);
         throw { code: "bad_plan" };
       }
+      if (typeof checkPlanMcqs === "function") await checkPlanMcqs(R, signal);
       ctx.plan = R.view.plan;
       await mapMechanics(R, signal);
       Hub.recordUse(R);
