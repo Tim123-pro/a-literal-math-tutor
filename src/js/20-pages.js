@@ -120,11 +120,12 @@
     const nowTs = Date.now();
     const by = {
       review: (a, b) => {
-        const da = typeof Learner !== "undefined" && Learner.isDue(a.id, nowTs) ? 0 : 1;
-        const db = typeof Learner !== "undefined" && Learner.isDue(b.id, nowTs) ? 0 : 1;
+        const L = typeof Learner !== "undefined" ? Learner : null;
+        const da = L && L.isDue(a.id, nowTs) ? 0 : 1;
+        const db = L && L.isDue(b.id, nowTs) ? 0 : 1;
         if (da !== db) return da - db;
-        const ma = typeof Learner !== "undefined" ? (Learner.masteryOf(a.id) ?? (mechScore(a) ?? 0.5)) : (mechScore(a) ?? 0.5);
-        const mb = typeof Learner !== "undefined" ? (Learner.masteryOf(b.id) ?? (mechScore(b) ?? 0.5)) : (mechScore(b) ?? 0.5);
+        const ma = L ? (L.masteryOf(a.id) ?? (mechScore(a) ?? 0.5)) : (mechScore(a) ?? 0.5);
+        const mb = L ? (L.masteryOf(b.id) ?? (mechScore(b) ?? 0.5)) : (mechScore(b) ?? 0.5);
         return ma - mb || b.quiz.wrong - a.quiz.wrong;
       },
       used: (a, b) => b.uses.length - a.uses.length || b.lastSeen - a.lastSeen,
@@ -145,9 +146,10 @@
     li.id = "mech-" + m.id;
     const n = m.quiz.right + m.quiz.wrong;
     const open = hubOpen.has(m.id);
-    const lState = typeof Learner !== "undefined" ? Learner.mechs.get(m.id) : null;
+    const L = typeof Learner !== "undefined" ? Learner : null;
+    const lState = L ? L.mechs.get(m.id) : null;
     const mastery = lState ? lState.mastery : mechScore(m);
-    const due = typeof Learner !== "undefined" && Learner.isDue(m.id);
+    const due = !!(L && L.isDue(m.id));
     li.innerHTML =
       '<button type="button" class="mhead" aria-expanded="' + open + '"><span class="mname md"></span><span class="mstats"></span></button>' +
       '<div class="mbar-row" hidden><span class="mbar" aria-hidden="true"><span class="mbar-fill"></span></span><span class="mbar-pct"></span><span class="badge fixed mdue" hidden></span></div>' +

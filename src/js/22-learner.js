@@ -1,5 +1,5 @@
   // ---------- learner model (Job 11): mastery (BKT/Elo) + SM-2 spaced repetition + frontier (0 Claude calls) ----------
-  const Learner = {
+  var Learner = {
     VERSION: 1,
     KNOWN_THRESHOLD: 0.75,
     WEAK_THRESHOLD: 0.60,
