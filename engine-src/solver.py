@@ -1545,6 +1545,52 @@ def _sos_radical(task, R, loc, free, t_end):
           evidence="an SOS proof found by the engine (Lagrange form, SOS criteria, local bounds, Buffalo Way + AM-GM), every identity and polynomial checked exactly",
           engine_proof={"en": text, "kind": "sos_radical"})
 
+# ---------------------------------------------------------------- radicals: isolation and termwise bounds (2.18.0)
+TW_SECONDS = 6.0          # the whole termwise attempt (top level); its sub-claims share it
+TW_SUB_SECONDS = 2.5      # one sub-claim (a bound, a radical-free inequality)
+_TW = None
+def _has_radical(e):
+    return any(p_.exp.is_Rational and not p_.exp.is_Integer for p_ in e.atoms(sp.Pow))
+
+def _termwise(task, R, syms_d, f, cons, t_end):
+    global _TW
+    if _TW is None:
+        try:
+            import termwise as _m; _TW = _m
+        except Exception:
+            _TW = False
+    if not _TW: return
+    t0 = time.perf_counter()
+    depth = int(task.get("_tw") or 0)
+    deadline = min(t_end - 0.3, t0 + (TW_SECONDS if depth == 0 else TW_SUB_SECONDS))
+    decl = []
+    for v in syms_d.values():
+        decl.append(str(v) + (":positive" if v.is_positive else ":nonnegative" if v.is_nonnegative else ""))
+    def sub(expr, givens, dl):
+        left = min(dl, t_end - 0.3) - time.perf_counter()
+        if left < 0.3: return False
+        names = {str(x) for x in expr.free_symbols}
+        for ge, _op in givens: names |= {str(x) for x in ge.free_symbols}
+        T = {"kind": "prove", "vars": [d for d in decl if d.split(":")[0] in names], "goal": sp.sstr(expr) + " >= 0",
+             "given": [sp.sstr(ge) + " " + op_ + " 0" for ge, op_ in givens], "_tw": depth + 1}
+        R2 = Result(T)
+        try:
+            prove(T, R2, min(left, TW_SUB_SECONDS))
+        except Deadline:
+            raise
+        except Exception:
+            return False
+        return R2.out.get("status") == "proven"
+    res = _TW.one_radical(f, cons, sub, deadline)
+    if not res and depth == 0:
+        res = _TW.termwise(f, list(syms_d.values()), cons, sub, deadline)
+    if not res:
+        R.method("radical isolation / termwise bounds", "no", t0); return
+    name = {"termwise": "termwise bounds (tangent / secant line trick)", "radical_isolation": "one radical isolated"}[res["kind"]]
+    R.method(name, "proved", t0)
+    R.set(status="proven", certificate=res["kind"], evidence=name + ", every step checked exactly",
+          engine_proof={"en": res["text"], "kind": res["kind"]})
+
 # ---------------------------------------------------------------- escalation (2.13.0)
 # Before the research loop reports a gap as open it hands the claim back with task["escalate"] = the strategies to
 # try in order, with the whole time budget: the proof bank, the SOS module, a substitution x = t^2 for variables
@@ -1805,6 +1851,10 @@ def prove(task, R, budget_s):
             R.method("certificates", "proved" if name else "none", t0, msg)
             if name and (mn is None or mn > -1e-7):
                 R.set(status="proven", certificate=name, evidence=msg)
+    # one radical isolated and raised to its power; bounds term by term (tangent / secant line trick) (2.18.0)
+    if R.out["status"] == "holds_numerically" and not quick and not strict and int(task.get("_tw") or 0) < 2 \
+            and time.perf_counter() < t_end - 0.8 and _has_radical(f):
+        attempt(lambda: _termwise(task, R, syms_d, f, cons, t_end), max(0.5, min(TW_SECONDS + 0.5, t_end - time.perf_counter() - 0.3)), None)
     # lemma library (NeqLIPS scaling lemmas): chains of AM-GM / Cauchy / Hölder / Schur ... steps, each new goal
     # screened on sample points, closed by the certificates above (2.7.0)
     # SOS for symmetric 3-variable inequalities with radicals (2.12.0): Lagrange form -> S_a, S_b, S_c -> local bounds.

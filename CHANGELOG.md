@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.18.0 (19 Dec 2026): inequalities with radicals proved exactly (engine)
+
+The solver eval had 8 radical inequalities the engine could only call "holds numerically" (ag01, ag03, ag05, ag06,
+ag08, ag09, ag10, ag12); it could not even prove sqrt(a^2 + 3) >= (a + 3)/2. A learned ranker can't fix that (it only
+reorders strategies that already exist), so this adds two strategies (`engine-src/termwise.py`), tried in `prove`
+after the certificates, only when a goal with radicals is still open:
+- **One radical isolated**: A*R + B >= 0 with one radical R = P^(p/q) becomes R >= Q; where Q < 0 it holds, where
+  Q >= 0 it is P^p >= Q^q, proved by the existing certificates (one variable: on the exact intervals where Q >= 0).
+  Radicals multiplied in one term are merged first (sqrt(a)*sqrt(1/(1-a)) -> sqrt(a/(1-a))).
+- **Termwise bounds (tangent / secant line trick)**: with a + b + c = k (or WLOG, when homogeneous) each term (one
+  variable, or a pair for cyclic sums; b + c = k - a and ab + bc + ca = (k^2 - sum a^2)/2 are used) gets a linear bound
+  learned from samples (the slope maximises a concave dual; tangent at a recognised equality point, or a small
+  rational), then every bound is PROVED (via the first strategy) and the sum checked exactly. The proof text goes to
+  Claude as "PROOF FOUND BY THE ENGINE".
+- Numbers: solver eval 125 problems, native: right 113 → **119**, WRONG 0, total 51.2 → 47.3 s; Chrome (Pyodide):
+  113 → **119**, 62.4 → 53.9 s. Newly proven: ag01, ag05, ag06, ag08, ag09, ag12 (ag09 0.4 → 2.4 s, the others faster).
+  Still open: ag03 (IMO 2001), ag10 (abc = 1), pr09.
+- Synthetic set `train/data/radical_ineq.jsonl` (120 tasks from `train/gen_ineq.py`, 29 true, 91 false): proven true
+  2 → **27** of 29, proven FALSE 0, total time 49.7 → 51.6 s. Rows with features + outcomes in
+  `radical_ineq_results.jsonl` (training data for the later strategy ranker).
+- Tests: `python3 dev-tests/test_termwise.py` (10 true statements proved, 6 false ones never proved).
+- `dev-tests/solver-eval/bench.html` now also loads fact_cache.py and theorem_kb.py (the app loads them; without them
+  the Chrome eval showed tk04–tk10 open).
+
 ## 2.17.0 (19 Dec 2026): double grading is adjudicated; grades that need a teacher say so (grading)
 
 Grading audit finding 2 (17 Dec): double grading flagged parts that differ by more than 0.25 but never resolved them,
