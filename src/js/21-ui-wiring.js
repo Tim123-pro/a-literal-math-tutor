@@ -442,6 +442,7 @@
   async function loadSaved() {
     await Store.init();
     await FactCache.init();
+    await PathTracks.init();
     gwStoreReady();
     matsLoad();
     renderStoreNote();

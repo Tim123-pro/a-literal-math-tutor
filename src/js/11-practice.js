@@ -64,27 +64,67 @@
       const res = await sample(practicePrompt(R.ctx), modelOptsFor(R, { effort: "medium", cache: false }));
       const set = parseJsonTag(res.text, "practice");
       if (!set || !Array.isArray(set.levels)) throw { code: "bad_output" };
-      // check every computable answer key with the engine; drop the items whose key is wrong
+      // check every computable answer key (free-response AND computational MCQ) with the engine;
+      // regenerate any wrong items once, re-check, and drop items that are still wrong (Job 9)
       P.busy = "check"; renderPractice(R);
-      const checks = [];
-      set.levels.forEach((L) => (L.items || []).forEach((it) => {
-        it.marks = Number(it.marks) || ({ understand: 1, apply: 2, hard: 3 }[L.level] || 1);
-        if (it.type === "free" && it.engine && typeof it.engine === "object") checks.push(it);
-      }));
-      if (checks.length) {
-        const out = await ALG.run({ mode: "solve", tasks: checks.map((it, i) => Object.assign({ id: "p" + i }, it.engine, claimFor(it.engine, it.answer) ? { claim: claimFor(it.engine, it.answer) } : {})), seconds: Math.min(40, 5 + 4 * checks.length) }, 90000);
-        checks.forEach((it, i) => {
+      async function verifyPracticeItems(items) {
+        const checks = [];
+        items.forEach((it) => {
+          if (it && it.engine && typeof it.engine === "object") {
+            const ans = it.type === "mcq" && Array.isArray(it.choices) ? it.choices[Number(it.answer)] : it.answer;
+            checks.push({ it, ans });
+          }
+        });
+        if (!checks.length) return;
+        const out = await ALG.run({ mode: "solve", tasks: checks.map(({ it, ans }, i) => Object.assign({ id: "p" + i }, it.engine, claimFor(it.engine, ans) ? { claim: claimFor(it.engine, ans) } : {})), seconds: Math.min(40, 5 + 4 * checks.length) }, 90000);
+        checks.forEach(({ it }, i) => {
           const r = out && out.results && out.results[i];
           if (!r) { it.keyCheck = "unchecked"; return; }
           const cc = r.claim_check;
-          const bad = r.status === "false" && it.engine.kind === "prove" || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
+          const bad = (r.status === "false" && it.engine.kind === "prove") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
           it.keyCheck = bad ? "wrong" : ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status) ? "checked" : "unchecked";
           if (bad) it.engineAnswer = r.answer_latex || "";
         });
       }
-      set.levels.forEach((L) => { L.items = (L.items || []).filter((it) => it.keyCheck !== "wrong").slice(0, 4); });
+      const allItems = [];
+      set.levels.forEach((L) => (L.items || []).forEach((it) => {
+        it.marks = Number(it.marks) || ({ understand: 1, apply: 2, hard: 3 }[L.level] || 1);
+        allItems.push(it);
+      }));
+      await verifyPracticeItems(allItems);
+      const wrongList = [];
+      set.levels.forEach((L) => (L.items || []).forEach((it, idx) => {
+        if (it.keyCheck === "wrong") wrongList.push({ level: L.level, L, idx, it });
+      }));
+      if (wrongList.length) {
+        try {
+          const fixPrompt = [
+            "The algebra engine rejected the answer key on the practice item(s) below. Rewrite EACH item cleanly with a verified correct answer (and matching engine task).",
+            "",
+            wrongList.map((w, i) => (i + 1) + ". [" + w.level + "] " + w.it.q + " | claimed answer: " + (w.it.answer ?? "") + (w.it.engineAnswer ? " | engine found: " + w.it.engineAnswer : "")).join("\n"),
+            "",
+            "Write in " + R.ctx.lang + ". OUTPUT only: <practice>{\"items\": [ ... same item JSON schema, one per rejected item in order ... ]}</practice>"
+          ].join("\n");
+          const fixRes = await sample(fixPrompt, lightOptsFor(R, { effort: "medium", cache: false }));
+          const fixed = parseJsonTag(fixRes.text, "practice");
+          if (fixed && Array.isArray(fixed.items)) {
+            const repls = fixed.items.slice(0, wrongList.length).filter((x) => x && typeof x === "object");
+            repls.forEach((it, i) => { it.marks = wrongList[i].it.marks; });
+            await verifyPracticeItems(repls);
+            repls.forEach((it, i) => {
+              if (it.keyCheck !== "wrong") wrongList[i].L.items[wrongList[i].idx] = it;
+            });
+          }
+        } catch (e) {}
+      }
+      let dropped = 0;
+      set.levels.forEach((L) => {
+        const beforeLen = (L.items || []).length;
+        L.items = (L.items || []).filter((it) => it.keyCheck !== "wrong").slice(0, 4);
+        dropped += Math.max(0, beforeLen - L.items.length);
+      });
       P.set = set; P.answers = {};
-      P.dropped = checks.filter((it) => it.keyCheck === "wrong").length;
+      P.dropped = dropped;
     } catch (e) {
       P.error = e && e.code === "bad_output" ? T(R, "Bộ luyện tập trả về không đọc được. Bấm lại nhé.", "The practice set came back unreadable. Press the button again.") : errorCopy(e).replace(" What finished is kept; press Build my path to try again.", "");
     }

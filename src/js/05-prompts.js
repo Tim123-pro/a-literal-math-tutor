@@ -469,6 +469,8 @@
 
   function planPrompt(ctx) {
     const focused = !!ctx.stuck;
+    const used = Array.isArray(ctx.usedTheorems) && ctx.usedTheorems.length ? ctx.usedTheorems : null;
+    const covered = Array.isArray(ctx.coveredPrereqs) && ctx.coveredPrereqs.length ? ctx.coveredPrereqs : null;
     return [
       "You design learning paths that build every idea from what a student already knows.",
       "",
@@ -477,10 +479,14 @@
       "PROBLEM AND ITS CHECKED SOLUTION:",
       ctx.solution,
       "",
+      used ? "THEOREMS ACTUALLY USED BY THE VERIFIED SOLUTION (fixed list, already ordered prerequisites-first — use these exact theorems instead of guessing what the solution used):\n" + used.map((t, i) => (i + 1) + ". " + t.name + (t.isPrereq ? " (prerequisite)" : "")).join("\n") + "\n" : "",
+      covered ? "PREREQUISITES ALREADY COVERED IN EARLIER PATHS (do not add them as separate theorems; the student already studied them): " + covered.join(", ") + "\n" : "",
       "TASK:",
-      focused
-        ? "1. List the founding theorems involved in the student's difficulty: the 1–2 key theorems, identities or techniques they need to get past exactly that point."
-        : "1. List the FOUNDING THEOREMS of the solution: the 2–4 key theorems, identities or techniques the solution stands on (what a student must know to have found it).",
+      used
+        ? "1. Use the FIXED LIST of theorems above in that exact order (you may keep their exact names in " + ctx.lang + "). Do not invent unrelated theorems."
+        : focused
+          ? "1. List the founding theorems involved in the student's difficulty: the 1–2 key theorems, identities or techniques they need to get past exactly that point."
+          : "1. List the FOUNDING THEOREMS of the solution: the 2–4 key theorems, identities or techniques the solution stands on (what a student must know to have found it).",
       "2. For EACH founding theorem, plan a chain that builds it from the student's background: what they know → A → B → … → the theorem. Each step is one small new idea that follows from the step before. Use 1–4 steps: fewer when the theorem is close to what they know (1 refresher step if they already know it well), more when it is far. Never assume anything from the profile's gaps list without building it.",
       "3. Order the theorems so that a later chain may use an earlier theorem.",
       "",
@@ -495,7 +501,7 @@
       "(1–4 <s> lines; do not include the theorem itself, it is added at the end of the chain automatically)",
       "</chain>",
       "</theorem>",
-      focused ? "(repeat for 1–2 theorems)" : "(repeat for 2–4 theorems)",
+      used ? "(write one <theorem> block for each of the " + used.length + " theorems listed above)" : (focused ? "(repeat for 1–2 theorems)" : "(repeat for 2–4 theorems)"),
       "<finish>3–5 plain sentences: how the theorems together give the solution, in the order the solution uses them.</finish>",
       "<mcq>",
       "<topic>name of the theorem being checked</topic>",

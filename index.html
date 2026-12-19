@@ -1283,6 +1283,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
 
 <!-- AlphaGeometry 2 symbolic engine (Google DeepMind, Apache License 2.0) and the bridge that runs it -->
 <script type="application/json" id="selftest-suite">[{"engine": "ag", "name": "IMO 2000 P1 (no extra point)", "job": {"mode": "pstring", "pstring": "a@-0.5224995081800106_0.10855387073174794 = ; b@-0.18661048092098675_0.19019216505952974 = ; g1@-0.4843181580129312_-0.04853780631339801 = ; g2@-0.12022634032706143_-0.08293583930559657 = ; m@-0.3631425485390431_0.05847659536258823 = ; n@-0.3853283338800269_-0.17635261459308932 = ; c@-0.6410940637479596_-0.009079906237506334 = ; d@0.030683990770088265_0.15419668241805734 = ; e@-0.4039049526120616_0.22618764770100208 = ; p@-0.48422076136091424_0.029048367665792673 = ; q@-0.242064335717172_0.08790482305938377 = perp a b a g1, perp a b b g2, cong a g1 g1 m, cong b g2 g2 m, cong a g1 g1 n, cong b g2 g2 n, cong a g1 g1 c, para a b m c, cong b g2 g2 d, para a b m d, coll a c e, coll b d e, coll a n p, coll c d p, coll b n q, coll c d q ? cong e p e q"}, "expect": "proven"}, {"engine": "ag", "name": "IMO 2010 P4", "job": {"mode": "pstring", "pstring": "s@-0.7611737196136361_-0.40370638784870616 = ; c@-0.0007067579817958136_-0.3033923353015988 = ; p@-0.1822113404638438_-0.9068718401615601 = ; o@0.07800490049618894_-0.9000945345238572 = ; a@0.6290080533318122_-0.6579281344964434 = ; b@-0.3516346922721884_-0.47859855582078886 = ; m@-0.316805061166676_-1.3543787340166435 = ; l@0.05300010278999306_-1.5014461785963644 = ; k@-0.5139890514778195_-1.0086864336841042 = cong s c s p, eqangle c s c p p c p s, perp s c c o, cong c o o a, coll s a b, cong c o o b, coll c p m, cong c o o m, coll p b l, cong c o o l, coll p a k, cong c o o k ? cong m k m l"}, "expect": "proven"}, {"engine": "ag", "name": "IMO 2005 P1 with its extra point", "job": {"mode": "pstring", "pstring": "a@0.0_3.4641016151377544 = ; b@-2.0_0.0 = ; c@2.0_0.0 = ; a1@-0.4350517329096339_0.0 = ; a2@0.9469741497719774_0.0 = ; b1@1.217525866454817_1.3552849549086916 = ; b2@0.5265129251140116_2.552154477998579 = ; c1@-0.7824741335451829_2.108816660229063 = ; c2@-1.473487074885988_0.9119471371391762 = ; x@-0.0_1.1547005383792515 = ; p@-0.16450001622679433_1.3552849549086916 = cong a b b c, cong b c c a, coll a1 b c, coll a2 b c, coll b1 c a, cong a1 a2 a2 b1, coll b2 c a, cong a2 b1 b1 b2, coll c1 a b, cong b1 b2 b2 c1, coll c2 a b, cong b2 c1 c1 c2, cong c1 c2 c2 a1, coll x a1 b2, coll x b1 c2, para p a1 a2 b1, para p b1 b c ? coll x c1 a2"}, "expect": "proven"}, {"engine": "ag", "name": "IMO 2005 P1: find the extra point automatically", "job": {"points": ["a", "b", "c", "a1", "a2", "b1", "b2", "c1", "c2", "x"], "construction": "a = Pt(0.0, 3.4641016151377544)\nb = Pt(-2.0, 0.0)\nc = Pt(2.0, 0.0)\na1 = Pt(-0.4350517329096339, 0.0)\na2 = Pt(0.9469741497719774, 0.0)\nb1 = Pt(1.217525866454817, 1.3552849549086916)\nb2 = Pt(0.5265129251140116, 2.552154477998579)\nc1 = Pt(-0.7824741335451829, 2.108816660229063)\nc2 = Pt(-1.473487074885988, 0.9119471371391762)\nx = Pt(-0.0, 1.1547005383792515)", "facts": "cong a b b c, cong b c c a, coll a1 b c, coll a2 b c, coll b1 c a, cong a1 a2 a2 b1, coll b2 c a, cong a2 b1 b1 b2, coll c1 a b, cong b1 b2 b2 c1, coll c2 a b, cong b2 c1 c1 c2, cong c1 c2 c2 a1, coll x a1 b2, coll x b1 c2", "goal": "coll x c1 a2", "mode": "auto", "seconds": 60}, "expect": "proven"}, {"engine": "ag", "name": "Midpoint of feet: equal distances", "job": {"construction": "a = Pt(0.13, 0.91)\nb = Pt(-0.62, -0.18)\nc = Pt(0.97, -0.21)\nd = Foot(b, a, c)\ne = Foot(c, a, b)\nm = Mid(b, c)", "points": ["a", "b", "c", "d", "e", "m"], "facts": "coll a c d, perp b d a c, coll a b e, perp c e a b, coll b m c, cong b m m c", "goal": "cong m d m e"}, "expect": "proven"}, {"engine": "ag", "name": "Catches a false goal", "job": {"construction": "a = Pt(0.13, 0.91)\nb = Pt(-0.62, -0.18)\nc = Pt(0.97, -0.21)\nd = Foot(b, a, c)\ne = Foot(c, a, b)\nm = Mid(b, c)", "points": ["a", "b", "c", "d", "e", "m"], "facts": "coll a c d, perp b d a c, coll a b e, perp c e a b, coll b m c, cong b m m c", "goal": "cong m d m a"}, "expect": "goal_false"}, {"engine": "ag", "name": "Checks proof steps", "job": {"construction": "a = Pt(0.13, 0.91)\nb = Pt(-0.62, -0.18)\nc = Pt(0.97, -0.21)\nd = Foot(b, a, c)\ne = Foot(c, a, b)\nm = Mid(b, c)", "points": ["a", "b", "c", "d", "e", "m"], "facts": "coll a c d, perp b d a c, coll a b e, perp c e a b, coll b m c, cong b m m c", "mode": "claims", "claims": ["cyclic b c d e", "cong m b m d", "para d e b c"]}, "expect": "checked", "expect_results": ["follows", "follows", "false"]}, {"engine": "alg", "name": "Median length (identity)", "job": {"params": ["p", "q"], "domain": {"p": [-1, 2], "q": [0.2, 2]}, "model": "B = P(0, 0)\nC = P(1, 0)\nA = P(p, q)\nM = mid(B, C)", "kind": "identity", "goal": "dist2(A, M) - (2*dist2(A, B) + 2*dist2(A, C) - dist2(B, C))/4"}, "expect": "proven"}, {"engine": "alg", "name": "Area in a square (exact value)", "job": {"params": ["t"], "domain": {"t": [0, 1]}, "kind": "value", "model": "A = P(0,0)\nB = P(1,0)\nC = P(1,1)\nD = P(0,1)\nX = onseg(D, C, t)", "goal": "area_abs(A, B, X)"}, "expect": "proven"}, {"engine": "alg", "name": "Euler R \u2265 2r (numeric check)", "job": {"params": ["p", "q"], "domain": {"p": [-1, 2], "q": [0.2, 2]}, "kind": "inequality", "model": "B = P(0, 0)\nC = P(1, 0)\nA = P(p, q)\nO = circumcenter(A, B, C)\nR = dist(O, A)\nr = 2*area_abs(A, B, C)/(dist(A,B)+dist(B,C)+dist(C,A))", "goal": "R - 2*r"}, "expect": "holds_numerically"}, {"engine": "alg", "name": "Nesbitt inequality (certificate)", "job": {"params": ["a", "b", "c"], "domain": {"a": [0.05, 3], "b": [0.05, 3], "c": [0.05, 3]}, "kind": "inequality", "model": "", "goal": "a/(b+c)+b/(c+a)+c/(a+b)-Rational(3,2)", "cert": {"vars": ["x", "y", "z"], "subs": {"a": "x", "b": "y", "c": "z"}}, "seconds": 30}, "expect": "proven"}, {"engine": "alg", "name": "Euler R \u2265 2r via Ravi (certificate)", "job": {"params": ["a", "b", "c"], "domain": {"a": [0.05, 3], "b": [0.05, 3], "c": [0.05, 3]}, "kind": "inequality", "model": "K=sqrt((a+b+c)*(-a+b+c)*(a-b+c)*(a+b-c))/4", "goal": "a*b*c/(4*K)-4*K/(a+b+c)", "cert": {"vars": ["x", "y", "z"], "subs": {"a": "y+z", "b": "z+x", "c": "x+y"}}, "seconds": 30}, "expect": "proven"}, {"engine": "alg", "name": "Catches a false inequality", "job": {"params": ["p", "q"], "domain": {"p": [-1, 2], "q": [0.2, 2]}, "model": "B = P(0, 0)\nC = P(1, 0)\nA = P(p, q)\n", "kind": "inequality", "goal": "dist(A, B) - dist(A, C)"}, "expect": "false"}, {"engine": "alg", "name": "Coordinate proof of incircle facts (core engine)", "job": {"construction": "a = Pt(0.1, 1.2)\nb = Pt(-0.8, -0.3)\nc = Pt(1.1, -0.2)\ni = Incenter(a, b, c)\nd = Foot(i, b, c)\ne = Foot(i, c, a)\nf = Foot(i, a, b)", "facts": "coll b c d, perp i d b c, coll c a e, perp i e c a, coll a b f, perp i f a b", "mode": "bash", "coords": {"a": [0.1, 1.2], "b": [-0.8, -0.3], "c": [1.1, -0.2], "i": [0.13738883067547003, 0.26378606514465486], "d": [0.16439034008727393, -0.24924261367961717], "e": [0.5554352498219437, 0.5623906502492788], "f": [-0.30313851608091014, 0.528102473198483]}, "seconds": 40, "goals": ["cong i d i e", "cyclic a e i f", "cong i d i a"]}, "expect": "done", "expect_bash": ["proven", "proven", "false"]}, {"engine": "alg", "name": "Solver: radical, absolute-value and nested-radical equations", "job": {"mode": "solve", "seconds": 12, "tasks": [{"kind": "equation", "vars": ["x"], "goal": "sqrt(x + 3) = x - 3"}, {"kind": "equation", "vars": ["x"], "goal": "Abs(x - 1) + Abs(x + 2) = 5"}, {"kind": "equation", "vars": ["x"], "goal": "sqrt(x + sqrt(x + 11)) + sqrt(x - sqrt(x + 11)) = 4"}]}, "expect": "done", "expect_bash": ["solved_exact", "solved_exact", "solved_exact"]}, {"engine": "alg", "name": "Solver: systems and Vieta", "job": {"mode": "solve", "seconds": 10, "tasks": [{"kind": "system", "vars": ["x", "y"], "equations": ["x**2 + y**2 = 25", "x - y = 1"]}, {"kind": "system", "vars": ["x", "y", "z"], "equations": ["x+y+z=6", "x*y+y*z+z*x=11", "x*y*z=6"]}]}, "expect": "done", "expect_bash": ["solved_exact", "solved_exact"]}, {"engine": "alg", "name": "Solver: proves Nesbitt and a+b+c=3 inequality, rejects a false one", "job": {"mode": "solve", "seconds": 15, "tasks": [{"kind": "prove", "vars": ["a:positive", "b:positive", "c:positive"], "goal": "a/(b+c) + b/(c+a) + c/(a+b) >= 3/2"}, {"kind": "prove", "vars": ["a:positive", "b:positive", "c:positive"], "given": ["a + b + c = 3"], "goal": "a**2 + b**2 + c**2 >= 3"}, {"kind": "prove", "vars": ["a:positive", "b:positive"], "goal": "a**2 + b**2 >= 3*a*b"}]}, "expect": "done", "expect_bash": ["proven", "proven", "false"]}, {"engine": "alg", "name": "Solver: minimum with proof, sums, sequences, integers", "job": {"mode": "solve", "seconds": 20, "tasks": [{"kind": "extremum", "want": "min", "vars": ["x:positive", "y:positive"], "given": ["x + y = 1"], "goal": "1/x + 4/y"}, {"kind": "evaluate", "vars": ["k:integer"], "goal": "Sum(1/(k*(k+1)), (k, 1, 2024))"}, {"kind": "sequence", "recurrence": "a(n) = a(n-1) - a(n-2)", "initial": {"a(1)": 1, "a(2)": 3}, "goal": "a(2024)"}, {"kind": "integer", "vars": ["x", "y"], "goal": "x**2 - y**2 = 2"}]}, "expect": "done", "expect_bash": ["value_proven", "value_exact", "value_exact", "proven_none"]}, {"engine": "alg", "name": "Solver: an endless program is stopped, the rest still answers", "job": {"mode": "solve", "seconds": 8, "tasks": [{"kind": "code", "code": "while True: pass"}, {"kind": "equation", "vars": ["x"], "goal": "x**2 - 5*x + 6 = 0"}]}, "expect": "done", "expect_bash": ["timeout", "solved_exact"]}, {"engine": "alg", "name": "Solver: combinatorics \u2014 brute force, check a formula, guess Catalan and derangements", "job": {"mode": "solve", "seconds": 25, "tasks": [{"kind": "pattern", "code": "def f(n):\n    return sum(1 for a in range(n+1) for b in range(n+1) if a+b<=n)", "claim": "(n+1)*(n+2)/2"}, {"kind": "pattern", "code": "def f(n):\n    return sum(1 for a in range(n+1) for b in range(n+1) if a+b<=n)", "claim": "n**2+1"}, {"kind": "pattern", "code": "def f(n):\n    c=0\n    for s in itertools.product('()',repeat=2*n):\n        d=0;ok=True\n        for ch in s:\n            d+=1 if ch=='(' else -1\n            if d<0: ok=False;break\n        c+= ok and d==0\n    return c", "n_to": 7}, {"kind": "pattern", "code": "def f(n):\n    return sum(1 for p in itertools.permutations(range(n)) if all(p[i]!=i for i in range(n)))", "n_to": 8}]}, "expect": "done", "expect_bash": ["pattern_verified", "false", "pattern_found", "pattern_found"]}, {"engine": "alg", "name": "Solver: inequalities with xyz = 1 and ab = 4 proved by substitution", "job": {"mode": "solve", "seconds": 12, "tasks": [{"kind": "prove", "vars": ["x:positive", "y:positive", "z:positive"], "given": ["x*y*z = 1"], "goal": "x + y + z >= 3"}, {"kind": "prove", "vars": ["a:positive", "b:positive"], "given": ["a*b = 4"], "goal": "a + b >= 4"}]}, "expect": "done", "expect_bash": ["proven", "proven"]}, {"engine": "alg", "name": "Solver: sum-of-squares proofs (Nesbitt-type, Schur, AM-GM) checked exactly", "job": {"mode": "solve", "seconds": 15, "tasks": [{"kind": "prove", "vars": ["a:positive", "b:positive", "c:positive"], "goal": "(a+b+c)*(1/a+1/b+1/c) >= 9"}, {"kind": "prove", "vars": ["x", "y", "z"], "goal": "x**4 + y**4 + z**4 >= x*y*z*(x + y + z)"}, {"kind": "prove", "vars": ["a:positive", "b:positive", "c:positive"], "goal": "a*(a-b)*(a-c) + b*(b-a)*(b-c) + c*(c-a)*(c-b) >= 0"}]}, "expect": "done", "expect_bash": ["proven", "proven", "proven"]}, {"engine": "alg", "name": "Solver: parameter problems (find m) \u2014 Vi\u00e8te, table of variation, radicals", "job": {"mode": "solve", "seconds": 20, "tasks": [{"kind": "parameter", "vars": ["x:positive"], "param": "m", "goal": "x**2 - 2*m*x + m + 2 = 0", "want": "count", "count": 2}, {"kind": "parameter", "vars": ["x"], "param": "m", "goal": "sqrt(x) + sqrt(4 - x) = m", "given": ["x >= 0", "x <= 4"], "want": "has_solution"}, {"kind": "parameter", "vars": ["x"], "param": "m", "goal": "x**2 + m*x + 1 >= 0", "want": "all_x"}]}, "expect": "done", "expect_bash": ["solved_exact", "solved_exact", "solved_exact"]}]</script>
+<script type="application/json" id="kb-prereqs">{"alg_diff_squares":{"en":"Difference of squares","vi":"Hiệu hai bình phương","uses":[],"tags":["algebra","factorization"]},"alg_square_sum":{"en":"Square of a sum","vi":"Bình phương của một tổng","uses":[],"tags":["algebra","binomial"]},"alg_square_diff":{"en":"Square of a difference","vi":"Bình phương của một hiệu","uses":[],"tags":["algebra","binomial"]},"alg_cube_sum":{"en":"Sum of cubes","vi":"Tổng hai lập phương","uses":[],"tags":["algebra","factorization"]},"alg_cube_diff":{"en":"Difference of cubes","vi":"Hiệu hai lập phương","uses":[],"tags":["algebra","factorization"]},"alg_binom_3":{"en":"Cube of a sum","vi":"Lập phương của một tổng","uses":["alg_square_sum"],"tags":["algebra","binomial"]},"alg_binom_4":{"en":"Fourth power of a sum","vi":"Lũy thừa bậc bốn của một tổng","uses":["alg_binom_3"],"tags":["algebra","binomial"]},"alg_sophie_germain":{"en":"Sophie Germain's identity","vi":"Hằng đẳng thức Sophie Germain","uses":["alg_diff_squares","alg_square_sum"],"tags":["algebra","factorization","olympiad"]},"alg_sum_cubes_3":{"en":"Three-variable sum of cubes identity","vi":"Hằng đẳng thức a^3 + b^3 + c^3 - 3abc","uses":["alg_cube_sum"],"tags":["algebra","factorization","symmetric"]},"alg_sum_cubes_zero":{"en":"Conditional sum of cubes (a + b + c = 0)","vi":"Tổng lập phương khi a + b + c = 0","uses":["alg_sum_cubes_3"],"tags":["algebra","symmetric"]},"alg_trinomial_sq":{"en":"Square of a trinomial","vi":"Bình phương của tổng ba số","uses":["alg_square_sum"],"tags":["algebra","symmetric"]},"alg_lagrange_2":{"en":"Lagrange's identity (2 variables)","vi":"Đẳng thức Lagrange (2 biến)","uses":["alg_square_sum","alg_square_diff"],"tags":["algebra","sum-of-squares"]},"alg_lagrange_3":{"en":"Lagrange's identity (3 variables)","vi":"Đẳng thức Lagrange (3 biến)","uses":["alg_lagrange_2"],"tags":["algebra","sum-of-squares"]},"alg_vieta_quad":{"en":"Vieta's formulas (quadratic)","vi":"Định lý Vi-ét bậc hai","uses":["alg_square_sum"],"tags":["algebra","vieta","quadratic"]},"alg_vieta_quad_cube":{"en":"Vieta cube sum (quadratic)","vi":"Tổng lập phương theo Vi-ét bậc hai","uses":["alg_binom_3","alg_vieta_quad"],"tags":["algebra","vieta","quadratic"]},"alg_newton_p2":{"en":"Newton's power sum (p2)","vi":"Tổng lũy thừa Newton bậc 2","uses":["alg_trinomial_sq"],"tags":["algebra","newton-sums","symmetric"]},"alg_newton_p3":{"en":"Newton's power sum (p3)","vi":"Tổng lũy thừa Newton bậc 3","uses":["alg_sum_cubes_3","alg_newton_p2"],"tags":["algebra","newton-sums","symmetric"]},"alg_telescoping_frac":{"en":"Telescoping partial fraction","vi":"Phân tích phân thức sai phân","uses":[],"tags":["algebra","series"]},"alg_cyclic_sq_diff":{"en":"Sum of pairwise squares identity","vi":"Đẳng thức tổng bình phương hiệu","uses":["alg_square_diff"],"tags":["algebra","sum-of-squares","symmetric"]},"nt_flt":{"en":"Fermat's little theorem","vi":"Định lý nhỏ Fermat","uses":[],"tags":["number-theory","modular","prime"]},"nt_flt_coprime":{"en":"Fermat's little theorem (coprime form)","vi":"Định lý nhỏ Fermat (dạng nguyên tố cùng nhau)","uses":["nt_flt"],"tags":["number-theory","modular","prime"]},"nt_euler":{"en":"Euler's totient theorem","vi":"Định lý Euler","uses":["nt_flt_coprime"],"tags":["number-theory","modular"]},"nt_wilson":{"en":"Wilson's theorem","vi":"Định lý Wilson","uses":[],"tags":["number-theory","modular","prime"]},"nt_gcd_lcm":{"en":"GCD–LCM product identity","vi":"Hệ thức ƯCLN và BCNN","uses":[],"tags":["number-theory","divisibility"]},"nt_bezout_div":{"en":"Bézout linear combination divisibility","vi":"Tính chia hết của tổ hợp tuyến tính (Bézout)","uses":[],"tags":["number-theory","divisibility"]},"nt_crt_compat":{"en":"Chinese Remainder Theorem (coprime moduli)","vi":"Định lý thặng dư Trung Hoa (hai mô-đun nguyên tố cùng nhau)","uses":["nt_gcd_lcm"],"tags":["number-theory","modular","crt"]},"nt_diff_powers":{"en":"Divisibility of a^n - b^n by a - b","vi":"Tính chia hết a^n - b^n chia hết cho a - b","uses":[],"tags":["number-theory","divisibility"]},"nt_sum_odd_powers":{"en":"Divisibility of a^(2k+1) + b^(2k+1) by a + b","vi":"Tính chia hết của tổng lũy thừa bậc lẻ","uses":["nt_diff_powers"],"tags":["number-theory","divisibility"]},"nt_consec_2":{"en":"Product of two consecutive integers is even","vi":"Tích hai số nguyên liên tiếp chia hết cho 2","uses":[],"tags":["number-theory","divisibility"]},"nt_consec_3":{"en":"Product of three consecutive integers is divisible by 6","vi":"Tích ba số nguyên liên tiếp chia hết cho 6","uses":["nt_consec_2","nt_crt_compat"],"tags":["number-theory","divisibility"]},"nt_sq_mod4":{"en":"Square modulo 4","vi":"Số chính phương chia cho 4","uses":[],"tags":["number-theory","modular"]},"nt_sq_mod3":{"en":"Square modulo 3","vi":"Số chính phương chia cho 3","uses":[],"tags":["number-theory","modular"]},"nt_lte_odd":{"en":"Lifting the Exponent (LTE, odd prime, n=p)","vi":"Bổ đề nâng lũy thừa LTE (số nguyên tố lẻ)","uses":["nt_diff_powers"],"tags":["number-theory","lte","olympiad"]},"nt_legendre_2":{"en":"Legendre's formula bound for v_2(n!)","vi":"Chặn trên công thức Legendre cho v_2(n!)","uses":[],"tags":["number-theory","legendre"]},"nt_euclid_coprime":{"en":"Euclid's lemma (coprime divisor)","vi":"Bổ đề Euclid","uses":["nt_bezout_div"],"tags":["number-theory","divisibility"]},"ineq_bernoulli":{"en":"Bernoulli's inequality","vi":"Bất đẳng thức Bernoulli","uses":[],"tags":["inequality","bernoulli"]},"ineq_bernoulli_frac":{"en":"Bernoulli's inequality (fractional exponent)","vi":"Bất đẳng thức Bernoulli (số mũ nhỏ hơn 1)","uses":["ineq_bernoulli"],"tags":["inequality","bernoulli","radical"]},"ineq_amgm_2":{"en":"AM-GM inequality (2 variables)","vi":"Bất đẳng thức Cô-si (AM-GM) 2 số","uses":["alg_square_diff"],"tags":["inequality","am-gm"]},"ineq_amgm_recip":{"en":"Reciprocal sum AM-GM","vi":"Tổng nghịch đảo AM-GM","uses":["ineq_amgm_2"],"tags":["inequality","am-gm"]},"ineq_amgm_3":{"en":"AM-GM inequality (3 variables)","vi":"Bất đẳng thức Cô-si (AM-GM) 3 số","uses":["alg_sum_cubes_3"],"tags":["inequality","am-gm","symmetric"]},"ineq_cs_2":{"en":"Cauchy–Schwarz inequality (2 pairs)","vi":"Bất đẳng thức Bunyakovsky (Cauchy–Schwarz) 2 cặp","uses":["alg_lagrange_2"],"tags":["inequality","cauchy-schwarz"]},"ineq_cs_3":{"en":"Cauchy–Schwarz inequality (3 pairs)","vi":"Bất đẳng thức Bunyakovsky (Cauchy–Schwarz) 3 cặp","uses":["alg_lagrange_3"],"tags":["inequality","cauchy-schwarz"]},"ineq_engel_2":{"en":"Cauchy–Schwarz in Engel form (Titu's lemma, 2 terms)","vi":"Bất đẳng thức Cauchy–Schwarz dạng cộng mẫu (2 số)","uses":["ineq_cs_2"],"tags":["inequality","cauchy-schwarz","titu"]},"ineq_engel_3":{"en":"Cauchy–Schwarz in Engel form (Titu's lemma, 3 terms)","vi":"Bất đẳng thức Cauchy–Schwarz dạng cộng mẫu (3 số)","uses":["ineq_cs_3"],"tags":["inequality","cauchy-schwarz","titu"]},"ineq_nesbitt":{"en":"Nesbitt's inequality","vi":"Bất đẳng thức Nesbitt","uses":["ineq_engel_3"],"tags":["inequality","symmetric","olympiad"]},"ineq_nesbitt_4":{"en":"Four-variable Nesbitt-type inequality","vi":"Bất đẳng thức Nesbitt 4 biến","uses":["ineq_engel_2"],"tags":["inequality","cyclic","olympiad"]},"ineq_schur_3":{"en":"Schur's inequality (degree 3)","vi":"Bất đẳng thức Schur bậc 3","uses":[],"tags":["inequality","schur","symmetric"]},"ineq_schur_4":{"en":"Schur's inequality (degree 4)","vi":"Bất đẳng thức Schur bậc 4","uses":["ineq_schur_3"],"tags":["inequality","schur","symmetric"]},"ineq_schur_pq":{"en":"Schur's inequality (p-q-r form)","vi":"Bất đẳng thức Schur dạng p-q-r","uses":["ineq_schur_3"],"tags":["inequality","schur","symmetric"]},"ineq_vasc":{"en":"Vasc's inequality","vi":"Bất đẳng thức Vasc","uses":[],"tags":["inequality","cyclic","olympiad"]},"ineq_sq_ge_pair":{"en":"Sum of squares >= pairwise products","vi":"Tổng bình phương lớn hơn hoặc bằng tổng tích đôi","uses":["alg_cyclic_sq_diff"],"tags":["inequality","symmetric"]},"ineq_sum_sq_3":{"en":"Square of sum >= 3 times pairwise sum","vi":"(a + b + c)^2 >= 3(ab + bc + ca)","uses":["ineq_sq_ge_pair","alg_trinomial_sq"],"tags":["inequality","symmetric"]},"ineq_prod_8abc":{"en":"Product of pairwise sums >= 8abc","vi":"(a+b)(b+c)(c+a) >= 8abc","uses":["ineq_amgm_2"],"tags":["inequality","am-gm","symmetric"]},"ineq_prod_8_9":{"en":"Pairwise-sum product >= (8/9)(a+b+c)(ab+bc+ca)","vi":"Bất đẳng thức (a+b)(b+c)(c+a) >= (8/9)(a+b+c)(ab+bc+ca)","uses":["ineq_amgm_3"],"tags":["inequality","symmetric"]},"ineq_tangent_sqrt":{"en":"Tangent-line bound for sqrt(x) at x = 1","vi":"Bất đẳng thức tiếp tuyến cho căn bậc hai tại x = 1","uses":["ineq_amgm_2"],"tags":["inequality","tangent-line","radical"]},"ineq_tangent_cbrt":{"en":"Tangent-line bound for cbrt(x) at x = 1","vi":"Bất đẳng thức tiếp tuyến cho căn bậc ba tại x = 1","uses":["ineq_amgm_3"],"tags":["inequality","tangent-line","radical"]},"ineq_tangent_recip":{"en":"Tangent-line bound for 1/x at x = 1","vi":"Bất đẳng thức tiếp tuyến 1/x >= 2 - x","uses":["alg_square_diff"],"tags":["inequality","tangent-line"]},"ineq_tangent_cube":{"en":"Tangent-line bound for x^3 at x = 1","vi":"Bất đẳng thức tiếp tuyến x^3 >= 3x - 2","uses":["ineq_amgm_3"],"tags":["inequality","tangent-line"]},"ineq_tangent_exp":{"en":"Exponential tangent-line inequality e^x >= 1 + x","vi":"Bất đẳng thức tiếp tuyến hàm mũ e^x >= 1 + x","uses":[],"tags":["inequality","tangent-line","transcendental"]},"ineq_tangent_log":{"en":"Logarithm tangent-line inequality ln(x) <= x - 1","vi":"Bất đẳng thức tiếp tuyến logarit ln(x) <= x - 1","uses":["ineq_tangent_exp"],"tags":["inequality","tangent-line","transcendental"]},"ineq_minkowski_2":{"en":"Minkowski inequality (2D)","vi":"Bất đẳng thức Minkowski (2 chiều)","uses":["ineq_cs_2"],"tags":["inequality","minkowski","radical"]},"trig_pythag":{"en":"Pythagorean trigonometric identity","vi":"Hệ thức lượng giác cơ bản sin^2 + cos^2 = 1","uses":["geom_pythagoras"],"tags":["trigonometry"]},"trig_sin_2x":{"en":"Double-angle sine formula","vi":"Công thức nhân đôi sin(2x)","uses":["trig_sin_add"],"tags":["trigonometry","double-angle"]},"trig_cos_2x":{"en":"Double-angle cosine formula","vi":"Công thức nhân đôi cos(2x)","uses":["trig_cos_add"],"tags":["trigonometry","double-angle"]},"trig_cos_2x_cos":{"en":"Double-angle cosine (in terms of cos)","vi":"Công thức cos(2x) = 2cos^2(x) - 1","uses":["trig_cos_2x","trig_pythag"],"tags":["trigonometry","double-angle"]},"trig_cos_2x_sin":{"en":"Double-angle cosine (in terms of sin)","vi":"Công thức cos(2x) = 1 - 2sin^2(x)","uses":["trig_cos_2x","trig_pythag"],"tags":["trigonometry","double-angle"]},"trig_sin_3x":{"en":"Triple-angle sine formula","vi":"Công thức nhân ba sin(3x)","uses":["trig_sin_add","trig_sin_2x","trig_cos_2x_sin"],"tags":["trigonometry"]},"trig_cos_3x":{"en":"Triple-angle cosine formula","vi":"Công thức nhân ba cos(3x)","uses":["trig_cos_add","trig_sin_2x","trig_cos_2x_cos"],"tags":["trigonometry"]},"trig_sin_add":{"en":"Sine angle-addition formula","vi":"Công thức cộng sin(x + y)","uses":[],"tags":["trigonometry","addition"]},"trig_cos_add":{"en":"Cosine angle-addition formula","vi":"Công thức cộng cos(x + y)","uses":[],"tags":["trigonometry","addition"]},"trig_sum_to_prod_sin":{"en":"Sum-to-product formula (sine)","vi":"Công thức biến đổi tổng thành tích (sin)","uses":["trig_sin_add"],"tags":["trigonometry","sum-to-product"]},"trig_sum_to_prod_cos":{"en":"Sum-to-product formula (cosine)","vi":"Công thức biến đổi tổng thành tích (cos)","uses":["trig_cos_add"],"tags":["trigonometry","sum-to-product"]},"trig_prod_to_sum":{"en":"Product-to-sum formula (sin*cos)","vi":"Công thức biến đổi tích thành tổng","uses":["trig_sin_add"],"tags":["trigonometry","product-to-sum"]},"trig_tan_triangle":{"en":"Triangle tangent identity","vi":"Đẳng thức tan A + tan B + tan C = tan A tan B tan C","uses":["trig_sin_add","trig_cos_add"],"tags":["trigonometry","triangle"]},"trig_law_of_sines":{"en":"Law of sines","vi":"Định lý sin trong tam giác","uses":[],"tags":["trigonometry","geometry","triangle"]},"geom_law_of_cosines":{"en":"Law of cosines","vi":"Định lý cô-sin trong tam giác","uses":["geom_pythagoras"],"tags":["geometry","trigonometry","triangle"]},"geom_pythagoras":{"en":"Pythagorean theorem","vi":"Định lý Py-ta-go","uses":[],"tags":["geometry","right-triangle","pythagoras"]},"geom_pythagoras_conv":{"en":"Converse of the Pythagorean theorem","vi":"Định lý Py-ta-go đảo","uses":["geom_law_of_cosines"],"tags":["geometry","right-triangle","pythagoras","converse"]},"geom_right_alt":{"en":"Right-triangle altitude theorem","vi":"Hệ thức đường cao trong tam giác vuông","uses":["geom_pythagoras"],"tags":["geometry","right-triangle"]},"geom_right_leg":{"en":"Right-triangle leg projection theorem","vi":"Hệ thức cạnh góc vuông và hình chiếu","uses":["geom_pythagoras","geom_right_alt"],"tags":["geometry","right-triangle"]},"geom_stewart":{"en":"Stewart's theorem","vi":"Định lý Stewart","uses":["geom_law_of_cosines"],"tags":["geometry","triangle","cevian"]},"geom_apollonius":{"en":"Apollonius' median theorem","vi":"Công thức đường trung tuyến (Apollonius)","uses":["geom_stewart"],"tags":["geometry","triangle","median"]},"geom_angle_bisector":{"en":"Angle bisector theorem","vi":"Định lý đường phân giác","uses":["trig_law_of_sines"],"tags":["geometry","triangle","bisector"]},"geom_angle_bisector_len":{"en":"Angle bisector length formula","vi":"Công thức độ dài đường phân giác","uses":["geom_stewart","geom_angle_bisector"],"tags":["geometry","triangle","bisector"]},"geom_power_secants":{"en":"Power of a point (two secants)","vi":"Phương tích của một điểm (hai cát tuyến)","uses":[],"tags":["geometry","circle","power"]},"geom_power_tangent":{"en":"Power of a point (tangent–secant)","vi":"Phương tích (tiếp tuyến và cát tuyến)","uses":["geom_pythagoras","geom_power_secants"],"tags":["geometry","circle","power"]},"geom_ptolemy":{"en":"Ptolemy's theorem","vi":"Định lý Ptolemy","uses":[],"tags":["geometry","cyclic","quadrilateral"]},"geom_ptolemy_ineq":{"en":"Ptolemy's inequality","vi":"Bất đẳng thức Ptolemy","uses":["geom_ptolemy"],"tags":["geometry","inequality","quadrilateral"]},"geom_heron":{"en":"Heron's formula","vi":"Công thức Heron","uses":["geom_law_of_cosines","trig_pythag","alg_diff_squares"],"tags":["geometry","triangle","area"]},"geom_brahmagupta":{"en":"Brahmagupta's formula","vi":"Công thức Brahmagupta","uses":["geom_law_of_cosines","geom_heron"],"tags":["geometry","cyclic","quadrilateral","area"]},"geom_area_rs":{"en":"Triangle area via inradius (K = rs)","vi":"Diện tích tam giác theo bán kính nội tiếp S = pr","uses":[],"tags":["geometry","triangle","area","incircle"]},"geom_area_4R":{"en":"Triangle area via circumradius (K = abc / 4R)","vi":"Diện tích tam giác theo bán kính ngoại tiếp S = abc/(4R)","uses":["trig_law_of_sines"],"tags":["geometry","triangle","area","circumcircle"]},"geom_euler_ineq":{"en":"Euler's inequality (R >= 2r)","vi":"Bất đẳng thức Euler (R >= 2r)","uses":[],"tags":["geometry","inequality","triangle","euler"]},"geom_triangle_ineq_sq":{"en":"Triangle side inequality (a^2+b^2+c^2 < 2(ab+bc+ca))","vi":"Bất đẳng thức cạnh tam giác","uses":[],"tags":["geometry","inequality","triangle"]}}</script>
 <script type="text/plain" data-pyfile="parse.py"># Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -19435,16 +19436,42 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (isSel(R)) { updateSolTools(R); setMD(el.solution, text, false, solOpts(R)); if (final) { attachSolutionPractice(R); renderCoach(R); applyStudyVeil(R); renderWalk(R); renderGuide(R); } }
   }
 
-  async function writeTrack(R, t, signal) {
+  async function writeTrack(R, t, signal, forceRewrite) {
     const v = R.view;
     const tr = v.tracks[t];
-    tr.status = "writing"; tr.steps = []; tr.error = null;
+    const th = v.plan && v.plan.theorems[t];
+    tr.status = "writing"; tr.steps = []; tr.error = null; tr.reused = false;
     [...v.cardCache.keys()].forEach((k) => { if (k.startsWith(t + "-")) v.cardCache.delete(k); });
+    // Reuse a previously written lesson for the same (theorem, language, level) without a Claude call (Job 9)
+    if (!forceRewrite && th && typeof PathTracks !== "undefined" && typeof trackLevelKey === "function") {
+      const hit = PathTracks.get(th.name, R.ctx.lang, trackLevelKey(R.ctx));
+      if (hit && Array.isArray(hit.steps) && hit.steps.length) {
+        tr.steps = JSON.parse(JSON.stringify(hit.steps));
+        tr.status = "done";
+        tr.reused = true;
+        if (R.usage) R.usage.saved = (R.usage.saved || 0) + 1;
+        if (Array.isArray(hit.mcqs) && hit.mcqs.length && !v.mcqs.some((m) => m.thm === t + 1)) {
+          hit.mcqs.forEach((m) => {
+            const copy = Object.assign({}, m, { thm: t + 1 });
+            v.mcqs.push(copy);
+            if (isSel(R)) el.quiz.appendChild(mcqCard(copy, v.mcqs.length - 1));
+          });
+          if (isSel(R)) updateScore();
+        }
+        if (isSel(R)) { renderOverview(); renderUsage(R); if (v.pos.t === t) showNode(v.pos); }
+        Hub.recordUse(R);
+        saveRunSoon(R);
+        return;
+      }
+    }
     if (isSel(R)) { renderOverview(); if (v.pos.t === t) showNode(v.pos); }
     try {
       const res = await sample(trackPrompt(R.ctx, t), heavyOptsFor(R, { effort: "medium", signal, onText: ({ text }) => applyTrack(R, t, text, false) }));
       applyTrack(R, t, res.text, true);
       if (!tr.steps.length) { tr.status = "error"; tr.error = "This part came back in an unexpected format."; }
+      else if (th && typeof PathTracks !== "undefined" && typeof trackLevelKey === "function") {
+        PathTracks.put(th.name, R.ctx.lang, trackLevelKey(R.ctx), tr.steps, v.mcqs.filter((m) => m.thm === t + 1));
+      }
     } catch (e) {
       if (e && e.text) applyTrack(R, t, e.text, true);
       tr.status = tr.steps.length ? "done" : "error";
@@ -19476,7 +19503,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   async function retryTrack(R, t) {
     if (!sample || !R) return;
     const c = new AbortController();
-    try { await writeTrack(R, t, c.signal); } catch (e) { /* the card shows the error */ }
+    try { await writeTrack(R, t, c.signal, true); } catch (e) { /* the card shows the error */ }
   }
 
   // ---------- algebra solver: a portfolio of exact + numeric methods, each with a hard time limit ----------
@@ -19838,6 +19865,11 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       runStatus(R, "Finding the theorems this solution stands on, and how to build each from your background…");
       R.view.planPending = true;
       R.view.plan = { start: "", theorems: [], finish: "" };
+      if (typeof usedTheoremsFor === "function") {
+        const usedInfo = usedTheoremsFor(R);
+        ctx.usedTheorems = usedInfo.theorems;
+        ctx.coveredPrereqs = usedInfo.dropped;
+      }
       if (isSel(R)) { renderOverview(); showNode(R.view.pos); }
       const planRes = await sample(planPrompt(ctx), heavyOptsFor(R, { effort: "medium", signal, onText: ({ text }) => applyPlan(R, text, false) }));
       const plan = applyPlan(R, planRes.text, true);
@@ -19845,6 +19877,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         if (isSel(R)) showRaw(planRes.text);
         throw { code: "bad_plan" };
       }
+      if (typeof checkPlanMcqs === "function") await checkPlanMcqs(R, signal);
       ctx.plan = R.view.plan;
       await mapMechanics(R, signal);
       Hub.recordUse(R);
@@ -20084,6 +20117,116 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     R.scout.seconds = Math.round((Date.now() - R.scout.t0) / 100) / 10;
     return r && SCOUT_CERTAIN.includes(r.status) ? { tasks: [sc.task], results: [r] } : null;
   }
+  // ---------- actually-used theorems & KB prerequisite ordering (Job 9) ----------
+  function usedTheoremsFor(R) {
+    const raw = [];
+    const seen = new Set();
+    const push = (name, kbId) => {
+      const s = String(name || "").trim();
+      const k = kbId || Hub.norm(s);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      raw.push({ name: s || k, kbId: kbId || null });
+    };
+    const vi = isVi(R);
+    // 1. Named geometry theorems from AlphaGeometry / DDAR
+    if (R && R.ag) {
+      (R.ag.theorems || []).forEach((th) => {
+        if (th && th.name) push(th.name);
+      });
+      (R.ag.goals || []).forEach((g) => {
+        if (g && g.theorem) push(typeof g.theorem === "string" ? g.theorem : g.theorem.name);
+      });
+    }
+    // 2. Solver results: theorem_chain (Job 6), lemma_chain, proof_bank
+    if (R && R.solver && Array.isArray(R.solver.results)) {
+      R.solver.results.forEach((r) => {
+        if (!r || r.status !== "proven") return;
+        if (r.theorem_chain) {
+          const used = r.theorem_chain.theorems_used || [];
+          if (used.length) {
+            used.forEach((u) => push(vi ? (u.name_vi || u.name) : (u.name || u.name_vi), u.id));
+          } else if (r.theorem_chain.theorem_name) {
+            push(vi ? (r.theorem_chain.theorem_name_vi || r.theorem_chain.theorem_name) : r.theorem_chain.theorem_name, r.theorem_chain.theorem_id);
+          }
+        }
+        if (r.certificate === "lemma_chain" || /lemma/i.test(String(r.certificate || ""))) {
+          const ev = String(r.evidence || "");
+          const fams = [
+            [/AM[-–\s]?GM|Cô-si/i, "ineq_amgm_3", vi ? "Bất đẳng thức Cô-si (AM-GM)" : "AM-GM inequality"],
+            [/Cauchy|Bunyakovsky|Engel|CS/i, "ineq_cs_3", vi ? "Bất đẳng thức Cauchy–Schwarz" : "Cauchy–Schwarz inequality"],
+            [/Schur/i, "ineq_schur_3", vi ? "Bất đẳng thức Schur" : "Schur's inequality"],
+            [/Hölder|Holder/i, null, vi ? "Bất đẳng thức Hölder" : "Hölder's inequality"],
+            [/Minkowski/i, "ineq_minkowski_2", vi ? "Bất đẳng thức Minkowski" : "Minkowski inequality"],
+            [/Nesbitt/i, "ineq_nesbitt_3", vi ? "Bất đẳng thức Nesbitt" : "Nesbitt's inequality"],
+            [/Bernoulli/i, "ineq_bernoulli", vi ? "Bất đẳng thức Bernoulli" : "Bernoulli's inequality"],
+            [/Chebyshev/i, null, vi ? "Bất đẳng thức Chebyshev" : "Chebyshev's sum inequality"],
+            [/tangent/i, "ineq_tangent_sqrt", vi ? "Phương pháp tiếp tuyến" : "Tangent-line method"]
+          ];
+          fams.forEach(([re, kbId, label]) => { if (re.test(ev)) push(label, kbId); });
+        }
+        if (r.proof_bank) {
+          const pb = r.proof_bank;
+          if (pb.statement) push(pb.statement);
+          else if (pb.entry) push(pb.entry);
+        }
+      });
+    }
+    if (!raw.length) return { theorems: [], dropped: [] };
+    const covered = typeof PathTracks !== "undefined" ? PathTracks.coveredSet(R.ctx.lang, trackLevelKey(R.ctx)) : new Set();
+    const res = typeof KBPrereqs !== "undefined" ? KBPrereqs.orderWithPrereqs(raw, covered, vi) : { theorems: raw.map((x) => ({ name: x.name, kbId: x.kbId, isPrereq: false })), dropped: [] };
+    // Keep the fixed list focused (at most 5 theorems)
+    return { theorems: res.theorems.slice(0, 5), dropped: res.dropped };
+  }
+
+  // Extract a simple computational verification task from a quiz MCQ (when marked with <engine> or an explicit numeric/equality claim)
+  function mcqEngineTask(m) {
+    if (!m) return null;
+    if (m.engine && typeof m.engine === "object" && m.engine.kind) return m.engine;
+    const ans = Array.isArray(m.options) && m.correct != null ? String(m.options[m.correct] || "") : "";
+    const qText = String(m.q || "");
+    // Only auto-check clean explicit evaluation questions like "Compute / Evaluate / What is the value of $expr$"
+    if (!/\b(value of|equals|evaluate|compute|tính giá trị|bằng bao nhiêu)\b/i.test(qText)) return null;
+    const mExpr = qText.match(/\$([^$]{2,60})\$/);
+    const mAns = ans.match(/^\s*\$?\s*([-+]?\d+(?:\s*\/\s*\d+)?)\s*\$?\s*$/);
+    if (!mExpr || !mAns) return null;
+    const expr = mExpr[1].replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1)/($2)").replace(/\\sqrt\{([^{}]+)\}/g, "sqrt($1)").replace(/\\cdot/g, "*").replace(/\^/g, "**");
+    if (/[\\a-zA-Z]{2,}/.test(expr.replace(/sqrt|sin|cos|tan|log|exp|pi/g, ""))) return null;
+    if (/[a-zA-Z]/.test(expr.replace(/sqrt|sin|cos|tan|log|exp|pi/g, ""))) return null;
+    return { kind: "evaluate", goal: expr, claim: mAns[1].replace(/\s+/g, "") };
+  }
+
+  async function checkPlanMcqs(R, signal) {
+    if (!R || !R.view || !Array.isArray(R.view.mcqs) || !R.view.mcqs.length) return;
+    if (ALG.state === "failed") return;
+    const toCheck = [];
+    R.view.mcqs.forEach((m, idx) => {
+      const task = mcqEngineTask(m);
+      if (task) toCheck.push({ idx, m, task });
+    });
+    if (!toCheck.length) return;
+    try {
+      const out = await ALG.run({ mode: "solve", tasks: toCheck.map((x, i) => Object.assign({ id: "q" + i }, x.task)), seconds: Math.min(20, 4 + 3 * toCheck.length) }, 45000);
+      if (signal && signal.aborted) return;
+      const badIndices = new Set();
+      toCheck.forEach((x, i) => {
+        const r = out && out.results && out.results[i];
+        if (!r) return;
+        const cc = r.claim_check;
+        const bad = r.status === "false" || (cc && (cc.matches === false || cc.count_matches === false || (cc.invalid && cc.invalid.length)));
+        if (bad) badIndices.add(x.idx);
+      });
+      if (!badIndices.size) return;
+      // Drop refuted quiz questions so a wrong computational answer is never shown
+      R.view.mcqs = R.view.mcqs.filter((_, idx) => !badIndices.has(idx));
+      if (isSel(R)) {
+        el.quiz.innerHTML = "";
+        R.view.mcqs.forEach((m, i) => el.quiz.appendChild(mcqCard(m, i)));
+        updateScore();
+      }
+    } catch (e) {}
+  }
+
   // ---------- quiz answers feed the hub ----------
   function onQuizAnswered(R, m, ok) {
     if (!R || R.demo) return;
@@ -20131,7 +20274,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       solutionFinal: !!R.solutionFinal,
       badge: R.badge, solMeta: R.solMeta, checks: R.checks, issues: R.issues, issuesLabel: R.issuesLabel, checkSummary: R.checkSummary,
       sources: R.sources, toolLog: R.toolLog.slice(-60), engineTools: R.engineTools || null, research: R.research ? researchRecord(R.research) : null, earlyFormat: R.earlyFormat || null, statusText: R.statusText, statusError: R.statusError,
-      plan: v.plan, mcqs: v.mcqs, tracks: v.tracks.map((tr) => ({ status: tr.status, steps: tr.steps, error: tr.error || null })),
+      plan: v.plan, mcqs: v.mcqs, tracks: v.tracks.map((tr) => ({ status: tr.status, steps: tr.steps, error: tr.error || null, reused: !!tr.reused })),
       done: [...v.done], review: [...v.review], answered: v.answered, correct: v.correct, pos: v.pos, activeQ: v.activeQ,
       sectionPractice: v.sectionPractice, mechMap: R.mechMap, mechInfo: R.mechInfo || [],
       ag: R.ag || null, alg: R.alg || null, useAG: R.useAG !== false,
@@ -20172,7 +20315,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     v.plan = rec.plan || null;
     R.ctx.plan = v.plan;
     v.mcqs = rec.mcqs || [];
-    v.tracks = (rec.tracks || []).map((tr) => ({ status: tr.status === "writing" || tr.status === "pending" ? (tr.steps && tr.steps.length ? "done" : "error") : tr.status, steps: tr.steps || [], error: tr.error || (tr.status === "writing" || tr.status === "pending" ? "This part wasn't finished." : null) }));
+    v.tracks = (rec.tracks || []).map((tr) => ({ status: tr.status === "writing" || tr.status === "pending" ? (tr.steps && tr.steps.length ? "done" : "error") : tr.status, steps: tr.steps || [], reused: !!tr.reused, error: tr.error || (tr.status === "writing" || tr.status === "pending" ? "This part wasn't finished." : null) }));
     v.done = new Set(rec.done || []);
     v.review = new Set(rec.review || []);
     v.answered = rec.answered || 0; v.correct = rec.correct || 0;
@@ -20288,7 +20431,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const n = stepCount(t);
     let d = 0;
     for (let s = 0; s < n; s++) if (view.done.has(t + "-" + s)) d++;
-    return d === n ? "Done ✓" : d ? d + " of " + n + " done" : "";
+    const reusedLbl = tr.reused ? (uiVi() ? "từ lộ trình trước của bạn" : "from your earlier path") : "";
+    const prog = d === n ? "Done ✓" : d ? d + " of " + n + " done" : "";
+    return prog && reusedLbl ? prog + " · " + reusedLbl : (prog || reusedLbl);
   }
   function renderOverview() {
     const box = el.overview;
@@ -21260,6 +21405,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 
   function planPrompt(ctx) {
     const focused = !!ctx.stuck;
+    const used = Array.isArray(ctx.usedTheorems) && ctx.usedTheorems.length ? ctx.usedTheorems : null;
+    const covered = Array.isArray(ctx.coveredPrereqs) && ctx.coveredPrereqs.length ? ctx.coveredPrereqs : null;
     return [
       "You design learning paths that build every idea from what a student already knows.",
       "",
@@ -21268,10 +21415,14 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "PROBLEM AND ITS CHECKED SOLUTION:",
       ctx.solution,
       "",
+      used ? "THEOREMS ACTUALLY USED BY THE VERIFIED SOLUTION (fixed list, already ordered prerequisites-first — use these exact theorems instead of guessing what the solution used):\n" + used.map((t, i) => (i + 1) + ". " + t.name + (t.isPrereq ? " (prerequisite)" : "")).join("\n") + "\n" : "",
+      covered ? "PREREQUISITES ALREADY COVERED IN EARLIER PATHS (do not add them as separate theorems; the student already studied them): " + covered.join(", ") + "\n" : "",
       "TASK:",
-      focused
-        ? "1. List the founding theorems involved in the student's difficulty: the 1–2 key theorems, identities or techniques they need to get past exactly that point."
-        : "1. List the FOUNDING THEOREMS of the solution: the 2–4 key theorems, identities or techniques the solution stands on (what a student must know to have found it).",
+      used
+        ? "1. Use the FIXED LIST of theorems above in that exact order (you may keep their exact names in " + ctx.lang + "). Do not invent unrelated theorems."
+        : focused
+          ? "1. List the founding theorems involved in the student's difficulty: the 1–2 key theorems, identities or techniques they need to get past exactly that point."
+          : "1. List the FOUNDING THEOREMS of the solution: the 2–4 key theorems, identities or techniques the solution stands on (what a student must know to have found it).",
       "2. For EACH founding theorem, plan a chain that builds it from the student's background: what they know → A → B → … → the theorem. Each step is one small new idea that follows from the step before. Use 1–4 steps: fewer when the theorem is close to what they know (1 refresher step if they already know it well), more when it is far. Never assume anything from the profile's gaps list without building it.",
       "3. Order the theorems so that a later chain may use an earlier theorem.",
       "",
@@ -21286,7 +21437,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       "(1–4 <s> lines; do not include the theorem itself, it is added at the end of the chain automatically)",
       "</chain>",
       "</theorem>",
-      focused ? "(repeat for 1–2 theorems)" : "(repeat for 2–4 theorems)",
+      used ? "(write one <theorem> block for each of the " + used.length + " theorems listed above)" : (focused ? "(repeat for 1–2 theorems)" : "(repeat for 2–4 theorems)"),
       "<finish>3–5 plain sentences: how the theorems together give the solution, in the order the solution uses them.</finish>",
       "<mcq>",
       "<topic>name of the theorem being checked</topic>",
@@ -26643,27 +26794,67 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const res = await sample(practicePrompt(R.ctx), modelOptsFor(R, { effort: "medium", cache: false }));
       const set = parseJsonTag(res.text, "practice");
       if (!set || !Array.isArray(set.levels)) throw { code: "bad_output" };
-      // check every computable answer key with the engine; drop the items whose key is wrong
+      // check every computable answer key (free-response AND computational MCQ) with the engine;
+      // regenerate any wrong items once, re-check, and drop items that are still wrong (Job 9)
       P.busy = "check"; renderPractice(R);
-      const checks = [];
-      set.levels.forEach((L) => (L.items || []).forEach((it) => {
-        it.marks = Number(it.marks) || ({ understand: 1, apply: 2, hard: 3 }[L.level] || 1);
-        if (it.type === "free" && it.engine && typeof it.engine === "object") checks.push(it);
-      }));
-      if (checks.length) {
-        const out = await ALG.run({ mode: "solve", tasks: checks.map((it, i) => Object.assign({ id: "p" + i }, it.engine, claimFor(it.engine, it.answer) ? { claim: claimFor(it.engine, it.answer) } : {})), seconds: Math.min(40, 5 + 4 * checks.length) }, 90000);
-        checks.forEach((it, i) => {
+      async function verifyPracticeItems(items) {
+        const checks = [];
+        items.forEach((it) => {
+          if (it && it.engine && typeof it.engine === "object") {
+            const ans = it.type === "mcq" && Array.isArray(it.choices) ? it.choices[Number(it.answer)] : it.answer;
+            checks.push({ it, ans });
+          }
+        });
+        if (!checks.length) return;
+        const out = await ALG.run({ mode: "solve", tasks: checks.map(({ it, ans }, i) => Object.assign({ id: "p" + i }, it.engine, claimFor(it.engine, ans) ? { claim: claimFor(it.engine, ans) } : {})), seconds: Math.min(40, 5 + 4 * checks.length) }, 90000);
+        checks.forEach(({ it }, i) => {
           const r = out && out.results && out.results[i];
           if (!r) { it.keyCheck = "unchecked"; return; }
           const cc = r.claim_check;
-          const bad = r.status === "false" && it.engine.kind === "prove" || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
+          const bad = (r.status === "false" && it.engine.kind === "prove") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
           it.keyCheck = bad ? "wrong" : ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status) ? "checked" : "unchecked";
           if (bad) it.engineAnswer = r.answer_latex || "";
         });
       }
-      set.levels.forEach((L) => { L.items = (L.items || []).filter((it) => it.keyCheck !== "wrong").slice(0, 4); });
+      const allItems = [];
+      set.levels.forEach((L) => (L.items || []).forEach((it) => {
+        it.marks = Number(it.marks) || ({ understand: 1, apply: 2, hard: 3 }[L.level] || 1);
+        allItems.push(it);
+      }));
+      await verifyPracticeItems(allItems);
+      const wrongList = [];
+      set.levels.forEach((L) => (L.items || []).forEach((it, idx) => {
+        if (it.keyCheck === "wrong") wrongList.push({ level: L.level, L, idx, it });
+      }));
+      if (wrongList.length) {
+        try {
+          const fixPrompt = [
+            "The algebra engine rejected the answer key on the practice item(s) below. Rewrite EACH item cleanly with a verified correct answer (and matching engine task).",
+            "",
+            wrongList.map((w, i) => (i + 1) + ". [" + w.level + "] " + w.it.q + " | claimed answer: " + (w.it.answer ?? "") + (w.it.engineAnswer ? " | engine found: " + w.it.engineAnswer : "")).join("\n"),
+            "",
+            "Write in " + R.ctx.lang + ". OUTPUT only: <practice>{\"items\": [ ... same item JSON schema, one per rejected item in order ... ]}</practice>"
+          ].join("\n");
+          const fixRes = await sample(fixPrompt, lightOptsFor(R, { effort: "medium", cache: false }));
+          const fixed = parseJsonTag(fixRes.text, "practice");
+          if (fixed && Array.isArray(fixed.items)) {
+            const repls = fixed.items.slice(0, wrongList.length).filter((x) => x && typeof x === "object");
+            repls.forEach((it, i) => { it.marks = wrongList[i].it.marks; });
+            await verifyPracticeItems(repls);
+            repls.forEach((it, i) => {
+              if (it.keyCheck !== "wrong") wrongList[i].L.items[wrongList[i].idx] = it;
+            });
+          }
+        } catch (e) {}
+      }
+      let dropped = 0;
+      set.levels.forEach((L) => {
+        const beforeLen = (L.items || []).length;
+        L.items = (L.items || []).filter((it) => it.keyCheck !== "wrong").slice(0, 4);
+        dropped += Math.max(0, beforeLen - L.items.length);
+      });
       P.set = set; P.answers = {};
-      P.dropped = checks.filter((it) => it.keyCheck === "wrong").length;
+      P.dropped = dropped;
     } catch (e) {
       P.error = e && e.code === "bad_output" ? T(R, "Bộ luyện tập trả về không đọc được. Bấm lại nhé.", "The practice set came back unreadable. Press the button again.") : errorCopy(e).replace(" What finished is kept; press Build my path to try again.", "");
     }
@@ -30249,6 +30440,179 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     }
   };
 
+  // ---------- KB prerequisites graph & reusable theorem tracks (Job 9) ----------
+  const KBPrereqs = {
+    graph: null,
+    byName: null,
+    load() {
+      if (this.graph) return this.graph;
+      this.graph = {};
+      this.byName = new Map();
+      try {
+        const elKb = q("#kb-prereqs");
+        if (elKb && elKb.textContent) this.graph = JSON.parse(elKb.textContent) || {};
+      } catch (e) { this.graph = {}; }
+      Object.entries(this.graph).forEach(([id, info]) => {
+        if (!info) return;
+        [info.en, info.vi, id].forEach((nm) => {
+          const k = Hub.norm(nm);
+          if (k) this.byName.set(k, id);
+        });
+      });
+      return this.graph;
+    },
+    resolveId(name) {
+      this.load();
+      if (!name) return null;
+      if (this.graph[name]) return name;
+      const n = Hub.norm(name);
+      if (!n) return null;
+      if (this.byName.has(n)) return this.byName.get(n);
+      for (const [k, id] of this.byName.entries()) {
+        if (n.length >= 5 && (k.includes(n) || n.includes(k))) return id;
+      }
+      return null;
+    },
+    label(id, vi) {
+      this.load();
+      const info = this.graph[id];
+      return info ? (vi ? (info.vi || info.en) : (info.en || info.vi)) : id;
+    },
+    // Topologically order theorems with their KB `uses` prerequisites first; drop prerequisites already in coveredSet.
+    orderWithPrereqs(items, coveredSet, vi) {
+      this.load();
+      const ordered = [];
+      const seen = new Set();
+      const dropped = [];
+      const addItem = (name, kbId, isPrereq) => {
+        const norm = Hub.norm(name);
+        const key = kbId || norm;
+        if (!key || seen.has(key)) return;
+        if (isPrereq && coveredSet && (coveredSet.has(norm) || (kbId && coveredSet.has(kbId)))) {
+          dropped.push(name);
+          seen.add(key);
+          return;
+        }
+        seen.add(key);
+        ordered.push({ name, kbId: kbId || null, isPrereq: !!isPrereq });
+      };
+      const visitKb = (id, isPrereq, visiting) => {
+        if (!id || !this.graph[id] || visiting.has(id)) return;
+        visiting.add(id);
+        (this.graph[id].uses || []).forEach((dep) => visitKb(dep, true, visiting));
+        visiting.delete(id);
+        addItem(this.label(id, vi), id, isPrereq);
+      };
+      (items || []).forEach((raw) => {
+        const name = typeof raw === "string" ? raw : (raw && raw.name) || "";
+        const kbId = (raw && raw.kbId) || this.resolveId(name);
+        if (kbId && this.graph[kbId]) {
+          visitKb(kbId, false, new Set());
+        } else if (name) {
+          addItem(name, null, false);
+        }
+      });
+      return { theorems: ordered, dropped };
+    }
+  };
+
+  function trackLevelKey(ctx) {
+    const raw = String((ctx && ((ctx.profile && ctx.profile.summary) || ctx.bg)) || "").toLowerCase().trim();
+    if (!raw) return "general";
+    const m = raw.match(/(?:grade|lop|lớp)\s*(\d{1,2})/);
+    if (m) return "g" + m[1];
+    if (/olympiad|imo|hsg|chuyên|chuyen/.test(raw)) return "olympiad";
+    return "lv-" + hashStr(raw.slice(0, 120));
+  }
+
+  const PathTracks = {
+    VERSION: 1,
+    MAX: 40,
+    MAX_BYTES: 200000,
+    ready: false,
+    entries: new Map(),
+    saveTimer: null,
+    keyFor(name, lang, level) {
+      const kbId = KBPrereqs.resolveId(name);
+      const base = kbId || Hub.norm(name);
+      const l = /vietnamese/i.test(String(lang || "")) ? "vi" : "en";
+      return base ? (base + "|" + l + "|" + String(level || "general")) : "";
+    },
+    async init() {
+      this.entries.clear();
+      this.ready = true;
+      if (Store.mode === "none") return;
+      try {
+        const res = await Store.readKV("path-tracks");
+        const v = res && res.ok ? res.v : null;
+        if (!v || v.version !== this.VERSION || !Array.isArray(v.entries)) return;
+        v.entries.slice(-this.MAX).forEach((e) => {
+          if (e && e.key && Array.isArray(e.steps) && e.steps.length) this.entries.set(e.key, e);
+        });
+      } catch (e) {}
+    },
+    get(name, lang, level) {
+      const k = this.keyFor(name, lang, level);
+      if (!k || !this.entries.has(k)) return null;
+      const e = this.entries.get(k);
+      // LRU refresh
+      this.entries.delete(k);
+      this.entries.set(k, e);
+      return e;
+    },
+    put(name, lang, level, steps, mcqs) {
+      const k = this.keyFor(name, lang, level);
+      if (!k || !Array.isArray(steps) || !steps.length) return;
+      const kbId = KBPrereqs.resolveId(name);
+      const rec = {
+        key: k,
+        name: String(name || ""),
+        kbId: kbId || null,
+        lang: /vietnamese/i.test(String(lang || "")) ? "vi" : "en",
+        level: String(level || "general"),
+        steps: JSON.parse(JSON.stringify(steps)),
+        mcqs: Array.isArray(mcqs) ? JSON.parse(JSON.stringify(mcqs.map((m) => ({
+          topic: m.topic, q: m.q, options: m.options, correct: m.correct, why: m.why
+        })))) : [],
+        savedAt: Date.now()
+      };
+      if (this.entries.has(k)) this.entries.delete(k);
+      this.entries.set(k, rec);
+      while (this.entries.size > this.MAX) this.entries.delete(this.entries.keys().next().value);
+      this.saveSoon();
+    },
+    coveredSet(lang, level) {
+      const set = new Set();
+      const l = /vietnamese/i.test(String(lang || "")) ? "vi" : "en";
+      for (const e of this.entries.values()) {
+        if (e.lang === l && (!level || e.level === level || e.level === "general")) {
+          if (e.kbId) set.add(e.kbId);
+          const n = Hub.norm(e.name);
+          if (n) set.add(n);
+        }
+      }
+      for (const m of Hub.mechs.values()) {
+        if (m && m.uses && m.uses.length && m.chain && m.chain.length) {
+          const n = Hub.norm(m.name);
+          if (n) set.add(n);
+          const kbId = KBPrereqs.resolveId(m.name);
+          if (kbId) set.add(kbId);
+        }
+      }
+      return set;
+    },
+    saveSoon() {
+      if (Store.mode === "none") return;
+      clearTimeout(this.saveTimer);
+      this.saveTimer = setTimeout(() => {
+        this.saveTimer = null;
+        const arr = [...this.entries.values()];
+        while (arr.length > 4 && byteSize({ version: this.VERSION, entries: arr }) > this.MAX_BYTES) arr.shift();
+        Store.setKV("path-tracks", { version: this.VERSION, entries: arr });
+      }, 400);
+    }
+  };
+
   // ---------- the hub: every mechanic used across problems ----------
   const Hub = {
     mechs: new Map(),
@@ -31090,6 +31454,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   async function loadSaved() {
     await Store.init();
     await FactCache.init();
+    await PathTracks.init();
     gwStoreReady();
     matsLoad();
     renderStoreNote();
