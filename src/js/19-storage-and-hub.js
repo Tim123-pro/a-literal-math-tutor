@@ -343,8 +343,58 @@
     pureGeo: "Lời giải: hình học thuần (không toạ độ, vectơ, số phức)",
     checkTitle: "Kiểm chứng", checkIssues: "Lỗi người kiểm tra tìm thấy", checkDone: "Những gì đã được kiểm tra", checkTools: "Máy tính toán và phép thử số chạy trong trình duyệt", checkSources: "Nguồn trên web",
     matsAdd: "Thêm tài liệu của bạn",
-    matsHint: "Sách giáo khoa, đề cương hay vở ghi (PDF, Word, ảnh, văn bản). Bài sẽ được giải bằng chính những gì tài liệu dạy. PDF đánh máy và tệp Word được đọc miễn phí; ảnh và trang quét do Claude đọc."
+    matsHint: "Sách giáo khoa, đề cương hay vở ghi (PDF, Word, ảnh, văn bản). Bài sẽ được giải bằng chính những gì tài liệu dạy. PDF đánh máy và tệp Word được đọc miễn phí; ảnh và trang quét do Claude đọc.",
+    setModel: "Mô hình",
+    setLang: "Ngôn ngữ lời giải",
+    setUseAG: "Dùng máy chứng minh toán học",
+    setUseAGDesc: "Máy suy luận hình học AlphaGeometry 2 cố gắng chứng minh các bài toán hình học: nhận biết các định lý quen thuộc theo tên (đường thẳng Simson, Miquel, đường tròn chín điểm, đường thẳng Euler, Ceva, Menelaus, …), thử thêm điểm phụ theo thứ tự học được từ dữ liệu huấn luyện rồi đến các gợi ý của Claude, đồng thời kiểm tra các bước chính trong lời giải. Những bài không biểu diễn được bằng hình học thuần (độ dài số, diện tích, lượng giác, bất đẳng thức, quỹ tích) và các bài “chứng minh … ≥ …” sẽ chuyển sang máy đại số (SymPy) để chứng minh bất đẳng thức — kể cả bài có căn bậc hai, căn bậc ba — bằng thư viện 134 bổ đề đã kiểm chứng (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), và kiểm tra từng bước bất đẳng thức trong lời giải, đưa ra phản ví dụ nếu có bước sai. Cả hai đều chạy ngay trong trình duyệt; lần dùng đầu tải khoảng 10–20 MB.",
+    setUseWeb: "Tìm kiếm trên web",
+    setUseWebDesc: "Bật: trước khi giải, ứng dụng tìm lời giải tham khảo của bài toán và chương trình học của bạn. Trong khi giải (chế độ Bình thường và Suy nghĩ sâu), ứng dụng chỉ tìm thêm khi cả Claude lẫn máy chứng minh thật sự bí ở một bước, để tra cứu bổ đề, công thức hay kết quả quen thuộc còn thiếu; máy chứng minh sẽ kiểm tra kết quả tìm được trước khi dùng, và việc tìm kiếm luôn nằm trong giới hạn token của lượt giải. Chế độ Nhanh không tìm kiếm trong khi giải. Tắt (không dùng web): không tra cứu trực tuyến, lời giải thể hiện đúng năng lực tự giải của Claude và các máy chứng minh.",
+    setExamStyle: "Trình bày hình học theo chuẩn bài thi",
+    setExamStyleDesc: "Dùng với chế độ “Giải thích chi tiết” (kiểu đáp án thi vào lớp 10 luôn trình bày hình học theo cách này). Bài giải hình học được viết như đáp án mẫu trên giấy thi ở Việt Nam: có hình vẽ trước, rồi giải từng câu a), b), c) từng dòng, ghi rõ căn cứ trong ngoặc sau mỗi khẳng định, dùng dấu ngoặc nhọn cho phần “Xét … có:” và đánh số kết quả (1), (2) để dẫn lại ở sau. Bạn có thể tải bài giải về dưới dạng PDF.",
+    setAltSol: "Thêm cách giải thứ hai",
+    setAltSolDesc: "Sau lời giải ngắn nhất, đưa thêm một cách giải khác hẳn về ý tưởng (không chỉ diễn đạt lại), cũng trình bày ngắn gọn nếu có. Cách thứ hai được viết trong cùng một lượt gọi nên ít tốn thêm hạn mức. Không áp dụng với kiểu đáp án thi vào lớp 10 vì đáp án chỉ có đúng một lời giải.",
+    setExamPoints: "Hiện biểu điểm",
+    setExamPointsDesc: "Ở kiểu trình bày bài thi và đáp án thi vào lớp 10, mỗi câu sẽ ghi rõ số điểm, ví dụ (1,0 điểm), và mỗi ý chính ghi mức điểm tương ứng, ví dụ (0,25đ), giống đáp án chính thức của PTNK và Sở GD-ĐT TP.HCM.",
+    setAutoPath: "Tự động tạo lộ trình học",
+    setAutoPathDesc: "Tắt: sau khi giải xong, bạn nhận ngay lời giải đã kiểm chứng; lộ trình học (các định lý và từng bước xây dựng) chỉ được tạo khi bạn bấm “Tạo lộ trình học”. Cách này tiết kiệm khoảng một nửa hạn mức cho mỗi bài.",
+    setSaveUsage: "Tiết kiệm hạn mức cho các việc nhỏ",
+    setSaveUsageDesc: "Khi bạn chọn Opus hoặc Fable, các việc nhỏ (đọc nền tảng kiến thức, tạo bài luyện thêm, chấm bài làm của bạn, trích xuất các bước chứng minh cho máy kiểm tra) sẽ dùng Sonnet 5.5. Việc giải bài và kiểm chứng luôn dùng đúng mô hình bạn chọn; việc lập lộ trình cũng vậy, trừ khi tiếp nối sau chế độ Nhanh. Riêng chế độ Nhanh luôn dùng Sonnet 5.5 với mức suy luận thấp.",
+    setSelfTestBtn: "Kiểm tra các máy chứng minh",
+    setSelfTestSum: "Chạy thử AlphaGeometry 2 và máy đại số trên 23 bài toán mẫu ngay trong trình duyệt. Không tốn hạn mức Claude của bạn.",
+    setAccountHint: "Chạy bằng chính tài khoản Claude của bạn. Nếu gói của bạn không có mô hình đã chọn, mô hình gần nhất sẽ trả lời và trang sẽ báo cho bạn biết. Một lượt giải mất vài phút vì mọi lời giải đều được kiểm chứng và mọi định lý đều được xây dựng từng bước.",
+    webStatusChecking: "Đang kiểm tra trình kết nối tìm kiếm web…",
+    webStatusNeedsClaude: "Cần mở trên Claude.",
+    webStatusUnavailable: "Tìm kiếm web không khả dụng trong chế độ xem này. Lời giải vẫn được kiểm tra hai lần.",
+    webStatusMissing: "Thêm Parallel Search trong Cài đặt claude.ai → Connectors để bật tính năng này.",
+    webStatusReauth: "Kết nối lại Parallel Search trong Cài đặt claude.ai → Connectors.",
+    webStatusReady: "Dùng trình kết nối Parallel Search của bạn. Lần tìm kiếm đầu tiên sẽ hỏi quyền.",
+    webStatusMaybe: "Dùng trình kết nối Parallel Search của bạn nếu đã kết nối."
   };
+  const MODEL_NOTE_VI = {
+    "claude-opus-5-5": "Suy luận cẩn thận. Khuyên dùng cho bài khó.",
+    "claude-fable-5-2": "Mô hình mạnh nhất. Chậm hơn và tốn nhiều hạn mức hơn.",
+    "claude-opus-5": "Phiên bản Opus trước đó.",
+    "claude-sonnet-5-5": "Nhanh hơn. Phù hợp với đa số bài tập ở trường.",
+    "claude-haiku-5-5": "Nhanh nhất, nhưng dễ sai hơn ở các bài khó.",
+    "inherit": "Dùng đúng mô hình bạn đang chọn trong cuộc trò chuyện Claude."
+  };
+  let webStatusKey = "webStatusChecking";
+  const WEB_STATUS_EN = {
+    webStatusChecking: "Checking for a web search connector…",
+    webStatusNeedsClaude: "Needs Claude.",
+    webStatusUnavailable: "Web search isn't available in this view. Solutions are still checked twice.",
+    webStatusMissing: "Add Parallel Search in claude.ai Settings → Connectors to turn this on.",
+    webStatusReauth: "Reconnect Parallel Search in claude.ai Settings → Connectors.",
+    webStatusReady: "Uses your Parallel Search connector. The first search asks your permission.",
+    webStatusMaybe: "Uses your Parallel Search connector if it's connected."
+  };
+  function setWebStatus(key, warn) {
+    webStatusKey = key;
+    if (!el.webStatus) return;
+    el.webStatus.textContent = uiVi() && UI_VI[key] ? UI_VI[key] : (WEB_STATUS_EN[key] || "");
+    if (warn !== undefined) el.webStatus.className = warn ? "warn" : "";
+  }
   function uiSet(node, attr, key) {
     // the English original is read from the page the first time and kept on the node
     const en = node.__en || (node.__en = {});
@@ -365,6 +415,9 @@
     document.querySelectorAll("[data-i18n]").forEach((n) => uiSet(n, "text", n.dataset.i18n));
     const av = document.getElementById("appVersion");
     if (av) av.textContent = "Math Path Tutor " + APP_VERSION + " · " + (uiVi() ? "Máy tính toán làm việc cùng Claude" : "Engines working with Claude");
+    if (el.settingsToggle && el.settings) el.settingsToggle.textContent = el.settings.hidden ? uiL("Cài đặt", "Settings") : uiL("Ẩn cài đặt", "Hide settings");
+    if (el.webStatus) setWebStatus(webStatusKey);
+    if (el.modelHint) { const m = modelInfo(); el.modelHint.textContent = uiVi() && MODEL_NOTE_VI[m.id] ? MODEL_NOTE_VI[m.id] : m.note; }
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));
     document.querySelectorAll("[data-i18n-title]").forEach((n) => uiSet(n, "title", n.dataset.i18nTitle));   // e.g. the modes' notes (a tooltip, no line)

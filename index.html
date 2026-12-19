@@ -977,12 +977,12 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
 
     <div class="settings" id="settings" hidden>
       <div class="field inline">
-        <label for="modelSel">Model</label>
+        <label for="modelSel" data-i18n="setModel">Model</label>
         <select id="modelSel"></select>
       </div>
       <p class="hint-text" id="modelHint"></p>
       <div class="field inline">
-        <label for="lang">Explanations in</label>
+        <label for="lang" data-i18n="setLang">Explanations in</label>
         <select id="lang">
           <option value="en">English</option>
           <option value="vi">Tiếng Việt</option>
@@ -990,53 +990,53 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
       </div>
       <label class="toggle" for="useAG">
         <input type="checkbox" id="useAG" checked>
-        <span>Use the proof engines
-          <small>AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Both run in your browser; the first use downloads about 10–20 MB.</small>
+        <span><span data-i18n="setUseAG">Use the proof engines</span>
+          <small data-i18n="setUseAGDesc">AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Both run in your browser; the first use downloads about 10–20 MB.</small>
         </span>
       </label>
       <label class="toggle" for="useWeb">
         <input type="checkbox" id="useWeb" checked>
-        <span>Web search
-          <small>On: before solving, the app looks up known solutions to the problem and your curriculum. While solving (Normal and Deep), it searches again only when Claude and the engines are really stuck on a step, for a missing lemma, formula or known result; the engines check what it finds before it is used, and the searches stay within the run's token budget. Fast mode doesn't search while solving. Off (no-web mode): nothing is looked up online, so the solution shows what Claude and the proof engines can do on their own.</small>
+        <span><span data-i18n="setUseWeb">Web search</span>
+          <small data-i18n="setUseWebDesc">On: before solving, the app looks up known solutions to the problem and your curriculum. While solving (Normal and Deep), it searches again only when Claude and the engines are really stuck on a step, for a missing lemma, formula or known result; the engines check what it finds before it is used, and the searches stay within the run's token budget. Fast mode doesn't search while solving. Off (no-web mode): nothing is looked up online, so the solution shows what Claude and the proof engines can do on their own.</small>
           <small id="webStatus">Checking for a web search connector…</small>
         </span>
       </label>
       <label class="toggle" for="examStyle">
         <input type="checkbox" id="examStyle" checked>
-        <span>Exam-style write-up for geometry
-          <small>Used with “Detailed explanation” (the answer-key style always writes geometry this way). Geometry solutions are written the way a model answer looks on a Vietnamese exam sheet: a figure first, then each part a), b), c) line by line, with the reason in brackets after every statement, brace systems for “Xét … có:”, and numbered results (1), (2) used later. You can download it as a PDF.</small>
+        <span><span data-i18n="setExamStyle">Exam-style write-up for geometry</span>
+          <small data-i18n="setExamStyleDesc">Used with “Detailed explanation” (the answer-key style always writes geometry this way). Geometry solutions are written the way a model answer looks on a Vietnamese exam sheet: a figure first, then each part a), b), c) line by line, with the reason in brackets after every statement, brace systems for “Xét … có:”, and numbered results (1), (2) used later. You can download it as a PDF.</small>
         </span>
       </label>
       <label class="toggle" for="altSolution">
         <input type="checkbox" id="altSolution" checked>
-        <span>A second way to solve it
-          <small>After the shortest solution, a genuinely different method (another key idea, not a rewording), written just as briefly, when one exists. It comes from the same call, so it costs little extra. Not with the answer-key style, which has exactly one solution.</small>
+        <span><span data-i18n="setAltSol">A second way to solve it</span>
+          <small data-i18n="setAltSolDesc">After the shortest solution, a genuinely different method (another key idea, not a rewording), written just as briefly, when one exists. It comes from the same call, so it costs little extra. Not with the answer-key style, which has exactly one solution.</small>
         </span>
       </label>
       <label class="toggle" for="examPoints">
         <input type="checkbox" id="examPoints">
-        <span>Show the mark scheme (biểu điểm)
-          <small>In the exam-style and answer-key write-ups, each part shows its points, e.g. (1,0 điểm), and each key step shows its marks, e.g. (0,25đ), as in the official PTNK and Sở GD-ĐT TP.HCM answer keys.</small>
+        <span><span data-i18n="setExamPoints">Show the mark scheme (biểu điểm)</span>
+          <small data-i18n="setExamPointsDesc">In the exam-style and answer-key write-ups, each part shows its points, e.g. (1,0 điểm), and each key step shows its marks, e.g. (0,25đ), as in the official PTNK and Sở GD-ĐT TP.HCM answer keys.</small>
         </span>
       </label>
       <label class="toggle" for="autoPath">
         <input type="checkbox" id="autoPath">
-        <span>Build the learning path automatically
-          <small>Off: after solving you get the checked solution, and the learning path (theorems and steps) is written only when you press “Build the learning path”. This saves about half of the usage of a problem.</small>
+        <span><span data-i18n="setAutoPath">Build the learning path automatically</span>
+          <small data-i18n="setAutoPathDesc">Off: after solving you get the checked solution, and the learning path (theorems and steps) is written only when you press “Build the learning path”. This saves about half of the usage of a problem.</small>
         </span>
       </label>
       <label class="toggle" for="saveUsage">
         <input type="checkbox" id="saveUsage" checked>
-        <span>Save usage on small jobs
-          <small>When you pick Opus or Fable, small jobs (reading your background, extra practice, grading your answers, listing proof steps for the engine) go to Sonnet 5.5. Solving and checking always use your chosen model; planning does too, except after a Fast-mode solve. Fast mode itself always uses Sonnet 5.5 with low effort.</small>
+        <span><span data-i18n="setSaveUsage">Save usage on small jobs</span>
+          <small data-i18n="setSaveUsageDesc">When you pick Opus or Fable, small jobs (reading your background, extra practice, grading your answers, listing proof steps for the engine) go to Sonnet 5.5. Solving and checking always use your chosen model; planning does too, except after a Fast-mode solve. Fast mode itself always uses Sonnet 5.5 with low effort.</small>
         </span>
       </label>
       <div class="selftest">
-        <button type="button" class="ghost" id="selfTestBtn">Test the engines</button>
-        <span class="hint-text" id="selfTestSum">Runs AlphaGeometry 2 and the algebra engine on 23 known problems in your browser. Uses none of your Claude plan.</span>
+        <button type="button" class="ghost" id="selfTestBtn" data-i18n="setSelfTestBtn">Test the engines</button>
+        <span class="hint-text" id="selfTestSum" data-i18n="setSelfTestSum">Runs AlphaGeometry 2 and the algebra engine on 23 known problems in your browser. Uses none of your Claude plan.</span>
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
-      <p class="hint-text">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
+      <p class="hint-text" data-i18n="setAccountHint">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
       <p class="footnote" id="appVersion">Math Path Tutor 2.10.1</p>
     </div>
 
@@ -23671,8 +23671,58 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     pureGeo: "Lời giải: hình học thuần (không toạ độ, vectơ, số phức)",
     checkTitle: "Kiểm chứng", checkIssues: "Lỗi người kiểm tra tìm thấy", checkDone: "Những gì đã được kiểm tra", checkTools: "Máy tính toán và phép thử số chạy trong trình duyệt", checkSources: "Nguồn trên web",
     matsAdd: "Thêm tài liệu của bạn",
-    matsHint: "Sách giáo khoa, đề cương hay vở ghi (PDF, Word, ảnh, văn bản). Bài sẽ được giải bằng chính những gì tài liệu dạy. PDF đánh máy và tệp Word được đọc miễn phí; ảnh và trang quét do Claude đọc."
+    matsHint: "Sách giáo khoa, đề cương hay vở ghi (PDF, Word, ảnh, văn bản). Bài sẽ được giải bằng chính những gì tài liệu dạy. PDF đánh máy và tệp Word được đọc miễn phí; ảnh và trang quét do Claude đọc.",
+    setModel: "Mô hình",
+    setLang: "Ngôn ngữ lời giải",
+    setUseAG: "Dùng máy chứng minh toán học",
+    setUseAGDesc: "Máy suy luận hình học AlphaGeometry 2 cố gắng chứng minh các bài toán hình học: nhận biết các định lý quen thuộc theo tên (đường thẳng Simson, Miquel, đường tròn chín điểm, đường thẳng Euler, Ceva, Menelaus, …), thử thêm điểm phụ theo thứ tự học được từ dữ liệu huấn luyện rồi đến các gợi ý của Claude, đồng thời kiểm tra các bước chính trong lời giải. Những bài không biểu diễn được bằng hình học thuần (độ dài số, diện tích, lượng giác, bất đẳng thức, quỹ tích) và các bài “chứng minh … ≥ …” sẽ chuyển sang máy đại số (SymPy) để chứng minh bất đẳng thức — kể cả bài có căn bậc hai, căn bậc ba — bằng thư viện 134 bổ đề đã kiểm chứng (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), và kiểm tra từng bước bất đẳng thức trong lời giải, đưa ra phản ví dụ nếu có bước sai. Cả hai đều chạy ngay trong trình duyệt; lần dùng đầu tải khoảng 10–20 MB.",
+    setUseWeb: "Tìm kiếm trên web",
+    setUseWebDesc: "Bật: trước khi giải, ứng dụng tìm lời giải tham khảo của bài toán và chương trình học của bạn. Trong khi giải (chế độ Bình thường và Suy nghĩ sâu), ứng dụng chỉ tìm thêm khi cả Claude lẫn máy chứng minh thật sự bí ở một bước, để tra cứu bổ đề, công thức hay kết quả quen thuộc còn thiếu; máy chứng minh sẽ kiểm tra kết quả tìm được trước khi dùng, và việc tìm kiếm luôn nằm trong giới hạn token của lượt giải. Chế độ Nhanh không tìm kiếm trong khi giải. Tắt (không dùng web): không tra cứu trực tuyến, lời giải thể hiện đúng năng lực tự giải của Claude và các máy chứng minh.",
+    setExamStyle: "Trình bày hình học theo chuẩn bài thi",
+    setExamStyleDesc: "Dùng với chế độ “Giải thích chi tiết” (kiểu đáp án thi vào lớp 10 luôn trình bày hình học theo cách này). Bài giải hình học được viết như đáp án mẫu trên giấy thi ở Việt Nam: có hình vẽ trước, rồi giải từng câu a), b), c) từng dòng, ghi rõ căn cứ trong ngoặc sau mỗi khẳng định, dùng dấu ngoặc nhọn cho phần “Xét … có:” và đánh số kết quả (1), (2) để dẫn lại ở sau. Bạn có thể tải bài giải về dưới dạng PDF.",
+    setAltSol: "Thêm cách giải thứ hai",
+    setAltSolDesc: "Sau lời giải ngắn nhất, đưa thêm một cách giải khác hẳn về ý tưởng (không chỉ diễn đạt lại), cũng trình bày ngắn gọn nếu có. Cách thứ hai được viết trong cùng một lượt gọi nên ít tốn thêm hạn mức. Không áp dụng với kiểu đáp án thi vào lớp 10 vì đáp án chỉ có đúng một lời giải.",
+    setExamPoints: "Hiện biểu điểm",
+    setExamPointsDesc: "Ở kiểu trình bày bài thi và đáp án thi vào lớp 10, mỗi câu sẽ ghi rõ số điểm, ví dụ (1,0 điểm), và mỗi ý chính ghi mức điểm tương ứng, ví dụ (0,25đ), giống đáp án chính thức của PTNK và Sở GD-ĐT TP.HCM.",
+    setAutoPath: "Tự động tạo lộ trình học",
+    setAutoPathDesc: "Tắt: sau khi giải xong, bạn nhận ngay lời giải đã kiểm chứng; lộ trình học (các định lý và từng bước xây dựng) chỉ được tạo khi bạn bấm “Tạo lộ trình học”. Cách này tiết kiệm khoảng một nửa hạn mức cho mỗi bài.",
+    setSaveUsage: "Tiết kiệm hạn mức cho các việc nhỏ",
+    setSaveUsageDesc: "Khi bạn chọn Opus hoặc Fable, các việc nhỏ (đọc nền tảng kiến thức, tạo bài luyện thêm, chấm bài làm của bạn, trích xuất các bước chứng minh cho máy kiểm tra) sẽ dùng Sonnet 5.5. Việc giải bài và kiểm chứng luôn dùng đúng mô hình bạn chọn; việc lập lộ trình cũng vậy, trừ khi tiếp nối sau chế độ Nhanh. Riêng chế độ Nhanh luôn dùng Sonnet 5.5 với mức suy luận thấp.",
+    setSelfTestBtn: "Kiểm tra các máy chứng minh",
+    setSelfTestSum: "Chạy thử AlphaGeometry 2 và máy đại số trên 23 bài toán mẫu ngay trong trình duyệt. Không tốn hạn mức Claude của bạn.",
+    setAccountHint: "Chạy bằng chính tài khoản Claude của bạn. Nếu gói của bạn không có mô hình đã chọn, mô hình gần nhất sẽ trả lời và trang sẽ báo cho bạn biết. Một lượt giải mất vài phút vì mọi lời giải đều được kiểm chứng và mọi định lý đều được xây dựng từng bước.",
+    webStatusChecking: "Đang kiểm tra trình kết nối tìm kiếm web…",
+    webStatusNeedsClaude: "Cần mở trên Claude.",
+    webStatusUnavailable: "Tìm kiếm web không khả dụng trong chế độ xem này. Lời giải vẫn được kiểm tra hai lần.",
+    webStatusMissing: "Thêm Parallel Search trong Cài đặt claude.ai → Connectors để bật tính năng này.",
+    webStatusReauth: "Kết nối lại Parallel Search trong Cài đặt claude.ai → Connectors.",
+    webStatusReady: "Dùng trình kết nối Parallel Search của bạn. Lần tìm kiếm đầu tiên sẽ hỏi quyền.",
+    webStatusMaybe: "Dùng trình kết nối Parallel Search của bạn nếu đã kết nối."
   };
+  const MODEL_NOTE_VI = {
+    "claude-opus-5-5": "Suy luận cẩn thận. Khuyên dùng cho bài khó.",
+    "claude-fable-5-2": "Mô hình mạnh nhất. Chậm hơn và tốn nhiều hạn mức hơn.",
+    "claude-opus-5": "Phiên bản Opus trước đó.",
+    "claude-sonnet-5-5": "Nhanh hơn. Phù hợp với đa số bài tập ở trường.",
+    "claude-haiku-5-5": "Nhanh nhất, nhưng dễ sai hơn ở các bài khó.",
+    "inherit": "Dùng đúng mô hình bạn đang chọn trong cuộc trò chuyện Claude."
+  };
+  let webStatusKey = "webStatusChecking";
+  const WEB_STATUS_EN = {
+    webStatusChecking: "Checking for a web search connector…",
+    webStatusNeedsClaude: "Needs Claude.",
+    webStatusUnavailable: "Web search isn't available in this view. Solutions are still checked twice.",
+    webStatusMissing: "Add Parallel Search in claude.ai Settings → Connectors to turn this on.",
+    webStatusReauth: "Reconnect Parallel Search in claude.ai Settings → Connectors.",
+    webStatusReady: "Uses your Parallel Search connector. The first search asks your permission.",
+    webStatusMaybe: "Uses your Parallel Search connector if it's connected."
+  };
+  function setWebStatus(key, warn) {
+    webStatusKey = key;
+    if (!el.webStatus) return;
+    el.webStatus.textContent = uiVi() && UI_VI[key] ? UI_VI[key] : (WEB_STATUS_EN[key] || "");
+    if (warn !== undefined) el.webStatus.className = warn ? "warn" : "";
+  }
   function uiSet(node, attr, key) {
     // the English original is read from the page the first time and kept on the node
     const en = node.__en || (node.__en = {});
@@ -23693,6 +23743,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     document.querySelectorAll("[data-i18n]").forEach((n) => uiSet(n, "text", n.dataset.i18n));
     const av = document.getElementById("appVersion");
     if (av) av.textContent = "Math Path Tutor " + APP_VERSION + " · " + (uiVi() ? "Máy tính toán làm việc cùng Claude" : "Engines working with Claude");
+    if (el.settingsToggle && el.settings) el.settingsToggle.textContent = el.settings.hidden ? uiL("Cài đặt", "Settings") : uiL("Ẩn cài đặt", "Hide settings");
+    if (el.webStatus) setWebStatus(webStatusKey);
+    if (el.modelHint) { const m = modelInfo(); el.modelHint.textContent = uiVi() && MODEL_NOTE_VI[m.id] ? MODEL_NOTE_VI[m.id] : m.note; }
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));
     document.querySelectorAll("[data-i18n-title]").forEach((n) => uiSet(n, "title", n.dataset.i18nTitle));   // e.g. the modes' notes (a tooltip, no line)
@@ -23947,14 +24000,14 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   el.stuckToggle.addEventListener("click", () => {
     if (toggleSection(el.stuckToggle, el.stuckField, "− Not stuck on a specific part", "+ I'm stuck on a specific part")) el.stuck.focus();
   });
-  el.settingsToggle.addEventListener("click", () => toggleSection(el.settingsToggle, el.settings, "Hide settings", "Settings"));
+  el.settingsToggle.addEventListener("click", () => toggleSection(el.settingsToggle, el.settings, uiL("Ẩn cài đặt", "Hide settings"), uiL("Cài đặt", "Settings")));
   el.toPath.addEventListener("click", () => { selectTab("path"); showNode(view.pos); scrollToTabs(); });
 
   // ---------- model picker ----------
   function renderModelChoice() {
     const m = modelInfo();
     el.modelSel.value = m.id;
-    el.modelHint.textContent = m.note;
+    el.modelHint.textContent = uiVi() && MODEL_NOTE_VI[m.id] ? MODEL_NOTE_VI[m.id] : m.note;
     el.modelLink.textContent = "Model: " + m.name.replace(/^Claude /, "") + (el.useWeb.checked ? "" : " · no web") + " · change";
   }
   function fillModels(allowInherit) {
@@ -23975,7 +24028,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     renderModelChoice();
   });
   el.modelLink.addEventListener("click", () => {
-    if (el.settings.hidden) toggleSection(el.settingsToggle, el.settings, "Hide settings", "Settings");
+    if (el.settings.hidden) toggleSection(el.settingsToggle, el.settings, uiL("Ẩn cài đặt", "Hide settings"), uiL("Cài đặt", "Settings"));
     el.modelSel.focus();
   });
   el.removePhoto.addEventListener("click", () => setImage(null));
@@ -24384,7 +24437,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     try { downloads = hasClaude ? await window.claude.use("downloads") : null; } catch (e) { downloads = null; }
     if (!sample) {
       el.runBtn.disabled = true;
-      el.webStatus.textContent = "Needs Claude.";
+      setWebStatus("webStatusNeedsClaude");
       setStatus("Open this page on claude.ai to solve problems with Claude. The example below still works.");
       document.querySelectorAll('[data-act="check"], [data-act="more"], .sect-btn, [data-act="gen"]').forEach((b) => (b.hidden = true));
       await saved;
@@ -24404,18 +24457,17 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 
     if (!mcp) {
       webReady = false;
-      el.webStatus.textContent = "Web search isn't available in this view. Solutions are still checked twice.";
-      el.webStatus.className = "warn";
+      setWebStatus("webStatusUnavailable", true);
     } else {
       try {
         const lt = await mcp.listTools(SEARCH_SERVER);
         const srv = (lt.servers || []).find((s) => s.server === SEARCH_SERVER);
-        if (!srv) { webReady = false; el.webStatus.textContent = "Add Parallel Search in claude.ai Settings → Connectors to turn this on."; el.webStatus.className = "warn"; }
-        else if (srv.authStatus === "needs_reauth") { webReady = false; el.webStatus.textContent = "Reconnect Parallel Search in claude.ai Settings → Connectors."; el.webStatus.className = "warn"; }
-        else { webReady = true; el.webStatus.textContent = "Uses your Parallel Search connector. The first search asks your permission."; el.webStatus.className = ""; }
+        if (!srv) { webReady = false; setWebStatus("webStatusMissing", true); }
+        else if (srv.authStatus === "needs_reauth") { webReady = false; setWebStatus("webStatusReauth", true); }
+        else { webReady = true; setWebStatus("webStatusReady", false); }
       } catch (e) {
         webReady = true;
-        el.webStatus.textContent = "Uses your Parallel Search connector if it's connected.";
+        setWebStatus("webStatusMaybe");
       }
     }
     await saved;
