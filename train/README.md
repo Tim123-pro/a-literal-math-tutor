@@ -30,3 +30,12 @@ Off by default: with the field absent the search is byte-for-byte the old one.
 - Gate (eval set, run_auto 15 s per goal, the trees model, which has seen these problems): see the PR.
 - Too little data to switch it on: the next step is the owner's Colab run with many more random figures (and, later,
   a converter for the GenesisGeo dataset, 3M+ problems with auxiliary constructions, once its licence is checked).
+
+## Radical inequalities (2.18.0): `gen_ineq.py`
+
+`python3 train/gen_ineq.py OUT.jsonl --n 120` writes synthetic inequalities with radicals (tangent-line sums under
+a + b + c = 3, cyclic pair sums, power means, secant sums), about three quarters of them made FALSE on purpose (the
+right-hand side pushed up); truth by a dense numeric search. `--run OUT.jsonl RESULTS.jsonl --engine engine-src` sends
+each to the solver (one process per task) and counts proven true / proven FALSE (must stay 0) / refuted / open; the
+results rows (features + strategy + seconds) are the training data for the strategy ranker (plan step C.3).
+Set `train/data/radical_ineq.jsonl`: main proves 2 of the 29 true ones, 2.18.0 proves 27, 0 false ones proved.
