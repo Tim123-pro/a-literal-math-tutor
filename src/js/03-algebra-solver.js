@@ -153,6 +153,7 @@
       if (r.evidence) line += ". " + r.evidence;
       if (r.equality_case) line += ". Equality at " + Object.entries(r.equality_case).map(([k, v]) => k + " = " + v).join(", ");
       if (r.certificate) line += ". Certificate: " + r.certificate;
+      if (r.theorem_chain && r.theorem_chain.theorem_name) line += ". Cite theorem directly: " + r.theorem_chain.theorem_name + (r.theorem_chain.statement ? " (" + r.theorem_chain.statement + ")" : "");
       if (r.sos) line += ". SOS: " + r.sos + " (a ready-made proof: P is the numerator after clearing denominators)";
       if (r.proof_bank) line += ". A complete proof of it, checked by computer, is known (KNOWN PROOF below)";
       if (r.engine_proof) line += ". The engine found a complete proof (PROOF FOUND BY THE ENGINE below)";

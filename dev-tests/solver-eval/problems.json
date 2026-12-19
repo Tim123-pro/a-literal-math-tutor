@@ -2330,5 +2330,218 @@
   "expect": {
    "set": "Interval.open(2, oo)"
   }
+ },
+ {
+  "id": "tk01",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove exp(a^2 + b^2) >= 1 + a^2 + b^2 for all real a, b (exponential tangent-line inequality).",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a",
+    "b"
+   ],
+   "goal": "exp(a**2 + b**2) >= 1 + a**2 + b**2"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "tk02",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove log(x + 1) <= x for all x > 0 (logarithm tangent-line inequality).",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "x:positive"
+   ],
+   "goal": "log(x + 1) <= x"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "tk03",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove (1 + x)^n >= 1 + n*x for x > 0 and natural n >= 1 (Bernoulli's inequality).",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "x:positive",
+    "n:natural"
+   ],
+   "given": [
+    "n >= 1"
+   ],
+   "goal": "(1 + x)**n >= 1 + n*x"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "tk04",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove a^3 + b^3 + c^3 = 3abc given a + b + c = 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a",
+    "b",
+    "c"
+   ],
+   "given": [
+    "a + b + c = 0"
+   ],
+   "goal": "a**3 + b**3 + c**3 = 3*a*b*c"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "tk05",
+  "level": "easy",
+  "topic": "prove",
+  "problem": "Prove a^2 + b^2 = c^2 from the law of cosines when angle C is right (cosC = 0).",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive",
+    "cosC"
+   ],
+   "given": [
+    "c**2 = a**2 + b**2 - 2*a*b*cosC",
+    "cosC = 0"
+   ],
+   "goal": "a**2 + b**2 = c**2"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "tk06",
+  "level": "easy",
+  "topic": "prove",
+  "problem": "Prove cosC = 0 (angle C is right) given c^2 = a^2 + b^2 - 2ab*cosC and a^2 + b^2 = c^2 (converse of Pythagoras).",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive",
+    "cosC"
+   ],
+   "given": [
+    "c**2 = a**2 + b**2 - 2*a*b*cosC",
+    "a**2 + b**2 = c**2"
+   ],
+   "goal": "cosC = 0"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "tk07",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove a^2 = p(p + q) from a^2 = h^2 + p^2, b^2 = h^2 + q^2, a^2 + b^2 = (p + q)^2 (2-step chain via right-triangle altitude).",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "h:positive",
+    "p:positive",
+    "q:positive"
+   ],
+   "given": [
+    "a**2 = h**2 + p**2",
+    "b**2 = h**2 + q**2",
+    "a**2 + b**2 = (p + q)**2"
+   ],
+   "goal": "a**2 = p*(p + q)"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "tk08",
+  "level": "hard",
+  "topic": "prove",
+  "problem": "Prove Apollonius' median formula 4*ma^2 = 2*b^2 + 2*c^2 - a^2 from the two law-of-cosines halves (2-step chain via Stewart).",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "a:positive",
+    "b:positive",
+    "c:positive",
+    "ma:positive",
+    "cosT"
+   ],
+   "given": [
+    "b**2 = ma**2 + (a/2)**2 - 2*ma*(a/2)*cosT",
+    "c**2 = ma**2 + (a/2)**2 + 2*ma*(a/2)*cosT"
+   ],
+   "goal": "4*ma**2 = 2*b**2 + 2*c**2 - a**2"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "tk09",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove Euler's inequality R >= 2r given d^2 = R(R - 2r) with R, r > 0 and d >= 0.",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "R:positive",
+    "r:positive",
+    "d:nonnegative"
+   ],
+   "given": [
+    "d**2 = R*(R - 2*r)"
+   ],
+   "goal": "R >= 2*r"
+  },
+  "expect": {
+   "truth": true
+  }
+ },
+ {
+  "id": "tk10",
+  "level": "medium",
+  "topic": "prove",
+  "problem": "Prove x1^3 + x2^3 = s^3 - 3ps given x1 + x2 = s and x1*x2 = p (Vieta cube sum).",
+  "task": {
+   "kind": "prove",
+   "vars": [
+    "x1",
+    "x2",
+    "s",
+    "p"
+   ],
+   "given": [
+    "x1 + x2 = s",
+    "x1*x2 = p"
+   ],
+   "goal": "x1**3 + x2**3 = s**3 - 3*p*s"
+  },
+  "expect": {
+   "truth": true
+  }
  }
 ]

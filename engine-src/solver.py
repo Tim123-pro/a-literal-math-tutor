@@ -1770,6 +1770,17 @@ def prove(task, R, budget_s):
             and all(s_.is_positive for s_ in free) and time.perf_counter() < t_end - 1.0 \
             and any(p_.exp.is_Rational and not p_.exp.is_Integer for p_ in g.atoms(sp.Pow)):
         attempt(lambda: _sos_radical(task, R, loc, free, t_end), max(0.5, t_end - time.perf_counter() - 0.3), None)
+    # theorem KB (Job 6): instantiate + backward-chain general theorems (algebra, NT, trig, metric geometry, inequalities)
+    if R.out["status"] == "holds_numerically" and not quick and time.perf_counter() < t_end - 0.5:
+        def _try_kb():
+            import theorem_kb
+            kb_deadline = min(t_end - 0.3, time.perf_counter() + 0.45)
+            res = theorem_kb.prove_task(task, deadline=kb_deadline, max_depth=1, skip_ineq_lib=True)
+            if res and res.get("status") == "proven":
+                R.set(status="proven", certificate="theorem_chain", evidence=res["evidence"], theorem_chain=res)
+                R.method("theorem KB", "proved", t0, res["theorem_name"])
+        t0 = time.perf_counter()
+        attempt(_try_kb, min(0.6, max(0.3, t_end - time.perf_counter() - 0.3)), None)
     if R.out["status"] == "holds_numerically" and not quick and not rest and not elim and time.perf_counter() < t_end - 1.0:
         attempt(lambda: _lemma_search(task, R, loc, free, rngs, argd, rnd, t_end), max(0.5, t_end - time.perf_counter() - 0.3), None)
     # SOS-Schur hint for three symmetric variables: report the Schur-like decomposition test numerically
@@ -1794,6 +1805,18 @@ def prove_identity(task, R, budget_s, e, syms, cons):
     t0 = time.perf_counter()
     z = _is_zero_exact(e, max(1.0, budget_s * 0.7)) if not cons else None
     R.method("exact simplification", "proved" if z else "not finished", t0)
+    if not z and budget_s > 0.5:
+        t_kb = time.perf_counter()
+        def _try_kb_id():
+            import theorem_kb
+            res = theorem_kb.prove_task(task, seconds=min(2.0, budget_s * 0.45))
+            if res and res.get("status") == "proven":
+                R.set(status="proven", certificate="theorem_chain", evidence=res["evidence"], theorem_chain=res)
+                R.method("theorem KB", "proved", t_kb, res["theorem_name"])
+                return True
+            return False
+        if attempt(_try_kb_id, min(2.2, max(0.5, budget_s * 0.5)), False):
+            return
     R.set(status="proven" if z else ("holds_numerically" if got else "unknown"),
           evidence="the difference simplifies to 0 exactly" if z else "zero to 30+ digits at %d random points" % got)
 
