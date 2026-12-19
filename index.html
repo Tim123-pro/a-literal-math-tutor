@@ -1037,7 +1037,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text" data-i18n="setAccountHint">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
-      <p class="footnote" id="appVersion">Math Path Tutor 2.15.0</p>
+      <p class="footnote" id="appVersion">Math Path Tutor 2.16.0</p>
     </div>
 
     <div class="preview" id="preview" hidden>
@@ -9859,9 +9859,10 @@ def family(name):
 
 # ---------------------------------------------------------------- compiling the lemmas
 class Lemma:
-    __slots__ = ("name", "dir", "params", "core_in", "core_out", "hyps", "arity", "kpos")
+    __slots__ = ("name", "dir", "params", "core_in", "core_out", "hyps", "arity", "kpos", "extra")
     def __init__(s, L):
         s.name, s.dir = L["name"], L["dir"]
+        s.extra = bool(L.get("source"))
         syms = {v: sp.Symbol("_" + v) for v in L["vars"]}
         loc = dict(syms); loc["sqrt"] = sp.sqrt
         I = sp.sympify(L["input"], locals=loc); O = sp.sympify(L["output"], locals=loc)
@@ -9889,15 +9890,25 @@ class Lemma:
         s.arity = len(s.core_in.args) if s.core_in.is_Add else 1
 
 _LIB = None
-def lib():
-    global _LIB
-    if _LIB is None:
+_LIB_EXT = None
+def lib(extended=False):
+    """The compiled lemmas. Lemmas with a "source" (added after the NeqLIPS import, 2.16.0) are the extended set:
+    on the eval set they prove nothing the 134 don't, and they make a failing search run to its time cap, so they are
+    used only when a claim is stuck (escalation strategy "lemmas")."""
+    global _LIB, _LIB_EXT
+    if _LIB_EXT is None:
+        allc = _compile_all()
+        _LIB_EXT = allc
+        _LIB = [x for x in allc if not getattr(x, "extra", False)]
+    return _LIB_EXT if extended else _LIB
+
+def _compile_all():
+    if True:
         out = []
         for L in LEMMAS:
             try: out.append(Lemma(L))
             except Exception: pass
-        _LIB = out
-    return _LIB
+        return out
 
 # ---------------------------------------------------------------- structural matcher
 def _same(a, b):
@@ -10004,11 +10015,11 @@ def hyps_ok(lem, B, k):
 # ---------------------------------------------------------------- applying lemmas to one side
 def _terms(S): return list(S.args) if S.is_Add else [S]
 
-def apply_side(S, side_dir, limit=400, deadline=None):
+def apply_side(S, side_dir, limit=400, deadline=None, extended=False):
     """All (new_side, lemma, binding, premise_status) for lemmas of direction side_dir applied to side S."""
     out, seen = [], set()
     T = _terms(S)
-    for lem in lib():
+    for lem in lib(extended):
         if lem.dir != side_dir: continue
         P = set(lem.params)
         groups = []
@@ -10073,7 +10084,7 @@ def complexity(e):
     return radicals * 10 + sp.count_ops(e)
 
 # ---------------------------------------------------------------- the search
-def search(L, R, free, pts, closer, deadline, beam=6, depth=3, log=None):
+def search(L, R, free, pts, closer, deadline, beam=6, depth=3, log=None, extended=False):
     """Prove L <= R. closer(L, R) -> (name, text) or None. Returns dict with steps or None."""
     start = (L, R, [])
     frontier = [start]; seen = {sp.srepr((L, R))}
@@ -10089,7 +10100,7 @@ def search(L, R, free, pts, closer, deadline, beam=6, depth=3, log=None):
                             "proved": all(s["premises"] == "proved" for s in steps)}
             if d == depth: continue
             for side_dir, S in (("left", Lc), ("right", Rc)):
-                for new, lem, B, st in apply_side(S, side_dir, deadline=deadline):
+                for new, lem, B, st in apply_side(S, side_dir, deadline=deadline, extended=extended):
                     tried += 1
                     L2, R2 = (new, Rc) if side_dir == "left" else (Lc, new)
                     key = sp.srepr((L2, R2))
@@ -15800,6 +15811,7 @@ def _cert_univariate(num, den, s, lo_strict, cons):
 
 # ---------------------------------------------------------------- inequality lemma library (2.7.0)
 LEMMA_SEARCH_SECONDS = 2.5   # cap: the step check calls prove for every step
+LEMMA_SEARCH_SECONDS_EXT = 8.0   # escalation strategy "lemmas": all lemmas, more time
 _IL = None
 def _ineq_lib():
     global _IL
@@ -15835,7 +15847,9 @@ def _lemma_search(task, R, loc, free, rngs, argd, rnd, t_end):
             am = il.cert_amgm(num, list(free), min(t_end - 0.2, time.perf_counter() + 2.0))
             if am: return ("buffalo_amgm", "Buffalo Way + weighted AM-GM: " + am)
         return None
-    res = il.search(Lg, Rg, list(free), pts, closer, min(t_end - 0.3, time.perf_counter() + min(LEMMA_SEARCH_SECONDS, max(1.0, (t_end - time.perf_counter()) * 0.8))))
+    ext = bool(task.get("extended_lemmas"))   # 2.16.0: the extended set only when a claim is stuck (escalation)
+    cap = LEMMA_SEARCH_SECONDS_EXT if ext else LEMMA_SEARCH_SECONDS
+    res = il.search(Lg, Rg, list(free), pts, closer, min(t_end - 0.3, time.perf_counter() + min(cap, max(1.0, (t_end - time.perf_counter()) * 0.8))), extended=ext)
     steps = res.get("steps") if res else None
     if not steps:
         R.method("lemma library search", "none", t0, "%d lemma applications tried (134 scaling lemmas)" % (res or {}).get("tried", 0)); return
@@ -16065,6 +16079,13 @@ def _proof_bank():
             _PB = False
     return _PB or None
 
+def _fc_cacheable(out):
+    """Only plain proven / false results go into the fact cache. A result that carries its own proof (proof bank,
+    SOS, substitution, interval ... with engine_proof / a stored solution) is not: a cache hit would drop that proof,
+    and the proof bank already re-checks and caches its entries itself."""
+    if out.get("engine_proof") or out.get("solution") or out.get("bank"):
+        return False
+    return str(out.get("certificate") or "") not in ("proof_bank", "sos_radical", "interval")
 _FC = None
 def _fact_cache():
     global _FC
@@ -16129,7 +16150,7 @@ def _sos_radical(task, R, loc, free, t_end):
 # Before the research loop reports a gap as open it hands the claim back with task["escalate"] = the strategies to
 # try in order, with the whole time budget: the proof bank, the SOS module, a substitution x = t^2 for variables
 # under square roots, and (Deep only) an interval-arithmetic proof ("proved by computer").
-ESCALATE = ("bank", "sos", "subst", "interval")
+ESCALATE = ("bank", "sos", "subst", "lemmas", "interval")
 
 def _subst(task, R, syms_d, loc, t_end):
     """x = t^2 for every variable that appears under a square root, then the ordinary prove on what is left."""
@@ -16203,6 +16224,10 @@ def _escalate(task, R, syms_d, loc, budget_s):
                     ok = R.out.get("status") == "proven"
             elif st == "subst":
                 ok = _subst(task, R, syms_d, loc, t_end)
+            elif st == "lemmas":                       # the ordinary prove again, with every lemma and more time
+                t2 = dict(task); t2.pop("escalate", None); t2["extended_lemmas"] = True
+                prove(t2, R, max(1.0, t_end - time.perf_counter() - 0.3))
+                ok = R.out.get("status") == "proven"
             elif st == "interval":
                 ok = _interval(task, R, syms_d, loc, t_end)
         except (Deadline, Exception) as e:
@@ -16405,7 +16430,7 @@ def prove(task, R, budget_s):
     # SOS-Schur hint for three symmetric variables: report the Schur-like decomposition test numerically
     if R.out["status"] != "proven" and len(free) == 3 and equality:
         R.note("equality at %s: try SOS / Schur / tangent-line around that point" % ", ".join("%s=%.4g" % kv for kv in argd.items()))
-    if fc is not None and R.out.get("status") in ("proven", "false") and not R.out.get("from_cache"):
+    if fc is not None and R.out.get("status") in ("proven", "false") and not R.out.get("from_cache") and _fc_cacheable(R.out):
         attempt(lambda: fc.store_task(task, R.out), 0.15, None)
 
 def prove_identity(task, R, budget_s, e, syms, cons):
@@ -16438,13 +16463,13 @@ def prove_identity(task, R, budget_s, e, syms, cons):
             return False
         if attempt(_try_kb_id, min(2.2, max(0.5, budget_s * 0.5)), False):
             fc = _fact_cache()
-            if fc is not None and R.out.get("status") == "proven" and not R.out.get("from_cache"):
+            if fc is not None and R.out.get("status") == "proven" and not R.out.get("from_cache") and _fc_cacheable(R.out):
                 attempt(lambda: fc.store_task(task, R.out), 0.15, None)
             return
     R.set(status="proven" if z else ("holds_numerically" if got else "unknown"),
           evidence="the difference simplifies to 0 exactly" if z else "zero to 30+ digits at %d random points" % got)
     fc = _fact_cache()
-    if fc is not None and R.out.get("status") in ("proven", "false") and not R.out.get("from_cache"):
+    if fc is not None and R.out.get("status") in ("proven", "false") and not R.out.get("from_cache") and _fc_cacheable(R.out):
         attempt(lambda: fc.store_task(task, R.out), 0.15, None)
 
 # ================================================================ EXTREMUM
@@ -17574,7 +17599,7 @@ def run_solve(job):
                 R.set(status="error", message=(type(e).__name__ + ": " + str(e))[:200])
             if task.get("claim") and R.out["status"] not in ("bad_input", "error", "unsupported"): _claim_after(task, R, kind)
             if fc is not None and not R.out.get("from_cache"):
-                if kind in ("prove", "inequality", "identity") and R.out.get("status") in ("proven", "false"):
+                if kind in ("prove", "inequality", "identity") and R.out.get("status") in ("proven", "false") and _fc_cacheable(R.out):
                     attempt(lambda: fc.store_task(task, R.out), 0.15, None)
                 elif kind not in ("prove", "inequality", "identity"):
                     try: fc.store_exact_task(task, R.out)
@@ -18715,7 +18740,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.15.0";   // shown in Settings; see CHANGELOG.md (2.15.0: every question of a long student paper gets an engine check)
+  const APP_VERSION = "2.16.0";   // shown in Settings; see CHANGELOG.md (2.16.0: theorem engine, fact cache, more theorems, cheaper learning path)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -24148,9 +24173,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (!todo.length) return [];
     todo.forEach((G) => { G.escalated = true; });
     const deep = mode === "deep";
-    const strategies = ["bank", "sos", "subst"].concat(deep ? ["interval"] : []);
+    const strategies = ["bank", "sos", "subst", "lemmas"].concat(deep ? ["interval"] : []);
     const secs = deep ? RESEARCH.escalateSecondsDeep : RESEARCH.escalateSeconds;
-    runStatus(R, dl(R, "Web không giúp được: máy thử các cách của chính nó (lời giải đã lưu, SOS, đổi biến" + (deep ? ", chứng minh bằng số học khoảng" : "") + ") cho " + todo.length + " chỗ vướng…", "Research brought nothing: the engines try their own strategies (stored proofs, SOS, substitution" + (deep ? ", interval arithmetic" : "") + ") on " + todo.length + " stuck point" + (todo.length > 1 ? "s" : "") + "…"));
+    runStatus(R, dl(R, "Web không giúp được: máy thử các cách của chính nó (lời giải đã lưu, SOS, đổi biến, thêm bổ đề" + (deep ? ", chứng minh bằng số học khoảng" : "") + ") cho " + todo.length + " chỗ vướng…", "Research brought nothing: the engines try their own strategies (stored proofs, SOS, substitution, more lemmas" + (deep ? ", interval arithmetic" : "") + ") on " + todo.length + " stuck point" + (todo.length > 1 ? "s" : "") + "…"));
     const t0 = Date.now();
     const tasks = todo.map((G, i) => ({ id: "e" + i, part: G.part || "", kind: "prove", goal: String(G.task.goal), vars: G.task.vars || [], given: G.task.given || [], plain: String(G.task.plain || G.task.goal).slice(0, 80), escalate: strategies }));
     const out = await toolDeadline(ALG.run({ mode: "solve", tasks, seconds: secs }, (secs + 30) * 1000), secs + 20, signal);

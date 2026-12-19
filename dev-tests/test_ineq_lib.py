@@ -19,7 +19,7 @@ def check(ok, msg):
 # 1. lemmas hold numerically
 rnd = random.Random(5)
 bad, tested = [], 0
-for lem in il.lib():
+for lem in il.lib(True):
     params = lem.params; k = sp.Symbol("_k")
     fin = sp.lambdify(params + [k], lem.core_in * k, "math"); fout = sp.lambdify(params + [k], lem.core_out * k, "math")
     hy = [(op, sp.lambdify(params + [k], e, "math")) for op, e in lem.hyps]
@@ -38,7 +38,7 @@ for lem in il.lib():
             bad.append(lem.name); break
         if n >= 300: break
     tested += n >= 30
-check(len(il.lib()) == 156 and not bad, "156 lemmas compiled, none fails numerically (%d tested on >= 30 points; bad: %s)" % (tested, bad[:5]))
+check(len(il.lib(True)) == 156 and len(il.lib()) == 134 and not bad, "156 lemmas compiled (134 default + 22 extended), none fails numerically (%d tested on >= 30 points; bad: %s)" % (tested, bad[:5]))
 
 # 2. matcher
 a, b, c = sp.symbols("a b c", positive=True)

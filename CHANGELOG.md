@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.16.0 (19 Dec 2026): Antigravity's round 2 (jobs 6–9), reviewed and integrated
+
+- **Theorem engine** (#115, `engine-src/theorem_kb.py`): a knowledge base of named theorems (identities, number theory,
+  inequalities, trigonometry, metric geometry) with shape indexing, instantiation (a² + b² = c² used with 3, 4, 5 or
+  with x+1, 2x, …), converses as their own entries, backward chaining (depth ≤ 3, every hypothesis proven), certificate
+  `theorem_chain`. Solver eval: the 10 new problems tk01–tk10 right (main: 3 unsure, 7 open).
+- **Fact cache** (#117): proven / false claims are remembered in a run and across runs (browser storage, size-capped,
+  versioned); prompts get a short "ALREADY PROVEN" block. Review fix: results that carry their own proof (proof bank,
+  SOS, substitution, interval) are not cached; a hit used to drop that proof and skip the proof bank's re-check
+  (test_proof_bank, test_sos_radical failed; now pass).
+- **More theorems** (#116): 9 geometry finders (6 eval goals now proved by deduction, were exact check / aux search) and
+  22 inequality lemmas. Review change: the 22 lemmas proved nothing new on the eval set and made failing searches run to
+  their 2.5 s cap (+3.2 s on the solver eval), so they are an extended set, used only when a claim is stuck
+  (escalation strategy "lemmas", 8 s); all 156 lemmas pass the numeric test.
+- **Learning path** (#118): the plan gets the theorems the verified solution used, prerequisites from the KB, a
+  theorem's track is reused in later problems ("from your earlier path"), computational practice answers are checked.
+- Numbers: solver eval 125 problems 103 → 113 right, 0 WRONG; one-process time on the 115 older problems 28.2 → 30.4 s
+  (+8 %: theorem engine ≈ 1 s, fact cache ≈ 0.9 s). Geometry eval 148/148 right both, 0 WRONG; native old goals 23.7 →
+  22.9 s; Chrome noise (22.9 / 23.9 → 23.5 / 23.1 s). Deep MPK mock: 7 calls, 17.6k tokens, unchanged.
+
 ## 2.15.0 (19 Dec 2026): every question of a long student paper gets an engine check (grading)
 
 Grading audit finding 1 (17 Dec): the step breakdown of a student's work was one call with the first 16,000 characters
