@@ -616,6 +616,7 @@
     hubIntro: "Mọi định lý và kỹ thuật mà các bài của bạn đã dùng: cách xây dựng, gặp ở bài nào, kết quả kiểm tra nhanh và bài luyện thêm.",
     hubSearchPh: "Tìm định lý, kỹ thuật",
     sort: "Sắp xếp", sortReview: "Cần ôn lại", sortUsed: "Dùng nhiều nhất", sortRecent: "Gặp gần đây", sortWeak: "Cần luyện thêm",
+    teachNewMethod: "Dạy em một phương pháp mới",
     bgLabel: "Những gì bạn đã học",
     modeLegend: "Mức độ suy nghĩ",
     prefTheme: "Giao diện", themeSystem: "Theo thiết bị", themeLight: "Sáng", themeDark: "Tối", prefLang: "Ngôn ngữ",

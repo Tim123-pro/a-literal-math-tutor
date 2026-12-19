@@ -157,6 +157,8 @@
   el.useWeb.addEventListener("change", renderModelChoice);
   try { renderModelChoice(); } catch (e) {}
   el.pdfBtn.addEventListener("click", () => { if (selRun) downloadPdf(selRun); });
+  if (q("#lessonFromSolBtn")) q("#lessonFromSolBtn").addEventListener("click", () => { if (typeof Lessons !== "undefined") Lessons.openPicker(selRun); });
+  if (q("#hubNewLessonBtn")) q("#hubNewLessonBtn").addEventListener("click", () => { if (typeof Lessons !== "undefined") { Lessons.pickerOpen = !Lessons.pickerOpen; Lessons.renderHubSection(); } });
   el.walkBtn.addEventListener("click", () => { if (selRun) openWalk(selRun); });
   el.pathBtn.addEventListener("click", () => { if (selRun) buildPathNow(selRun); });
   el.form.addEventListener("submit", (e) => { e.preventDefault(); onBuild(); });
@@ -452,6 +454,7 @@
     History.list = History.list.concat(probs.filter((p) => p && p.id && !seen.has(p.id)));
     mechs.forEach((m) => { if (m && m.id) Hub.mechs.set(m.id, normalizeMech(m)); });
     if (typeof Learner !== "undefined") await Learner.init();
+    if (typeof Lessons !== "undefined") await Lessons.init();
     if (!el.pageHistory.hidden) renderHistory();
     if (!el.pageHub.hidden) renderHub();
   }

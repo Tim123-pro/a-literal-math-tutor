@@ -222,6 +222,7 @@
       <div class="soltools" id="solTools" hidden>
         <button type="button" class="ghost small" id="walkBtn">Walk me through it</button>
         <button type="button" class="ghost small" id="pathBtn" hidden>Build the learning path</button>
+        <button type="button" class="ghost small" id="lessonFromSolBtn" data-i18n="teachNewMethod">Teach me a new method</button>
         <button type="button" class="ghost small" id="pdfBtn">Download PDF</button>
       </div>
       <div class="card md solution" id="solution"></div>
@@ -366,6 +367,16 @@
   </section>
   <p class="footnote" id="hubEmpty"></p>
   <ol class="mlist" id="hubList"></ol>
+  <section class="card" id="hubLessonsSec" aria-label="Lessons">
+    <div class="coach-actions">
+      <h3 class="grow" id="hubLessonsTitle">Lessons</h3>
+      <button type="button" class="primary small" id="hubNewLessonBtn">Teach me a new method</button>
+    </div>
+    <p class="footnote" id="hubLessonCost"></p>
+    <p class="footnote" id="hubLessonStatus" role="status" aria-live="polite"></p>
+    <div class="card" id="lessonBox" hidden></div>
+    <div id="lessonList"></div>
+  </section>
 </main>
 
 <div class="seltool" id="selTool" role="toolbar" aria-label="Selected text" hidden>

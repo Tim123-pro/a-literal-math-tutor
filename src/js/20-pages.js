@@ -139,6 +139,7 @@
     el.hubEmpty.textContent = Hub.mechs.size ? uiL("Không có định lý, kỹ thuật nào khớp với từ khóa.", "No mechanics match your search.") : uiL("Chưa có gì. Mọi định lý và kỹ thuật các bài của bạn dùng sẽ được gom về đây.", "No mechanics yet. Every theorem and technique your problems use will be collected here.");
     el.hubCount.textContent = Hub.mechs.size ? Hub.mechs.size + uiL(" mục", Hub.mechs.size === 1 ? " mechanic" : " mechanics") : "";
     items.forEach((m) => el.hubList.appendChild(mechCard(m)));
+    if (typeof Lessons !== "undefined" && Lessons) Lessons.renderHubSection();
   }
   function mechCard(m) {
     const li = document.createElement("li");
