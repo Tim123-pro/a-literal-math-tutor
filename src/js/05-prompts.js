@@ -433,6 +433,7 @@
       ctx.agText ? ctx.agText + "\n" : "",
       ctx.algText ? ctx.algText + "\n" : "",
       ctx.solverText ? ctx.solverText + "\n" : "",
+      ctx.provenFacts ? ctx.provenFacts + "\n" : "",
       ctx.knownProof ? ctx.knownProof + "\n" : "",
       RULES,
       "",

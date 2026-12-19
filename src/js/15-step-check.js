@@ -133,6 +133,7 @@
     if (!steps) return null;
     R.steps = { steps, at: Date.now() };
     R.ctx.stepsText = stepsSummary(R.steps);
+    if (typeof FactCache !== "undefined") R.ctx.provenFacts = FactCache.relevantBlock(R, 600);
     if (isSel(R)) renderStepsPanel(R);
     saveRunSoon(R);
     return R.steps;

@@ -106,6 +106,7 @@
     }
     R.solver = { status: "done", tasks, results, scout: !!(R.scout && R.scout.used) };
     ctx.solverText = solverSummary(R.solver); ctx.knownProof = knownProofText(R.solver, ctx.lang);
+    if (typeof FactCache !== "undefined") ctx.provenFacts = FactCache.relevantBlock(R, 600);
     if (isSel(R)) renderSolverPanel(R);
     saveRunSoon(R);
     // gap filling: an inequality the solver couldn't certify goes to the certificate engine (Claude's substitution)
@@ -280,6 +281,7 @@
 
       stage = "solve";
       runStage(R, "solve");
+      if (typeof FactCache !== "undefined" && !ctx.provenFacts) ctx.provenFacts = FactCache.relevantBlock(R, 600);
       runStatus(R, "Solving with " + modelNameFor(R) + ". The first words usually appear within a minute or two…");
       // reviewer B solves the problem on its own at the same time, never seeing the main solution (06d-normal-review.js)
       const resolveP = normalResolve(R, signal);
