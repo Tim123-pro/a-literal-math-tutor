@@ -1496,6 +1496,34 @@ def _bank_lookup(task, R, syms, loc, t_end):
                       "renamed": hit["renamed"], "vi": hit["vi"], "en": hit["en"]})
     return True
 
+_SR = None
+def _sos_radical(task, R, loc, free, t_end):
+    global _SR
+    if _SR is None:
+        try:
+            import sos_radical as _m; _SR = _m
+        except Exception:
+            _SR = False
+    if not _SR: return
+    t0 = time.perf_counter()
+    a, op, b = _split_rel(str(task.get("goal")))
+    big, small = (_expr(a, loc), _expr(b, loc)) if op in (">=", ">") else (_expr(b, loc), _expr(a, loc))
+    ren = dict(zip(free, _SR.ABC))
+    try:
+        res = _SR.prove(sp.sympify(big).xreplace(ren), sp.sympify(small).xreplace(ren), t_end - 0.3)
+    except _SR.Stop as e:
+        R.method("SOS with radicals", "stopped (%s)" % e, t0); return
+    if not res:
+        R.method("SOS with radicals", "not this form", t0); return
+    text = res["text"]
+    names = [str(v) for v in free]
+    if names != ["a", "b", "c"]:
+        text += "\n(Here a, b, c stand for %s.)" % ", ".join(names)
+    R.method("SOS with radicals", "proved", t0)
+    R.set(status="proven", certificate="sos_radical",
+          evidence="an SOS proof found by the engine (Lagrange form, SOS criteria, local bounds, Buffalo Way + AM-GM), every identity and polynomial checked exactly",
+          engine_proof={"en": text, "kind": "sos_radical"})
+
 def prove(task, R, budget_s):
     syms_d = _symbols(task); loc = _locals(syms_d); syms = list(syms_d.values())
     e, op = _rel(task.get("goal"), loc)
@@ -1645,6 +1673,12 @@ def prove(task, R, budget_s):
                 R.set(status="proven", certificate=name, evidence=msg)
     # lemma library (NeqLIPS scaling lemmas): chains of AM-GM / Cauchy / Hölder / Schur ... steps, each new goal
     # screened on sample points, closed by the certificates above (2.7.0)
+    # SOS for symmetric 3-variable inequalities with radicals (2.12.0): Lagrange form -> S_a, S_b, S_c -> local bounds.
+    # Before the lemma search: it recognises its form in ~0.1 s, and the lemma search is lossy on tight radical goals.
+    if R.out["status"] == "holds_numerically" and not quick and not rest and not elim and not strict and len(free) == 3 \
+            and all(s_.is_positive for s_ in free) and time.perf_counter() < t_end - 1.0 \
+            and any(p_.exp.is_Rational and not p_.exp.is_Integer for p_ in g.atoms(sp.Pow)):
+        attempt(lambda: _sos_radical(task, R, loc, free, t_end), max(0.5, t_end - time.perf_counter() - 0.3), None)
     if R.out["status"] == "holds_numerically" and not quick and not rest and not elim and time.perf_counter() < t_end - 1.0:
         attempt(lambda: _lemma_search(task, R, loc, free, rngs, argd, rnd, t_end), max(0.5, t_end - time.perf_counter() - 0.3), None)
     # SOS-Schur hint for three symmetric variables: report the Schur-like decomposition test numerically

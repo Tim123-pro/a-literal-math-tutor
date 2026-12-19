@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.12.0 (19 Dec 2026): SOS module for symmetric inequalities with radicals (radical-inequality brief, fix 2)
+
+The engine now proves pr15 by itself (proof bank switched off: 1.5–2.0 s natively, 3.5 s in Chrome), with the method
+of the owner's hand proof, automated: `engine-src/sos_radical.py`.
+
+1. **Clear the radical denominators**: a multiplier M > 0 (from the factor forms of the left terms) makes the left side
+   a sum of three alpha_i beta_i (square roots of polynomials).
+2. **Lagrange form**: the right side times M, squared, must be k · (sum alpha_i^2)(sum beta_i beta_j) with k <= 1, or
+   k · (sum alpha_i^2) · GM(beta_i beta_j) with k <= 3 (then AM-GM); every split of the factors into alpha and beta is
+   tried, and the check is exact (canonical factor forms, or the exact radical test).
+3. **SOS form**: Lagrange's identity (checked once as a polynomial identity) and, for each pair, the rational identities
+   beta_i^2 - beta_j^2 = d·D_beta, gamma_i^2 - gamma_j^2 = d·D_gamma (d = b-c, c-a, a-b) give
+   S_a(b-c)^2 + S_b(c-a)^2 + S_c(a-b)^2 >= 0 with S = T1/(beta_i+beta_j)^2 - T2/(gamma_i+gamma_j)^2.
+4. **Symmetry** checked exactly (canonical factor forms); WLOG a >= b >= c; the four standard SOS criteria are screened
+   numerically and the first one whose claims are all proved is used.
+5. **Claims**: S_k >= 0 by gamma >= kappa·beta (kappa^2 rational, a polynomial check) and N_k >= 0, or by a bound search
+   on T1 (gamma_i+gamma_j)^2 - T2 (beta_i+beta_j)^2: each radical (product of irreducible factors) whose coefficient
+   has a proven sign is replaced by a lower or upper bound from a small library (AM-GM, GM >= HM, Cauchy–Schwarz on a
+   product of two-term sums of the same degree, sqrt >= 0), each screened numerically on 130 points first; the sum
+   claims S_k + S_l >= 0 by the brief's case split on the sign of N. Every polynomial left is closed by the Buffalo Way
+   (a = c+s+t, b = c+t) with positive coefficients or weighted AM-GM (`cert_amgm`).
+- Also proves, for example: lemma (2) of pr15 in square-root form, pr15 with the constant 2.9, the a^2+ab+b^2 variant
+  (0.2–0.6 s natively). Rejects false variants, cyclic-only ones and other forms in ~20 ms on average.
+- In `solver.prove`: for a non-strict goal in 3 positive variables with radicals that holds numerically, before the
+  lemma search (which is lossy on tight radical goals). Result `proven`, certificate `sos_radical`, the outline in
+  `engine_proof`; like the proof bank's KNOWN PROOF it goes only to the prompts that write a solution
+  ("PROOF FOUND BY THE ENGINE"), Claude writes it as an ordinary solution.
+- Tests: `dev-tests/test_sos_radical.py`; `dev-tests/e2e_proof_bank.py --engine-proof` (engine without the bank).
+
 ## 2.11.0 (19 Dec 2026): verified proof bank (brief `claude/radical-ineq-fix-brief.md`, fix 1)
 
 The app reduced pr15 (the cube-root inequality) to the right lemma and then gave up, although the owner had a full

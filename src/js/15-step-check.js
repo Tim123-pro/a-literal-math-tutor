@@ -218,7 +218,7 @@
   }
   // Vietnamese for the notes under each checked step. Notes come from the geometry step check (JS) and from
   // solver.py (evidence, certificate messages, errors); LaTeX inside them is left alone. Longer patterns first.
-  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way", buffalo_amgm: "Buffalo Way + AM-GM có trọng số (hệ số hữu tỉ chính xác)", lemma_chain: "chuỗi bất đẳng thức có tên (AM-GM, Cauchy–Schwarz, Hölder, …)", proof_bank: "lời giải đã lưu, vừa được kiểm lại" };
+  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way", buffalo_amgm: "Buffalo Way + AM-GM có trọng số (hệ số hữu tỉ chính xác)", lemma_chain: "chuỗi bất đẳng thức có tên (AM-GM, Cauchy–Schwarz, Hölder, …)", proof_bank: "lời giải đã lưu, vừa được kiểm lại", sos_radical: "SOS cho bất đẳng thức chứa căn" };
   const VI_NOTES = [
     // geometry step check
     [/ \(in the figure written for the check\)/, " (trên hình dựng riêng để kiểm)"],
@@ -240,6 +240,7 @@
     [/^no task$/, "bước này không có bài toán cho bộ giải"],
     [/^certificate: (\w+)$/, (m, c) => "chứng chỉ: " + (VI_CERT[c] || c)],
     // solver.py: inequality certificates
+    [/an SOS proof found by the engine \(Lagrange form, SOS criteria, local bounds, Buffalo Way \+ AM-GM\), every identity and polynomial checked exactly/, "máy tìm được chứng minh SOS (dạng Lagrange, tiêu chuẩn SOS, các đánh giá cục bộ, Buffalo Way + AM-GM), mọi đẳng thức và đa thức đều đã kiểm chính xác"],
     [/a stored proof of this statement, re-checked now \(proof bank: (\d+) certificates re-checked in ([\d.]+) s\)/, "có lời giải đã lưu cho mệnh đề này, vừa kiểm lại ($1 chứng chỉ, $2 s)"],
     [/after clearing positive denominators every coefficient is non-negative/, "sau khi khử các mẫu dương, mọi hệ số đều không âm"],
     [/one variable: the numerator has no real root of odd multiplicity in the domain \(Sturm count\) and is positive at a test point/, "một biến: tử số không có nghiệm thực bội lẻ trong miền (đếm Sturm) và dương tại một điểm thử"],

@@ -131,9 +131,13 @@
     const vi = /Vietnamese/.test(lang || "");
     const out = [];
     S.results.forEach((r, i) => {
+      const t = S.tasks[i] || {};
+      if (r && r.engine_proof && r.engine_proof.en) {
+        out.push("PROOF FOUND BY THE ENGINE for part " + (t.part || "?") + " (" + (t.plain || t.goal || "") + "): every identity was checked exactly and every polynomial inequality has a certificate, so it is PROVEN. Write the solution from it in the required presentation, in ordinary mathematical language: keep every step and every inequality it needs, state each bound as the named inequality it is, and do not mention an engine or a computer.\n" + r.engine_proof.en);
+        return;
+      }
       const pb = r && r.proof_bank;
       if (!pb) return;
-      const t = S.tasks[i] || {};
       out.push("KNOWN PROOF of part " + (t.part || "?") + " (" + (t.plain || t.goal || "") + "): every step was checked by computer and its certificates were re-checked in this run, so it is PROVEN. Write the solution from it in the required presentation, keep every step and every inequality it needs, and do not mention a stored proof or an engine." + (pb.renamed ? " The proof names the variables differently: " + pb.renamed + "." : "") + "\n" + String((vi ? pb.vi : pb.en) || pb.en || ""));
     });
     return out.join("\n\n");
@@ -151,6 +155,7 @@
       if (r.certificate) line += ". Certificate: " + r.certificate;
       if (r.sos) line += ". SOS: " + r.sos + " (a ready-made proof: P is the numerator after clearing denominators)";
       if (r.proof_bank) line += ". A complete proof of it, checked by computer, is known (KNOWN PROOF below)";
+      if (r.engine_proof) line += ". The engine found a complete proof (PROOF FOUND BY THE ENGINE below)";
       if (r.isolated) line += ". Isolating the parameter: $" + r.isolated + "$";
       if (r.argmin && r.status === "false" && !/fails at/.test(r.evidence || "")) line += ". Counterexample: " + JSON.stringify(r.argmin);
       if (r.tightness && r.tightness.tight && r.tightness.text) line += ". Tightness: " + r.tightness.text;

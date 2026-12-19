@@ -1,6 +1,8 @@
 """Proof bank (2.11.0), end to end in Normal mode with a mock Claude and the REAL algebra engine (server2.py on 8766,
 started from engine-src/). Same setup as e2e_ineq_steps.py.
 Run:  python3 e2e_proof_bank.py                 (new page, engine server started from this branch's engine-src/)
+      python3 e2e_proof_bank.py --engine-proof  (2.12.0: engine server started from a copy of engine-src/ WITHOUT
+                                                 proof_bank_data.py: the SOS module proves pr15 by itself)
       python3 e2e_proof_bank.py --old OLD.html  (only the old page; start the engine server from the OLD engine-src/
                                                  first, e.g. `git archive origin/main engine-src`; prints its numbers)
 
@@ -80,6 +82,18 @@ if __name__ == "__main__":
         print("  OLD page: %.1f s, %d calls, ~%.0f prompt tokens (R.usage tin %s), solver %s, badge %s" % (O["secs"], O["calls"], O["tin"], O["usage_tin"], O["solver"], O["badge"]))
         print("  routes OLD:", [c["route"][:30] for c in O["C"]])
         sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == "--engine-proof":
+        N = run("test-proof-bank-sos.html", "vi")
+        print("  engine proof: %d calls, ~%.0f prompt tokens (R.usage tin %s), solver %s, badge %s" % (N["calls"], N["tin"], N["usage_tin"], N["solver"], N["badge"]))
+        solve = [c for c in N["C"] if c["route"] == "You are an outstanding, careful mathematics teacher"]
+        sp_ = solve[0]["prompt"] if solve else ""
+        check("solver stage: proven by the SOS module", N["solver"] and N["solver"][0] == ["proven", "sos_radical"])
+        check("the solve prompt has the PROOF FOUND BY THE ENGINE", "PROOF FOUND BY THE ENGINE" in sp_ and "S_b + S_c >= 0" in sp_)
+        revs = [c for c in N["C"] if c["route"] in ("You are reviewer A of 2", "You are reviewer B of 2", "You are reviewer B of a mathematics tutor")]
+        check("reviewers do not get the proof text", revs and all("S_b + S_c >= 0" not in c["prompt"] for c in revs))
+        check("no page errors " + str(N["errs"][:2]), not N["errs"])
+        print("ALL PASS" if ok else "SOME FAILED")
+        sys.exit(0 if ok else 1)
     OLD = None
     N = run("test-proof-bank.html", "vi")
     print("  NEW page numbers: %d calls, ~%.0f prompt tokens (R.usage tin %s)" % (N["calls"], N["tin"], N["usage_tin"]))
