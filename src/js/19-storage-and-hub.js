@@ -249,6 +249,115 @@
     const box = q("#storeAlert"); if (box && !box.hidden) box.querySelector("span").textContent = storeText(box.dataset.msg || Store.note);
   }
 
+  // ---------- proven-fact cache (Job 7): cross-run LRU store of proven & counterexample claims ----------
+  const FactCache = {
+    VERSION: 1,
+    MAX: 2000,
+    MAX_BYTES: 200000,
+    ready: false,
+    entries: new Map(),
+    saveTimer: null,
+    async init() {
+      this.entries.clear();
+      this.ready = true;
+      if (Store.mode === "none") return;
+      try {
+        const res = await Store.readKV("fact-cache");
+        const v = res && res.ok ? res.v : null;
+        if (!v || v.version !== this.VERSION || !Array.isArray(v.entries)) return;
+        v.entries.slice(-this.MAX).forEach((e) => {
+          if (e && e.id && e.key && (e.status === "proven" || e.status === "false")) this.entries.set(e.id, e);
+        });
+      } catch (e) {}
+    },
+    ingest(updates) {
+      if (!Array.isArray(updates) || !updates.length) return;
+      let changed = false;
+      updates.forEach((e) => {
+        if (!e || !e.id || !e.key) return;
+        if (e.status !== "proven" && e.status !== "false") return;
+        if (e.status === "false" && !e.counterexample && !e.argmin && !e.evidence) return;
+        if (this.entries.has(e.id)) this.entries.delete(e.id);
+        this.entries.set(e.id, e);
+        changed = true;
+      });
+      while (this.entries.size > this.MAX) this.entries.delete(this.entries.keys().next().value);
+      if (changed) this.saveSoon();
+    },
+    exportSeed() {
+      return { version: this.VERSION, entries: [...this.entries.values()] };
+    },
+    saveSoon() {
+      if (Store.mode === "none") return;
+      clearTimeout(this.saveTimer);
+      this.saveTimer = setTimeout(() => {
+        this.saveTimer = null;
+        const arr = [...this.entries.values()];
+        while (arr.length > 10 && byteSize({ version: this.VERSION, entries: arr }) > this.MAX_BYTES) arr.shift();
+        Store.setKV("fact-cache", { version: this.VERSION, entries: arr });
+      }, 600);
+    },
+    // Build a concise "ALREADY PROVEN (do not re-derive): ..." block (<= maxChars, default 600) for Claude prompts
+    relevantBlock(R, maxChars) {
+      const cap = maxChars || 600;
+      const lines = [];
+      const seen = new Set();
+      const add = (text) => {
+        const s = String(text || "").replace(/\s+/g, " ").trim();
+        if (!s || seen.has(s.toLowerCase())) return;
+        seen.add(s.toLowerCase());
+        lines.push("- " + s);
+      };
+      // 1. Proven facts from this run's solver
+      if (R && R.solver && Array.isArray(R.solver.results)) {
+        R.solver.results.forEach((r, i) => {
+          const t = (R.solver.tasks && R.solver.tasks[i]) || {};
+          if (r && r.status === "proven" && (t.goal || t.plain)) {
+            const how = r.theorem_chain && r.theorem_chain.theorem_name ? r.theorem_chain.theorem_name : (r.certificate || "exact");
+            add((t.goal || t.plain) + " [" + how + "]");
+          }
+        });
+      }
+      // 2. Proven facts from this run's step check
+      if (R && R.steps && Array.isArray(R.steps.steps)) {
+        R.steps.steps.forEach((st) => {
+          if (st && st.status === "proven" && st.task && st.task.goal) {
+            add(st.task.goal + (st.certificate ? " [" + st.certificate + "]" : ""));
+          }
+        });
+      }
+      // 3. Relevant proven facts from cross-run FactCache matching non-trivial tokens in the problem
+      const prob = String((R && R.ctx && (R.ctx.problemRaw || R.ctx.problem)) || "").toLowerCase();
+      if (prob && this.entries.size) {
+        const normToks = (s) => new Set(String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter((w) => w.length >= 2));
+        const pToks = normToks(prob);
+        const rev = [...this.entries.values()].reverse();
+        for (const e of rev) {
+          if (lines.length >= 6) break;
+          if (e.status !== "proven" || !e.goal) continue;
+          const gNorm = e.goal.toLowerCase().replace(/\s+/g, "");
+          const pNorm = prob.replace(/\s+/g, "");
+          let match = gNorm.length >= 5 && pNorm.includes(gNorm);
+          if (!match) {
+            const gToks = normToks(e.goal);
+            let overlap = 0;
+            gToks.forEach((w) => { if (pToks.has(w)) overlap++; });
+            match = gToks.size >= 2 && overlap >= Math.min(3, gToks.size);
+          }
+          if (match) add(e.goal + (e.certificate ? " [" + e.certificate + "]" : ""));
+        }
+      }
+      if (!lines.length) return "";
+      const head = "ALREADY PROVEN (do not re-derive):";
+      let out = head;
+      for (const l of lines) {
+        if (out.length + 1 + l.length > cap) break;
+        out += "\n" + l;
+      }
+      return out === head ? "" : out;
+    }
+  };
+
   // ---------- the hub: every mechanic used across problems ----------
   const Hub = {
     mechs: new Map(),

@@ -76,7 +76,7 @@
 
   // ---------- shared prompt pieces ----------
   function deepEngineFacts(ctx, noProof) {
-    const t = [ctx.agText, ctx.algText, ctx.solverText, noProof ? "" : ctx.knownProof, ctx.tirText].filter(Boolean).join("\n\n");
+    const t = [ctx.agText, ctx.algText, ctx.solverText, ctx.provenFacts, noProof ? "" : ctx.knownProof, ctx.tirText].filter(Boolean).join("\n\n");
     return t ? t + "\n" : "";
   }
   function deepKnown(ctx) {
