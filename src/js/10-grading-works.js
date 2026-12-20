@@ -1349,7 +1349,7 @@
       (st.history || []).forEach((h) => notes.push(gwL("Góp ý: ", "Feedback: ") + "“" + h.feedback + "” " + fmtMark(h.before, vi) + " → " + fmtMark(h.after, vi)));
       if (st.unclear) notes.push(gwL("Chỗ máy đọc chưa chắc: ", "Unsure readings: ") + st.unclear);
       (st.addressed || []).forEach((x) => notes.push(gwL("Chữ nhắm vào người chấm (không làm theo, không cho điểm): ", "Text aimed at the grader (not followed, no credit): ") + (x.where ? x.where + " " : "") + "“" + x.text + "”"));
-      if (st.usage && st.usage.calls) notes.push(gwUsageText(st.usage, gwL("Dùng Claude: ", "Claude usage: ")));
+      if (st.usage && st.usage.calls) notes.push(gwUsageText(st.usage, gwL("Dùng " + BRAND + ": ", BRAND + " usage: ")));
       if (notes.length) { add("pdf-h", vi ? "GHI CHÚ CHO GIÁO VIÊN" : "NOTES FOR THE TEACHER"); notes.forEach((t) => add("rp-line", t)); }
     }
     const sig = add("rp-sign");
@@ -1523,7 +1523,7 @@
     const r1b = gwEl("div", "coach-actions"); r1b.appendChild(gwEl("span", "grow"));
     r1b.appendChild(gwBtn(busy === "learn" ? gwL("Đang học…", "Learning…") : gwL("Học từ bài này", "Learn from this"), "primary", gwLearn, !!busy || !sample));
     s1.appendChild(r1b);
-    if (P.usage && P.usage.calls) s1.appendChild(gwEl("p", "footnote", gwUsageText(P.usage, gwL("Dùng Claude cho việc học cách chấm: ", "Claude usage for learning how you grade: "))));
+    if (P.usage && P.usage.calls) s1.appendChild(gwEl("p", "footnote", gwUsageText(P.usage, gwL("Dùng " + BRAND + " cho việc học cách chấm: ", BRAND + " usage for learning how you grade: "))));
     const rl = gwEl("details", "fold"); rl.open = P.rules.length > 0 && P.rules.length <= 8;
     rl.appendChild(gwEl("summary", "", gwL("Cách chấm đã học: ", "What it has learned: ") + P.rules.length + gwL(" quy tắc, ", " rules, ") + P.exemplars.length + gwL(" ví dụ chấm", " graded examples") + (P.calib && P.calib.n ? gwL(" · góp ý đã nhận: ", " · corrections received: ") + P.calib.n : "")));
     const ul = gwEl("ul", "gw-rules");
@@ -1586,7 +1586,7 @@
         s2.appendChild(sd);
       }
     }
-    if (T0 && T0.usage && T0.usage.calls) s2.appendChild(gwEl("p", "footnote", gwUsageText(T0.usage, gwL("Dùng Claude cho đề và đáp án: ", "Claude usage for the test and key: "))));
+    if (T0 && T0.usage && T0.usage.calls) s2.appendChild(gwEl("p", "footnote", gwUsageText(T0.usage, gwL("Dùng " + BRAND + " cho đề và đáp án: ", BRAND + " usage for the test and key: "))));
     if (GW.note) s2.appendChild(gwEl("p", "footnote coach-status", GW.note));
     root.appendChild(s2);
     // 3. students
@@ -1654,7 +1654,7 @@
         const papers = gwSum((T0.students || []).map((x) => x.usage)), all = gwSum([T0.usage, papers]);
         if (all.calls) {
           const withUse = (T0.students || []).filter((x) => x.usage && x.usage.calls).length;
-          s3.appendChild(gwEl("p", "footnote", gwUsageText(all, gwL("Dùng Claude cho cả bài kiểm tra: ", "Claude usage for this whole test: ")) +
+          s3.appendChild(gwEl("p", "footnote", gwUsageText(all, gwL("Dùng " + BRAND + " cho cả bài kiểm tra: ", BRAND + " usage for this whole test: ")) +
             (withUse ? " " + gwL("Trung bình mỗi bài làm: khoảng ", "Per paper on average: about ") + gwK((papers.tin + papers.tout) / withUse) + gwL(" token.", " tokens.") : "")));
         }
       }
@@ -1677,7 +1677,7 @@
     const versionBadge = gwEl("span", "badge " + (gwGradeIsStale(st) ? "bad" : "fixed"), versionLabel);
     versionBadge.id = "gwGradeVersion-" + st.id; versionBadge.hidden = !versionLabel;
     h.appendChild(versionBadge); box.appendChild(h);
-    if (st.usage && st.usage.calls) box.appendChild(gwEl("p", "footnote", gwUsageText(st.usage, gwL("Dùng Claude cho bài này: ", "Claude usage for this paper: "))));
+    if (st.usage && st.usage.calls) box.appendChild(gwEl("p", "footnote", gwUsageText(st.usage, gwL("Dùng " + BRAND + " cho bài này: ", BRAND + " usage for this paper: "))));
     if ((st.addressed || []).length) {
       const w = gwEl("div", "gw-flag gw-addressed"); w.setAttribute("role", "alert");
       w.appendChild(gwEl("strong", "", "⚠ " + gwL("Bài làm có chữ nhắm vào người chấm", "The paper has text aimed at the grader")));
@@ -1697,7 +1697,7 @@
     if (st.pages) td.appendChild(gwEl("p", "footnote", st.pagesSaving ? gwL("Đang lưu ảnh trang…", "Saving the page images…")
       : (st.pagesLost ? st.pagesLost + gwL(" ảnh trang không lưu được. ", " page image(s) couldn't be saved. ") : "") +
         gwL("Dòng tô màu có chỗ máy đọc chưa chắc ([?] hoặc [a|b]). Bấm L7… ở phần lỗi để tới dòng đó. Ảnh lưu ", "Highlighted lines have a doubtful reading ([?] or [a|b]). Click L7… in the mistakes to go to that line. Images are kept ") +
-        (GwImg.where() === "account" ? gwL("trong tài khoản Claude của cô.", "in your Claude account.") : gwL("trong trình duyệt này.", "in this browser."))));
+        (GwImg.where() === "account" ? (Platform.name === "claude" ? gwL("trong tài khoản Claude của cô.", "in your Claude account.") : gwL("trên thiết bị này (IndexedDB).", "on this device (IndexedDB).")) : gwL("trong trình duyệt này.", "in this browser."))));
     const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy || GW.report.busy));
     tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { if (!confirm(gwL("Xóa " + (st.name || "học sinh này") + " cùng bài làm, điểm và lời phê? Không thể hoàn tác.", "Remove " + (st.name || "this student") + " and their graded paper, marks and comments? This can't be undone."))) return; T0.students = T0.students.filter((x) => x.id !== st.id); gwDropPages(T0.id, st); gwSaveTest(); gwRender(); }));
     td.appendChild(tr); box.appendChild(td);

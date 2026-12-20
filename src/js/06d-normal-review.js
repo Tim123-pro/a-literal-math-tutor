@@ -309,7 +309,7 @@
     return parts.join("\n");
   }
   async function normalRepair(R, solution, issues, signal, extra) {
-    runStatus(R, dl(R, "Có " + issues.length + " vấn đề cần sửa. Claude sửa đúng những chỗ đó, rồi máy và hai người kiểm duyệt kiểm lại…", issues.length + " problem" + (issues.length > 1 ? "s" : "") + " to fix. Claude repairs exactly those, then the engines and both reviewers check again…"));
+    runStatus(R, dl(R, "Có " + issues.length + " vấn đề cần sửa. " + BRAND + " sửa đúng những chỗ đó, rồi máy và hai người kiểm duyệt kiểm lại…", issues.length + " problem" + (issues.length > 1 ? "s" : "") + " to fix. " + BRAND + " repairs exactly those, then the engines and both reviewers check again…"));
     try {
       const res = await nAsk(R, normalRepairPrompt(R.ctx, solution, issues, extra ? Object.assign({ R }, extra) : undefined), modelOptsFor(R, { effort: "high", signal }));
       let txt = String(res.text || "");
@@ -371,7 +371,7 @@
     const N = R.normal, n = N.rounds.length;
     const B = {
       verified: ["ok", dl(R, "Đã kiểm · 2 người kiểm duyệt đều đạt", "Verified by 2 reviewers"), dl(R, "Máy không thấy bước nào sai, và cả hai người kiểm duyệt độc lập đều không thấy vấn đề nghiêm trọng.", "The engines found no false step, and both independent reviewers found no serious problem.")],
-      fixed: ["fixed", dl(R, "Đã sửa, rồi 2 người kiểm duyệt đều đạt", "Corrected, then verified by 2 reviewers"), dl(R, "Bản nháp đầu có vấn đề; Claude đã sửa đúng chỗ đó, rồi máy và cả hai người kiểm duyệt kiểm lại bản sửa và cho đạt.", "The first draft had problems; Claude fixed exactly those, then the engines and both reviewers checked the correction and passed it.")],
+      fixed: ["fixed", dl(R, "Đã sửa, rồi 2 người kiểm duyệt đều đạt", "Corrected, then verified by 2 reviewers"), dl(R, "Bản nháp đầu có vấn đề; " + BRAND + " đã sửa đúng chỗ đó, rồi máy và cả hai người kiểm duyệt kiểm lại bản sửa và cho đạt.", "The first draft had problems; " + BRAND + " fixed exactly those, then the engines and both reviewers checked the correction and passed it.")],
       unverified: ["bad", dl(R, "Chưa kiểm chứng đầy đủ", "Not fully verified"), dl(R, "Vẫn còn vấn đề chưa giải quyết" + (N.repaired ? (N.repairs > 1 ? " sau " + N.repairs + " lần sửa" : " sau một lần sửa") : "") + ". Đọc kỹ các vấn đề bên dưới lời giải.", "Problems are still open" + (N.repaired ? (N.repairs > 1 ? " after " + N.repairs + " repairs" : " after one repair") : "") + ". Read them under the solution before you rely on it.")],
       partial: ["fixed", dl(R, "Chưa kiểm chứng đầy đủ", "Not fully verified"), dl(R, "Không ai thấy vấn đề nghiêm trọng, nhưng một người kiểm duyệt chưa xem xong.", "No one found a serious problem, but one reviewer didn't finish.")],
       unchecked: ["", dl(R, "Chưa kiểm chứng", "Not verified"), dl(R, "Không đọc được kết quả của người kiểm duyệt nào.", "Neither reviewer's report could be read.")]

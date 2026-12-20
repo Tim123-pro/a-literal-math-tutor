@@ -90,3 +90,33 @@ When the daily cap is reached, users see a clear message stating when the quota 
 In Route B, runs, the Mechanics Hub, lessons, homework sets, mistake logs, and Grading Works workspaces are stored locally in the user's browser via **IndexedDB** (`mpt-gemini-v1`) behind the same `Store` interface (250 KB per-record cap).
 
 To move data across browsers or devices, open **Settings → Backup all (JSON) / Restore (JSON)** (**Sao lưu toàn bộ / Khôi phục**) to export or import everything in one `.json` file.
+
+---
+
+## 6. Publishing a New Version from `main` (Checklist)
+
+Use this checklist whenever publishing an updated Gemini build from `main`:
+
+1. **Sync `main` and check version metadata**
+   - `git checkout main && git pull --ff-only origin main`
+   - Verify `APP_VERSION` in `src/js/01-core.js` and `CHANGELOG.md` are up to date (bump `APP_VERSION` automatically updates `gemini/sw.js`'s cache bucket `mpt-app-v<APP_VERSION>`).
+   - Verify `pricingPerMillionUsd` and `pricingCheckedDate` in `gemini/models.json` match [ai.google.dev/gemini-api/docs/pricing](https://ai.google.dev/gemini-api/docs/pricing).
+2. **Build and verify all outputs**
+   - `python3 tools/build.py --all`
+   - `python3 tools/build.py --all --check` (must report `index.html`, `gemini/index.html`, and `gemini/sw.js` up to date).
+3. **Run the Gemini & parity test suites**
+   - `node dev-tests/test_gemini_identity.js` (0 visible "Claude" strings in `gemini/index.html`, first-run & usage checks)
+   - `node dev-tests/test_platform_gemini.js`
+   - `node dev-tests/test_gemini_server.js`
+   - `node dev-tests/test_trusted_storage.js`
+   - `node dev-tests/gemini-eval/replay/test_replay.js`
+   - `node dev-tests/e2e_gemini_route_b.js` (13/13 including real Pyodide 23/23)
+   - `node dev-tests/e2e_gemini_offline.js` (10/10 offline & 0-network 2nd-visit check)
+4. **Deploy to Cloud Run or AI Studio Build**
+   - Confirm `GEMINI_API_KEY` is configured as a server secret (never committed, never in client HTML).
+   - Confirm `--max-instances=1` (or `COUNTERS_BUCKET` set) plus `DAILY_COST_CAP_USD`, `DEVICE_DAILY_COST_CAP_USD`, `DAILY_CALL_CAP`, `RATE_LIMIT_RPM`, and `ALLOWED_ORIGINS`.
+   - Deploy (`gcloud run deploy ...` or AI Studio Build redeploy).
+5. **Post-deploy smoke check**
+   - `GET /healthz` → `{ "ok": true, "provider": "gemini-api" }`.
+   - `GET /api/models` → confirm `checked: true`, expected `strongest.id` and `availableModels`, and healthy `quota` (`callsRemaining`, `costRemainingUsd`).
+   - Open the deployed URL in an incognito window: verify the first-run screen works and is skippable, Settings About shows the model & engine verification note, and a short solve returns a verified answer with usage & remaining cap.

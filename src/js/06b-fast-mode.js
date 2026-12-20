@@ -330,7 +330,7 @@
       outcome = res.v === "pass" ? (res.exact ? "verified" : "numeric") : res.v === "fail" ? "failed" : "unchecked";
       // one repair, told the engine's answer and the failing steps
       if (res.v === "fail" && Date.now() - F.t0 < FAST.repairByMs) {
-        fastStage(R, 0.8, fastL(R, "Máy thấy lỗi; Claude đang sửa", "The engine found an error; Claude is fixing it"));
+        fastStage(R, 0.8, fastL(R, "Máy thấy lỗi; " + BRAND + " đang sửa", "The engine found an error; " + BRAND + " is fixing it"));
         setRunBadge(R, "fixed", fastL(R, "Nhanh · đang sửa", "Fast · fixing"));
         F.firstIssues = res.fails;
         const again = await fastCall(R, fastRepairPrompt(ctx, P.raw, res.fails), "repair", signal);

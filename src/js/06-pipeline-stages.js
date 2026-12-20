@@ -79,14 +79,14 @@
 
   function showRaw(text) {
     el.rawBox.hidden = false;
-    el.rawBox.innerHTML = "<details><summary>Show what Claude returned</summary><pre></pre></details>";
+    el.rawBox.innerHTML = "<details><summary>Show what " + BRAND + " returned</summary><pre></pre></details>";
     el.rawBox.querySelector("pre").textContent = text;
   }
 
   async function gradeAnswer(p, ta, out, btn) {
     const ans = ta.value.trim();
     if (!ans) { out.textContent = "Write your answer first."; return; }
-    if (!sample) { out.textContent = "Checking needs Claude, which isn't available here."; return; }
+    if (!sample) { out.textContent = "Checking needs " + BRAND + ", which isn't available here."; return; }
     btn.disabled = true; btn.textContent = "Checking…";
     out.textContent = "Thinking…";
     try {
@@ -98,7 +98,7 @@
     } catch (e) {
       out.textContent = errorCopy(e).replace(" What finished is kept; press Build my path to try again.", " Try again.");
     } finally {
-      btn.disabled = false; btn.textContent = "Check with Claude";
+      btn.disabled = false; btn.textContent = "Check with " + BRAND;
     }
   }
 
