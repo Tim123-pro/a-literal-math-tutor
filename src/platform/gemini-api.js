@@ -148,6 +148,9 @@
     function mapHttpError(status, body) {
       const msg = (body && (body.error && (body.error.message || body.error) || body.message)) || ("HTTP " + status);
       const codeStr = String((body && (body.code || (body.error && body.error.status))) || "");
+      if (codeStr === "offline" || (status === 503 && /offline|cần mạng/i.test(String(msg)))) {
+        return Object.assign(new Error(String(msg)), { code: "offline" });
+      }
       if (status === 413 || /prompt.*too.*large|too many tokens|exceeds.*token/i.test(String(msg))) {
         return Object.assign(new Error(String(msg)), { code: "prompt_too_large" });
       }
@@ -178,7 +181,14 @@
       acc.thoughts_tokens += th;
     }
 
+    function isBrowserOffline() {
+      return typeof navigator !== "undefined" && navigator.onLine === false;
+    }
+
     async function callOnce(endpoint, body, signal, onChunk) {
+      if (isBrowserOffline()) {
+        throw Object.assign(new Error("Offline"), { code: "offline" });
+      }
       let resp;
       try {
         resp = await fetch(apiBase() + endpoint, {
@@ -190,6 +200,9 @@
       } catch (e) {
         if ((signal && signal.aborted) || (e && e.name === "AbortError")) {
           throw Object.assign(new Error("Request aborted"), { code: "cancelled" });
+        }
+        if (isBrowserOffline()) {
+          throw Object.assign(new Error("Offline"), { code: "offline" });
         }
         throw Object.assign(new Error(String((e && e.message) || e)), { code: "network_error" });
       }
@@ -387,6 +400,7 @@
       },
       async call(input, opts) {
         const signal = opts && opts.signal;
+        if (isBrowserOffline()) throw { code: "offline" };
         let resp;
         try {
           resp = await fetch(apiBase() + "/api/search", {
@@ -400,6 +414,7 @@
           });
         } catch (e) {
           if ((signal && signal.aborted) || (e && e.name === "AbortError")) throw { code: "cancelled" };
+          if (isBrowserOffline()) throw { code: "offline" };
           throw e;
         }
         if (!resp.ok) throw mapHttpError(resp.status, await resp.json().catch(() => ({})));
@@ -586,6 +601,7 @@
       limits: limitsFn,
       exportBackup,
       importBackup,
+      cachePrefix: "mpt-app-v",
       async initStorage() {
         if (!platform.db) {
           const idb = await openIdb();
@@ -600,6 +616,9 @@
         return { db: platform.db, user: platform.user };
       },
       async init() {
+        if (typeof navigator !== "undefined" && navigator.serviceWorker && typeof location !== "undefined" && /^https?:$/.test(location.protocol)) {
+          try { navigator.serviceWorker.register("/sw.js").catch(() => {}); } catch (e) {}
+        }
         await limitsFn();
         return platform;
       }

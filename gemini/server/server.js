@@ -28,6 +28,7 @@ const MIME_TYPES = {
   ".mjs": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".wasm": "application/wasm",
   ".py": "text/plain; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
@@ -283,6 +284,8 @@ function createServer(opts = {}) {
     let rel = null;
     if (pathname === "/" || pathname === "/index.html") {
       rel = path.join("gemini", "index.html");
+    } else if (pathname === "/sw.js" || pathname === "/manifest.webmanifest" || pathname === "/icon.svg") {
+      rel = path.join("gemini", pathname.slice(1));
     } else if (pathname.startsWith("/pyodide/")) {
       rel = pathname.slice(1);
     } else if (pathname.startsWith("/engine-src/")) {

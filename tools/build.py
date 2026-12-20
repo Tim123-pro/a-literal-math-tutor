@@ -27,18 +27,36 @@ PROVIDERS = {
         "adapter": "src/platform/claude.js",
         "models": None,
         "output": "index.html",
+        "head": "",
+        "sw": None,
     },
     "gemini-api": {
         "adapter": "src/platform/gemini-api.js",
         "models": "gemini/models.json",
         "output": "gemini/index.html",
+        "head": (
+            '<link rel="manifest" href="/manifest.webmanifest">\n'
+            '<link rel="icon" type="image/svg+xml" href="/icon.svg">\n'
+            '<meta name="theme-color" content="#1f5c4e">\n'
+        ),
+        "sw": ("src/platform/sw.js", "gemini/sw.js"),
     },
     "gemini-canvas": {
         "adapter": "src/platform/gemini-canvas.js",
         "models": "gemini/models.json",
         "output": "gemini/canvas.html",
+        "head": "",
+        "sw": None,
     },
 }
+
+
+def read_app_version():
+    core = read("src/js/01-core.js")
+    m = re.search(r'const\s+APP_VERSION\s*=\s*"([^"]+)"', core)
+    if not m:
+        raise SystemExit("build: could not find APP_VERSION in src/js/01-core.js")
+    return m.group(1)
 
 
 def read(rel):
@@ -76,26 +94,34 @@ def build(provider="claude"):
     else:
         models_json = "null"
 
+    out = out.replace("{{provider-head}}", spec.get("head", ""))
     out = out.replace("{{provider-models}}", models_json)
     out = out.replace("{{provider-adapter}}", adapter_text)
     return out
 
 
-def run_one(provider, check):
-    spec = PROVIDERS[provider]
-    out = build(provider)
-    rel_target = spec["output"]
+def write_or_check(rel_target, expected, check, provider):
     target = os.path.join(ROOT, rel_target)
     current = read(rel_target) if os.path.exists(target) else None
     if check:
-        if current != out:
+        if current != expected:
             sys.exit("%s is out of date: edit the files in src/ and engine-src/, then run python3 tools/build.py --provider %s" % (rel_target, provider))
         print("%s is up to date" % rel_target)
         return
     os.makedirs(os.path.dirname(target) or ROOT, exist_ok=True)
     with open(target, "w", encoding="utf-8", newline="") as f:
-        f.write(out)
-    print("wrote %s (%d lines)" % (rel_target, out.count("\n")))
+        f.write(expected)
+    print("wrote %s (%d lines)" % (rel_target, expected.count("\n")))
+
+
+def run_one(provider, check):
+    spec = PROVIDERS[provider]
+    out = build(provider)
+    write_or_check(spec["output"], out, check, provider)
+    if spec.get("sw"):
+        src_sw, out_sw = spec["sw"]
+        sw_text = read(src_sw).replace("{{app-version}}", read_app_version())
+        write_or_check(out_sw, sw_text, check, provider)
 
 
 def main():
