@@ -3,6 +3,8 @@
 This folder contains the **Gemini API (Route B)** build of Math Path Tutor (`gemini/index.html`), its model configuration (`gemini/models.json`), and a zero-dependency Node server (`gemini/server/`) that keeps `GEMINI_API_KEY` strictly on the server while serving the app and the self-hosted Pyodide proof engines (`pyodide/`).
 
 > **Who pays?** In Route B, the **owner's `GEMINI_API_KEY`** pays for every user who opens your deployed URL. Always configure the built-in daily cap and per-IP rate limit below before sharing the link publicly.
+>
+> **Why Route B only (no Gemini Canvas build)?** The Job 18 capability probe (`claude/gemini-canvas-probe.md`, tested 2026-12-20) confirmed that Gemini Canvas leaves `apiKey` empty (`length=0`) and returns `HTTP 403: Permission denied on the service.` for `models.list` and all 14 tested Gemini model IDs (including `gemini/canvas-sample.html` itself). Because Math Path Tutor never asks users to paste an API key into the browser, Route A (Canvas) is not shipped — **Route B (server-held `GEMINI_API_KEY`) is the only Gemini deployment path**.
 
 ---
 
