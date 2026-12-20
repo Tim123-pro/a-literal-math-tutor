@@ -37,7 +37,8 @@
     <h1>Gemini Canvas Capability Probe (Job 18)</h1>
     <p class="muted">Tests built-in Gemini Canvas runtime access (<code>apiKey = ""</code>, no custom key), model availability, streaming, thinking, tools, structured output, images, prompt size, Pyodide/SymPy + Blob Workers, storage persistence, cross-host fetch, and Blob downloads.</p>
     <div class="bar">
-      <button id="runAllBtn" class="primary" type="button">Run all probes</button>
+      <button id="quickModeBtn" class="primary" type="button">Quick mode (apiKey + Section 1)</button>
+      <button id="runAllBtn" type="button">Run all probes</button>
       <button id="runModelsBtn" type="button">1. Models only</button>
       <button id="runFeaturesBtn" type="button">2. Features only</button>
       <button id="runEnginesBtn" type="button">3. Engines only</button>
@@ -46,7 +47,7 @@
       <button id="copyBtn" type="button">Copy results (Markdown)</button>
       <span id="copyStatus" aria-live="polite"></span>
     </div>
-    <p id="progressLine" class="muted" style="margin-top:10px;margin-bottom:0;">Idle. Press <strong>Run all probes</strong>.</p>
+    <p id="progressLine" class="muted" style="margin-top:10px;margin-bottom:0;">Idle. Press <strong>Quick mode (apiKey + Section 1)</strong> or <strong>Run all probes</strong>.</p>
   </section>
 
   <section class="card">
@@ -90,17 +91,21 @@
 </main>
 
 <script>
+// Provided automatically at runtime by Gemini Canvas (never store or ask for a custom key).
+const apiKey = ""; // Provided automatically at runtime
+
 (() => {
   "use strict";
 
-  // Provided automatically at runtime by Gemini Canvas (never store or ask for a custom key).
-  const apiKey = "";
   const API_BASE = "https://generativelanguage.googleapis.com/v1beta";
   const PYODIDE_CDN = "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/";
 
-  // Models from gemini/models.json (roles' preferences + strength list), starting with Canvas sample's model.
+  // Models from gemini/models.json (roles' preferences + strength list) plus Canvas preview & 2.0 Flash IDs.
   const MODELS_TO_PROBE = [
     "gemini-3-flash-preview",
+    "gemini-2.5-flash-preview-09-2025",
+    "gemini-2.5-flash-preview-05-20",
+    "gemini-2.0-flash",
     "gemini-3.1-pro-preview",
     "gemini-3-pro",
     "gemini-3-pro-preview",
@@ -149,11 +154,13 @@
   }
 
   function buildMarkdown() {
+    const injected = typeof apiKey === "string" && apiKey.length > 0;
     const lines = [
       "### Gemini Canvas Probe Results",
       `- Timestamp: ${new Date().toISOString()}`,
       `- Origin: \`${location.origin}\``,
       `- User-Agent: \`${navigator.userAgent}\``,
+      `- Runtime \`apiKey.length > 0\`: \`${injected}\` (length=${typeof apiKey === "string" ? apiKey.length : 0})`,
       `- Working model for Feature probes: \`${workingModel || "none"}\``,
       "",
       "| Section | Probe | Status | Time | Details |",
@@ -222,8 +229,15 @@
   }
 
   // ---------- 1. Models Probe ----------
+  function probeApiKey() {
+    const hasKey = typeof apiKey === "string" && apiKey.length > 0;
+    addRow("1. Models", "apiKey injected (length > 0)", hasKey ? "YES" : "NO", null,
+      hasKey ? `apiKey.length=${apiKey.length} (value hidden)` : "apiKey is empty string (length=0)");
+  }
+
   async function probeModels() {
-    setStatus("Running Section 1: models.list & configured model IDs...");
+    setStatus("Running Section 1: apiKey check, models.list & model IDs...");
+    probeApiKey();
     try {
       const { resp, ms } = await geminiFetch("/models?pageSize=200", undefined, "GET");
       if (resp.ok) {
@@ -598,8 +612,9 @@
     try {
       if (typeof caches !== "undefined") {
         const c = await caches.open("mpt-canvas-probe-cache");
-        await c.put("/probe-ping", new Response("ok"));
-        const hit = await c.match("/probe-ping");
+        const pingUrl = location.origin + "/probe-ping";
+        await c.put(pingUrl, new Response("ok"));
+        const hit = await c.match(pingUrl);
         cacheOk = hit ? "works" : "miss";
         await caches.delete("mpt-canvas-probe-cache");
       }
@@ -639,8 +654,17 @@
   }
 
   function setBusy(b) {
-    ["runAllBtn", "runModelsBtn", "runFeaturesBtn", "runEnginesBtn", "runEnvBtn"].forEach((id) => { $(id).disabled = b; });
+    ["quickModeBtn", "runAllBtn", "runModelsBtn", "runFeaturesBtn", "runEnginesBtn", "runEnvBtn"].forEach((id) => { $(id).disabled = b; });
   }
+
+  $("quickModeBtn").addEventListener("click", async () => {
+    setBusy(true);
+    try {
+      await probeModels();
+      setStatus("Quick mode done! Click 'Copy results (Markdown)' and paste back.");
+      console.log("\n=== MARKDOWN RESULTS (QUICK MODE) ===\n" + buildMarkdown());
+    } finally { setBusy(false); }
+  });
 
   $("runAllBtn").addEventListener("click", async () => {
     setBusy(true);

@@ -10,8 +10,12 @@
 
 | Probe | Status (200 / 403 / 404) | Latency (ms) | Notes / `modelVersion` |
 |---|---|---|---|
+| `apiKey injected (length > 0)` | _TBD_ | — | _TBD_ |
 | `models.list` | _TBD_ | _TBD_ | _TBD_ |
 | `gemini-3-flash-preview` | _TBD_ | _TBD_ | _TBD_ |
+| `gemini-2.5-flash-preview-09-2025` | _TBD_ | _TBD_ | _TBD_ |
+| `gemini-2.5-flash-preview-05-20` | _TBD_ | _TBD_ | _TBD_ |
+| `gemini-2.0-flash` | _TBD_ | _TBD_ | _TBD_ |
 | `gemini-3.1-pro-preview` | _TBD_ | _TBD_ | _TBD_ |
 | `gemini-3-pro` | _TBD_ | _TBD_ | _TBD_ |
 | `gemini-3-pro-preview` | _TBD_ | _TBD_ | _TBD_ |
