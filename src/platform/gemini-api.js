@@ -429,13 +429,99 @@
       }
     };
 
-    // IndexedDB storage behind the exact Store db/user contract (250 KB per-record cap + full JSON backup/restore)
+    // IndexedDB storage behind the exact Store db/user contract (250 KB per-record cap + trusted backup/restore)
     const IDB_NAME = "mpt-gemini-v1";
     const IDB_STORE = "docs";
     const MAX_REC_BYTES = 250000;
+    const BACKUP_META_KEY = "mpt-gemini-backup-meta";
+    const REMINDER_WRITES = 20;
+    const REMINDER_DAYS_MS = 14 * 86400000;
+    const nowFn = (cfg && typeof cfg.now === "function") ? cfg.now : () => Date.now();
+    const changeListeners = [];
     let _idbP = null;
 
+    function isQuotaErr(e) {
+      if (!e) return false;
+      const name = String(e.name || "");
+      const msg = String(e.message || "");
+      return e.code === "quota_exceeded" || e.code === 22 || name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED" || /quota/i.test(msg);
+    }
+
+    function normalizeIdbErr(e) {
+      if (isQuotaErr(e)) {
+        return Object.assign(new Error("Device storage quota exceeded"), { code: "quota_exceeded", cause: e });
+      }
+      return e || new Error("IndexedDB error");
+    }
+
+    function getMetaStore() {
+      if (cfg && cfg.metaStorage) return cfg.metaStorage;
+      try { return typeof localStorage !== "undefined" ? localStorage : null; } catch (e) { return null; }
+    }
+
+    function readBackupMeta() {
+      const dflt = { lastBackupAt: null, writesSinceBackup: 0, firstWriteAt: null };
+      const ms = getMetaStore();
+      if (!ms) return dflt;
+      try {
+        const raw = ms.getItem(BACKUP_META_KEY);
+        if (!raw) return dflt;
+        const p = JSON.parse(raw);
+        return {
+          lastBackupAt: typeof p.lastBackupAt === "number" ? p.lastBackupAt : null,
+          writesSinceBackup: Number(p.writesSinceBackup) || 0,
+          firstWriteAt: typeof p.firstWriteAt === "number" ? p.firstWriteAt : null
+        };
+      } catch (e) { return dflt; }
+    }
+
+    function writeBackupMeta(m) {
+      const ms = getMetaStore();
+      if (!ms) return;
+      try { ms.setItem(BACKUP_META_KEY, JSON.stringify(m)); } catch (e) {}
+    }
+
+    function notifyStorageChange() {
+      for (const fn of changeListeners) {
+        try { fn(); } catch (e) {}
+      }
+    }
+
+    function recordStorageWrite() {
+      const m = readBackupMeta();
+      m.writesSinceBackup = (Number(m.writesSinceBackup) || 0) + 1;
+      if (!m.firstWriteAt) m.firstWriteAt = nowFn();
+      writeBackupMeta(m);
+      notifyStorageChange();
+    }
+
+    function markBackedUp() {
+      const m = readBackupMeta();
+      m.lastBackupAt = nowFn();
+      m.writesSinceBackup = 0;
+      writeBackupMeta(m);
+      notifyStorageChange();
+    }
+
+    function backupReminderStatus() {
+      const m = readBackupMeta();
+      const t = nowFn();
+      const ref = m.lastBackupAt || m.firstWriteAt;
+      const daysSince = ref ? Math.floor(Math.max(0, t - ref) / 86400000) : 0;
+      const overdueWrites = m.writesSinceBackup >= REMINDER_WRITES;
+      const overdueDays = !!(ref && (t - ref) >= REMINDER_DAYS_MS && (m.writesSinceBackup > 0 || m.lastBackupAt != null));
+      return {
+        needed: overdueWrites || overdueDays,
+        overdueWrites,
+        overdueDays,
+        writesSinceBackup: m.writesSinceBackup,
+        lastBackupAt: m.lastBackupAt,
+        daysSince
+      };
+    }
+
     function openIdb() {
+      if (cfg && cfg.idb) return Promise.resolve(cfg.idb);
       if (typeof indexedDB === "undefined") return Promise.resolve(null);
       if (_idbP) return _idbP;
       _idbP = new Promise((resolve, reject) => {
@@ -454,16 +540,23 @@
 
     function idbTx(db, mode, fn) {
       return new Promise((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE, mode);
+        let done = false;
+        const fail = (e) => { if (!done) { done = true; reject(normalizeIdbErr(e)); } };
+        const ok = (v) => { if (!done) { done = true; resolve(v); } };
+        let tx;
+        try {
+          tx = db.transaction(IDB_STORE, mode);
+        } catch (e) { return fail(e); }
         const st = tx.objectStore(IDB_STORE);
         let val;
-        try { val = fn(st); } catch (e) { return reject(e); }
+        try { val = fn(st); } catch (e) { return fail(e); }
+        tx.onabort = () => fail(tx.error || (val && val.error) || new Error("Transaction aborted"));
+        tx.onerror = () => fail(tx.error || (val && val.error));
         if (val && typeof val.onsuccess !== "undefined") {
-          val.onsuccess = () => resolve(val.result);
-          val.onerror = () => reject(val.error);
+          val.onsuccess = () => ok(val.result);
+          val.onerror = () => fail(val.error || tx.error);
         } else {
-          tx.oncomplete = () => resolve(val);
-          tx.onerror = () => reject(tx.error);
+          tx.oncomplete = () => ok(val);
         }
       });
     }
@@ -484,9 +577,11 @@
             const bytes = new TextEncoder().encode(JSON.stringify(clean)).length;
             if (bytes > MAX_REC_BYTES) throw Object.assign(new Error("Record exceeds 250 KB"), { code: "invalid_argument" });
             await idbTx(idb, "readwrite", (st) => st.put(clean, fullPath));
+            recordStorageWrite();
           },
           async delete() {
             await idbTx(idb, "readwrite", (st) => st.delete(fullPath));
+            notifyStorageChange();
           },
           collection(colName) {
             return colRef(fullPath + "/" + colName);
@@ -524,6 +619,23 @@
       return { doc: docRef };
     }
 
+    function parseValidBackupEntries(bundle) {
+      if (!bundle || bundle.kind !== "mpt-device-backup" || !bundle.entries || typeof bundle.entries !== "object" || Array.isArray(bundle.entries)) {
+        throw new Error("Invalid backup file");
+      }
+      const valid = [];
+      let skippedInvalid = 0;
+      for (const k of Object.keys(bundle.entries)) {
+        if (typeof k !== "string" || !k.startsWith("data/users/")) { skippedInvalid++; continue; }
+        let clean;
+        try { clean = JSON.parse(JSON.stringify(bundle.entries[k])); } catch (e) { skippedInvalid++; continue; }
+        if (clean === undefined) { skippedInvalid++; continue; }
+        if (new TextEncoder().encode(JSON.stringify(clean)).length > MAX_REC_BYTES) { skippedInvalid++; continue; }
+        valid.push([k, clean]);
+      }
+      return { valid, skippedInvalid };
+    }
+
     async function exportBackup() {
       const idb = await openIdb();
       const entries = {};
@@ -534,32 +646,83 @@
           if (v !== undefined) entries[k] = v;
         }
       }
+      markBackedUp();
       return {
         kind: "mpt-device-backup",
         version: 1,
         provider: "gemini-api",
-        exportedAt: new Date().toISOString(),
+        exportedAt: new Date(nowFn()).toISOString(),
         entries
       };
     }
 
-    async function importBackup(bundle) {
-      if (!bundle || bundle.kind !== "mpt-device-backup" || !bundle.entries || typeof bundle.entries !== "object") {
-        throw new Error("Invalid backup file");
-      }
+    async function inspectBackup(bundle) {
+      const { valid, skippedInvalid } = parseValidBackupEntries(bundle);
       const idb = await openIdb();
       if (!idb) throw new Error("IndexedDB unavailable");
-      const keys = Object.keys(bundle.entries);
-      let count = 0;
-      for (const k of keys) {
-        const v = bundle.entries[k];
-        if (typeof k !== "string" || !k.startsWith("data/users/")) continue;
-        const clean = JSON.parse(JSON.stringify(v));
-        if (new TextEncoder().encode(JSON.stringify(clean)).length > MAX_REC_BYTES) continue;
-        await idbTx(idb, "readwrite", (st) => st.put(clean, k));
-        count++;
+      const existing = new Set((await idbAllKeys(idb)) || []);
+      let overwriteCount = 0, newCount = 0;
+      for (const [k] of valid) {
+        if (existing.has(k)) overwriteCount++;
+        else newCount++;
       }
-      return count;
+      return {
+        valid: true,
+        exportedAt: typeof bundle.exportedAt === "string" ? bundle.exportedAt : null,
+        total: valid.length,
+        overwriteCount,
+        newCount,
+        skippedInvalid
+      };
+    }
+
+    async function importBackup(bundle, opts) {
+      const { valid } = parseValidBackupEntries(bundle);
+      const mode = (opts && opts.mode) || "overwrite";
+      const idb = await openIdb();
+      if (!idb) throw new Error("IndexedDB unavailable");
+      const existing = new Set((await idbAllKeys(idb)) || []);
+      let overwritten = 0, added = 0, skippedExisting = 0;
+      for (const [k, clean] of valid) {
+        const has = existing.has(k);
+        if (mode === "add_only" && has) {
+          skippedExisting++;
+          continue;
+        }
+        await idbTx(idb, "readwrite", (st) => st.put(clean, k));
+        if (has) overwritten++;
+        else { added++; existing.add(k); }
+      }
+      notifyStorageChange();
+      return { count: overwritten + added, overwritten, added, skippedExisting };
+    }
+
+    async function storageStatus(opts) {
+      const stApi = (cfg && cfg.navigatorStorage) || (typeof navigator !== "undefined" ? navigator.storage : null);
+      let usage = null, quota = null, pct = null, persisted = null;
+      if (stApi && typeof stApi.estimate === "function") {
+        try {
+          const est = await stApi.estimate();
+          if (est && typeof est.usage === "number") usage = est.usage;
+          if (est && typeof est.quota === "number" && est.quota > 0) quota = est.quota;
+          if (usage != null && quota != null && quota > 0) pct = Math.min(100, Math.round((usage / quota) * 1000) / 10);
+        } catch (e) {}
+      }
+      if (stApi) {
+        try {
+          if (typeof stApi.persisted === "function") persisted = !!(await stApi.persisted());
+          if (!persisted && opts && opts.requestPersist && typeof stApi.persist === "function") {
+            persisted = !!(await stApi.persist());
+          }
+        } catch (e) {}
+      }
+      return {
+        usage,
+        quota,
+        pct,
+        highUsage: pct != null && pct >= 80,
+        persisted
+      };
     }
 
     const platform = {
@@ -585,7 +748,13 @@
       download: downloadAdapter,
       limits: limitsFn,
       exportBackup,
+      inspectBackup,
       importBackup,
+      storageStatus,
+      backupReminderStatus,
+      onStorageChange(fn) {
+        if (typeof fn === "function") changeListeners.push(fn);
+      },
       async initStorage() {
         if (!platform.db) {
           const idb = await openIdb();
