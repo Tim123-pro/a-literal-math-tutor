@@ -31,7 +31,7 @@
   const gwSum = (list) => list.reduce((a, u) => (u ? { calls: a.calls + u.calls, tin: a.tin + u.tin, tout: a.tout + u.tout } : a), { calls: 0, tin: 0, tout: 0 });
   function gwR(test, target) {
     // a run-shaped object so the shared helpers (models, engines) work here; its id routes usage to target
-    return { id: gwSink(target), ctx: { problem: test ? test.text : "", lang: gwLang(), solution: test ? gwSolutionsText(test) : "", kind: test && test.geometry ? "geometry" : "", profileText: "" }, model: MODEL, saveUsage: el.saveUsage ? el.saveUsage.checked : true, quick: false, statusText: "", view: newView() };
+    return { id: gwSink(target), gw: true, ctx: { problem: test ? test.text : "", lang: gwLang(), solution: test ? gwSolutionsText(test) : "", kind: test && test.geometry ? "geometry" : "", profileText: "" }, model: MODEL, saveUsage: el.saveUsage ? el.saveUsage.checked : true, quick: false, statusText: "", view: newView() };
   }
   // The workspace is only used (and so only ever saved) once it has really been read: an empty one in its place
   // would be saved over the teacher's tests and learned rules at the first change. So there is no time limit:
@@ -889,6 +889,8 @@
         } catch (e) { if (e && isPermanent(e.code)) st.result.double.adjFailed = true; }
       }
       st.at = Date.now(); st.history = st.history || [];
+      // (not fed to Learner / Mistakes: a teacher grading a class is not this device's student; the class report
+      // in 27-teacher-homework reads the graded papers directly)
     } catch (e) {
       st.error = e && e.code === "bad_output" ? gwL("Kết quả chấm không đọc được, bấm Chấm lại.", "The grading came back unreadable; press Grade again.") : (e && e.message) || errorCopy(e);
     }
@@ -1551,6 +1553,7 @@
       ps.addEventListener("change", () => { T0.profileId = ps.value; gwSaveTest(); gwRender(); });
       pp.appendChild(ps); s2.appendChild(pp);
     }
+    try { if (typeof TeacherClass !== "undefined" && TeacherClass) TeacherClass.renderAssignBar(s2, T0); } catch (e) {}
     const r2 = gwEl("div", "coach-actions"); r2.appendChild(gwFilePicker("gwTestFiles", gwL("Ảnh/PDF đề", "Test photos/PDF"), "test"));
     s2.appendChild(r2);
     const tt = gwEl("textarea"); tt.id = "gwTestText"; tt.rows = 4; tt.placeholder = gwL("…hoặc gõ / dán đề vào đây", "…or type / paste the test here"); tt.value = T0 && !GW.files.test.length ? T0.text || "" : ""; s2.appendChild(tt);
@@ -1645,6 +1648,7 @@
             s3.appendChild(progress);
           }
           s3.appendChild(gwReportOptions());
+          try { if (typeof TeacherClass !== "undefined" && TeacherClass) TeacherClass.renderClassReport(s3, T0); } catch (e) {}
         }
         // usage for this test: setup + every paper, and the average per graded paper
         const papers = gwSum((T0.students || []).map((x) => x.usage)), all = gwSum([T0.usage, papers]);

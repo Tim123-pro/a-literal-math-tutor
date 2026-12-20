@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.19.0 (20 Dec 2026): personalized lessons and homework (Antigravity round 3, reviewed and integrated)
+
+Antigravity's jobs 10–17 (PRs #122–#129), merged here with review fixes.
+- **Learner model** (`22-learner.js`): mastery per mechanic from quizzes, practice, Grade my work and the study coach
+  (no Claude calls), spaced-repetition due dates, known / weak / due / frontier sets; Hub mastery bars and "due today".
+- **Lessons** (`23-lessons.js`): "Teach me a new method": a 7-section lesson for this student (why, statement, why
+  true, when to use, 3 worked examples, common mistakes, mini check), engine-checked, saved in the Hub, PDF and
+  Markdown; reused with 0 calls; the method enters "What I've learnt" only when the student confirms.
+- **Engine-made variants** (`engine-src/variants.py`, `11b-variants.js`): new problems from a template with 0 Claude
+  calls, each solved and structure-checked by the engine.
+- **Mistake log and drills** (`24-mistakes.js`): 10 tags, rule cards, 3-item drills (engine variants when possible).
+- **Homework** (`25-homework.js`): today's set from the learner model (new method, review, drills, one challenge),
+  difficulty aimed at 70–85 % right; variants and stored items first, at most one Claude call; worksheet and key PDFs.
+- **Hints** (`26-homework-hints.js`): 3-step ladder, "I'm stuck" coach, solution only after an attempt, explain-back.
+- **Teacher side** (`27-teacher-homework.js`): assign a homework set as a Grading works test, class report by mechanic
+  and mistake tag, next set for the class.
+- Review fixes (2.19.0):
+  - a lesson's badge said "Checked by the engine" even when the engine REFUTED its statement, false steps remained,
+    or nothing was checked: now green only when the statement, every answer and every step were checked; otherwise
+    "Partly checked" with the reasons; a lesson whose statement is refuted is discarded; answers changed by the
+    repair call are checked again;
+  - engine variants never reached homework or drills (wrong `Variants` API and template format; the tests mocked an
+    API that doesn't exist): `Variants.fromTemplate / findTemplate / remember / normTemplate`; the homework call also
+    returns a template per item, so the NEXT set is made of variants with 0 Claude calls (mock: set 1 = 1 call,
+    set 2 = 0 calls); drills come from real variants;
+  - Grading works results (a teacher's class) were recorded as the device user's own mastery and mistakes: removed;
+  - min/max answers were marked "checked" without comparing them with the engine's value (also in the Practice tab
+    on main): `extremumVerdict` compares them; no match → "unchecked", mismatch → dropped;
+  - explain-back gave mastery credit to any 12+ characters when the grading call failed: no credit then;
+  - every hook into existing flows (grading, practice, coach, step check, Hub, start-up) is wrapped so the new code
+    can't break them; `variants.py`: placeholders like `{(4*k*k - s)/2}` are filled, `{unknown}` fails, answers tidied;
+  - `e2e_lesson.py` could not run (build() arguments swapped, no server, no output): fixed, plus checks for the badge
+    and a refuted statement.
+- Unchanged: Fast / Normal / Deep, grading (e2e_grading_speed, e2e_adjudicate same calls and times as 2.18.0),
+  solver and geometry engines (variants are a separate mode); real worker 23/23.
+
 ## 2.18.0 (19 Dec 2026): inequalities with radicals proved exactly (engine)
 
 The solver eval had 8 radical inequalities the engine could only call "holds numerically" (ag01, ag03, ag05, ag06,

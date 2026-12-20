@@ -157,6 +157,17 @@
   el.useWeb.addEventListener("change", renderModelChoice);
   try { renderModelChoice(); } catch (e) {}
   el.pdfBtn.addEventListener("click", () => { if (selRun) downloadPdf(selRun); });
+  if (q("#lessonFromSolBtn")) q("#lessonFromSolBtn").addEventListener("click", () => { if (typeof Lessons !== "undefined") Lessons.openPicker(selRun); });
+  if (q("#hubNewLessonBtn")) q("#hubNewLessonBtn").addEventListener("click", () => { if (typeof Lessons !== "undefined" && Lessons) { Lessons.pickerOpen = !Lessons.pickerOpen; Lessons.renderHubSection(); } });
+  if (q("#hwBuildBtn")) q("#hwBuildBtn").addEventListener("click", () => {
+    if (typeof Homework !== "undefined" && Homework) {
+      Homework.minutes = Number(q("#hwMinutes") && q("#hwMinutes").value) || 20;
+      Homework.dueDate = (q("#hwDueDate") && q("#hwDueDate").value) || Homework._defaultDue();
+      Homework.buildToday();
+    }
+  });
+  if (q("#hwMinutes")) q("#hwMinutes").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.minutes = Number(q("#hwMinutes").value) || 20; });
+  if (q("#hwDueDate")) q("#hwDueDate").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.dueDate = q("#hwDueDate").value; });
   el.walkBtn.addEventListener("click", () => { if (selRun) openWalk(selRun); });
   el.pathBtn.addEventListener("click", () => { if (selRun) buildPathNow(selRun); });
   el.form.addEventListener("submit", (e) => { e.preventDefault(); onBuild(); });
@@ -443,6 +454,7 @@
     await Store.init();
     await FactCache.init();
     await PathTracks.init();
+    try { if (typeof Variants !== "undefined" && Variants) await Variants.init(); } catch (e) {}
     gwStoreReady();
     matsLoad();
     renderStoreNote();
@@ -451,6 +463,10 @@
     const seen = new Set(History.list.map((p) => p.id));
     History.list = History.list.concat(probs.filter((p) => p && p.id && !seen.has(p.id)));
     mechs.forEach((m) => { if (m && m.id) Hub.mechs.set(m.id, normalizeMech(m)); });
+    try { if (typeof Learner !== "undefined" && Learner) await Learner.init(); } catch (e) {}
+    try { if (typeof Lessons !== "undefined" && Lessons) await Lessons.init(); } catch (e) {}
+    try { if (typeof Mistakes !== "undefined" && Mistakes) await Mistakes.init(); } catch (e) {}
+    try { if (typeof Homework !== "undefined" && Homework) await Homework.init(); } catch (e) {}
     if (!el.pageHistory.hidden) renderHistory();
     if (!el.pageHub.hidden) renderHub();
   }
@@ -498,4 +514,3 @@
     }
     await saved;
   })();
-})();

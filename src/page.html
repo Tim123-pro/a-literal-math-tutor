@@ -222,6 +222,7 @@
       <div class="soltools" id="solTools" hidden>
         <button type="button" class="ghost small" id="walkBtn">Walk me through it</button>
         <button type="button" class="ghost small" id="pathBtn" hidden>Build the learning path</button>
+        <button type="button" class="ghost small" id="lessonFromSolBtn" data-i18n="teachNewMethod">Teach me a new method</button>
         <button type="button" class="ghost small" id="pdfBtn">Download PDF</button>
       </div>
       <div class="card md solution" id="solution"></div>
@@ -354,6 +355,7 @@
       <div class="field"><label for="hubSearch" data-i18n="search">Search</label><input type="search" id="hubSearch" class="search" placeholder="Search mechanics" data-i18n-ph="hubSearchPh"></div>
       <div class="field"><label for="hubSort" data-i18n="sort">Sort</label>
         <select id="hubSort">
+          <option value="review" data-i18n="sortReview">Need review</option>
           <option value="used" data-i18n="sortUsed">Most used</option>
           <option value="recent" data-i18n="sortRecent">Recently seen</option>
           <option value="weak" data-i18n="sortWeak">Needs practice</option>
@@ -365,6 +367,37 @@
   </section>
   <p class="footnote" id="hubEmpty"></p>
   <ol class="mlist" id="hubList"></ol>
+  <section class="card" id="hubHomeworkSec" aria-label="Homework">
+    <div class="coach-actions">
+      <h3 class="grow" id="hubHwTitle">Homework</h3>
+      <select id="hwMinutes" aria-label="Homework duration">
+        <option value="10">10 min</option>
+        <option value="20" selected>20 min</option>
+        <option value="40">40 min</option>
+      </select>
+      <input type="date" id="hwDueDate" aria-label="Due date">
+      <button type="button" class="primary small" id="hwBuildBtn">Today's homework</button>
+    </div>
+    <p class="footnote" id="hwCostNote"></p>
+    <p class="footnote" id="hwStatus" role="status" aria-live="polite"></p>
+    <div id="hwList"></div>
+  </section>
+  <section class="card" id="hubLessonsSec" aria-label="Lessons">
+    <div class="coach-actions">
+      <h3 class="grow" id="hubLessonsTitle">Lessons</h3>
+      <button type="button" class="primary small" id="hubNewLessonBtn">Teach me a new method</button>
+    </div>
+    <p class="footnote" id="hubLessonCost"></p>
+    <p class="footnote" id="hubLessonStatus" role="status" aria-live="polite"></p>
+    <div class="card" id="lessonBox" hidden></div>
+    <div id="lessonList"></div>
+  </section>
+  <section class="card" id="hubMistakesSec">
+    <h3 id="hubMistakesTitle">Your common mistakes</h3>
+    <p class="footnote" id="hubMistakesEmpty"></p>
+    <div id="hubMistakesList" class="grade-items"></div>
+    <div id="hubDrillBox" class="card" hidden></div>
+  </section>
 </main>
 
 <div class="seltool" id="selTool" role="toolbar" aria-label="Selected text" hidden>
@@ -453,6 +486,8 @@
 {{include:engine-src/theorem_kb.py}}</script>
 <script type="text/plain" data-pyfile="solver.py">
 {{include:engine-src/solver.py}}</script>
+<script type="text/plain" data-pyfile="variants.py">
+{{include:engine-src/variants.py}}</script>
 <script type="text/plain" data-pyfile="alg_runner.py">
 {{include:engine-src/alg_runner.py}}</script>
 <script type="text/plain" id="ag2-license">{{include:src/data/ag2-license.txt}}</script>
