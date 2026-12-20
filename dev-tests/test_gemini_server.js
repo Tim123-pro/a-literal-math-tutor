@@ -181,7 +181,17 @@ async function run() {
       await fetchText(capBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: pBody });
       const rpmHit = await fetchText(capBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: pBody });
       ok("per-IP rate limit triggers HTTP 429 with Retry-After", rpmHit.status === 429 && rpmHit.headers.get("retry-after") != null && !JSON.parse(rpmHit.text).daily);
+      // a fake X-Forwarded-For per request must not dodge the limit (the client writes that header)
+      const spoof = await fetchText(capBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "203.0.113." + Math.floor(Math.random() * 250) }, body: pBody });
+      ok("a faked X-Forwarded-For does not reset the per-IP limit", spoof.status === 429, `status=${spoof.status}`);
     } finally { capSrv.close(); }
+
+    // 8b. only the configured models may be called with the owner's key
+    const n0 = upstreamReqs.length;
+    const other = await fetchText(base + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "gemini-ultra-expensive-image", contents: [{ role: "user", parts: [{ text: "hi" }] }] }) });
+    ok("a model outside gemini/models.json is refused (400) and never sent upstream", other.status === 400 && other.text.includes("model_not_allowed") && upstreamReqs.length === n0, `status=${other.status}`);
+    const role = await fetchText(base + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "gemini-2.5-flash-lite", contents: [{ role: "user", parts: [{ text: "hi" }] }] }) });
+    ok("a configured role model is served", role.status === 200, `status=${role.status}`);
 
     const daySrv = createServer({
       repoRoot: ROOT,

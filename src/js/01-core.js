@@ -218,7 +218,7 @@
   }
   function stripFence(s) {
     const t = String(s || "").trim();
-    const m = t.match(/^```(?:[a-zA-Z0-9_-]+)?\s*\r?\n([\s\S]*?)\r?\n```$/);
+    const m = t.match(/^```(?:json|JSON)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/);   // json or unlabelled only: ```figure etc. are content
     return m ? m[1].trim() : t;
   }
   function tag(block, name) {

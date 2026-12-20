@@ -40,9 +40,12 @@ gcloud run deploy math-path-tutor-gemini \
   --source . \
   --region asia-southeast1 \
   --allow-unauthenticated \
+  --max-instances=1 \
   --set-secrets="GEMINI_API_KEY=gemini-api-key:latest" \
   --set-env-vars="DAILY_CALL_CAP=500,DAILY_TOKEN_CAP=2000000,RATE_LIMIT_RPM=30"
 ```
+
+`--max-instances=1` matters: the daily caps and the per-IP limit are counted in the server's memory, so each extra instance would get its own full daily cap (and a restart resets the counts). With one instance the caps hold as written.
 
 *(Copy `gemini/server/Dockerfile` to `Dockerfile` if deploying with `--source .`, or pass `--dockerfile=gemini/server/Dockerfile` via Cloud Build.)*
 
@@ -69,6 +72,7 @@ gcloud run deploy math-path-tutor-gemini \
 | `DAILY_CALL_CAP` | `500` | Maximum total Gemini API calls per UTC day across all users. |
 | `DAILY_TOKEN_CAP` | `2000000` | Maximum total Gemini tokens per UTC day across all users. |
 | `RATE_LIMIT_RPM` | `30` | Maximum requests per minute per client IP. |
+| `TRUST_PROXY_HOPS` | `1` on Cloud Run, else `0` | How many proxies in front of the server append to `X-Forwarded-For`. The client's address is taken that many entries from the END (the first entry is written by the client and can be faked). Set `0` when the server is reached directly. |
 | `MAX_BODY_BYTES` | `12582912` (12 MB) | Maximum request body size (protects against huge uploads). |
 
 When the daily cap is reached, users see a clear message stating when the quota resets (midnight UTC), and the client stops retrying immediately (`NO_RETRY`).

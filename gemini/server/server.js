@@ -102,9 +102,16 @@ function createServer(opts = {}) {
     };
   }
 
+  // The client's address for the per-IP limit. X-Forwarded-For's FIRST entry is written by the client and can be
+  // anything (a new fake address per request would dodge the limit), so only the entries added by trusted proxies
+  // count: TRUST_PROXY_HOPS (default 1 on Cloud Run, which appends the real client address; 0 elsewhere).
+  const trustHops = Number(process.env.TRUST_PROXY_HOPS != null ? process.env.TRUST_PROXY_HOPS : (process.env.K_SERVICE ? 1 : 0)) || 0;
   function clientIp(req) {
     const fwd = req.headers["x-forwarded-for"];
-    if (typeof fwd === "string" && fwd.trim()) return fwd.split(",")[0].trim();
+    if (trustHops > 0 && typeof fwd === "string" && fwd.trim()) {
+      const list = fwd.split(",").map((x) => x.trim()).filter(Boolean);
+      if (list.length >= trustHops) return list[list.length - trustHops];
+    }
     return (req.socket && req.socket.remoteAddress) || "unknown";
   }
 
@@ -216,12 +223,16 @@ function createServer(opts = {}) {
     return validatedModels;
   }
 
+  // Only the models configured in gemini/models.json (best / default / quick) may be called with the owner's key:
+  // any other id (an expensive or image/video model) is refused, never forwarded. "" means the best role.
   function allowedModelId(requested) {
     const id = String(requested || "").trim();
-    if (!id) return validatedModels.roles.best.id;
-    // Allow configured roles or valid Gemini model name pattern (alphanumeric, hyphens, dots)
-    if (!/^[a-zA-Z0-9._-]{3,80}$/.test(id)) return validatedModels.roles.best.id;
-    return id;
+    const roles = validatedModels.roles || {};
+    if (!id) return roles.best && roles.best.id;
+    for (const r of Object.keys(roles)) {
+      if (roles[r] && (roles[r].id === id || r === id)) return roles[r].id;
+    }
+    return null;
   }
 
   function extractGroundingResults(data) {
@@ -289,7 +300,7 @@ function createServer(opts = {}) {
         ? path.resolve(repoRoot, "engine-src")
         : path.resolve(repoRoot, "gemini");
 
-    if (!abs.startsWith(allowedPrefix)) {
+    if (abs !== allowedPrefix && !abs.startsWith(allowedPrefix + path.sep)) {
       res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
       return res.end("Forbidden");
     }
@@ -382,6 +393,9 @@ function createServer(opts = {}) {
         }
 
         const model = allowedModelId(body.model);
+        if (!model) {
+          return sendJson(res, 400, { code: "model_not_allowed", message: "This server only serves the models configured in gemini/models.json." });
+        }
         const upstreamPayload = { contents: body.contents || [] };
         if (body.generationConfig && Object.keys(body.generationConfig).length) upstreamPayload.generationConfig = body.generationConfig;
         if (Array.isArray(body.tools) && body.tools.length) upstreamPayload.tools = body.tools;
