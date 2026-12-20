@@ -825,6 +825,9 @@
               else rev.textContent = lines.join("\n");
               box.appendChild(rev);
             }
+            if (typeof HomeworkHints !== "undefined" && HomeworkHints && HomeworkHints.attachPanels) {
+              HomeworkHints.attachPanels(box, set, it, idx, A, vi);
+            }
             card.appendChild(box);
           });
         }
