@@ -1,5 +1,6 @@
   // ---------- model choice ----------
   const APP_VERSION = "2.19.0";   // shown in Settings; see CHANGELOG.md (2.19.0: personalized lessons, learner model, homework, mistake drills, teacher assignments)
+  const BRAND = Platform.brand || "Claude";
   const MODELS = Platform.models;
   let MODEL = Platform.defaultModel;
   function modelInfo() { return MODELS.find((m) => m.id === MODEL) || MODELS[0]; }

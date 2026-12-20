@@ -720,7 +720,7 @@
         }
         const btn = document.createElement("button");
         btn.type = "button"; btn.className = "primary small"; btn.dataset.act = "mistake-drill";
-        btn.textContent = vi ? "Luyện lỗi này (0 lượt Claude)" : "Drill this (0 Claude calls)";
+        btn.textContent = vi ? "Luyện lỗi này (0 lượt " + BRAND + ")" : "Drill this (0 " + BRAND + " calls)";
         btn.addEventListener("click", async () => {
           btn.disabled = true;
           await this.buildDrill(m.tag, { vi });

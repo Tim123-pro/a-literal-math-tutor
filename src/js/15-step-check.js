@@ -371,7 +371,7 @@
       : { config: "Depends on configuration", proven: "Proved", general: "True in general", numeric: "True (numeric)", figure: "True in figure", false: "False", unchecked: "Not checked" };
     const body = panel.querySelector(".geo-body");
     body.innerHTML = "";
-    if (R.stepRepairs) { const d = document.createElement("div"); d.className = "md coach-note"; setMD(d, vi ? "_Có bước sai ở bản nháp đầu; Claude đã sửa riêng các bước đó và lời giải được kiểm lại._" : "_The first draft had failing steps; Claude repaired just those steps and the solution was checked again._"); body.appendChild(d); }
+    if (R.stepRepairs) { const d = document.createElement("div"); d.className = "md coach-note"; setMD(d, vi ? "_Có bước sai ở bản nháp đầu; " + BRAND + " đã sửa riêng các bước đó và lời giải được kiểm lại._" : "_The first draft had failing steps; " + BRAND + " repaired just those steps and the solution was checked again._"); body.appendChild(d); }
     const ul = document.createElement("ul"); ul.className = "geo-claims";
     rows.forEach((st) => {
       const li = document.createElement("li");

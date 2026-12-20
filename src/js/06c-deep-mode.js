@@ -575,7 +575,7 @@
     const A = { n: 1, kind: "normal", status: "solving", outcome: "" };
     D.attempts.push(A);
     deepStage(R, "solve");
-    runStatus(R, dl(R, "Bước 1: giải chắc trước theo đường của chế độ Bình thường; cùng lúc Claude viết vài chương trình SymPy để máy tính kiểm.", "Stage 1: solving first along Normal mode's path; meanwhile Claude writes a few SymPy programs that the engine runs."));
+    runStatus(R, dl(R, "Bước 1: giải chắc trước theo đường của chế độ Bình thường; cùng lúc " + BRAND + " viết vài chương trình SymPy để máy tính kiểm.", "Stage 1: solving first along Normal mode's path; meanwhile " + BRAND + " writes a few SymPy programs that the engine runs."));
     D.resolveP = normalResolve(R, signal);   // reviewer B's own solution, never seeing the main one
     const tirP = DEEP.tir && R.useAG !== false && !engineCertified(R) ? deepTIR(R) : Promise.resolve(null);
     tirP.catch(() => {});
@@ -881,13 +881,13 @@
     const tok = D.tokens != null && R.status !== "running" ? D.tokens : deepTok(R);
     const et = R.engineTools && R.engineTools.calls ? R.engineTools : null;
     return dl(R, "≈ " + deepK(tok) + " token / ngân sách " + deepK(DEEP.tokenBudget) + " (" + Math.round(100 * tok / DEEP.tokenBudget) + "%)", "≈ " + deepK(tok) + " tokens of a " + deepK(DEEP.tokenBudget) + " budget (" + Math.round(100 * tok / DEEP.tokenBudget) + "%)") +
-      (et ? dl(R, " · máy làm " + et.calls + " việc nhỏ cho Claude", " · " + et.calls + " small job" + (et.calls > 1 ? "s" : "") + " done by the engines for Claude") : "") +
+      (et ? dl(R, " · máy làm " + et.calls + " việc nhỏ cho " + BRAND, " · " + et.calls + " small job" + (et.calls > 1 ? "s" : "") + " done by the engines for " + BRAND) : "") +
       (R.research && R.research.searches ? dl(R, " · " + R.research.searches + " lần tìm tài liệu", " · " + R.research.searches + " research search" + (R.research.searches > 1 ? "es" : "")) : "");
   }
   function deepMeta(R) {
     const D = R.deep || {};
     const m = MODELS.find((x) => x.id === R.model) || MODELS[0];
-    return dl(R, "Chế độ Suy nghĩ sâu v2", "Deep thinking v2") + " · " + (m.id === "inherit" ? dl(R, "mô hình bạn dùng trong Claude", "the model you use in Claude") : m.name) + " · " + deepUsedOf(D) + dl(R, " lượt gọi Claude", " Claude calls") + " · " + deepCostLine(R, D) + (D.seconds ? " · " + deepTime(D.seconds) : "") + (R.useWeb ? "" : " · " + dl(R, "không tìm trên web", "no web search"));
+    return dl(R, "Chế độ Suy nghĩ sâu v2", "Deep thinking v2") + " · " + (m.id === "inherit" ? dl(R, "mô hình bạn dùng trong " + BRAND, "the model you use in " + BRAND) : m.name) + " · " + deepUsedOf(D) + dl(R, " lượt gọi " + BRAND, " " + BRAND + " calls") + " · " + deepCostLine(R, D) + (D.seconds ? " · " + deepTime(D.seconds) : "") + (R.useWeb ? "" : " · " + dl(R, "không tìm trên web", "no web search"));
   }
   const deepUsedOf = (D) => (D.used != null ? D.used : D.calls || 0);
   const deepTime = (s) => (s >= 90 ? Math.round(s / 60) + " min" : s + " s");
@@ -905,7 +905,7 @@
     const nA = D.attempts.length;
     const B = {
       verified: ["ok", dl(R, "Suy nghĩ sâu · đã kiểm chứng", "Deep thinking · verified"), dl(R, "Máy không thấy bước nào sai và hai người kiểm duyệt độc lập đều đạt" + (nA > 1 ? " (ở lần thử " + nA + ")" : "") + ".", "The engines found no false step and both independent reviewers passed it" + (nA > 1 ? " (attempt " + nA + ")" : "") + ".")],
-      fixed: ["fixed", dl(R, "Suy nghĩ sâu · đã sửa rồi kiểm chứng", "Deep thinking · corrected, then verified"), dl(R, "Bản nháp có lỗi; Claude sửa đúng chỗ đó, rồi máy và hai người kiểm duyệt kiểm lại bản sửa và cho đạt.", "The draft had problems; Claude fixed exactly those, then the engines and both reviewers checked the correction and passed it.")],
+      fixed: ["fixed", dl(R, "Suy nghĩ sâu · đã sửa rồi kiểm chứng", "Deep thinking · corrected, then verified"), dl(R, "Bản nháp có lỗi; " + BRAND + " sửa đúng chỗ đó, rồi máy và hai người kiểm duyệt kiểm lại bản sửa và cho đạt.", "The draft had problems; " + BRAND + " fixed exactly those, then the engines and both reviewers checked the correction and passed it.")],
       partial: ["fixed", dl(R, "Suy nghĩ sâu · chưa kiểm chứng đầy đủ", "Deep thinking · not fully verified"), dl(R, "Không ai thấy vấn đề nghiêm trọng, nhưng một người kiểm duyệt chưa xem xong.", "No one found a serious problem, but one reviewer didn't finish.")],
       unverified: ["bad", dl(R, "Suy nghĩ sâu · chưa kiểm chứng", "Deep thinking · not verified"), dl(R, "Chưa có lời giải nào qua được kiểm tra. Đây là bản tốt nhất; đọc kỹ các điểm còn mở bên dưới.", "No solution passed the checks. This is the best one; read the open problems below before you rely on it.") + cap]
     }[outcome];
@@ -913,10 +913,10 @@
     setRunBadge(R, B[0], B[1]);
     // the checking panel: the attempts, the computing programs, the final review and the polishing
     const checks = [];
-    checks.push("- " + dl(R, "Suy nghĩ sâu v2: ", "Deep thinking v2: ") + nA + dl(R, " lần thử; ", " attempt" + (nA > 1 ? "s" : "") + "; ") + deepUsedOf(D) + dl(R, " lượt gọi Claude; ", " Claude calls; ") + deepCostLine(R, D));
+    checks.push("- " + dl(R, "Suy nghĩ sâu v2: ", "Deep thinking v2: ") + nA + dl(R, " lần thử; ", " attempt" + (nA > 1 ? "s" : "") + "; ") + deepUsedOf(D) + dl(R, " lượt gọi " + BRAND + "; ", " " + BRAND + " calls; ") + deepCostLine(R, D));
     D.attempts.forEach((A) => checks.push("  - " + dl(R, "Lần ", "Attempt ") + A.n + " (" + (A.kind === "normal" ? dl(R, "đường của chế độ Bình thường", "Normal mode's path") : A.kind === "research" ? dl(R, "sửa với tài liệu tìm được trên web", "repaired with web research") : dl(R, "cách giải khác: ", "other approaches: ") + A.ns.map((n) => { const X = D.cands.find((c) => c.n === n); return X ? (X.ap.title || X.ap.family) + " — " + deepWord(R, X.status) : ""; }).join("; ")) + "): " + deepWord(R, A.status)));
     if (D.tir && D.tir.programs && D.tir.programs.length) {
-      checks.push("- " + dl(R, "Chương trình của Claude (kiểu NuminaMath, máy chạy SymPy): ", "Claude's own programs (NuminaMath style, run by SymPy): ") + D.tir.programs.filter((x) => x.status === "ok").length + "/" + D.tir.programs.length + dl(R, " chạy xong", " ran") + (D.tir.vote ? dl(R, "; biểu quyết đáp án: " + D.tir.vote.agree + "/" + D.tir.vote.of + " khớp", "; answer vote: " + D.tir.vote.agree + " of " + D.tir.vote.of + " agree") : ""));
+      checks.push("- " + dl(R, "Chương trình của " + BRAND + " (kiểu NuminaMath, máy chạy SymPy): ", BRAND + "'s own programs (NuminaMath style, run by SymPy): ") + D.tir.programs.filter((x) => x.status === "ok").length + "/" + D.tir.programs.length + dl(R, " chạy xong", " ran") + (D.tir.vote ? dl(R, "; biểu quyết đáp án: " + D.tir.vote.agree + "/" + D.tir.vote.of + " khớp", "; answer vote: " + D.tir.vote.agree + " of " + D.tir.vote.of + " agree") : ""));
       D.tir.programs.forEach((x) => checks.push("  - " + x.purpose + ": " + (x.status === "ok" ? (x.answer || "—") : "? " + x.status)));
     }
     const last = D.attempts.slice().reverse().find((A) => A.checks);
@@ -932,7 +932,7 @@
     R.pathDeferred = !!C;
     R.status = "done";
     const good = outcome !== "unverified";
-    runStatus(R, dl(R, "Xong sau " + deepTime(D.seconds) + ", " + deepUsedOf(D) + " lượt gọi Claude, " + deepCostLine(R, D) + ".", "Done in " + deepTime(D.seconds) + ", " + deepUsedOf(D) + " Claude calls, " + deepCostLine(R, D) + ".") + (good ? " " + dl(R, "Bấm “Tạo lộ trình học” khi bạn muốn các định lý và bước phía sau lời giải.", "Press “Build the learning path” when you want the theorems and steps behind it.") : ""), !good);
+    runStatus(R, dl(R, "Xong sau " + deepTime(D.seconds) + ", " + deepUsedOf(D) + " lượt gọi " + BRAND + ", " + deepCostLine(R, D) + ".", "Done in " + deepTime(D.seconds) + ", " + deepUsedOf(D) + " " + BRAND + " calls, " + deepCostLine(R, D) + ".") + (good ? " " + dl(R, "Bấm “Tạo lộ trình học” khi bạn muốn các định lý và bước phía sau lời giải.", "Press “Build the learning path” when you want the theorems and steps behind it.") : ""), !good);
     if (isSel(R)) { renderOverview(); updateSolTools(R); }
     deepRender(R);
   }
@@ -956,7 +956,7 @@
     const cls = { verified: "ok", pass: "ok", done: "ok", gaps: "fixed", partial: "fixed", flag: "fixed", repairing: "fixed", failed: "bad", dead: "bad", error: "bad", unreadable: "bad" };
     const h = [];
     const used = running ? deepUsed(R) : deepUsedOf(D);
-    h.push('<div class="deep-head"><strong>' + escapeHtml(dl(R, "🧠 Suy nghĩ sâu", "🧠 Deep thinking") + (v1 ? "" : " v2")) + '</strong><span class="footnote">' + escapeHtml(dl(R, "Lượt gọi Claude: ", "Claude calls: ") + used + dl(R, " / tối đa ", " of at most ") + (v1 ? 40 : DEEP.maxCalls) + (v1 ? "" : " · " + deepCostLine(R, D)) + (D.seconds && !running ? " · " + deepTime(D.seconds) : "")) + "</span></div>");
+    h.push('<div class="deep-head"><strong>' + escapeHtml(dl(R, "🧠 Suy nghĩ sâu", "🧠 Deep thinking") + (v1 ? "" : " v2")) + '</strong><span class="footnote">' + escapeHtml(dl(R, "Lượt gọi " + BRAND + ": ", BRAND + " calls: ") + used + dl(R, " / tối đa ", " of at most ") + (v1 ? 40 : DEEP.maxCalls) + (v1 ? "" : " · " + deepCostLine(R, D)) + (D.seconds && !running ? " · " + deepTime(D.seconds) : "")) + "</span></div>");
     if (!v1 && (running || D.outcome === "stopped" || D.outcome === "error")) h.push('<ol class="deep-stages">' + DEEP_STAGES.map((s, i) => '<li class="' + (i < si ? "done" : i === si ? (running ? "now" : "stop") : "") + '">' + escapeHtml(dl(R, s[1], s[2])) + "</li>").join("") + "</ol>");
     if ((D.attempts || []).length) {
       h.push('<p class="deep-sub">' + escapeHtml(dl(R, "Các lần thử", "Attempts")) + '</p><ul class="deep-list">');
@@ -968,7 +968,7 @@
       D.cands.forEach((C) => h.push('<li><span class="badge ' + (cls[C.status] || "") + '">' + escapeHtml(deepWord(R, C.status)) + "</span> " + escapeHtml(((C.ap && (C.ap.title || C.ap.family)) || "") + (C.ap && C.ap.family && C.ap.title ? " (" + C.ap.family + ")" : "")) + (C.repairs ? ' <span class="footnote">' + escapeHtml("· " + C.repairs + dl(R, " lần sửa", C.repairs > 1 ? " repairs" : " repair")) + "</span>" : "") + (C.main ? ' <span class="footnote">' + escapeHtml(dl(R, "· được chọn", "· chosen")) + "</span>" : "") + "</li>"));
       h.push("</ul>");
     }
-    if (D.tir && D.tir.status && D.tir.status !== "none") h.push('<p class="footnote">' + escapeHtml(dl(R, "Chương trình SymPy của Claude: ", "Claude's SymPy programs: ") + (D.tir.status === "working" ? dl(R, "đang chạy", "running") : (D.tir.programs || []).filter((x) => x.status === "ok").length + "/" + (D.tir.programs || []).length + dl(R, " chạy xong", " ran") + (D.tir.vote ? dl(R, " · biểu quyết " + D.tir.vote.agree + "/" + D.tir.vote.of, " · vote " + D.tir.vote.agree + "/" + D.tir.vote.of) : ""))) + "</p>");
+    if (D.tir && D.tir.status && D.tir.status !== "none") h.push('<p class="footnote">' + escapeHtml(dl(R, "Chương trình SymPy của " + BRAND + ": ", BRAND + "'s SymPy programs: ") + (D.tir.status === "working" ? dl(R, "đang chạy", "running") : (D.tir.programs || []).filter((x) => x.status === "ok").length + "/" + (D.tir.programs || []).length + dl(R, " chạy xong", " ran") + (D.tir.vote ? dl(R, " · biểu quyết " + D.tir.vote.agree + "/" + D.tir.vote.of, " · vote " + D.tir.vote.agree + "/" + D.tir.vote.of) : ""))) + "</p>");
     if (!running && D.doubts && D.doubts.length) h.push('<div class="deep-doubts"><p><strong>' + escapeHtml(dl(R, "Còn mở", "Still open")) + "</strong></p><ul>" + D.doubts.slice(0, 8).map((d) => "<li>" + escapeHtml(String(d).replace(/^-\s*/, "")) + "</li>").join("") + "</ul></div>");
     box.innerHTML = h.join("");
   }

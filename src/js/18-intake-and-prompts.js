@@ -272,7 +272,7 @@
           const R = runs.find((r) => r.id === h.id);
           if (R) { R.reused = true; renderUsage(R); }
         }
-        if (!created.length) setStatus("You solved " + (reused.length > 1 ? "these problems" : "this problem") + " before with the same settings, so the checked solution was reused (no Claude usage). To solve again, use “Solve again” in History.");
+        if (!created.length) setStatus("You solved " + (reused.length > 1 ? "these problems" : "this problem") + " before with the same settings, so the checked solution was reused (no " + BRAND + " usage). To solve again, use “Solve again” in History.");
       })();
       if (!created.length) return;
     }

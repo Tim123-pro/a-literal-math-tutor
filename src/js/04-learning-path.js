@@ -564,7 +564,7 @@
       '<div class="checker" hidden>' +
         '<label for="' + id + '">Your answer or working</label>' +
         '<textarea id="' + id + '" rows="3" placeholder="Type your answer. LaTeX like $x^2$ is fine."></textarea>' +
-        '<div class="linkrow"><button type="button" class="primary small" data-act="grade">Check with Claude</button></div>' +
+        '<div class="linkrow"><button type="button" class="primary small" data-act="grade">Check with ' + BRAND + '</button></div>' +
         '<div class="verdict md" aria-live="polite"></div>' +
       '</div>';
     li.querySelector(".plabel").textContent = "Problem " + (i + 1) + (i === 0 ? " · warm-up" : p.extra ? " · extra" : "");
@@ -750,8 +750,9 @@
         const u = (res && res.usage) || {};
         const tin = u.input_tokens != null ? u.input_tokens : Math.round(inChars / 3.2);
         const tout = u.output_tokens != null ? u.output_tokens : Math.round(String((res && res.text) || "").length / 3.2);
-        const box = R ? (R.usage = R.usage || { calls: 0, tin: 0, tout: 0, saved: 0 }) : null;
-        if (box) { box.calls++; box.tin += tin; box.tout += tout; if (isSel(R)) renderUsage(R); }
+        const cost = typeof u.cost_usd === "number" && isFinite(u.cost_usd) ? u.cost_usd : 0;
+        const box = R ? (R.usage = R.usage || { calls: 0, tin: 0, tout: 0, saved: 0, costUsd: 0 }) : null;
+        if (box) { box.calls++; box.tin += tin; box.tout += tout; if (cost > 0) box.costUsd = (box.costUsd || 0) + cost; if (isSel(R)) renderUsage(R); }
         else if (runId && USAGE_SINKS.has(runId)) { try { USAGE_SINKS.get(runId)(tin, tout); } catch (e) {} }
         return res;
       };
@@ -781,11 +782,29 @@
     if (!line) { line = document.createElement("p"); line.id = "usageLine"; line.className = "footnote usage"; el.solMeta.parentNode.insertBefore(line, el.solMeta.nextSibling); }
     const u = R && R.usage;
     if (!R || ((!u || (!u.calls && !u.saved)) && !R.reused)) { line.textContent = ""; return; }
-    const k = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n));
+    const k = (n) => (n >= 1000000 ? (n / 1000000).toFixed(2) + "M" : n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n));
     const brand = Platform.brand || "Claude";
+    if (Platform.name === "claude") {
+      line.textContent = (R.reused ? "Reused from History: no new " + brand + " usage. " : "") +
+        (u && u.calls ? (R.reused ? "The first solve used about " : brand + " usage for this problem: about ") + k(u.tin) + " tokens in, " + k(u.tout) + " out, " + u.calls + " call" + (u.calls > 1 ? "s" : "") + "." : "") +
+        (u && u.saved ? " Saved by the engines and routing: about " + u.saved + " call" + (u.saved > 1 ? "s" : "") + "." : "");
+      return;
+    }
+    const fmtUsd = (v) => "$" + (v < 0.01 ? v.toFixed(4) : v.toFixed(2));
+    const costPart = u && typeof u.costUsd === "number" && u.costUsd > 0 ? (", ≈ " + fmtUsd(u.costUsd)) : "";
+    let quotaPart = "";
+    const qt = Platform.lastQuota;
+    if (qt && typeof qt.callsRemaining === "number") {
+      const tokPart = typeof qt.tokensRemaining === "number" ? (" · " + k(qt.tokensRemaining) + "/" + k(qt.tokensCap || 0) + " tokens") : "";
+      const usdPart = typeof qt.costRemainingUsd === "number" ? (" · " + fmtUsd(qt.costRemainingUsd) + "/" + fmtUsd(qt.costCapUsd || 0)) : "";
+      quotaPart = uiVi()
+        ? (" Hạn mức hôm nay còn lại: " + qt.callsRemaining + "/" + (qt.callsCap || 0) + " lượt" + tokPart + usdPart + ".")
+        : (" Today's cap left: " + qt.callsRemaining + "/" + (qt.callsCap || 0) + " calls" + tokPart + usdPart + ".");
+    }
     line.textContent = (R.reused ? "Reused from History: no new " + brand + " usage. " : "") +
-      (u && u.calls ? (R.reused ? "The first solve used about " : brand + " usage for this problem: about ") + k(u.tin) + " tokens in, " + k(u.tout) + " out, " + u.calls + " call" + (u.calls > 1 ? "s" : "") + "." : "") +
-      (u && u.saved ? " Saved by the engines and routing: about " + u.saved + " call" + (u.saved > 1 ? "s" : "") + "." : "");
+      (u && u.calls ? (R.reused ? "The first solve used about " : brand + " usage for this problem: about ") + k(u.tin) + " tokens in, " + k(u.tout) + " out, " + u.calls + " call" + (u.calls > 1 ? "s" : "") + costPart + "." : "") +
+      (u && u.saved ? " Saved by the engines and routing: about " + u.saved + " call" + (u.saved > 1 ? "s" : "") + "." : "") +
+      quotaPart;
   }
   function setStatus(text, isError) { el.status.textContent = text || ""; el.status.classList.toggle("error", !!isError); }
   function errorCopy(e) {
@@ -803,16 +822,17 @@
       case "offline": return (typeof uiVi === "function" && uiVi())
         ? "Cần mạng để hỏi " + brand + " (bài đã lưu và engine kiểm chứng vẫn hoạt động ngoại tuyến)."
         : brand + " needs an internet connection (saved pages and local engines still work offline).";
-      case "empty_completion": return "Claude thought for a long time but didn't write an answer, even after two more tries with less effort. Press Build my path to try again; a lighter model (Settings) or Fast mode often gets through.";
-      default: return "Couldn't reach Claude. What finished is kept; press Build my path to try again.";
+      case "empty_completion": return brand + " thought for a long time but didn't write an answer, even after two more tries with less effort. Press Build my path to try again; a lighter model (Settings) or Fast mode often gets through.";
+      default: return "Couldn't reach " + brand + ". What finished is kept; press Build my path to try again.";
     }
   }
   function isPermanent(code) { return ["not_granted", "sampling_disabled", "capability_disabled", "not_declared", "capability_removed"].includes(code); }
   function webErrorCopy(e) {
+    const isCl = Platform.name === "claude";
     switch (e && e.code) {
-      case "needs_reauth": return "Reconnect Parallel Search in claude.ai Settings → Connectors to use web search.";
-      case "server_not_connected": case "server_not_found": return "Add Parallel Search in claude.ai Settings → Connectors to use web search.";
-      case "selection_required": return "Choose which Parallel Search connector to use when claude.ai asks, then run again.";
+      case "needs_reauth": return isCl ? "Reconnect Parallel Search in claude.ai Settings → Connectors to use web search." : "Web search needs to be reconnected on the Gemini server.";
+      case "server_not_connected": case "server_not_found": return isCl ? "Add Parallel Search in claude.ai Settings → Connectors to use web search." : "Web search isn't configured on this Gemini server.";
+      case "selection_required": return isCl ? "Choose which Parallel Search connector to use when claude.ai asks, then run again." : "Web search connector selection required; try again.";
       case "not_in_manifest": case "approval_required": case "not_granted": return "Web search wasn't allowed for this page, so the solution was found without it.";
       case "blocked_by_policy": return "Your organization blocks this search tool, so the solution was found without it.";
       case "server_unavailable": return "The search service didn't answer, so the solution was found without it.";

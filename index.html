@@ -917,6 +917,40 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
 <div class="wrap store-alert" id="storeAlert" role="alert" hidden><span></span><button type="button" class="textbtn" aria-label="Dismiss" onclick="this.parentNode.hidden = true">×</button></div>
 
 <main class="wrap" id="page-solve">
+  <section class="card" id="firstRunCard" hidden aria-label="Welcome setup">
+    <h2 id="frTitle" style="margin:0 0 6px;font-size:1.1rem;">Welcome to Math Path Tutor (Claude)</h2>
+    <p class="hint-text" id="frSubtitle" style="margin:0 0 12px;">Pick your language, what you have learnt, and how solutions should be written. You can change these anytime in Settings.</p>
+    <div class="field inline" style="margin-bottom:8px;">
+      <label for="frLang" id="frLangLbl">Language</label>
+      <select id="frLang">
+        <option value="en">English</option>
+        <option value="vi">Tiếng Việt</option>
+      </select>
+    </div>
+    <div class="field inline" style="margin-bottom:8px;">
+      <label for="frPresent" id="frPresentLbl">How to write solutions</label>
+      <select id="frPresent">
+        <option value="key" id="frPresentKey">Grade-10 entrance exam answer key</option>
+        <option value="detail" id="frPresentDetail">Detailed explanation</option>
+      </select>
+    </div>
+    <div class="field" style="margin-bottom:10px;">
+      <label for="frBg" id="frBgLbl">Grade / curriculum ("What I've learnt")</label>
+      <div class="chips" id="frBgChips" style="margin-bottom:6px;">
+        <button type="button" class="chip">Lớp 9 (Việt Nam)</button>
+        <button type="button" class="chip">Lớp 10 (Việt Nam)</button>
+        <button type="button" class="chip">Lớp 11–12 (Việt Nam)</button>
+        <button type="button" class="chip">AP Calculus BC</button>
+        <button type="button" class="chip">Olympiad training</button>
+      </div>
+      <textarea id="frBg" rows="2" placeholder="E.g. Lớp 9 ở Việt Nam, vững phương trình bậc hai và Vi-ét..."></textarea>
+    </div>
+    <div class="coach-actions">
+      <button type="button" class="primary small" id="frSaveBtn">Save &amp; start</button>
+      <button type="button" class="ghost small" id="frSkipBtn">Skip for now</button>
+    </div>
+  </section>
+
   <form class="card ask" id="form" novalidate>
     <fieldset class="modes" id="modeSel">
       <legend class="label" data-i18n="modeLegend">How hard should it think?</legend>
@@ -1047,6 +1081,12 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text" data-i18n="setAccountHint">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
+      <div class="card" id="geminiAboutBox" hidden>
+        <strong id="geminiAboutTitle">About this Claude build</strong>
+        <p class="footnote" id="geminiAboutModel" style="margin:4px 0 0;"></p>
+        <p class="footnote" id="geminiAboutEngines" style="margin:4px 0 0;"></p>
+        <p class="footnote" id="geminiAboutQuota" style="margin:4px 0 0;"></p>
+      </div>
       <div id="deviceBackupBar" hidden>
         <div class="coach-actions">
           <button type="button" class="ghost small" id="deviceBackupBtn">Backup all (JSON)</button>
@@ -20444,6 +20484,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   };
   // ---------- model choice ----------
   const APP_VERSION = "2.19.0";   // shown in Settings; see CHANGELOG.md (2.19.0: personalized lessons, learner model, homework, mistake drills, teacher assignments)
+  const BRAND = Platform.brand || "Claude";
   const MODELS = Platform.models;
   let MODEL = Platform.defaultModel;
   function modelInfo() { return MODELS.find((m) => m.id === MODEL) || MODELS[0]; }
@@ -21279,7 +21320,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const ctx = R.ctx;
     R.solver = { status: "working", results: [] };
     runStage(R, "algebra");
-    runStatus(R, "Claude is writing the problem for the algebra solver in your browser…");
+    runStatus(R, BRAND + " is writing the problem for the algebra solver in your browser…");
     ALG.start();
     if (isSel(R)) renderSolverPanel(R);
     let feedback = "", tasks = null, results = [];
@@ -21409,7 +21450,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (!panel) {
       panel = document.createElement("section");
       panel.className = "card geopanel"; panel.id = "solverPanel"; panel.setAttribute("aria-label", "Algebra solver");
-      panel.innerHTML = '<div class="geo-head"><h3>Algebra solver</h3><span class="badge alg-status"></span></div><div class="geo-body"></div><p class="footnote geo-credit">Runs in your browser. Each task tries several methods, fastest first, each with its own time limit so nothing hangs: a numeric search, exact SymPy methods (roots, Gröbner bases, certificates such as the Buffalo Way and exact root counting), and turning numbers back into exact values. Every answer is checked in the original problem. Parts it can\'t settle are left to Claude.</p>';
+      panel.innerHTML = '<div class="geo-head"><h3>Algebra solver</h3><span class="badge alg-status"></span></div><div class="geo-body"></div><p class="footnote geo-credit">Runs in your browser. Each task tries several methods, fastest first, each with its own time limit so nothing hangs: a numeric search, exact SymPy methods (roots, Gröbner bases, certificates such as the Buffalo Way and exact root counting), and turning numbers back into exact values. Every answer is checked in the original problem. Parts it can\'t settle are left to ' + BRAND + '.</p>';
       el.algPanel.parentNode.insertBefore(panel, el.algPanel);
     }
     const S = R && R.solver;
@@ -21417,7 +21458,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (!S) return;
     const badge = panel.querySelector(".alg-status"), body = panel.querySelector(".geo-body");
     body.innerHTML = "";
-    if (S.status === "working") { badge.className = "badge alg-status"; badge.textContent = "Working…"; const d = document.createElement("div"); d.className = "md"; d.textContent = "Claude is writing the tasks, then the solver runs them here."; body.appendChild(d); return; }
+    if (S.status === "working") { badge.className = "badge alg-status"; badge.textContent = "Working…"; const d = document.createElement("div"); d.className = "md"; d.textContent = BRAND + " is writing the tasks, then the solver runs them here."; body.appendChild(d); return; }
     const lv = S.results.map(solverLevel);
     const exact = lv.filter((x) => x.startsWith("EXACT") || x === "COMPUTED").length;
     badge.className = "badge alg-status " + (exact === lv.length ? "ok" : exact ? "fixed" : "");
@@ -22408,7 +22449,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       '<div class="checker" hidden>' +
         '<label for="' + id + '">Your answer or working</label>' +
         '<textarea id="' + id + '" rows="3" placeholder="Type your answer. LaTeX like $x^2$ is fine."></textarea>' +
-        '<div class="linkrow"><button type="button" class="primary small" data-act="grade">Check with Claude</button></div>' +
+        '<div class="linkrow"><button type="button" class="primary small" data-act="grade">Check with ' + BRAND + '</button></div>' +
         '<div class="verdict md" aria-live="polite"></div>' +
       '</div>';
     li.querySelector(".plabel").textContent = "Problem " + (i + 1) + (i === 0 ? " · warm-up" : p.extra ? " · extra" : "");
@@ -22594,8 +22635,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         const u = (res && res.usage) || {};
         const tin = u.input_tokens != null ? u.input_tokens : Math.round(inChars / 3.2);
         const tout = u.output_tokens != null ? u.output_tokens : Math.round(String((res && res.text) || "").length / 3.2);
-        const box = R ? (R.usage = R.usage || { calls: 0, tin: 0, tout: 0, saved: 0 }) : null;
-        if (box) { box.calls++; box.tin += tin; box.tout += tout; if (isSel(R)) renderUsage(R); }
+        const cost = typeof u.cost_usd === "number" && isFinite(u.cost_usd) ? u.cost_usd : 0;
+        const box = R ? (R.usage = R.usage || { calls: 0, tin: 0, tout: 0, saved: 0, costUsd: 0 }) : null;
+        if (box) { box.calls++; box.tin += tin; box.tout += tout; if (cost > 0) box.costUsd = (box.costUsd || 0) + cost; if (isSel(R)) renderUsage(R); }
         else if (runId && USAGE_SINKS.has(runId)) { try { USAGE_SINKS.get(runId)(tin, tout); } catch (e) {} }
         return res;
       };
@@ -22625,11 +22667,29 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (!line) { line = document.createElement("p"); line.id = "usageLine"; line.className = "footnote usage"; el.solMeta.parentNode.insertBefore(line, el.solMeta.nextSibling); }
     const u = R && R.usage;
     if (!R || ((!u || (!u.calls && !u.saved)) && !R.reused)) { line.textContent = ""; return; }
-    const k = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n));
+    const k = (n) => (n >= 1000000 ? (n / 1000000).toFixed(2) + "M" : n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n));
     const brand = Platform.brand || "Claude";
+    if (Platform.name === "claude") {
+      line.textContent = (R.reused ? "Reused from History: no new " + brand + " usage. " : "") +
+        (u && u.calls ? (R.reused ? "The first solve used about " : brand + " usage for this problem: about ") + k(u.tin) + " tokens in, " + k(u.tout) + " out, " + u.calls + " call" + (u.calls > 1 ? "s" : "") + "." : "") +
+        (u && u.saved ? " Saved by the engines and routing: about " + u.saved + " call" + (u.saved > 1 ? "s" : "") + "." : "");
+      return;
+    }
+    const fmtUsd = (v) => "$" + (v < 0.01 ? v.toFixed(4) : v.toFixed(2));
+    const costPart = u && typeof u.costUsd === "number" && u.costUsd > 0 ? (", ≈ " + fmtUsd(u.costUsd)) : "";
+    let quotaPart = "";
+    const qt = Platform.lastQuota;
+    if (qt && typeof qt.callsRemaining === "number") {
+      const tokPart = typeof qt.tokensRemaining === "number" ? (" · " + k(qt.tokensRemaining) + "/" + k(qt.tokensCap || 0) + " tokens") : "";
+      const usdPart = typeof qt.costRemainingUsd === "number" ? (" · " + fmtUsd(qt.costRemainingUsd) + "/" + fmtUsd(qt.costCapUsd || 0)) : "";
+      quotaPart = uiVi()
+        ? (" Hạn mức hôm nay còn lại: " + qt.callsRemaining + "/" + (qt.callsCap || 0) + " lượt" + tokPart + usdPart + ".")
+        : (" Today's cap left: " + qt.callsRemaining + "/" + (qt.callsCap || 0) + " calls" + tokPart + usdPart + ".");
+    }
     line.textContent = (R.reused ? "Reused from History: no new " + brand + " usage. " : "") +
-      (u && u.calls ? (R.reused ? "The first solve used about " : brand + " usage for this problem: about ") + k(u.tin) + " tokens in, " + k(u.tout) + " out, " + u.calls + " call" + (u.calls > 1 ? "s" : "") + "." : "") +
-      (u && u.saved ? " Saved by the engines and routing: about " + u.saved + " call" + (u.saved > 1 ? "s" : "") + "." : "");
+      (u && u.calls ? (R.reused ? "The first solve used about " : brand + " usage for this problem: about ") + k(u.tin) + " tokens in, " + k(u.tout) + " out, " + u.calls + " call" + (u.calls > 1 ? "s" : "") + costPart + "." : "") +
+      (u && u.saved ? " Saved by the engines and routing: about " + u.saved + " call" + (u.saved > 1 ? "s" : "") + "." : "") +
+      quotaPart;
   }
   function setStatus(text, isError) { el.status.textContent = text || ""; el.status.classList.toggle("error", !!isError); }
   function errorCopy(e) {
@@ -22647,16 +22707,17 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       case "offline": return (typeof uiVi === "function" && uiVi())
         ? "Cần mạng để hỏi " + brand + " (bài đã lưu và engine kiểm chứng vẫn hoạt động ngoại tuyến)."
         : brand + " needs an internet connection (saved pages and local engines still work offline).";
-      case "empty_completion": return "Claude thought for a long time but didn't write an answer, even after two more tries with less effort. Press Build my path to try again; a lighter model (Settings) or Fast mode often gets through.";
-      default: return "Couldn't reach Claude. What finished is kept; press Build my path to try again.";
+      case "empty_completion": return brand + " thought for a long time but didn't write an answer, even after two more tries with less effort. Press Build my path to try again; a lighter model (Settings) or Fast mode often gets through.";
+      default: return "Couldn't reach " + brand + ". What finished is kept; press Build my path to try again.";
     }
   }
   function isPermanent(code) { return ["not_granted", "sampling_disabled", "capability_disabled", "not_declared", "capability_removed"].includes(code); }
   function webErrorCopy(e) {
+    const isCl = Platform.name === "claude";
     switch (e && e.code) {
-      case "needs_reauth": return "Reconnect Parallel Search in claude.ai Settings → Connectors to use web search.";
-      case "server_not_connected": case "server_not_found": return "Add Parallel Search in claude.ai Settings → Connectors to use web search.";
-      case "selection_required": return "Choose which Parallel Search connector to use when claude.ai asks, then run again.";
+      case "needs_reauth": return isCl ? "Reconnect Parallel Search in claude.ai Settings → Connectors to use web search." : "Web search needs to be reconnected on the Gemini server.";
+      case "server_not_connected": case "server_not_found": return isCl ? "Add Parallel Search in claude.ai Settings → Connectors to use web search." : "Web search isn't configured on this Gemini server.";
+      case "selection_required": return isCl ? "Choose which Parallel Search connector to use when claude.ai asks, then run again." : "Web search connector selection required; try again.";
       case "not_in_manifest": case "approval_required": case "not_granted": return "Web search wasn't allowed for this page, so the solution was found without it.";
       case "blocked_by_policy": return "Your organization blocks this search tool, so the solution was found without it.";
       case "server_unavailable": return "The search service didn't answer, so the solution was found without it.";
@@ -23354,14 +23415,14 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 
   function showRaw(text) {
     el.rawBox.hidden = false;
-    el.rawBox.innerHTML = "<details><summary>Show what Claude returned</summary><pre></pre></details>";
+    el.rawBox.innerHTML = "<details><summary>Show what " + BRAND + " returned</summary><pre></pre></details>";
     el.rawBox.querySelector("pre").textContent = text;
   }
 
   async function gradeAnswer(p, ta, out, btn) {
     const ans = ta.value.trim();
     if (!ans) { out.textContent = "Write your answer first."; return; }
-    if (!sample) { out.textContent = "Checking needs Claude, which isn't available here."; return; }
+    if (!sample) { out.textContent = "Checking needs " + BRAND + ", which isn't available here."; return; }
     btn.disabled = true; btn.textContent = "Checking…";
     out.textContent = "Thinking…";
     try {
@@ -23373,7 +23434,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     } catch (e) {
       out.textContent = errorCopy(e).replace(" What finished is kept; press Build my path to try again.", " Try again.");
     } finally {
-      btn.disabled = false; btn.textContent = "Check with Claude";
+      btn.disabled = false; btn.textContent = "Check with " + BRAND;
     }
   }
 
@@ -23733,7 +23794,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       outcome = res.v === "pass" ? (res.exact ? "verified" : "numeric") : res.v === "fail" ? "failed" : "unchecked";
       // one repair, told the engine's answer and the failing steps
       if (res.v === "fail" && Date.now() - F.t0 < FAST.repairByMs) {
-        fastStage(R, 0.8, fastL(R, "Máy thấy lỗi; Claude đang sửa", "The engine found an error; Claude is fixing it"));
+        fastStage(R, 0.8, fastL(R, "Máy thấy lỗi; " + BRAND + " đang sửa", "The engine found an error; " + BRAND + " is fixing it"));
         setRunBadge(R, "fixed", fastL(R, "Nhanh · đang sửa", "Fast · fixing"));
         F.firstIssues = res.fails;
         const again = await fastCall(R, fastRepairPrompt(ctx, P.raw, res.fails), "repair", signal);
@@ -24424,7 +24485,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const A = { n: 1, kind: "normal", status: "solving", outcome: "" };
     D.attempts.push(A);
     deepStage(R, "solve");
-    runStatus(R, dl(R, "Bước 1: giải chắc trước theo đường của chế độ Bình thường; cùng lúc Claude viết vài chương trình SymPy để máy tính kiểm.", "Stage 1: solving first along Normal mode's path; meanwhile Claude writes a few SymPy programs that the engine runs."));
+    runStatus(R, dl(R, "Bước 1: giải chắc trước theo đường của chế độ Bình thường; cùng lúc " + BRAND + " viết vài chương trình SymPy để máy tính kiểm.", "Stage 1: solving first along Normal mode's path; meanwhile " + BRAND + " writes a few SymPy programs that the engine runs."));
     D.resolveP = normalResolve(R, signal);   // reviewer B's own solution, never seeing the main one
     const tirP = DEEP.tir && R.useAG !== false && !engineCertified(R) ? deepTIR(R) : Promise.resolve(null);
     tirP.catch(() => {});
@@ -24730,13 +24791,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const tok = D.tokens != null && R.status !== "running" ? D.tokens : deepTok(R);
     const et = R.engineTools && R.engineTools.calls ? R.engineTools : null;
     return dl(R, "≈ " + deepK(tok) + " token / ngân sách " + deepK(DEEP.tokenBudget) + " (" + Math.round(100 * tok / DEEP.tokenBudget) + "%)", "≈ " + deepK(tok) + " tokens of a " + deepK(DEEP.tokenBudget) + " budget (" + Math.round(100 * tok / DEEP.tokenBudget) + "%)") +
-      (et ? dl(R, " · máy làm " + et.calls + " việc nhỏ cho Claude", " · " + et.calls + " small job" + (et.calls > 1 ? "s" : "") + " done by the engines for Claude") : "") +
+      (et ? dl(R, " · máy làm " + et.calls + " việc nhỏ cho " + BRAND, " · " + et.calls + " small job" + (et.calls > 1 ? "s" : "") + " done by the engines for " + BRAND) : "") +
       (R.research && R.research.searches ? dl(R, " · " + R.research.searches + " lần tìm tài liệu", " · " + R.research.searches + " research search" + (R.research.searches > 1 ? "es" : "")) : "");
   }
   function deepMeta(R) {
     const D = R.deep || {};
     const m = MODELS.find((x) => x.id === R.model) || MODELS[0];
-    return dl(R, "Chế độ Suy nghĩ sâu v2", "Deep thinking v2") + " · " + (m.id === "inherit" ? dl(R, "mô hình bạn dùng trong Claude", "the model you use in Claude") : m.name) + " · " + deepUsedOf(D) + dl(R, " lượt gọi Claude", " Claude calls") + " · " + deepCostLine(R, D) + (D.seconds ? " · " + deepTime(D.seconds) : "") + (R.useWeb ? "" : " · " + dl(R, "không tìm trên web", "no web search"));
+    return dl(R, "Chế độ Suy nghĩ sâu v2", "Deep thinking v2") + " · " + (m.id === "inherit" ? dl(R, "mô hình bạn dùng trong " + BRAND, "the model you use in " + BRAND) : m.name) + " · " + deepUsedOf(D) + dl(R, " lượt gọi " + BRAND, " " + BRAND + " calls") + " · " + deepCostLine(R, D) + (D.seconds ? " · " + deepTime(D.seconds) : "") + (R.useWeb ? "" : " · " + dl(R, "không tìm trên web", "no web search"));
   }
   const deepUsedOf = (D) => (D.used != null ? D.used : D.calls || 0);
   const deepTime = (s) => (s >= 90 ? Math.round(s / 60) + " min" : s + " s");
@@ -24754,7 +24815,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const nA = D.attempts.length;
     const B = {
       verified: ["ok", dl(R, "Suy nghĩ sâu · đã kiểm chứng", "Deep thinking · verified"), dl(R, "Máy không thấy bước nào sai và hai người kiểm duyệt độc lập đều đạt" + (nA > 1 ? " (ở lần thử " + nA + ")" : "") + ".", "The engines found no false step and both independent reviewers passed it" + (nA > 1 ? " (attempt " + nA + ")" : "") + ".")],
-      fixed: ["fixed", dl(R, "Suy nghĩ sâu · đã sửa rồi kiểm chứng", "Deep thinking · corrected, then verified"), dl(R, "Bản nháp có lỗi; Claude sửa đúng chỗ đó, rồi máy và hai người kiểm duyệt kiểm lại bản sửa và cho đạt.", "The draft had problems; Claude fixed exactly those, then the engines and both reviewers checked the correction and passed it.")],
+      fixed: ["fixed", dl(R, "Suy nghĩ sâu · đã sửa rồi kiểm chứng", "Deep thinking · corrected, then verified"), dl(R, "Bản nháp có lỗi; " + BRAND + " sửa đúng chỗ đó, rồi máy và hai người kiểm duyệt kiểm lại bản sửa và cho đạt.", "The draft had problems; " + BRAND + " fixed exactly those, then the engines and both reviewers checked the correction and passed it.")],
       partial: ["fixed", dl(R, "Suy nghĩ sâu · chưa kiểm chứng đầy đủ", "Deep thinking · not fully verified"), dl(R, "Không ai thấy vấn đề nghiêm trọng, nhưng một người kiểm duyệt chưa xem xong.", "No one found a serious problem, but one reviewer didn't finish.")],
       unverified: ["bad", dl(R, "Suy nghĩ sâu · chưa kiểm chứng", "Deep thinking · not verified"), dl(R, "Chưa có lời giải nào qua được kiểm tra. Đây là bản tốt nhất; đọc kỹ các điểm còn mở bên dưới.", "No solution passed the checks. This is the best one; read the open problems below before you rely on it.") + cap]
     }[outcome];
@@ -24762,10 +24823,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     setRunBadge(R, B[0], B[1]);
     // the checking panel: the attempts, the computing programs, the final review and the polishing
     const checks = [];
-    checks.push("- " + dl(R, "Suy nghĩ sâu v2: ", "Deep thinking v2: ") + nA + dl(R, " lần thử; ", " attempt" + (nA > 1 ? "s" : "") + "; ") + deepUsedOf(D) + dl(R, " lượt gọi Claude; ", " Claude calls; ") + deepCostLine(R, D));
+    checks.push("- " + dl(R, "Suy nghĩ sâu v2: ", "Deep thinking v2: ") + nA + dl(R, " lần thử; ", " attempt" + (nA > 1 ? "s" : "") + "; ") + deepUsedOf(D) + dl(R, " lượt gọi " + BRAND + "; ", " " + BRAND + " calls; ") + deepCostLine(R, D));
     D.attempts.forEach((A) => checks.push("  - " + dl(R, "Lần ", "Attempt ") + A.n + " (" + (A.kind === "normal" ? dl(R, "đường của chế độ Bình thường", "Normal mode's path") : A.kind === "research" ? dl(R, "sửa với tài liệu tìm được trên web", "repaired with web research") : dl(R, "cách giải khác: ", "other approaches: ") + A.ns.map((n) => { const X = D.cands.find((c) => c.n === n); return X ? (X.ap.title || X.ap.family) + " — " + deepWord(R, X.status) : ""; }).join("; ")) + "): " + deepWord(R, A.status)));
     if (D.tir && D.tir.programs && D.tir.programs.length) {
-      checks.push("- " + dl(R, "Chương trình của Claude (kiểu NuminaMath, máy chạy SymPy): ", "Claude's own programs (NuminaMath style, run by SymPy): ") + D.tir.programs.filter((x) => x.status === "ok").length + "/" + D.tir.programs.length + dl(R, " chạy xong", " ran") + (D.tir.vote ? dl(R, "; biểu quyết đáp án: " + D.tir.vote.agree + "/" + D.tir.vote.of + " khớp", "; answer vote: " + D.tir.vote.agree + " of " + D.tir.vote.of + " agree") : ""));
+      checks.push("- " + dl(R, "Chương trình của " + BRAND + " (kiểu NuminaMath, máy chạy SymPy): ", BRAND + "'s own programs (NuminaMath style, run by SymPy): ") + D.tir.programs.filter((x) => x.status === "ok").length + "/" + D.tir.programs.length + dl(R, " chạy xong", " ran") + (D.tir.vote ? dl(R, "; biểu quyết đáp án: " + D.tir.vote.agree + "/" + D.tir.vote.of + " khớp", "; answer vote: " + D.tir.vote.agree + " of " + D.tir.vote.of + " agree") : ""));
       D.tir.programs.forEach((x) => checks.push("  - " + x.purpose + ": " + (x.status === "ok" ? (x.answer || "—") : "? " + x.status)));
     }
     const last = D.attempts.slice().reverse().find((A) => A.checks);
@@ -24781,7 +24842,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     R.pathDeferred = !!C;
     R.status = "done";
     const good = outcome !== "unverified";
-    runStatus(R, dl(R, "Xong sau " + deepTime(D.seconds) + ", " + deepUsedOf(D) + " lượt gọi Claude, " + deepCostLine(R, D) + ".", "Done in " + deepTime(D.seconds) + ", " + deepUsedOf(D) + " Claude calls, " + deepCostLine(R, D) + ".") + (good ? " " + dl(R, "Bấm “Tạo lộ trình học” khi bạn muốn các định lý và bước phía sau lời giải.", "Press “Build the learning path” when you want the theorems and steps behind it.") : ""), !good);
+    runStatus(R, dl(R, "Xong sau " + deepTime(D.seconds) + ", " + deepUsedOf(D) + " lượt gọi " + BRAND + ", " + deepCostLine(R, D) + ".", "Done in " + deepTime(D.seconds) + ", " + deepUsedOf(D) + " " + BRAND + " calls, " + deepCostLine(R, D) + ".") + (good ? " " + dl(R, "Bấm “Tạo lộ trình học” khi bạn muốn các định lý và bước phía sau lời giải.", "Press “Build the learning path” when you want the theorems and steps behind it.") : ""), !good);
     if (isSel(R)) { renderOverview(); updateSolTools(R); }
     deepRender(R);
   }
@@ -24805,7 +24866,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const cls = { verified: "ok", pass: "ok", done: "ok", gaps: "fixed", partial: "fixed", flag: "fixed", repairing: "fixed", failed: "bad", dead: "bad", error: "bad", unreadable: "bad" };
     const h = [];
     const used = running ? deepUsed(R) : deepUsedOf(D);
-    h.push('<div class="deep-head"><strong>' + escapeHtml(dl(R, "🧠 Suy nghĩ sâu", "🧠 Deep thinking") + (v1 ? "" : " v2")) + '</strong><span class="footnote">' + escapeHtml(dl(R, "Lượt gọi Claude: ", "Claude calls: ") + used + dl(R, " / tối đa ", " of at most ") + (v1 ? 40 : DEEP.maxCalls) + (v1 ? "" : " · " + deepCostLine(R, D)) + (D.seconds && !running ? " · " + deepTime(D.seconds) : "")) + "</span></div>");
+    h.push('<div class="deep-head"><strong>' + escapeHtml(dl(R, "🧠 Suy nghĩ sâu", "🧠 Deep thinking") + (v1 ? "" : " v2")) + '</strong><span class="footnote">' + escapeHtml(dl(R, "Lượt gọi " + BRAND + ": ", BRAND + " calls: ") + used + dl(R, " / tối đa ", " of at most ") + (v1 ? 40 : DEEP.maxCalls) + (v1 ? "" : " · " + deepCostLine(R, D)) + (D.seconds && !running ? " · " + deepTime(D.seconds) : "")) + "</span></div>");
     if (!v1 && (running || D.outcome === "stopped" || D.outcome === "error")) h.push('<ol class="deep-stages">' + DEEP_STAGES.map((s, i) => '<li class="' + (i < si ? "done" : i === si ? (running ? "now" : "stop") : "") + '">' + escapeHtml(dl(R, s[1], s[2])) + "</li>").join("") + "</ol>");
     if ((D.attempts || []).length) {
       h.push('<p class="deep-sub">' + escapeHtml(dl(R, "Các lần thử", "Attempts")) + '</p><ul class="deep-list">');
@@ -24817,7 +24878,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       D.cands.forEach((C) => h.push('<li><span class="badge ' + (cls[C.status] || "") + '">' + escapeHtml(deepWord(R, C.status)) + "</span> " + escapeHtml(((C.ap && (C.ap.title || C.ap.family)) || "") + (C.ap && C.ap.family && C.ap.title ? " (" + C.ap.family + ")" : "")) + (C.repairs ? ' <span class="footnote">' + escapeHtml("· " + C.repairs + dl(R, " lần sửa", C.repairs > 1 ? " repairs" : " repair")) + "</span>" : "") + (C.main ? ' <span class="footnote">' + escapeHtml(dl(R, "· được chọn", "· chosen")) + "</span>" : "") + "</li>"));
       h.push("</ul>");
     }
-    if (D.tir && D.tir.status && D.tir.status !== "none") h.push('<p class="footnote">' + escapeHtml(dl(R, "Chương trình SymPy của Claude: ", "Claude's SymPy programs: ") + (D.tir.status === "working" ? dl(R, "đang chạy", "running") : (D.tir.programs || []).filter((x) => x.status === "ok").length + "/" + (D.tir.programs || []).length + dl(R, " chạy xong", " ran") + (D.tir.vote ? dl(R, " · biểu quyết " + D.tir.vote.agree + "/" + D.tir.vote.of, " · vote " + D.tir.vote.agree + "/" + D.tir.vote.of) : ""))) + "</p>");
+    if (D.tir && D.tir.status && D.tir.status !== "none") h.push('<p class="footnote">' + escapeHtml(dl(R, "Chương trình SymPy của " + BRAND + ": ", BRAND + "'s SymPy programs: ") + (D.tir.status === "working" ? dl(R, "đang chạy", "running") : (D.tir.programs || []).filter((x) => x.status === "ok").length + "/" + (D.tir.programs || []).length + dl(R, " chạy xong", " ran") + (D.tir.vote ? dl(R, " · biểu quyết " + D.tir.vote.agree + "/" + D.tir.vote.of, " · vote " + D.tir.vote.agree + "/" + D.tir.vote.of) : ""))) + "</p>");
     if (!running && D.doubts && D.doubts.length) h.push('<div class="deep-doubts"><p><strong>' + escapeHtml(dl(R, "Còn mở", "Still open")) + "</strong></p><ul>" + D.doubts.slice(0, 8).map((d) => "<li>" + escapeHtml(String(d).replace(/^-\s*/, "")) + "</li>").join("") + "</ul></div>");
     box.innerHTML = h.join("");
   }
@@ -25142,7 +25203,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     return parts.join("\n");
   }
   async function normalRepair(R, solution, issues, signal, extra) {
-    runStatus(R, dl(R, "Có " + issues.length + " vấn đề cần sửa. Claude sửa đúng những chỗ đó, rồi máy và hai người kiểm duyệt kiểm lại…", issues.length + " problem" + (issues.length > 1 ? "s" : "") + " to fix. Claude repairs exactly those, then the engines and both reviewers check again…"));
+    runStatus(R, dl(R, "Có " + issues.length + " vấn đề cần sửa. " + BRAND + " sửa đúng những chỗ đó, rồi máy và hai người kiểm duyệt kiểm lại…", issues.length + " problem" + (issues.length > 1 ? "s" : "") + " to fix. " + BRAND + " repairs exactly those, then the engines and both reviewers check again…"));
     try {
       const res = await nAsk(R, normalRepairPrompt(R.ctx, solution, issues, extra ? Object.assign({ R }, extra) : undefined), modelOptsFor(R, { effort: "high", signal }));
       let txt = String(res.text || "");
@@ -25204,7 +25265,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const N = R.normal, n = N.rounds.length;
     const B = {
       verified: ["ok", dl(R, "Đã kiểm · 2 người kiểm duyệt đều đạt", "Verified by 2 reviewers"), dl(R, "Máy không thấy bước nào sai, và cả hai người kiểm duyệt độc lập đều không thấy vấn đề nghiêm trọng.", "The engines found no false step, and both independent reviewers found no serious problem.")],
-      fixed: ["fixed", dl(R, "Đã sửa, rồi 2 người kiểm duyệt đều đạt", "Corrected, then verified by 2 reviewers"), dl(R, "Bản nháp đầu có vấn đề; Claude đã sửa đúng chỗ đó, rồi máy và cả hai người kiểm duyệt kiểm lại bản sửa và cho đạt.", "The first draft had problems; Claude fixed exactly those, then the engines and both reviewers checked the correction and passed it.")],
+      fixed: ["fixed", dl(R, "Đã sửa, rồi 2 người kiểm duyệt đều đạt", "Corrected, then verified by 2 reviewers"), dl(R, "Bản nháp đầu có vấn đề; " + BRAND + " đã sửa đúng chỗ đó, rồi máy và cả hai người kiểm duyệt kiểm lại bản sửa và cho đạt.", "The first draft had problems; " + BRAND + " fixed exactly those, then the engines and both reviewers checked the correction and passed it.")],
       unverified: ["bad", dl(R, "Chưa kiểm chứng đầy đủ", "Not fully verified"), dl(R, "Vẫn còn vấn đề chưa giải quyết" + (N.repaired ? (N.repairs > 1 ? " sau " + N.repairs + " lần sửa" : " sau một lần sửa") : "") + ". Đọc kỹ các vấn đề bên dưới lời giải.", "Problems are still open" + (N.repaired ? (N.repairs > 1 ? " after " + N.repairs + " repairs" : " after one repair") : "") + ". Read them under the solution before you rely on it.")],
       partial: ["fixed", dl(R, "Chưa kiểm chứng đầy đủ", "Not fully verified"), dl(R, "Không ai thấy vấn đề nghiêm trọng, nhưng một người kiểm duyệt chưa xem xong.", "No one found a serious problem, but one reviewer didn't finish.")],
       unchecked: ["", dl(R, "Chưa kiểm chứng", "Not verified"), dl(R, "Không đọc được kết quả của người kiểm duyệt nào.", "Neither reviewer's report could be read.")]
@@ -26005,7 +26066,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const S = R.research;
     if (!S || !(S.rounds || S.byTool || (S.esc && S.esc.tried))) return [];
     const W = { solved: dl(R, "đã giải quyết được mọi chỗ vướng", "every stuck point was resolved"), noweb: "", budget: dl(R, "dừng vì vòng tiếp theo không vừa ngân sách token", "stopped: the next round would not fit the token budget"), open: dl(R, "không tìm được gì mới cho những chỗ còn lại", "nothing new found for what is left"), repair: dl(R, "bản sửa không đọc được", "the repair could not be read") };
-    const out = [S.searches || S.byTool ? "- " + dl(R, "Tìm tài liệu trong lúc giải: ", "Research while solving: ") + dl(R, S.searches + " lần tìm, " + S.found + " kết quả, " + S.verified + " được máy xác nhận, " + S.dropped.length + " bị bỏ vì sai, " + (S.repairs || 0) + " lần sửa", S.searches + " searches, " + S.found + " findings, " + S.verified + " confirmed by the engines, " + S.dropped.length + " dropped as false, " + (S.repairs || 0) + " repairs") + (S.byTool ? dl(R, " · Claude tự tìm " + S.byTool + " lần", " · Claude looked up " + S.byTool + " itself") : "") + (S.stop ? " — " + (W[S.stop] || S.stop) : "") : "- " + dl(R, "Trước khi bỏ cuộc (không có web): ", "Before giving up (no web): ") + dl(R, (S.repairs || 0) + " lần sửa", (S.repairs || 0) + " repairs") + (S.stop ? " — " + (W[S.stop] || S.stop) : "")];
+    const out = [S.searches || S.byTool ? "- " + dl(R, "Tìm tài liệu trong lúc giải: ", "Research while solving: ") + dl(R, S.searches + " lần tìm, " + S.found + " kết quả, " + S.verified + " được máy xác nhận, " + S.dropped.length + " bị bỏ vì sai, " + (S.repairs || 0) + " lần sửa", S.searches + " searches, " + S.found + " findings, " + S.verified + " confirmed by the engines, " + S.dropped.length + " dropped as false, " + (S.repairs || 0) + " repairs") + (S.byTool ? dl(R, " · " + BRAND + " tự tìm " + S.byTool + " lần", " · " + BRAND + " looked up " + S.byTool + " itself") : "") + (S.stop ? " — " + (W[S.stop] || S.stop) : "") : "- " + dl(R, "Trước khi bỏ cuộc (không có web): ", "Before giving up (no web): ") + dl(R, (S.repairs || 0) + " lần sửa", (S.repairs || 0) + " repairs") + (S.stop ? " — " + (W[S.stop] || S.stop) : "")];
     if (S.esc && S.esc.tried) out.push("  - " + dl(R, "Máy tự thử các cách của nó cho " + S.esc.tried + " chỗ vướng, chứng minh được " + S.esc.proved, "The engines' own strategies on " + S.esc.tried + " stuck point" + (S.esc.tried > 1 ? "s" : "") + ": " + S.esc.proved + " proved") + " (" + S.esc.seconds + " s)" + S.esc.claims.filter((c) => c.how).slice(0, 3).map((c) => "; " + rPlain(c.claim).slice(0, 60) + " — " + (c.how === "interval" ? dl(R, "máy chứng minh (số học khoảng)", "proved by computer (interval arithmetic)") : c.how)).join(""));
     S.dropped.slice(0, 3).forEach((d) => out.push("  - ✗ " + dl(R, "bỏ (máy kiểm thấy sai): ", "dropped (the engine found it false): ") + rPlain(d.statement).slice(0, 140) + (d.why ? " — " + d.why : "")));
     (S.open || []).slice(0, 3).forEach((t) => out.push("  - " + dl(R, "còn mở: ", "still open: ") + rPlain(t).slice(0, 160)));
@@ -28111,7 +28172,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       (st.history || []).forEach((h) => notes.push(gwL("Góp ý: ", "Feedback: ") + "“" + h.feedback + "” " + fmtMark(h.before, vi) + " → " + fmtMark(h.after, vi)));
       if (st.unclear) notes.push(gwL("Chỗ máy đọc chưa chắc: ", "Unsure readings: ") + st.unclear);
       (st.addressed || []).forEach((x) => notes.push(gwL("Chữ nhắm vào người chấm (không làm theo, không cho điểm): ", "Text aimed at the grader (not followed, no credit): ") + (x.where ? x.where + " " : "") + "“" + x.text + "”"));
-      if (st.usage && st.usage.calls) notes.push(gwUsageText(st.usage, gwL("Dùng Claude: ", "Claude usage: ")));
+      if (st.usage && st.usage.calls) notes.push(gwUsageText(st.usage, gwL("Dùng " + BRAND + ": ", BRAND + " usage: ")));
       if (notes.length) { add("pdf-h", vi ? "GHI CHÚ CHO GIÁO VIÊN" : "NOTES FOR THE TEACHER"); notes.forEach((t) => add("rp-line", t)); }
     }
     const sig = add("rp-sign");
@@ -28285,7 +28346,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const r1b = gwEl("div", "coach-actions"); r1b.appendChild(gwEl("span", "grow"));
     r1b.appendChild(gwBtn(busy === "learn" ? gwL("Đang học…", "Learning…") : gwL("Học từ bài này", "Learn from this"), "primary", gwLearn, !!busy || !sample));
     s1.appendChild(r1b);
-    if (P.usage && P.usage.calls) s1.appendChild(gwEl("p", "footnote", gwUsageText(P.usage, gwL("Dùng Claude cho việc học cách chấm: ", "Claude usage for learning how you grade: "))));
+    if (P.usage && P.usage.calls) s1.appendChild(gwEl("p", "footnote", gwUsageText(P.usage, gwL("Dùng " + BRAND + " cho việc học cách chấm: ", BRAND + " usage for learning how you grade: "))));
     const rl = gwEl("details", "fold"); rl.open = P.rules.length > 0 && P.rules.length <= 8;
     rl.appendChild(gwEl("summary", "", gwL("Cách chấm đã học: ", "What it has learned: ") + P.rules.length + gwL(" quy tắc, ", " rules, ") + P.exemplars.length + gwL(" ví dụ chấm", " graded examples") + (P.calib && P.calib.n ? gwL(" · góp ý đã nhận: ", " · corrections received: ") + P.calib.n : "")));
     const ul = gwEl("ul", "gw-rules");
@@ -28348,7 +28409,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         s2.appendChild(sd);
       }
     }
-    if (T0 && T0.usage && T0.usage.calls) s2.appendChild(gwEl("p", "footnote", gwUsageText(T0.usage, gwL("Dùng Claude cho đề và đáp án: ", "Claude usage for the test and key: "))));
+    if (T0 && T0.usage && T0.usage.calls) s2.appendChild(gwEl("p", "footnote", gwUsageText(T0.usage, gwL("Dùng " + BRAND + " cho đề và đáp án: ", BRAND + " usage for the test and key: "))));
     if (GW.note) s2.appendChild(gwEl("p", "footnote coach-status", GW.note));
     root.appendChild(s2);
     // 3. students
@@ -28416,7 +28477,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         const papers = gwSum((T0.students || []).map((x) => x.usage)), all = gwSum([T0.usage, papers]);
         if (all.calls) {
           const withUse = (T0.students || []).filter((x) => x.usage && x.usage.calls).length;
-          s3.appendChild(gwEl("p", "footnote", gwUsageText(all, gwL("Dùng Claude cho cả bài kiểm tra: ", "Claude usage for this whole test: ")) +
+          s3.appendChild(gwEl("p", "footnote", gwUsageText(all, gwL("Dùng " + BRAND + " cho cả bài kiểm tra: ", BRAND + " usage for this whole test: ")) +
             (withUse ? " " + gwL("Trung bình mỗi bài làm: khoảng ", "Per paper on average: about ") + gwK((papers.tin + papers.tout) / withUse) + gwL(" token.", " tokens.") : "")));
         }
       }
@@ -28439,7 +28500,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const versionBadge = gwEl("span", "badge " + (gwGradeIsStale(st) ? "bad" : "fixed"), versionLabel);
     versionBadge.id = "gwGradeVersion-" + st.id; versionBadge.hidden = !versionLabel;
     h.appendChild(versionBadge); box.appendChild(h);
-    if (st.usage && st.usage.calls) box.appendChild(gwEl("p", "footnote", gwUsageText(st.usage, gwL("Dùng Claude cho bài này: ", "Claude usage for this paper: "))));
+    if (st.usage && st.usage.calls) box.appendChild(gwEl("p", "footnote", gwUsageText(st.usage, gwL("Dùng " + BRAND + " cho bài này: ", BRAND + " usage for this paper: "))));
     if ((st.addressed || []).length) {
       const w = gwEl("div", "gw-flag gw-addressed"); w.setAttribute("role", "alert");
       w.appendChild(gwEl("strong", "", "⚠ " + gwL("Bài làm có chữ nhắm vào người chấm", "The paper has text aimed at the grader")));
@@ -28459,7 +28520,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (st.pages) td.appendChild(gwEl("p", "footnote", st.pagesSaving ? gwL("Đang lưu ảnh trang…", "Saving the page images…")
       : (st.pagesLost ? st.pagesLost + gwL(" ảnh trang không lưu được. ", " page image(s) couldn't be saved. ") : "") +
         gwL("Dòng tô màu có chỗ máy đọc chưa chắc ([?] hoặc [a|b]). Bấm L7… ở phần lỗi để tới dòng đó. Ảnh lưu ", "Highlighted lines have a doubtful reading ([?] or [a|b]). Click L7… in the mistakes to go to that line. Images are kept ") +
-        (GwImg.where() === "account" ? gwL("trong tài khoản Claude của cô.", "in your Claude account.") : gwL("trong trình duyệt này.", "in this browser."))));
+        (GwImg.where() === "account" ? (Platform.name === "claude" ? gwL("trong tài khoản Claude của cô.", "in your Claude account.") : gwL("trên thiết bị này (IndexedDB).", "on this device (IndexedDB).")) : gwL("trong trình duyệt này.", "in this browser."))));
     const tr = gwEl("div", "coach-actions"); tr.appendChild(gwEl("span", "grow")); tr.appendChild(gwBtn(gwL("Chấm lại", "Grade again"), "ghost small", () => gwGradeStudent(st), st.busy || GW.report.busy));
     tr.appendChild(gwBtn(gwL("Xóa học sinh", "Remove"), "textbtn danger", () => { if (!confirm(gwL("Xóa " + (st.name || "học sinh này") + " cùng bài làm, điểm và lời phê? Không thể hoàn tác.", "Remove " + (st.name || "this student") + " and their graded paper, marks and comments? This can't be undone."))) return; T0.students = T0.students.filter((x) => x.id !== st.id); gwDropPages(T0.id, st); gwSaveTest(); gwRender(); }));
     td.appendChild(tr); box.appendChild(td);
@@ -29961,7 +30022,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       break;
     }
     if (R.ag.status === "unsupported") { finishGeometry(R); return; }
-    if (!check) { R.ag = { status: "translate_failed", message: "Claude's translation kept failing the engine's checks: " + feedback.split("\n")[0], form, skipped: form && form.skipped }; finishGeometry(R); return; }
+    if (!check) { R.ag = { status: "translate_failed", message: BRAND + "'s translation kept failing the engine's checks: " + feedback.split("\n")[0], form, skipped: form && form.skipped }; finishGeometry(R); return; }
     if (check.status === "engine_unavailable" || check.status === "timeout") { R.ag = { status: check.status, message: check.message, form }; finishGeometry(R); return; }
     const goals = form.goals.map((g, i) => Object.assign({}, g, { status: check.results[i] === "follows" ? "proven" : "not_proven", value_deg: (check.values || [])[i] || null, aux: [], theorem: (check.named || [])[i] || null }));
     R.ag.theorems = (check.theorems || []).slice(0, 6);   // 2.6.0: named theorems the deduction used (theorems.py)
@@ -30104,7 +30165,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     for (const g of goals.filter((q) => wantSynth(q) && !q.verified && !(q.chain && q.chain.status === "synthetic"))) {
       for (let round = 1; wantSynth(g) && rounds > 0 && round <= 2; round++) {
         rounds--;
-        runStatus(R, "Part " + (g.part || "?") + " needs auxiliary points. Claude proposes constructions, the engine tests each one…");
+        runStatus(R, "Part " + (g.part || "?") + " needs auxiliary points. " + BRAND + " proposes constructions, the engine tests each one…");
         const gform = Object.assign({}, form, { goal: g.pred, plain: form.plain + " (now: part " + (g.part || "?") + ", " + (g.say || g.pred) + ")" });
         const res = await sample(agAuxPrompt(ctx, gform, tried), modelOptsFor(R, { effort: "medium", signal, cache: false }));
         const cands = parseAux(res.text).slice(0, 3);
@@ -30573,7 +30634,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       : { config: "Depends on configuration", proven: "Proved", general: "True in general", numeric: "True (numeric)", figure: "True in figure", false: "False", unchecked: "Not checked" };
     const body = panel.querySelector(".geo-body");
     body.innerHTML = "";
-    if (R.stepRepairs) { const d = document.createElement("div"); d.className = "md coach-note"; setMD(d, vi ? "_Có bước sai ở bản nháp đầu; Claude đã sửa riêng các bước đó và lời giải được kiểm lại._" : "_The first draft had failing steps; Claude repaired just those steps and the solution was checked again._"); body.appendChild(d); }
+    if (R.stepRepairs) { const d = document.createElement("div"); d.className = "md coach-note"; setMD(d, vi ? "_Có bước sai ở bản nháp đầu; " + BRAND + " đã sửa riêng các bước đó và lời giải được kiểm lại._" : "_The first draft had failing steps; " + BRAND + " repaired just those steps and the solution was checked again._"); body.appendChild(d); }
     const ul = document.createElement("ul"); ul.className = "geo-claims";
     rows.forEach((st) => {
       const li = document.createElement("li");
@@ -30642,7 +30703,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     title.className = "badge geo-status " + words[0];
     title.textContent = words[1];
     const say = (md) => { const d = document.createElement("div"); d.className = "md"; setMD(d, md); body.appendChild(d); };
-    if (ag.status === "working") { say("Claude is translating the problem into AlphaGeometry 2's language, then the engine runs here in your browser."); return; }
+    if (ag.status === "working") { say(BRAND + " is translating the problem into AlphaGeometry 2's language, then the engine runs here in your browser."); return; }
     if (ag.status === "unsupported") { say("This problem isn't the kind AlphaGeometry 2 handles, so it was solved without it. " + (ag.message || "")); return; }
     if (ag.status === "translate_failed" || ag.status === "engine_unavailable" || ag.status === "timeout") { say((ag.message || "") + " The problem was still solved and checked as usual."); }
     if (ag.coords) body.appendChild(drawFigure(ag));
@@ -30691,12 +30752,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (ag.status === "partial") say("The engine proved the parts marked above. The solution builds on them and proves the rest by hand.");
     if (ag.status === "proven" && ag.goals && ag.goals.length > 1) say("The engine proved every part it could express" + ((ag.aux || []).length ? ", using the auxiliary points below where needed." : " from the givens alone."));
     else if (ag.status === "proven") say(ag.value_deg ? "The engine certified the angle **" + ag.value_deg + "°** (measured between lines, so it may be written as 180° minus this)." : ag.aux.length ? "The givens alone weren't enough. With the auxiliary points below, the engine proved the statement. The solution below is built around them." : "The engine proved the statement from the givens alone." + (ag.seconds != null ? " (" + ag.seconds + " s)" : ""));
-    if (ag.status === "not_proven") say("The engine couldn't finish the proof" + (ag.auto ? ", even after trying " + ag.auto.tried + " standard auxiliary points" : "") + (R.quick ? "" : (ag.auto ? " and" : ", even after") + " Claude's proposals") + ". That doesn't make the statement false; the solution was checked in the usual way.");
+    if (ag.status === "not_proven") say("The engine couldn't finish the proof" + (ag.auto ? ", even after trying " + ag.auto.tried + " standard auxiliary points" : "") + (R.quick ? "" : (ag.auto ? " and" : ", even after") + " " + BRAND + "'s proposals") + ". That doesn't make the statement false; the solution was checked in the usual way.");
     (ag.aux || []).forEach((a, i) => {
       const d = document.createElement("div");
       d.className = "geo-aux";
       d.innerHTML = '<span class="label"></span><div class="md"></div>';
-      d.querySelector(".label").textContent = "Auxiliary point" + (a.points.length > 1 ? "s " : " ") + a.points.join(", ").toUpperCase() + (a.forPart ? " · part " + a.forPart : "") + (a.auto ? " · found by the engine's own search" + (ag.auto ? " (" + ag.auto.tried + " tried)" : "") : " · proposed by Claude");
+      d.querySelector(".label").textContent = "Auxiliary point" + (a.points.length > 1 ? "s " : " ") + a.points.join(", ").toUpperCase() + (a.forPart ? " · part " + a.forPart : "") + (a.auto ? " · found by the engine's own search" + (ag.auto ? " (" + ag.auto.tried + " tried)" : "") : " · proposed by " + BRAND);
       setMD(d.querySelector(".md"), (a.why || "") + "\n\n`" + a.facts + "`");
       body.appendChild(d);
     });
@@ -31493,7 +31554,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const ctx = R.ctx;
     R.alg = { status: "working" };
     runStage(R, "algebra");
-    runStatus(R, looksGeometric(ctx) ? "This problem doesn't fit AlphaGeometry 2, so Claude is writing a coordinate model for the algebra engine…" : "Claude is writing the inequality for the algebra engine, with a certificate to try…");
+    runStatus(R, looksGeometric(ctx) ? "This problem doesn't fit AlphaGeometry 2, so " + BRAND + " is writing a coordinate model for the algebra engine…" : BRAND + " is writing the inequality for the algebra engine, with a certificate to try…");
     ALG.start();
     if (isSel(R)) renderAlgebraPanel(R);
     let model = null, result = null, feedback = "", certTries = 0, best = null;
@@ -31527,7 +31588,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         best = { result, model };
         R.alg = Object.assign({}, result, { model, status: result.status });
         if (isSel(R)) renderAlgebraPanel(R);
-        runStatus(R, "The inequality holds numerically. Claude is trying a different certificate to turn that into a proof…");
+        runStatus(R, "The inequality holds numerically. " + BRAND + " is trying a different certificate to turn that into a proof…");
         feedback = "The inequality holds in every figure tried (smallest value " + cleanMin(result.min) + " at " + JSON.stringify(result.argmin || {}) + "), but there is no proof yet. " +
           (model.cert ? "Your certificate failed: " + (result.cert_message || result.cert_status || "unknown reason") + ". Try a different substitution (Ravi for triangle sides, squares to remove square roots, or model the figure by side lengths)." : "Give a certificate (<cert_vars>, <cert_subs>) this time.") +
           " Keep the same kind, goal and domain unless they were wrong.";
@@ -31536,7 +31597,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       break;
     }
     if (best && (!result || !["proven", "holds_numerically"].includes(result.status))) { result = best.result; model = best.model; }
-    if (!result) { R.alg = { status: "model_failed", message: "Claude's model kept failing: " + feedback, model }; finishAlgebra(R); return; }
+    if (!result) { R.alg = { status: "model_failed", message: BRAND + "'s model kept failing: " + feedback, model }; finishAlgebra(R); return; }
     R.alg = Object.assign({}, result, { model });
     finishAlgebra(R);
   }
@@ -31578,7 +31639,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     badge.className = "badge alg-status " + words[0];
     badge.textContent = words[1];
     const say = (md) => { const d = document.createElement("div"); d.className = "md"; setMD(d, md); body.appendChild(d); };
-    if (a.status === "working") { say("Claude is writing a coordinate model, then SymPy checks it here in your browser."); return; }
+    if (a.status === "working") { say(BRAND + " is writing a coordinate model, then SymPy checks it here in your browser."); return; }
     if (["unsupported", "model_failed", "engine_unavailable", "timeout", "bad_model", "error"].includes(a.status)) { say((a.message || "") + " The problem was still solved and checked as usual."); return; }
     if (a.coords && Object.keys(a.coords).length) body.appendChild(drawFigure({ coords: a.coords, form: { draw: a.model.draw }, aux: [], trace: a.trace }, a.kind === "locus" ? "The moving point's path is drawn in colour." : a.kind === "inequality" ? "Figure at the smallest value found." : "One of the figures the engine checked."));
     if (a.model.plain) say("**Model:** " + a.model.plain);
@@ -31869,7 +31930,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           const R = runs.find((r) => r.id === h.id);
           if (R) { R.reused = true; renderUsage(R); }
         }
-        if (!created.length) setStatus("You solved " + (reused.length > 1 ? "these problems" : "this problem") + " before with the same settings, so the checked solution was reused (no Claude usage). To solve again, use “Solve again” in History.");
+        if (!created.length) setStatus("You solved " + (reused.length > 1 ? "these problems" : "this problem") + " before with the same settings, so the checked solution was reused (no " + BRAND + " usage). To solve again, use “Solve again” in History.");
       })();
       if (!created.length) return;
     }
@@ -31945,7 +32006,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const ocr = scanned.slice(0, MAT_LIMITS.ocrPages);
     for (let k = 0; k < ocr.length; k++) {
       const i = ocr[k];
-      onStep(uiL("Trang quét: Claude đang đọc ", "Scanned page: Claude is reading ") + (k + 1) + "/" + ocr.length + "…");
+      onStep(uiL("Trang quét: " + BRAND + " đang đọc ", "Scanned page: " + BRAND + " is reading ") + (k + 1) + "/" + ocr.length + "…");
       const page = await pdf.getPage(i);
       const vp0 = page.getViewport({ scale: 1 });
       const vp = page.getViewport({ scale: Math.min(3, 1800 / Math.max(vp0.width, vp0.height)) });
@@ -31972,7 +32033,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       return { text: String(r.value || "").replace(/\n{3,}/g, "\n\n").trim(), pages: 0, ocr: 0, skipped: 0 };
     }
     if (/^image\//.test(file.type) || /\.(png|jpe?g|webp|heic|gif)$/.test(lower)) {
-      onStep(uiL("Claude đang đọc ảnh…", "Claude is reading the photo…"));
+      onStep(uiL(BRAND + " đang đọc ảnh…", BRAND + " is reading the photo…"));
       return { text: await matsOcr(await shrinkImage(file, 2000), name, 1, 1), pages: 1, ocr: 1, skipped: 0 };
     }
     if (lower.endsWith(".doc")) throw new Error(uiL("Tệp .doc cũ chưa đọc được: hãy lưu thành .docx hoặc PDF.", "Old .doc files can't be read: save it as .docx or PDF."));
@@ -32019,7 +32080,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 
   // ---------- adding and removing documents ----------
   async function matsAdd(files) {
-    if (!sample) { matsNote(uiL("Cần mở trang trên claude.ai để đọc tài liệu.", "Open this page on claude.ai to read documents.")); return; }
+    if (!sample) { matsNote(Platform.name === "claude" ? uiL("Cần mở trang trên claude.ai để đọc tài liệu.", "Open this page on claude.ai to read documents.") : uiL("Cần kết nối " + BRAND + " để đọc tài liệu.", "Connect to " + BRAND + " to read documents.")); return; }
     for (const file of files) {
       if (MATS.list.length + MATS.reading.size >= MAT_LIMITS.files) { matsNote(uiL("Tối đa " + MAT_LIMITS.files + " tài liệu.", "At most " + MAT_LIMITS.files + " documents.")); break; }
       const id = "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -32031,7 +32092,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         if (text.replace(/\s+/g, "").length < 20) throw new Error(uiL("Không tìm thấy chữ trong tệp này.", "No text found in this file."));
         let cut = 0;
         if (text.length > MAT_LIMITS.chars) { cut = text.length - MAT_LIMITS.chars; text = text.slice(0, MAT_LIMITS.chars); }
-        job.step = uiL("Claude đang tóm tắt những gì tài liệu dạy…", "Claude is summing up what it teaches…"); matsRender();
+        job.step = uiL(BRAND + " đang tóm tắt những gì tài liệu dạy…", BRAND + " is summing up what it teaches…"); matsRender();
         const res = await sample(matsDigestPrompt(job.name, text), lightOptsFor(null, { effort: "medium", cache: false }));
         const digest = (tag(res.text, "digest") || "").trim();
         if (!digest) throw { code: "bad_output" };
@@ -32149,7 +32210,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const nm = document.createElement("span"); nm.className = "mat-name"; nm.textContent = m.name; sm.appendChild(nm);
       const meta = document.createElement("span"); meta.className = "footnote mat-meta";
       meta.textContent = [m.pages ? m.pages + uiL(" trang", " pages") : k(m.chars) + uiL(" ký tự", " characters"),
-        m.ocr ? m.ocr + uiL(" trang do Claude đọc", " read by Claude") : "",
+        m.ocr ? m.ocr + uiL(" trang do " + BRAND + " đọc", " read by " + BRAND) : "",
         m.skipped ? uiL("bỏ qua " + m.skipped + " trang", m.skipped + " pages left out") : "",
         m.cut ? uiL("quá dài, chỉ giữ phần đầu", "too long: the start was kept") : ""].filter(Boolean).join(" · ");
       sm.appendChild(meta); det.appendChild(sm);
@@ -32808,13 +32869,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     pureGeo: "Lời giải: hình học thuần (không toạ độ, vectơ, số phức)",
     checkTitle: "Kiểm chứng", checkIssues: "Lỗi người kiểm tra tìm thấy", checkDone: "Những gì đã được kiểm tra", checkTools: "Máy tính toán và phép thử số chạy trong trình duyệt", checkSources: "Nguồn trên web",
     matsAdd: "Thêm tài liệu của bạn",
-    matsHint: "Sách giáo khoa, đề cương hay vở ghi (PDF, Word, ảnh, văn bản). Bài sẽ được giải bằng chính những gì tài liệu dạy. PDF đánh máy và tệp Word được đọc miễn phí; ảnh và trang quét do Claude đọc.",
+    matsHint: "Sách giáo khoa, đề cương hay vở ghi (PDF, Word, ảnh, văn bản). Bài sẽ được giải bằng chính những gì tài liệu dạy. PDF đánh máy và tệp Word được đọc miễn phí; ảnh và trang quét do " + BRAND + " đọc.",
     setModel: "Mô hình",
     setLang: "Ngôn ngữ lời giải",
     setUseAG: "Dùng máy chứng minh toán học",
-    setUseAGDesc: "Máy suy luận hình học AlphaGeometry 2 cố gắng chứng minh các bài toán hình học: nhận biết các định lý quen thuộc theo tên (đường thẳng Simson, Miquel, đường tròn chín điểm, đường thẳng Euler, Ceva, Menelaus, …), thử thêm điểm phụ theo thứ tự học được từ dữ liệu huấn luyện rồi đến các gợi ý của Claude, đồng thời kiểm tra các bước chính trong lời giải. Những bài không biểu diễn được bằng hình học thuần (độ dài số, diện tích, lượng giác, bất đẳng thức, quỹ tích) và các bài “chứng minh … ≥ …” sẽ chuyển sang máy đại số (SymPy) để chứng minh bất đẳng thức — kể cả bài có căn bậc hai, căn bậc ba — bằng thư viện 134 bổ đề đã kiểm chứng (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), và kiểm tra từng bước bất đẳng thức trong lời giải, đưa ra phản ví dụ nếu có bước sai. Bất đẳng thức đối xứng ba biến có căn có thể được chứng minh bằng phương pháp SOS (tổng bình phương) với chứng chỉ chính xác. Những bài đã giải được trước đây (cùng các bổ đề trong lời giải) được nhận ra nhờ kho lời giải đã kiểm chứng, và được kiểm tra lại trước khi dùng. Cả hai đều chạy ngay trong trình duyệt; lần dùng đầu tải khoảng 10–20 MB.",
+    setUseAGDesc: "Máy suy luận hình học AlphaGeometry 2 cố gắng chứng minh các bài toán hình học: nhận biết các định lý quen thuộc theo tên (đường thẳng Simson, Miquel, đường tròn chín điểm, đường thẳng Euler, Ceva, Menelaus, …), thử thêm điểm phụ theo thứ tự học được từ dữ liệu huấn luyện rồi đến các gợi ý của " + BRAND + ", đồng thời kiểm tra các bước chính trong lời giải. Những bài không biểu diễn được bằng hình học thuần (độ dài số, diện tích, lượng giác, bất đẳng thức, quỹ tích) và các bài “chứng minh … ≥ …” sẽ chuyển sang máy đại số (SymPy) để chứng minh bất đẳng thức — kể cả bài có căn bậc hai, căn bậc ba — bằng thư viện 134 bổ đề đã kiểm chứng (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), và kiểm tra từng bước bất đẳng thức trong lời giải, đưa ra phản ví dụ nếu có bước sai. Bất đẳng thức đối xứng ba biến có căn có thể được chứng minh bằng phương pháp SOS (tổng bình phương) với chứng chỉ chính xác. Những bài đã giải được trước đây (cùng các bổ đề trong lời giải) được nhận ra nhờ kho lời giải đã kiểm chứng, và được kiểm tra lại trước khi dùng. Cả hai đều chạy ngay trong trình duyệt; lần dùng đầu tải khoảng 10–20 MB.",
     setUseWeb: "Tìm kiếm trên web",
-    setUseWebDesc: "Bật: trước khi giải, ứng dụng tìm lời giải tham khảo của bài toán và chương trình học của bạn. Trong khi giải (chế độ Bình thường và Suy nghĩ sâu), ứng dụng chỉ tìm thêm khi cả Claude lẫn máy chứng minh thật sự bí ở một bước, để tra cứu bổ đề, công thức hay kết quả quen thuộc còn thiếu; máy chứng minh sẽ kiểm tra kết quả tìm được trước khi dùng, và việc tìm kiếm luôn nằm trong giới hạn token của lượt giải. Chế độ Nhanh không tìm kiếm trong khi giải. Tắt (không dùng web): không tra cứu trực tuyến, lời giải thể hiện đúng năng lực tự giải của Claude và các máy chứng minh.",
+    setUseWebDesc: "Bật: trước khi giải, ứng dụng tìm lời giải tham khảo của bài toán và chương trình học của bạn. Trong khi giải (chế độ Bình thường và Suy nghĩ sâu), ứng dụng chỉ tìm thêm khi cả " + BRAND + " lẫn máy chứng minh thật sự bí ở một bước, để tra cứu bổ đề, công thức hay kết quả quen thuộc còn thiếu; máy chứng minh sẽ kiểm tra kết quả tìm được trước khi dùng, và việc tìm kiếm luôn nằm trong giới hạn token của lượt giải. Chế độ Nhanh không tìm kiếm trong khi giải. Tắt (không dùng web): không tra cứu trực tuyến, lời giải thể hiện đúng năng lực tự giải của " + BRAND + " và các máy chứng minh.",
     setExamStyle: "Trình bày hình học theo chuẩn bài thi",
     setExamStyleDesc: "Dùng với chế độ “Giải thích chi tiết” (kiểu đáp án thi vào lớp 10 luôn trình bày hình học theo cách này). Bài giải hình học được viết như đáp án mẫu trên giấy thi ở Việt Nam: có hình vẽ trước, rồi giải từng câu a), b), c) từng dòng, ghi rõ căn cứ trong ngoặc sau mỗi khẳng định, dùng dấu ngoặc nhọn cho phần “Xét … có:” và đánh số kết quả (1), (2) để dẫn lại ở sau. Bạn có thể tải bài giải về dưới dạng PDF.",
     setAltSol: "Thêm cách giải thứ hai",
@@ -32824,17 +32885,21 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     setAutoPath: "Tự động tạo lộ trình học",
     setAutoPathDesc: "Tắt: sau khi giải xong, bạn nhận ngay lời giải đã kiểm chứng; lộ trình học (các định lý và từng bước xây dựng) chỉ được tạo khi bạn bấm “Tạo lộ trình học”. Cách này tiết kiệm khoảng một nửa hạn mức cho mỗi bài.",
     setSaveUsage: "Tiết kiệm hạn mức cho các việc nhỏ",
-    setSaveUsageDesc: "Khi bạn chọn Opus hoặc Fable, các việc nhỏ (đọc nền tảng kiến thức, tạo bài luyện thêm, chấm bài làm của bạn, trích xuất các bước chứng minh cho máy kiểm tra) sẽ dùng Sonnet 5.5. Việc giải bài và kiểm chứng luôn dùng đúng mô hình bạn chọn; việc lập lộ trình cũng vậy, trừ khi tiếp nối sau chế độ Nhanh. Riêng chế độ Nhanh luôn dùng Sonnet 5.5 với mức suy luận thấp.",
+    setSaveUsageDesc: Platform.name === "claude"
+      ? "Khi bạn chọn Opus hoặc Fable, các việc nhỏ (đọc nền tảng kiến thức, tạo bài luyện thêm, chấm bài làm của bạn, trích xuất các bước chứng minh cho máy kiểm tra) sẽ dùng Sonnet 5.5. Việc giải bài và kiểm chứng luôn dùng đúng mô hình bạn chọn; việc lập lộ trình cũng vậy, trừ khi tiếp nối sau chế độ Nhanh. Riêng chế độ Nhanh luôn dùng Sonnet 5.5 với mức suy luận thấp."
+      : "Khi bạn chọn Mạnh nhất hiện có hoặc dòng Pro, các việc nhỏ (đọc nền tảng kiến thức, tạo bài luyện thêm, chấm bài làm của bạn, trích xuất các bước chứng minh cho máy kiểm tra) sẽ dùng dòng Flash nhanh hơn. Việc giải bài và kiểm chứng luôn dùng đúng mô hình bạn chọn; việc lập lộ trình cũng vậy, trừ khi tiếp nối sau chế độ Nhanh. Riêng chế độ Nhanh dùng dòng Flash với mức suy luận thấp.",
     setSelfTestBtn: "Kiểm tra các máy chứng minh",
-    setSelfTestSum: "Chạy thử AlphaGeometry 2 và máy đại số trên 23 bài toán mẫu ngay trong trình duyệt. Không tốn hạn mức Claude của bạn.",
-    setAccountHint: "Chạy bằng chính tài khoản Claude của bạn. Nếu gói của bạn không có mô hình đã chọn, mô hình gần nhất sẽ trả lời và trang sẽ báo cho bạn biết. Một lượt giải mất vài phút vì mọi lời giải đều được kiểm chứng và mọi định lý đều được xây dựng từng bước.",
+    setSelfTestSum: "Chạy thử AlphaGeometry 2 và máy đại số trên 23 bài toán mẫu ngay trong trình duyệt. Không tốn hạn mức " + BRAND + " của bạn.",
+    setAccountHint: Platform.name === "claude"
+      ? "Chạy bằng chính tài khoản Claude của bạn. Nếu gói của bạn không có mô hình đã chọn, mô hình gần nhất sẽ trả lời và trang sẽ báo cho bạn biết. Một lượt giải mất vài phút vì mọi lời giải đều được kiểm chứng và mọi định lý đều được xây dựng từng bước."
+      : "Chạy qua máy chủ Gemini API có giới hạn dùng hằng ngày. Các máy chứng minh toán học chạy ngay trong trình duyệt và kiểm chứng lời giải độc lập với Gemini. Một lượt giải mất vài phút vì mọi lời giải đều được kiểm chứng và mọi định lý đều được xây dựng từng bước.",
     webStatusChecking: "Đang kiểm tra trình kết nối tìm kiếm web…",
-    webStatusNeedsClaude: "Cần mở trên Claude.",
+    webStatusNeedsClaude: "Cần kết nối với " + BRAND + ".",
     webStatusUnavailable: "Tìm kiếm web không khả dụng trong chế độ xem này. Lời giải vẫn được kiểm tra hai lần.",
-    webStatusMissing: "Thêm Parallel Search trong Cài đặt claude.ai → Connectors để bật tính năng này.",
-    webStatusReauth: "Kết nối lại Parallel Search trong Cài đặt claude.ai → Connectors.",
-    webStatusReady: "Dùng trình kết nối Parallel Search của bạn. Lần tìm kiếm đầu tiên sẽ hỏi quyền.",
-    webStatusMaybe: "Dùng trình kết nối Parallel Search của bạn nếu đã kết nối."
+    webStatusMissing: Platform.name === "claude" ? "Thêm Parallel Search trong Cài đặt claude.ai → Connectors để bật tính năng này." : "Tìm kiếm web chưa được bật trên máy chủ Gemini.",
+    webStatusReauth: Platform.name === "claude" ? "Kết nối lại Parallel Search trong Cài đặt claude.ai → Connectors." : "Cần kết nối lại tìm kiếm web trên máy chủ Gemini.",
+    webStatusReady: Platform.name === "claude" ? "Dùng trình kết nối Parallel Search của bạn. Lần tìm kiếm đầu tiên sẽ hỏi quyền." : "Dùng tính năng tìm kiếm Google Search tích hợp của Gemini.",
+    webStatusMaybe: Platform.name === "claude" ? "Dùng trình kết nối Parallel Search của bạn nếu đã kết nối." : "Dùng tính năng tìm kiếm Google Search của Gemini khi có mạng."
   };
   const MODEL_NOTE_VI = {
     "claude-opus-5-5": "Suy luận cẩn thận. Khuyên dùng cho bài khó.",
@@ -32842,17 +32907,17 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "claude-opus-5": "Phiên bản Opus trước đó.",
     "claude-sonnet-5-5": "Nhanh hơn. Phù hợp với đa số bài tập ở trường.",
     "claude-haiku-5-5": "Nhanh nhất, nhưng dễ sai hơn ở các bài khó.",
-    "inherit": "Dùng đúng mô hình bạn đang chọn trong cuộc trò chuyện Claude."
+    "inherit": "Dùng đúng mô hình bạn đang chọn trong cuộc trò chuyện " + BRAND + "."
   };
   let webStatusKey = "webStatusChecking";
   const WEB_STATUS_EN = {
     webStatusChecking: "Checking for a web search connector…",
-    webStatusNeedsClaude: "Needs Claude.",
+    webStatusNeedsClaude: "Needs " + BRAND + ".",
     webStatusUnavailable: "Web search isn't available in this view. Solutions are still checked twice.",
-    webStatusMissing: "Add Parallel Search in claude.ai Settings → Connectors to turn this on.",
-    webStatusReauth: "Reconnect Parallel Search in claude.ai Settings → Connectors.",
-    webStatusReady: "Uses your Parallel Search connector. The first search asks your permission.",
-    webStatusMaybe: "Uses your Parallel Search connector if it's connected."
+    webStatusMissing: Platform.name === "claude" ? "Add Parallel Search in claude.ai Settings → Connectors to turn this on." : "Web search isn't configured on this Gemini server.",
+    webStatusReauth: Platform.name === "claude" ? "Reconnect Parallel Search in claude.ai Settings → Connectors." : "Web search needs to be reconnected on the Gemini server.",
+    webStatusReady: Platform.name === "claude" ? "Uses your Parallel Search connector. The first search asks your permission." : "Uses Gemini Google Search grounding.",
+    webStatusMaybe: Platform.name === "claude" ? "Uses your Parallel Search connector if it's connected." : "Uses Gemini Google Search grounding when online."
   };
   function setWebStatus(key, warn) {
     webStatusKey = key;
@@ -32879,7 +32944,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     syncPresent();
     document.querySelectorAll("[data-i18n]").forEach((n) => uiSet(n, "text", n.dataset.i18n));
     const av = document.getElementById("appVersion");
-    if (av) av.textContent = "Math Path Tutor " + APP_VERSION + " · " + (uiVi() ? "Máy tính toán làm việc cùng Claude" : "Engines working with Claude");
+    if (av) av.textContent = "Math Path Tutor " + APP_VERSION + " · " + (uiVi() ? "Máy tính toán làm việc cùng " : "Engines working with ") + BRAND;
+    if (typeof renderGeminiAbout === "function") renderGeminiAbout();
+    if (typeof syncFirstRunLabels === "function") syncFirstRunLabels();
     if (el.settingsToggle && el.settings) el.settingsToggle.textContent = el.settings.hidden ? uiL("Cài đặt", "Settings") : uiL("Ẩn cài đặt", "Hide settings");
     if (el.webStatus) setWebStatus(webStatusKey);
     if (typeof renderModelChoice === "function") renderModelChoice();
@@ -33600,7 +33667,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   function chatErrorCopy(e) {
     const known = ["not_granted", "sampling_disabled", "capability_disabled", "not_declared", "capability_removed", "rate_limited", "session_expired", "refused", "prompt_too_large", "empty_completion"];
-    return e && known.includes(e.code) ? errorCopy(e) : "Couldn't reach Claude. Send your message again.";
+    return e && known.includes(e.code) ? errorCopy(e) : ("Couldn't reach " + BRAND + ". Send your message again.");
   }
   function openChat(focus) {
     el.chat.hidden = false;
@@ -33626,7 +33693,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if ((!text && !quote) || chatBusy) return;
     if (!sample) {
       const m = addMsg("bot", ""); m.classList.add("err");
-      m.textContent = "Chat needs Claude, which isn't available in this view. Open this page on claude.ai.";
+      m.textContent = Platform.name === "claude"
+        ? "Chat needs Claude, which isn't available in this view. Open this page on claude.ai."
+        : ("Chat needs " + BRAND + ", which isn't available in this view.");
       return;
     }
     let content = text;
@@ -33872,6 +33941,132 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     }
     await saved;
   })();
+
+  // ---------- Job 24: Gemini-only About note (Settings) & First-run setup screen ----------
+  function renderGeminiAbout() {
+    const box = q("#geminiAboutBox");
+    if (!box || typeof Platform === "undefined" || !Platform || Platform.name === "claude") return;
+    box.hidden = false;
+    const vi = uiVi();
+    const tEl = q("#geminiAboutTitle"), mEl = q("#geminiAboutModel"), eEl = q("#geminiAboutEngines"), qEl = q("#geminiAboutQuota");
+    if (tEl) tEl.textContent = vi ? "Giới thiệu phiên bản " + BRAND : "About this " + BRAND + " build";
+    const usedId = Platform.lastModelUsed || null;
+    const active = modelInfo();
+    const usedSpec = usedId && MODELS.find((x) => x.id === usedId);
+    const usedLabel = usedSpec ? modelDisplayName(usedSpec) + " (" + usedId + ")" : (usedId || modelDisplayName(active));
+    if (mEl) {
+      mEl.textContent = usedId
+        ? (vi ? "Mô hình vừa trả lời (X-Gemini-Model-Used): " : "Last model that answered (X-Gemini-Model-Used): ") + usedLabel
+        : (vi ? "Mô hình đang chọn: " : "Selected model: ") + usedLabel;
+    }
+    if (eEl) {
+      eEl.textContent = vi
+        ? "Các máy chứng minh toán học (AlphaGeometry 2 DDAR & SymPy) chạy độc lập ngay trong trình duyệt để kiểm chứng lời giải, không phụ thuộc vào " + BRAND + "."
+        : "The math proof engines (AlphaGeometry 2 DDAR & SymPy) run locally in your browser and verify solutions independently of " + BRAND + ".";
+    }
+    const qt = Platform.lastQuota;
+    if (qEl) {
+      if (qt && typeof qt.callsRemaining === "number") {
+        const k = (n) => (n >= 1000000 ? (n / 1000000).toFixed(2) + "M" : n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n));
+        const fmtUsd = (v) => "$" + (v < 0.01 ? v.toFixed(4) : v.toFixed(2));
+        const tokPart = typeof qt.tokensRemaining === "number" ? (" · " + k(qt.tokensRemaining) + "/" + k(qt.tokensCap || 0) + " tokens") : "";
+        const usdPart = typeof qt.costRemainingUsd === "number" ? (" · " + fmtUsd(qt.costRemainingUsd) + "/" + fmtUsd(qt.costCapUsd || 0)) : "";
+        qEl.textContent = (vi ? "Hạn mức máy chủ hôm nay còn lại: " : "Server daily cap left: ") +
+          qt.callsRemaining + "/" + (qt.callsCap || 0) + (vi ? " lượt" : " calls") + tokPart + usdPart + ".";
+      } else {
+        qEl.textContent = "";
+      }
+    }
+  }
+  function syncFirstRunLabels() {
+    const card = q("#firstRunCard");
+    if (!card || card.hidden) return;
+    const vi = uiVi();
+    if (q("#frTitle")) q("#frTitle").textContent = vi ? "Chào mừng đến với Math Path Tutor (" + BRAND + ")" : "Welcome to Math Path Tutor (" + BRAND + ")";
+    if (q("#frSubtitle")) q("#frSubtitle").textContent = vi
+      ? "Chọn ngôn ngữ, kiến thức bạn đã học và cách trình bày lời giải. Bạn luôn có thể đổi lại trong Cài đặt."
+      : "Pick your language, what you have learnt, and how solutions should be written. You can change these anytime in Settings.";
+    if (q("#frLangLbl")) q("#frLangLbl").textContent = vi ? "Ngôn ngữ" : "Language";
+    if (q("#frPresentLbl")) q("#frPresentLbl").textContent = vi ? "Cách trình bày lời giải" : "How to write solutions";
+    if (q("#frPresentKey")) q("#frPresentKey").textContent = vi ? "Đáp án thi vào lớp 10" : "Grade-10 entrance exam answer key";
+    if (q("#frPresentDetail")) q("#frPresentDetail").textContent = vi ? "Giải thích chi tiết" : "Detailed explanation";
+    if (q("#frBgLbl")) q("#frBgLbl").textContent = vi ? "Lớp / chương trình học (“Những gì bạn đã học”)" : "Grade / curriculum (“What I've learnt”)";
+    if (q("#frSaveBtn")) q("#frSaveBtn").textContent = vi ? "Lưu & bắt đầu" : "Save & start";
+    if (q("#frSkipBtn")) q("#frSkipBtn").textContent = vi ? "Bỏ qua" : "Skip for now";
+  }
+  if (typeof Platform !== "undefined" && Platform && Platform.name !== "claude") {
+    try {
+      const savedBg = localStorage.getItem("mpt-bg");
+      if (savedBg && el.background) el.background.value = savedBg;
+    } catch (e) {}
+    if (el.background) {
+      el.background.addEventListener("input", () => {
+        try { localStorage.setItem("mpt-bg", el.background.value); } catch (e) {}
+      });
+    }
+    if (typeof Platform.onUsageUpdate === "function") {
+      Platform.onUsageUpdate(() => {
+        renderGeminiAbout();
+        if (selRun) renderUsage(selRun);
+      });
+    }
+    renderGeminiAbout();
+
+    const frCard = q("#firstRunCard");
+    let frDone = false;
+    try { frDone = localStorage.getItem("mpt-firstrun-done") === "1"; } catch (e) {}
+    if (frCard && !frDone) {
+      frCard.hidden = false;
+      const frLang = q("#frLang"), frPresent = q("#frPresent"), frBg = q("#frBg");
+      if (frLang) frLang.value = uiVi() ? "vi" : "en";
+      if (frPresent && el.presentSel) frPresent.value = el.presentSel.value || (uiVi() ? "key" : "detail");
+      if (frBg && el.background) frBg.value = el.background.value || "";
+      syncFirstRunLabels();
+
+      if (frLang) {
+        frLang.addEventListener("change", () => {
+          const v = frLang.value;
+          const uiSel = q("#uiLang");
+          if (uiSel) { uiSel.value = v; uiSel.dispatchEvent(new Event("change")); }
+          if (el.lang) { el.lang.value = v; el.lang.dispatchEvent(new Event("change")); }
+          if (frPresent && el.presentSel) frPresent.value = el.presentSel.value;
+          syncFirstRunLabels();
+        });
+      }
+      if (q("#frBgChips") && frBg) {
+        q("#frBgChips").addEventListener("click", (e) => {
+          const b = e.target.closest("button"); if (!b) return;
+          const cur = frBg.value.trim();
+          frBg.value = cur ? (cur + ", " + b.textContent) : b.textContent;
+        });
+      }
+      if (q("#frSaveBtn")) {
+        q("#frSaveBtn").addEventListener("click", () => {
+          const vLang = frLang ? frLang.value : (uiVi() ? "vi" : "en");
+          const uiSel = q("#uiLang");
+          if (uiSel && uiSel.value !== vLang) { uiSel.value = vLang; uiSel.dispatchEvent(new Event("change")); }
+          if (el.lang) { el.lang.value = vLang; el.lang.dispatchEvent(new Event("change")); }
+          if (frPresent && el.presentSel) {
+            el.presentSel.value = frPresent.value;
+            el.presentSel.dispatchEvent(new Event("change"));
+          }
+          if (frBg && el.background) {
+            el.background.value = frBg.value.trim();
+            el.background.dispatchEvent(new Event("input"));
+            try { localStorage.setItem("mpt-bg", el.background.value); } catch (e) {}
+          }
+          try { localStorage.setItem("mpt-firstrun-done", "1"); } catch (e) {}
+          frCard.hidden = true;
+        });
+      }
+      if (q("#frSkipBtn")) {
+        q("#frSkipBtn").addEventListener("click", () => {
+          try { localStorage.setItem("mpt-firstrun-done", "1"); } catch (e) {}
+          frCard.hidden = true;
+        });
+      }
+    }
+  }
   // ---------- learner model (Job 11): mastery (BKT/Elo) + SM-2 spaced repetition + frontier (0 Claude calls) ----------
   var Learner = {
     VERSION: 1,
@@ -34585,7 +34780,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         cached.reused = true;
         this.activeId = cached.id;
         this.pickerOpen = false;
-        this.statusMsg = uiL("Mở từ bài học trước (0 lượt Claude).", "Reused from your earlier lesson (0 Claude calls).");
+        this.statusMsg = uiL("Mở từ bài học trước (0 lượt " + BRAND + ").", "Reused from your earlier lesson (0 " + BRAND + " calls).");
         this.renderHubSection();
         return cached;
       }
@@ -34766,7 +34961,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         newBtn.disabled = this.busy;
       }
       const costHint = q("#hubLessonCost");
-      if (costHint) costHint.textContent = vi ? "Khoảng 1–2 lượt Claude (0 lượt nếu đã có bài học trước)" : "About 1–2 Claude calls (0 if reused from an earlier lesson)";
+      if (costHint) costHint.textContent = vi ? "Khoảng 1–2 lượt " + BRAND + " (0 lượt nếu đã có bài học trước)" : "About 1–2 " + BRAND + " calls (0 if reused from an earlier lesson)";
       const stEl = q("#hubLessonStatus");
       if (stEl) stEl.textContent = this.statusMsg || "";
 
@@ -34781,7 +34976,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           h.textContent = vi ? "Chọn phương pháp muốn học" : "Choose a method to learn";
           const note = document.createElement("p");
           note.className = "footnote";
-          note.textContent = vi ? "Gợi ý theo bài bạn vừa làm và kiến thức bạn đã nắm (tốn khoảng 1–2 lượt Claude):" : "Suggested from your current problem and what you already know (about 1–2 Claude calls):";
+          note.textContent = vi ? "Gợi ý theo bài bạn vừa làm và kiến thức bạn đã nắm (tốn khoảng 1–2 lượt " + BRAND + "):" : "Suggested from your current problem and what you already know (about 1–2 " + BRAND + " calls):";
           picker.append(h, note);
           const list = document.createElement("div");
           list.className = "grade-items";
@@ -35695,7 +35890,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         }
         const btn = document.createElement("button");
         btn.type = "button"; btn.className = "primary small"; btn.dataset.act = "mistake-drill";
-        btn.textContent = vi ? "Luyện lỗi này (0 lượt Claude)" : "Drill this (0 Claude calls)";
+        btn.textContent = vi ? "Luyện lỗi này (0 lượt " + BRAND + ")" : "Drill this (0 " + BRAND + " calls)";
         btn.addEventListener("click", async () => {
           btn.disabled = true;
           await this.buildDrill(m.tag, { vi });
@@ -36445,8 +36640,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       }
       const cost = q("#hwCostNote");
       if (cost) cost.textContent = vi
-        ? "Chi phí dự kiến: 0–1 lượt Claude (ưu tiên biến thể engine & bài đã lưu, bám sát Những gì bạn đã học)."
-        : "Estimated cost: 0–1 Claude calls (prefers engine variants & stored items, strictly within What I've learnt).";
+        ? "Chi phí dự kiến: 0–1 lượt " + BRAND + " (ưu tiên biến thể engine & bài đã lưu, bám sát Những gì bạn đã học)."
+        : "Estimated cost: 0–1 " + BRAND + " calls (prefers engine variants & stored items, strictly within What I've learnt).";
       const st = q("#hwStatus");
       if (st) st.textContent = this.statusMsg || "";
       const dueIn = q("#hwDueDate");

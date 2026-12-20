@@ -489,6 +489,7 @@ function createServer(opts = {}) {
       if (cost > 0) dev.costUsd += cost;
     }
     saveCountersSoon();
+    return cost;
   }
 
   const unavailableModels = new Set();
@@ -928,6 +929,7 @@ function createServer(opts = {}) {
         availableModels: validatedModels.availableModels,
         strongest: validatedModels.strongest,
         allowedFamilies: Array.from(allowedFamilies),
+        pricingPerMillionUsd: pricingTable,
         pricingCheckedDate: modelsCfg.pricingCheckedDate || null,
         deepThinkEnabled,
         inputTokenLimit: validatedModels.inputTokenLimit,
@@ -1022,11 +1024,13 @@ function createServer(opts = {}) {
           }
           let parsed;
           try { parsed = JSON.parse(cleanText); } catch { parsed = {}; }
-          recordUsage(parsed && parsed.usageMetadata, activeModel, did);
+          const callCostUsd = recordUsage(parsed && parsed.usageMetadata, activeModel, did) || 0;
           const hdrs = {
             "Content-Type": "application/json; charset=utf-8",
             "Cache-Control": "no-store",
-            "X-Gemini-Model-Used": activeModel
+            "X-Gemini-Model-Used": activeModel,
+            "X-Gemini-Call-Cost-Usd": callCostUsd.toFixed(6),
+            "X-Gemini-Quota": JSON.stringify(quotaInfo(did))
           };
           if (fallbackUsed) hdrs["X-Gemini-Model-Fallback"] = fallbackUsed;
           res.writeHead(200, hdrs);
