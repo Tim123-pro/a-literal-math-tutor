@@ -153,15 +153,14 @@ const LABELED = [
   let variantUsed = false;
   const envV = makeEnv({
     Variants: {
-      async generate(tpl, opts) {
-        variantUsed = true;
-        return {
-          variants: [
-            { q: "V1", answer: "1", solution: "S1", engine: tpl.engine },
-            { q: "V2", answer: "2", solution: "S2", engine: tpl.engine },
-            { q: "V3", answer: "3", solution: "S3", engine: tpl.engine }
-          ]
-        };
+      // the real API (11b-variants.js): fromTemplate(template, count, seed) -> array of engine-verified variants
+      async fromTemplate(tpl, count, seed) {
+        variantUsed = !!(tpl && tpl.engine) && count === 3;
+        return [
+          { q: "V1", answer: "1", solution: "S1", engine: tpl.engine, answer_only: false },
+          { q: "V2", answer: "2", solution: "S2", engine: tpl.engine, answer_only: false },
+          { q: "V3", answer: "3", solution: "S3", engine: tpl.engine, answer_only: false }
+        ];
       }
     },
     ALG: { state: "ready" }

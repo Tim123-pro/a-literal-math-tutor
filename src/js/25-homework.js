@@ -277,27 +277,20 @@
 
       try {
         // --- PASS 1: Job 13 Engine Variants (0 Claude calls, 100% engine-verified) ---
-        if (typeof Variants !== "undefined" && Variants && Variants.generate && typeof ALG !== "undefined" && ALG.state !== "failed") {
+        if (typeof Variants !== "undefined" && Variants && Variants.fromTemplate && typeof ALG !== "undefined" && ALG.state !== "failed") {
           for (let i = 0; i < plan.slots.length; i++) {
             const sl = plan.slots[i];
             let tpl = null;
             if (sl.bucket === "drill" && typeof Mistakes !== "undefined" && Mistakes) {
               const meta = Mistakes.tagMeta(sl.tag);
               if (meta && meta.variantTemplate) tpl = meta.variantTemplate;
-            } else if (Variants.cache) {
-              // Find a cached template matching the slot topic
-              const tNorm = this._norm(sl.topic);
-              for (const entry of Object.values(Variants.cache)) {
-                if (entry && entry.template && entry.template.engine) {
-                  const hay = this._norm((entry.template.q || "") + " " + (entry.template.topic || ""));
-                  if (!tNorm || hay.includes(tNorm.split(" ")[0])) { tpl = entry.template; break; }
-                }
-              }
+            } else if (Variants.findTemplate) {
+              tpl = Variants.findTemplate({ mechId: sl.mechId, topic: sl.topic });   // stored templates only: no Claude call
             }
             if (tpl) {
               try {
-                const res = await Variants.generate(tpl, { count: 2, seed: (Date.now() + i * 97) % 100000 });
-                const cand = res && Array.isArray(res.variants) ? res.variants.find((v) => v && v.q) : null;
+                const res = await Variants.fromTemplate(tpl, 2, (Date.now() + i * 97) % 100000);
+                const cand = Array.isArray(res) ? res.find((v) => v && v.q && !v.answer_only) : null;
                 if (cand) {
                   const item = {
                     bucket: sl.bucket, topic: sl.topic, mechId: sl.mechId || null, tag: sl.tag || null,
@@ -382,8 +375,10 @@
               const r = out && out.results && out.results[idx];
               if (!r) return;
               const cc = r.claim_check;
-              const bad = (r.status === "false") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false));
-              it.keyCheck = bad ? "wrong" : "checked";
+              const bad = (r.status === "false") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
+              const good = ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status);
+              const ev = extremumVerdict(it.engine, it.answer, r);
+              it.keyCheck = (bad || ev === "mismatch") ? "wrong" : (good && (it.engine.kind !== "extremum" || ev === "match")) ? "checked" : "unchecked";
             });
           } catch (e) {}
           // Drop any refuted stored item so Pass 3 can replace it cleanly
@@ -408,8 +403,9 @@
             "SLOTS TO FILL:",
             slotDesc,
             "",
+            "For each item with an engine task, also give \"template\": the same item with 1-3 numbers replaced by {a}, {b}, {c} (q_template, solution_template, task) and their ranges, so new variants can be made later without you; else \"template\": null.",
             'OUTPUT only JSON inside <homework>...</homework>:',
-            '<homework>{"items": [{"slot": 1, "level": "understand|apply|hard|know", "marks": 1, "q": "...", "hints": ["Direction hint", "Key step hint", "Nearly done hint"], "answer": "exact final answer", "solution": "complete solution using only known methods", "engine": {"kind": "equation|evaluate|extremum|prove|system|integer", "vars": [...], "goal": "SymPy expression", "given": []} or null}]}</homework>'
+            '<homework>{"items": [{"slot": 1, "level": "understand|apply|hard|know", "marks": 1, "q": "...", "hints": ["Direction hint", "Key step hint", "Nearly done hint"], "answer": "exact final answer", "solution": "complete solution using only known methods", "engine": {"kind": "equation|evaluate|extremum|prove|system|integer", "vars": [...], "goal": "SymPy expression", "given": []} or null, "template": {"q_template": "...", "solution_template": "...", "params": {"a": {"range": [1, 12], "type": "int"}}, "task": {...}} or null}]}</homework>'
           ].join("\n");
           try {
             const optsC = typeof lightOpts === "function" ? lightOpts({ effort: "medium", cache: false }) : {};
@@ -435,7 +431,8 @@
                   const cc = r.claim_check;
                   const bad = (r.status === "false") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
                   const good = ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status);
-                  genItems[gi].keyCheck = bad ? "wrong" : (good ? "checked" : "unchecked");
+                  const ev = extremumVerdict(genItems[gi].engine, genItems[gi].answer, r);
+                  genItems[gi].keyCheck = (bad || ev === "mismatch") ? "wrong" : (good && (genItems[gi].engine.kind !== "extremum" || ev === "match")) ? "checked" : "unchecked";
                 });
               } catch (e) {}
             }
@@ -452,7 +449,11 @@
                 hints: Array.isArray(g.hints) ? g.hints : [],
                 engine: g.engine || null, keyCheck: g.keyCheck || (g.engine ? "unchecked" : "n/a")
               };
-              if (acceptItem(item)) filled[si] = item;
+              if (acceptItem(item)) {
+                filled[si] = item;
+                // its template: later sets make variants of it with 0 Claude calls
+                try { if (g.template && item.engine && typeof Variants !== "undefined" && Variants && Variants.remember) Variants.remember(item, g.template, { topic: sl.topic, mechId: sl.mechId || null }); } catch (e) {}
+              }
             });
           } catch (e) {}
         }

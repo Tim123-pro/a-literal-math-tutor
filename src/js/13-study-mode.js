@@ -155,7 +155,7 @@
       const res = await sample(coachReplyPrompt(R.ctx, c, item, answer.trim()), modelOptsFor(R, { effort: "medium", cache: false }));
       const verdict = (tag(res.text, "verdict") || "partly").trim().toLowerCase();
       const say = tag(res.text, "say") || "";
-      if (typeof Learner !== "undefined") Learner.recordCoachVerdict(R, verdict, c.level || 0);
+      try { if (typeof Learner !== "undefined") Learner.recordCoachVerdict(R, verdict, c.level || 0); } catch (e) {}
       if (verdict === "right" || verdict === "other_route") {
         c.text = (c.text.trim() ? c.text.trim() + "\n" : "") + answer.trim();
         el.attemptText.value = c.text;

@@ -1,4 +1,23 @@
   // ---------- engine-made variants facade (Job 13): template once (1 light call, cached), then 0-call variants ----------
+  // A min/max answer has no claim check in the solver: compare the stated number with the engine's value.
+  // "match" | "mismatch" | null (not comparable: the item then stays "unchecked", never "checked").
+  function answerNumber(s) {
+    let t = String(s == null ? "" : s).replace(/\$/g, "").split("=").pop().trim();
+    t = t.replace(/\\[dt]frac/g, "\\frac").replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1)/($2)").replace(/\\sqrt\{([^{}]+)\}/g, "sqrt($1)")
+      .replace(/\\cdot|\\times/g, "*").replace(/\^/g, "**").replace(/\\left|\\right|\\,|\s/g, "").replace(/,/g, ".");
+    t = t.replace(/(\d|\))(sqrt|\()/g, "$1*$2");
+    if (!t || !/^[-+*/().\d\s]*(sqrt\([-+*/().\d]+\)[-+*/().\d]*)*$/.test(t)) return null;
+    try {
+      const v = Function("sqrt", "return (" + t + ");")(Math.sqrt);
+      return typeof v === "number" && isFinite(v) ? v : null;
+    } catch (e) { return null; }
+  }
+  function extremumVerdict(task, answer, r) {
+    if (!task || task.kind !== "extremum" || !r) return null;
+    const a = answerNumber(answer), b = answerNumber(r.answer_latex != null ? r.answer_latex : r.exact);
+    if (a == null || b == null) return null;
+    return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)) ? "match" : "mismatch";
+  }
   const Variants = {
     VERSION: 1,
     MAX: 120,
@@ -72,6 +91,54 @@
       while (this.templates.size > this.MAX) this.templates.delete(this.templates.keys().next().value);
       this.saveSoon();
       return tpl;
+    },
+
+    // Templates come in two shapes: the engine's ({q_template, solution_template, params {x: {range, type}}, task})
+    // and the short one used by the built-in drills ({q, solution, params {x: {type, min, max}}, engine} with the
+    // parameter names bare inside the task). The engine only reads the first, so the short one is converted.
+    normTemplate(t) {
+      if (!t || typeof t !== "object") return null;
+      if (t.q_template && t.task) return t;
+      if (!t.q || !t.engine || !t.params) return null;
+      const names = Object.keys(t.params).filter((n) => /^[A-Za-z_]\w*$/.test(n));
+      if (!names.length) return null;
+      const re = new RegExp("(^|[^\\w{])(" + names.join("|") + ")(?![\\w}])", "g");
+      const brace = (v) => typeof v === "string" ? v.replace(re, (m, pre, n) => pre + "{" + n + "}") : Array.isArray(v) ? v.map(brace) : v;
+      const task = {};
+      Object.keys(t.engine).forEach((k) => { task[k] = k === "vars" || k === "kind" || k === "sense" ? t.engine[k] : brace(t.engine[k]); });
+      const params = {};
+      names.forEach((n) => {
+        const p = t.params[n] || {};
+        params[n] = Object.assign({}, p, { range: p.range || [p.min != null ? p.min : 1, p.max != null ? p.max : 12], type: p.type || "int" });
+      });
+      return { q_template: t.q, solution_template: t.solution || "", params, task, topic: t.topic || "" };
+    },
+    // Variants straight from a template (0 Claude calls): an array of engine-verified items, [] when none.
+    async fromTemplate(tpl, count, seed, exclude) {
+      const T = this.normTemplate(tpl);
+      if (!T || typeof ALG === "undefined" || ALG.state === "failed") return [];
+      const out = await ALG.run({ mode: "variants", template: T, count: count || 3, seed: seed || Date.now() % 100000,
+        exclude: Array.isArray(exclude) ? exclude : [], per_variant_s: 1.0, seconds: Math.min(30, 6 + 2 * (count || 3)) }, 60000);
+      return (out && out.status === "done" && Array.isArray(out.variants)) ? out.variants : [];
+    },
+    // Keep a template made elsewhere (e.g. by the homework call) with what it is about, for later sets.
+    remember(item, tpl, meta) {
+      const T = this.normTemplate(tpl);
+      if (!T) return false;
+      const key = this.keyFor(item && item.engine ? item : { engine: T.task, q: T.q_template });
+      this.templates.set(key, Object.assign({ key, template: T, at: Date.now() }, meta || {}));
+      while (this.templates.size > this.MAX) this.templates.delete(this.templates.keys().next().value);
+      this.saveSoon();
+      return true;
+    },
+    // A stored template for a mechanic (by id) or a topic (by words), newest first.
+    findTemplate(meta) {
+      const m = meta || {};
+      const norm = (x) => (typeof Hub !== "undefined" && Hub.norm) ? Hub.norm(x) : String(x || "").toLowerCase();
+      const topic = norm(m.topic);
+      const list = [...this.templates.values()].reverse();
+      return (list.find((e) => m.mechId && e.mechId === m.mechId) ||
+              list.find((e) => topic && e.topic && (norm(e.topic) === topic || norm(e.topic).includes(topic) || topic.includes(norm(e.topic)))) || {}).template || null;
     },
 
     // Generate `count` verified variants with 0 Claude calls once the template is cached.

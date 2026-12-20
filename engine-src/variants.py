@@ -24,7 +24,7 @@ import sympy as sp
 
 import solver
 
-_PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_][A-Za-z0-9_+\-*/().\s]*)\}")
+_PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_(][A-Za-z0-9_+\-*/().\s]*)\}")
 
 _SAFE_LOCALS = {
     "abs": abs,
@@ -84,6 +84,13 @@ def render_str(template_str, values):
             # Also skip if it's a single variable name that happens to be a math variable in \frac{a}{b}
             if re.fullmatch(r"[a-zA-Z]", raw) and raw not in values:
                 return m.group(0)
+        # a brace group naming no parameter is LaTeX grouping, e.g. {(x+1)}: keep it as it is; a lone unknown
+        # name of 2+ letters ({unknown_var}) is a broken placeholder
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]+", raw) and raw not in values:
+            ok[0] = False
+            return m.group(0)
+        if raw not in values and not any(re.search(r"(?<![A-Za-z0-9_])" + re.escape(str(k)) + r"(?![A-Za-z0-9_])", raw) for k in values):
+            return m.group(0)
         val = _eval_placeholder(raw, values)
         if val is None:
             ok[0] = False
@@ -338,6 +345,20 @@ def classify_structure(task, res):
     }
 
 
+def _tidy(txt):
+    """'m = - ((11)/(2))' -> 'm = -11/2': each value re-printed by SymPy when it parses."""
+    out = []
+    for piece in str(txt).split(", "):
+        name, eq, val = piece.partition(" = ")
+        tgt = val if eq else name
+        try:
+            nice = sp.sstr(sp.sympify(tgt))
+        except Exception:
+            nice = tgt
+        out.append(name + eq + nice if eq else nice)
+    return ", ".join(out)
+
+
 def _answer_text(task, res):
     kind = str(task.get("kind") or "").lower()
     if kind in ("prove", "inequality", "identity"):
@@ -352,7 +373,7 @@ def _answer_text(task, res):
                 parts.append(", ".join("%s = %s" % (k, _sol_val(v)[0]) for k, v in s.items()))
             else:
                 parts.append(_sol_val(s)[0])
-        return "; ".join(parts)
+        return "; ".join(_tidy(p_) for p_ in parts)
     if res.get("exact") is not None:
         return str(res["exact"])
     if res.get("answer_latex"):

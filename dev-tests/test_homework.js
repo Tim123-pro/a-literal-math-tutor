@@ -54,9 +54,12 @@ function makeEnv(opts = {}) {
   const Lessons = { list: opts.lessons || [] };
   const Variants = opts.Variants || undefined;
   const ALG = opts.ALG || { state: "failed" };
+  // answerNumber / extremumVerdict (shared helpers in 11b-variants.js, used by the homework checks)
+  const vsrc = fs.readFileSync(path.join(__dirname, "..", "src", "js", "11b-variants.js"), "utf8");
+  const verdictSrc = vsrc.slice(vsrc.indexOf("function answerNumber"), vsrc.indexOf("const Variants"));
   const fn = new Function(
     "Store", "Hub", "KBPrereqs", "byteSize", "uiVi", "parseJsonTag", "claimFor", "lightOpts", "Lessons", "Variants", "ALG",
-    learnerSrc + "\n" + mistakesSrc + "\n" + hwSrc + "\nreturn { Learner, Mistakes, Homework, Hub, Lessons };"
+    verdictSrc + "\n" + learnerSrc + "\n" + mistakesSrc + "\n" + hwSrc + "\nreturn { Learner, Mistakes, Homework, Hub, Lessons };"
   );
   return fn(Store, Hub, KBPrereqs, byteSize, uiVi, parseJsonTag, claimFor, lightOpts, Lessons, Variants, ALG);
 }
@@ -81,17 +84,17 @@ function ok(label, cond, detail = "") {
         { type: "free", q: "Tìm GTNN của $a/b + b/a$ với $a,b > 0$.", answer: "2", solution: "AM-GM cho $a/b + b/a \\ge 2$.", engine: { kind: "prove", vars: ["a", "b"], goal: "a/b + b/a >= 2", given: ["a > 0", "b > 0"] } }
       ]
     }],
+    // the real API (11b-variants.js): findTemplate({mechId, topic}) -> stored template or null (no Claude call);
+    // fromTemplate(template, count, seed) -> array of engine-verified variants
     Variants: {
-      cache: {
-        t1: { template: { topic: "AM-GM", q: "Find min of $x + {k}/x$ for $x > 0$.", engine: { kind: "extremum", vars: ["x"], goal: "x + k/x", sense: "min", given: ["x > 0"] } } }
+      used: 0,
+      findTemplate(meta) {
+        return /am-gm|amgm|cauchy/i.test(String(meta && meta.topic || "")) ? { topic: "AM-GM", q: "Find min of $x + {k}/x$ for $x > 0$.", params: { k: { type: "sq", min: 4, max: 49 } }, engine: { kind: "extremum", vars: ["x"], goal: "x + k/x", sense: "min", given: ["x > 0"] } } : null;
       },
-      async generate(tpl, o) {
-        const k = (o.seed % 4) + 2;
-        return {
-          variants: [
-            { q: `Find min of $x + ${k * k}/x$ for $x > 0$ (variant ${o.seed}).`, answer: String(2 * k), solution: `By AM-GM, min is ${2 * k}.`, engine: { kind: "extremum", vars: ["x"], goal: `x + ${k * k}/x`, sense: "min", given: ["x > 0"] } }
-          ]
-        };
+      async fromTemplate(tpl, count, seed) {
+        this.used++;
+        const k = (seed % 4) + 2;
+        return [{ q: `Find min of $x + ${k * k}/x$ for $x > 0$ (variant ${seed}).`, answer: String(2 * k), solution: `By AM-GM, min is ${2 * k}.`, answer_only: false, engine: { kind: "extremum", vars: ["x"], goal: `x + ${k * k}/x`, sense: "min", given: ["x > 0"] } }];
       }
     },
     ALG: {
@@ -138,6 +141,7 @@ function ok(label, cond, detail = "") {
 
   const set1 = await env1.Homework.buildToday({ minutes: 20, bgText: "Difference of squares", askFn: s1Ask, vi: true });
   ok("Student 1 (20 min): <= 1 Claude call when variants + stored suffice", s1Calls <= 1, `calls=${s1Calls}`);
+  ok("Student 1: an engine variant from a stored template fills a slot (0 Claude calls for it)", set1.items.some((it) => it.source === "variant" && it.keyCheck === "checked"), set1.items.map((it) => it.source).join(","));
   ok("Student 1: composition includes lesson, review, drill, and challenge buckets",
     set1.composition.lesson >= 2 && set1.composition.review >= 1 && set1.composition.drill >= 1 && set1.composition.challenge === 1,
     JSON.stringify(set1.composition));

@@ -454,7 +454,7 @@
     await Store.init();
     await FactCache.init();
     await PathTracks.init();
-    if (typeof Variants !== "undefined") await Variants.init();
+    try { if (typeof Variants !== "undefined" && Variants) await Variants.init(); } catch (e) {}
     gwStoreReady();
     matsLoad();
     renderStoreNote();
@@ -463,10 +463,10 @@
     const seen = new Set(History.list.map((p) => p.id));
     History.list = History.list.concat(probs.filter((p) => p && p.id && !seen.has(p.id)));
     mechs.forEach((m) => { if (m && m.id) Hub.mechs.set(m.id, normalizeMech(m)); });
-    if (typeof Learner !== "undefined" && Learner) await Learner.init();
-    if (typeof Lessons !== "undefined" && Lessons) await Lessons.init();
-    if (typeof Mistakes !== "undefined" && Mistakes) await Mistakes.init();
-    if (typeof Homework !== "undefined" && Homework) await Homework.init();
+    try { if (typeof Learner !== "undefined" && Learner) await Learner.init(); } catch (e) {}
+    try { if (typeof Lessons !== "undefined" && Lessons) await Lessons.init(); } catch (e) {}
+    try { if (typeof Mistakes !== "undefined" && Mistakes) await Mistakes.init(); } catch (e) {}
+    try { if (typeof Homework !== "undefined" && Homework) await Homework.init(); } catch (e) {}
     if (!el.pageHistory.hidden) renderHistory();
     if (!el.pageHub.hidden) renderHub();
   }

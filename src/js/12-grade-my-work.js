@@ -230,8 +230,10 @@
       if (!gr || !Array.isArray(gr.parts)) throw { code: "bad_output" };
       G.result = normaliseGrade(gr, G.rubric);
       G.at = Date.now();
-      if (typeof Learner !== "undefined" && Learner) Learner.recordGradeResult(R, G.result);
-      if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestGradeWork(R, G);
+      try {
+        if (typeof Learner !== "undefined" && Learner) Learner.recordGradeResult(R, G.result);
+        if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestGradeWork(R, G);
+      } catch (e) {}
     } catch (e) {
       if (!(e && e.code === "cancelled")) G.error = e && e.code === "bad_output" ? T(R, "Kết quả chấm không đọc được. Bấm Chấm bài lại nhé.", "The grading came back unreadable. Press Grade again.") : errorCopy(e).replace(" What finished is kept; press Build my path to try again.", "");
     }

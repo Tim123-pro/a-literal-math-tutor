@@ -18165,7 +18165,7 @@ import sympy as sp
 
 import solver
 
-_PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_][A-Za-z0-9_+\-*/().\s]*)\}")
+_PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_(][A-Za-z0-9_+\-*/().\s]*)\}")
 
 _SAFE_LOCALS = {
     "abs": abs,
@@ -18225,6 +18225,13 @@ def render_str(template_str, values):
             # Also skip if it's a single variable name that happens to be a math variable in \frac{a}{b}
             if re.fullmatch(r"[a-zA-Z]", raw) and raw not in values:
                 return m.group(0)
+        # a brace group naming no parameter is LaTeX grouping, e.g. {(x+1)}: keep it as it is; a lone unknown
+        # name of 2+ letters ({unknown_var}) is a broken placeholder
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]+", raw) and raw not in values:
+            ok[0] = False
+            return m.group(0)
+        if raw not in values and not any(re.search(r"(?<![A-Za-z0-9_])" + re.escape(str(k)) + r"(?![A-Za-z0-9_])", raw) for k in values):
+            return m.group(0)
         val = _eval_placeholder(raw, values)
         if val is None:
             ok[0] = False
@@ -18479,6 +18486,20 @@ def classify_structure(task, res):
     }
 
 
+def _tidy(txt):
+    """'m = - ((11)/(2))' -> 'm = -11/2': each value re-printed by SymPy when it parses."""
+    out = []
+    for piece in str(txt).split(", "):
+        name, eq, val = piece.partition(" = ")
+        tgt = val if eq else name
+        try:
+            nice = sp.sstr(sp.sympify(tgt))
+        except Exception:
+            nice = tgt
+        out.append(name + eq + nice if eq else nice)
+    return ", ".join(out)
+
+
 def _answer_text(task, res):
     kind = str(task.get("kind") or "").lower()
     if kind in ("prove", "inequality", "identity"):
@@ -18493,7 +18514,7 @@ def _answer_text(task, res):
                 parts.append(", ".join("%s = %s" % (k, _sol_val(v)[0]) for k, v in s.items()))
             else:
                 parts.append(_sol_val(s)[0])
-        return "; ".join(parts)
+        return "; ".join(_tidy(p_) for p_ in parts)
     if res.get("exact") is not None:
         return str(res["exact"])
     if res.get("answer_latex"):
@@ -19871,7 +19892,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 (function () {
   "use strict";
   // ---------- model choice ----------
-  const APP_VERSION = "2.18.0";   // shown in Settings; see CHANGELOG.md (2.18.0: radical isolation, termwise bounds for inequalities)
+  const APP_VERSION = "2.19.0";   // shown in Settings; see CHANGELOG.md (2.19.0: personalized lessons, learner model, homework, mistake drills, teacher assignments)
   const MODELS = [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
     { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
@@ -26203,7 +26224,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   const gwSum = (list) => list.reduce((a, u) => (u ? { calls: a.calls + u.calls, tin: a.tin + u.tin, tout: a.tout + u.tout } : a), { calls: 0, tin: 0, tout: 0 });
   function gwR(test, target) {
     // a run-shaped object so the shared helpers (models, engines) work here; its id routes usage to target
-    return { id: gwSink(target), ctx: { problem: test ? test.text : "", lang: gwLang(), solution: test ? gwSolutionsText(test) : "", kind: test && test.geometry ? "geometry" : "", profileText: "" }, model: MODEL, saveUsage: el.saveUsage ? el.saveUsage.checked : true, quick: false, statusText: "", view: newView() };
+    return { id: gwSink(target), gw: true, ctx: { problem: test ? test.text : "", lang: gwLang(), solution: test ? gwSolutionsText(test) : "", kind: test && test.geometry ? "geometry" : "", profileText: "" }, model: MODEL, saveUsage: el.saveUsage ? el.saveUsage.checked : true, quick: false, statusText: "", view: newView() };
   }
   // The workspace is only used (and so only ever saved) once it has really been read: an empty one in its place
   // would be saved over the teacher's tests and learned rules at the first change. So there is no time limit:
@@ -27061,8 +27082,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         } catch (e) { if (e && isPermanent(e.code)) st.result.double.adjFailed = true; }
       }
       st.at = Date.now(); st.history = st.history || [];
-      if (typeof Learner !== "undefined" && Learner) Learner.recordGwResult(test, st);
-      if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestGw(test, st);
+      // (not fed to Learner / Mistakes: a teacher grading a class is not this device's student; the class report
+      // in 27-teacher-homework reads the graded papers directly)
     } catch (e) {
       st.error = e && e.code === "bad_output" ? gwL("Kết quả chấm không đọc được, bấm Chấm lại.", "The grading came back unreadable; press Grade again.") : (e && e.message) || errorCopy(e);
     }
@@ -27725,7 +27746,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       ps.addEventListener("change", () => { T0.profileId = ps.value; gwSaveTest(); gwRender(); });
       pp.appendChild(ps); s2.appendChild(pp);
     }
-    if (typeof TeacherClass !== "undefined" && TeacherClass) TeacherClass.renderAssignBar(s2, T0);
+    try { if (typeof TeacherClass !== "undefined" && TeacherClass) TeacherClass.renderAssignBar(s2, T0); } catch (e) {}
     const r2 = gwEl("div", "coach-actions"); r2.appendChild(gwFilePicker("gwTestFiles", gwL("Ảnh/PDF đề", "Test photos/PDF"), "test"));
     s2.appendChild(r2);
     const tt = gwEl("textarea"); tt.id = "gwTestText"; tt.rows = 4; tt.placeholder = gwL("…hoặc gõ / dán đề vào đây", "…or type / paste the test here"); tt.value = T0 && !GW.files.test.length ? T0.text || "" : ""; s2.appendChild(tt);
@@ -27820,7 +27841,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
             s3.appendChild(progress);
           }
           s3.appendChild(gwReportOptions());
-          if (typeof TeacherClass !== "undefined" && TeacherClass) TeacherClass.renderClassReport(s3, T0);
+          try { if (typeof TeacherClass !== "undefined" && TeacherClass) TeacherClass.renderClassReport(s3, T0); } catch (e) {}
         }
         // usage for this test: setup + every paper, and the average per graded paper
         const papers = gwSum((T0.students || []).map((x) => x.usage)), all = gwSum([T0.usage, papers]);
@@ -28070,8 +28091,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           const r = out && out.results && out.results[i];
           if (!r) { it.keyCheck = "unchecked"; return; }
           const cc = r.claim_check;
-          const bad = (r.status === "false" && it.engine.kind === "prove") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
-          it.keyCheck = bad ? "wrong" : ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status) ? "checked" : "unchecked";
+          const ev = extremumVerdict(it.engine, it.type === "mcq" && Array.isArray(it.choices) ? it.choices[Number(it.answer)] : it.answer, r);
+          const bad = (r.status === "false" && it.engine.kind === "prove") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false)) || ev === "mismatch";
+          it.keyCheck = bad ? "wrong" : (["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status) && (it.engine.kind !== "extremum" || ev === "match")) ? "checked" : "unchecked";
           if (bad) it.engineAnswer = r.answer_latex || "";
         });
       }
@@ -28146,12 +28168,14 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         }
       }
       A.result = g; A.attempts = (A.attempts || 0) + 1;
-      if (typeof Learner !== "undefined" && Learner) {
-        const li = parseInt(String(key).split(":")[0], 10);
-        const lv = (P.set && P.set.levels && P.set.levels[li] && P.set.levels[li].level) || "apply";
-        Learner.recordPracticeResult(R, item, lv, item.marks ? g.score / item.marks : 0, A.hints || 0);
-      }
-      if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestPractice(R, item, g);
+      try {
+        if (typeof Learner !== "undefined" && Learner) {
+          const li = parseInt(String(key).split(":")[0], 10);
+          const lv = (P.set && P.set.levels && P.set.levels[li] && P.set.levels[li].level) || "apply";
+          Learner.recordPracticeResult(R, item, lv, item.marks ? g.score / item.marks : 0, A.hints || 0);
+        }
+        if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestPractice(R, item, g);
+      } catch (e) {}
     } catch (e) {
       A.error = e && e.code === "bad_output" ? T(R, "Chưa chấm được, bấm Nộp lại nhé.", "Couldn't grade it; press Submit again.") : errorCopy(e).replace(" What finished is kept; press Build my path to try again.", "");
     }
@@ -28197,7 +28221,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
             if (A.result) { b.disabled = true; if (ci === it.answer) b.classList.add("right"); else if (ci === A.pick) b.classList.add("wrong"); }
             b.addEventListener("click", () => {
               A.pick = ci; A.result = { correct: ci === Number(it.answer) };
-              if (typeof Learner !== "undefined") Learner.recordPracticeResult(R, it, L.level || "know", A.result.correct ? 1 : 0, 0);
+              try { if (typeof Learner !== "undefined") Learner.recordPracticeResult(R, it, L.level || "know", A.result.correct ? 1 : 0, 0); } catch (e) {}
               saveRunSoon(R); renderPractice(R);
             });
             ol.appendChild(b);
@@ -28280,6 +28304,25 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
 
   // ---------- engine-made variants facade (Job 13): template once (1 light call, cached), then 0-call variants ----------
+  // A min/max answer has no claim check in the solver: compare the stated number with the engine's value.
+  // "match" | "mismatch" | null (not comparable: the item then stays "unchecked", never "checked").
+  function answerNumber(s) {
+    let t = String(s == null ? "" : s).replace(/\$/g, "").split("=").pop().trim();
+    t = t.replace(/\\[dt]frac/g, "\\frac").replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1)/($2)").replace(/\\sqrt\{([^{}]+)\}/g, "sqrt($1)")
+      .replace(/\\cdot|\\times/g, "*").replace(/\^/g, "**").replace(/\\left|\\right|\\,|\s/g, "").replace(/,/g, ".");
+    t = t.replace(/(\d|\))(sqrt|\()/g, "$1*$2");
+    if (!t || !/^[-+*/().\d\s]*(sqrt\([-+*/().\d]+\)[-+*/().\d]*)*$/.test(t)) return null;
+    try {
+      const v = Function("sqrt", "return (" + t + ");")(Math.sqrt);
+      return typeof v === "number" && isFinite(v) ? v : null;
+    } catch (e) { return null; }
+  }
+  function extremumVerdict(task, answer, r) {
+    if (!task || task.kind !== "extremum" || !r) return null;
+    const a = answerNumber(answer), b = answerNumber(r.answer_latex != null ? r.answer_latex : r.exact);
+    if (a == null || b == null) return null;
+    return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)) ? "match" : "mismatch";
+  }
   const Variants = {
     VERSION: 1,
     MAX: 120,
@@ -28353,6 +28396,54 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       while (this.templates.size > this.MAX) this.templates.delete(this.templates.keys().next().value);
       this.saveSoon();
       return tpl;
+    },
+
+    // Templates come in two shapes: the engine's ({q_template, solution_template, params {x: {range, type}}, task})
+    // and the short one used by the built-in drills ({q, solution, params {x: {type, min, max}}, engine} with the
+    // parameter names bare inside the task). The engine only reads the first, so the short one is converted.
+    normTemplate(t) {
+      if (!t || typeof t !== "object") return null;
+      if (t.q_template && t.task) return t;
+      if (!t.q || !t.engine || !t.params) return null;
+      const names = Object.keys(t.params).filter((n) => /^[A-Za-z_]\w*$/.test(n));
+      if (!names.length) return null;
+      const re = new RegExp("(^|[^\\w{])(" + names.join("|") + ")(?![\\w}])", "g");
+      const brace = (v) => typeof v === "string" ? v.replace(re, (m, pre, n) => pre + "{" + n + "}") : Array.isArray(v) ? v.map(brace) : v;
+      const task = {};
+      Object.keys(t.engine).forEach((k) => { task[k] = k === "vars" || k === "kind" || k === "sense" ? t.engine[k] : brace(t.engine[k]); });
+      const params = {};
+      names.forEach((n) => {
+        const p = t.params[n] || {};
+        params[n] = Object.assign({}, p, { range: p.range || [p.min != null ? p.min : 1, p.max != null ? p.max : 12], type: p.type || "int" });
+      });
+      return { q_template: t.q, solution_template: t.solution || "", params, task, topic: t.topic || "" };
+    },
+    // Variants straight from a template (0 Claude calls): an array of engine-verified items, [] when none.
+    async fromTemplate(tpl, count, seed, exclude) {
+      const T = this.normTemplate(tpl);
+      if (!T || typeof ALG === "undefined" || ALG.state === "failed") return [];
+      const out = await ALG.run({ mode: "variants", template: T, count: count || 3, seed: seed || Date.now() % 100000,
+        exclude: Array.isArray(exclude) ? exclude : [], per_variant_s: 1.0, seconds: Math.min(30, 6 + 2 * (count || 3)) }, 60000);
+      return (out && out.status === "done" && Array.isArray(out.variants)) ? out.variants : [];
+    },
+    // Keep a template made elsewhere (e.g. by the homework call) with what it is about, for later sets.
+    remember(item, tpl, meta) {
+      const T = this.normTemplate(tpl);
+      if (!T) return false;
+      const key = this.keyFor(item && item.engine ? item : { engine: T.task, q: T.q_template });
+      this.templates.set(key, Object.assign({ key, template: T, at: Date.now() }, meta || {}));
+      while (this.templates.size > this.MAX) this.templates.delete(this.templates.keys().next().value);
+      this.saveSoon();
+      return true;
+    },
+    // A stored template for a mechanic (by id) or a topic (by words), newest first.
+    findTemplate(meta) {
+      const m = meta || {};
+      const norm = (x) => (typeof Hub !== "undefined" && Hub.norm) ? Hub.norm(x) : String(x || "").toLowerCase();
+      const topic = norm(m.topic);
+      const list = [...this.templates.values()].reverse();
+      return (list.find((e) => m.mechId && e.mechId === m.mechId) ||
+              list.find((e) => topic && e.topic && (norm(e.topic) === topic || norm(e.topic).includes(topic) || topic.includes(norm(e.topic)))) || {}).template || null;
     },
 
     // Generate `count` verified variants with 0 Claude calls once the template is cached.
@@ -28602,8 +28693,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (!gr || !Array.isArray(gr.parts)) throw { code: "bad_output" };
       G.result = normaliseGrade(gr, G.rubric);
       G.at = Date.now();
-      if (typeof Learner !== "undefined" && Learner) Learner.recordGradeResult(R, G.result);
-      if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestGradeWork(R, G);
+      try {
+        if (typeof Learner !== "undefined" && Learner) Learner.recordGradeResult(R, G.result);
+        if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestGradeWork(R, G);
+      } catch (e) {}
     } catch (e) {
       if (!(e && e.code === "cancelled")) G.error = e && e.code === "bad_output" ? T(R, "Kết quả chấm không đọc được. Bấm Chấm bài lại nhé.", "The grading came back unreadable. Press Grade again.") : errorCopy(e).replace(" What finished is kept; press Build my path to try again.", "");
     }
@@ -28876,7 +28969,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const res = await sample(coachReplyPrompt(R.ctx, c, item, answer.trim()), modelOptsFor(R, { effort: "medium", cache: false }));
       const verdict = (tag(res.text, "verdict") || "partly").trim().toLowerCase();
       const say = tag(res.text, "say") || "";
-      if (typeof Learner !== "undefined") Learner.recordCoachVerdict(R, verdict, c.level || 0);
+      try { if (typeof Learner !== "undefined") Learner.recordCoachVerdict(R, verdict, c.level || 0); } catch (e) {}
       if (verdict === "right" || verdict === "other_route") {
         c.text = (c.text.trim() ? c.text.trim() + "\n" : "") + answer.trim();
         el.attemptText.value = c.text;
@@ -29749,7 +29842,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (signal.aborted) throw { code: "cancelled" };
       algSteps.forEach((st, i) => applyStepResult(st, (out && out.results && out.results[i]) || { status: out.status || "error", message: out.message }));
     }
-    if (student && typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestSteps(steps, "step_check");
+    try { if (student && !R.gw && typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestSteps(steps, "step_check"); } catch (e) {}
     return steps;
   }
   // the problem's own equality case (from the solver stage), for an inequality step of the same part: the engine then
@@ -32089,7 +32182,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (ok) m.quiz.right++; else m.quiz.wrong++;
       m.lastSeen = Date.now();
       this.save(m);
-      if (typeof Learner !== "undefined") Learner.recordSignal(id, { score: ok ? 1 : 0, level: "quiz", name: m.name });
+      try { if (typeof Learner !== "undefined") Learner.recordSignal(id, { score: ok ? 1 : 0, level: "quiz", name: m.name }); } catch (e) {}
     },
     recordPractice(name, summary, items, R) {
       const id = this.idFor(name);
@@ -32100,7 +32193,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (R && !R.demo) m.uses = m.uses.some((u) => u.pid === R.id) ? m.uses : [{ pid: R.id, title: R.title, at: Date.now(), used: "" }].concat(m.uses).slice(0, 60);
       m.lastSeen = Date.now();
       this.save(m);
-      if (typeof Learner !== "undefined") Learner.stateFor(m.id, m.name);
+      try { if (typeof Learner !== "undefined") Learner.stateFor(m.id, m.name); } catch (e) {}
       return m;
     }
   };
@@ -32355,9 +32448,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     el.hubEmpty.textContent = Hub.mechs.size ? uiL("Không có định lý, kỹ thuật nào khớp với từ khóa.", "No mechanics match your search.") : uiL("Chưa có gì. Mọi định lý và kỹ thuật các bài của bạn dùng sẽ được gom về đây.", "No mechanics yet. Every theorem and technique your problems use will be collected here.");
     el.hubCount.textContent = Hub.mechs.size ? Hub.mechs.size + uiL(" mục", Hub.mechs.size === 1 ? " mechanic" : " mechanics") : "";
     items.forEach((m) => el.hubList.appendChild(mechCard(m)));
-    if (typeof Homework !== "undefined" && Homework) Homework.renderHubSection();
-    if (typeof Lessons !== "undefined" && Lessons) Lessons.renderHubSection();
-    if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.renderHubSection();
+    try { if (typeof Homework !== "undefined" && Homework) Homework.renderHubSection(); } catch (e) {}
+    try { if (typeof Lessons !== "undefined" && Lessons) Lessons.renderHubSection(); } catch (e) {}
+    try { if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.renderHubSection(); } catch (e) {}
   }
   function mechCard(m) {
     const li = document.createElement("li");
@@ -32924,7 +33017,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     await Store.init();
     await FactCache.init();
     await PathTracks.init();
-    if (typeof Variants !== "undefined") await Variants.init();
+    try { if (typeof Variants !== "undefined" && Variants) await Variants.init(); } catch (e) {}
     gwStoreReady();
     matsLoad();
     renderStoreNote();
@@ -32933,10 +33026,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const seen = new Set(History.list.map((p) => p.id));
     History.list = History.list.concat(probs.filter((p) => p && p.id && !seen.has(p.id)));
     mechs.forEach((m) => { if (m && m.id) Hub.mechs.set(m.id, normalizeMech(m)); });
-    if (typeof Learner !== "undefined" && Learner) await Learner.init();
-    if (typeof Lessons !== "undefined" && Lessons) await Lessons.init();
-    if (typeof Mistakes !== "undefined" && Mistakes) await Mistakes.init();
-    if (typeof Homework !== "undefined" && Homework) await Homework.init();
+    try { if (typeof Learner !== "undefined" && Learner) await Learner.init(); } catch (e) {}
+    try { if (typeof Lessons !== "undefined" && Lessons) await Lessons.init(); } catch (e) {}
+    try { if (typeof Mistakes !== "undefined" && Mistakes) await Mistakes.init(); } catch (e) {}
+    try { if (typeof Homework !== "undefined" && Homework) await Homework.init(); } catch (e) {}
     if (!el.pageHistory.hidden) renderHistory();
     if (!el.pageHub.hidden) renderHub();
   }
@@ -33555,14 +33648,11 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       return viols;
     },
 
-    async verifyLesson(lesson, R, signal) {
-      const verify = { statementOk: null, examplesChecked: 0, examplesDropped: 0, stepsFalse: 0, repaired: false, kbViolations: [] };
-      const bgText = (R && R.ctx && R.ctx.bg) || (el.background && el.background.value) || "";
-
-      // 1. Numerically / symbolically check statement + every worked example & mini_check with engine tasks
+    // Engine check of the answers of worked examples / mini-check items (and the statement); sets keyCheck on each.
+    async checkAnswers(lesson, withStatement, verify) {
       const tasks = [];
       const map = [];
-      if (lesson.statement_engine && typeof lesson.statement_engine === "object" && lesson.statement_engine.kind) {
+      if (withStatement && lesson.statement_engine && typeof lesson.statement_engine === "object" && lesson.statement_engine.kind) {
         tasks.push(Object.assign({ id: "st0" }, lesson.statement_engine));
         map.push({ kind: "statement", item: lesson });
       }
@@ -33571,7 +33661,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           const cl = claimFor(ex.engine, ex.answer);
           tasks.push(Object.assign({ id: "ex" + i }, ex.engine, cl ? { claim: cl } : {}));
           map.push({ kind: "example", item: ex });
-        }
+        } else if (ex) ex.keyCheck = "unchecked";
       });
       (lesson.mini_check || []).forEach((mc, i) => {
         if (mc && mc.engine && typeof mc.engine === "object" && mc.engine.kind) {
@@ -33581,23 +33671,47 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           map.push({ kind: "mini_check", item: mc });
         }
       });
+      if (!tasks.length || ALG.state === "failed") return;
+      const out = await ALG.run({ mode: "solve", tasks, seconds: Math.min(35, 6 + 4 * tasks.length) }, 80000);
+      map.forEach((m, i) => {
+        const r = out && out.results && out.results[i];
+        if (!r) return;
+        const cc = r.claim_check;
+        const bad = (r.status === "false") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
+        const good = ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status);
+        if (m.kind === "statement") {
+          verify.statementOk = !bad && (good || r.status === "holds_numerically");
+          verify.statementRefuted = r.status === "false";
+        } else {
+          const ans = m.kind === "mini_check" && m.item.type === "mcq" && Array.isArray(m.item.choices) ? m.item.choices[Number(m.item.answer)] : m.item.answer;
+          const ev = extremumVerdict(m.item.engine, ans, r);
+          m.item.keyCheck = (bad || ev === "mismatch") ? "wrong" : (good && (m.item.engine.kind !== "extremum" || ev === "match")) ? "checked" : "unchecked";
+        }
+      });
+    },
 
-      if (tasks.length && ALG.state !== "failed") {
-        const out = await ALG.run({ mode: "solve", tasks, seconds: Math.min(35, 6 + 4 * tasks.length) }, 80000);
-        map.forEach((m, i) => {
-          const r = out && out.results && out.results[i];
-          if (!r) return;
-          const cc = r.claim_check;
-          const bad = (r.status === "false") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
-          const good = ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status);
-          if (m.kind === "statement") {
-            verify.statementOk = !bad && (good || r.status === "holds_numerically");
-          } else {
-            m.item.keyCheck = bad ? "wrong" : good ? "checked" : "unchecked";
-            if (m.kind === "example" && good && !bad) verify.examplesChecked++;
-          }
-        });
-      }
+    // What the engines really established, for the badge (never "checked" when something was not)
+    trustOf(ls) {
+      const v = ls.verify || {};
+      const vi = /vietnamese/i.test(String(ls.lang || "")) || (typeof uiVi === "function" && uiVi());
+      const why = [];
+      if (v.statementOk !== true) why.push(vi ? "phát biểu chưa kiểm được bằng engine" : "the statement couldn't be checked by the engine");
+      if (!v.stepCheckRan) why.push(vi ? "chưa kiểm được từng bước của chứng minh và ví dụ" : "the proof and examples weren't checked step by step");
+      if (v.stepsFalse) why.push(vi ? "còn " + v.stepsFalse + " bước engine thấy sai" : v.stepsFalse + " step(s) the engine found false remain");
+      const unchecked = (ls.examples || []).filter((ex) => ex && ex.keyCheck !== "checked").length;
+      if (unchecked) why.push(vi ? unchecked + " ví dụ có đáp số chưa kiểm được" : unchecked + " example answer(s) not checkable");
+      if ((v.kbViolations || []).length) why.push((vi ? "dùng kiến thức ngoài những gì em đã học: " : "uses methods outside what you've learnt: ") + v.kbViolations.slice(0, 3).join(", "));
+      return { full: !why.length, why };
+    },
+
+    async verifyLesson(lesson, R, signal) {
+      const verify = { statementOk: null, statementRefuted: false, examplesChecked: 0, examplesDropped: 0, stepsFalse: 0, stepCheckRan: false, repaired: false, kbViolations: [] };
+      const bgText = (R && R.ctx && R.ctx.bg) || (el.background && el.background.value) || "";
+
+      // 1. Numerically / symbolically check statement + every worked example & mini_check with engine tasks
+      try { await this.checkAnswers(lesson, true, verify); } catch (e) {}
+      if (verify.statementRefuted) { lesson.verify = verify; return lesson; }
+      verify.examplesChecked = (lesson.examples || []).filter((ex) => ex && ex.keyCheck === "checked").length;
 
       // Drop any worked example or mini_check item whose answer was refuted by the engine (Rule 3)
       const beforeEx = (lesson.examples || []).length;
@@ -33612,6 +33726,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         const bundle = "## Proof\n" + (lesson.proof || "") + "\n\n" + (lesson.examples || []).map((ex, i) => "## Example " + (i + 1) + "\n" + ex.q + "\n" + ex.solution).join("\n\n");
         try {
           const steps = await stepCheckCore(fakeR, bundle, sig, bundle, false);
+          verify.stepCheckRan = Array.isArray(steps);
           const badSteps = (steps || []).filter((st) => st && st.status === "false");
           verify.stepsFalse = badSteps.length;
           if (badSteps.length && sample) {
@@ -33626,7 +33741,15 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
             const fixed = parseJsonTag(rep.text, "repair");
             if (fixed && typeof fixed === "object") {
               if (fixed.proof) lesson.proof = fixed.proof;
-              if (Array.isArray(fixed.examples)) lesson.examples = fixed.examples;
+              if (Array.isArray(fixed.examples)) {
+                lesson.examples = fixed.examples;
+                // the repair may change answers: check them again and drop refuted ones (Rule 3)
+                try { await this.checkAnswers({ examples: lesson.examples }, false, verify); } catch (e) {}
+                const nb = lesson.examples.length;
+                lesson.examples = lesson.examples.filter((ex) => ex && ex.keyCheck !== "wrong");
+                verify.examplesDropped += nb - lesson.examples.length;
+                verify.examplesChecked = lesson.examples.filter((ex) => ex.keyCheck === "checked").length;
+              }
               verify.repaired = true;
               // Re-check repaired bundle; if still false, drop examples that fail
               const bundle2 = "## Proof\n" + (lesson.proof || "") + "\n\n" + (lesson.examples || []).map((ex, i) => "## Example " + (i + 1) + "\n" + ex.q + "\n" + ex.solution).join("\n\n");
@@ -33634,13 +33757,15 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
               const stillBad = (steps2 || []).filter((st) => st && st.status === "false");
               if (stillBad.length) {
                 const badText = stillBad.map((s) => Hub.norm(s.say || "")).filter(Boolean);
+                let dropped = 0;
                 lesson.examples = (lesson.examples || []).filter((ex) => {
                   const exNorm = Hub.norm((ex.q || "") + " " + (ex.solution || ""));
                   const hit = badText.some((b) => b.length >= 6 && exNorm.includes(b));
-                  if (hit) verify.examplesDropped++;
+                  if (hit) { verify.examplesDropped++; dropped++; }
                   return !hit;
                 });
-                verify.stepsFalse = stillBad.length;
+                // false steps not inside a dropped example are in the proof: they stay counted (badge says so)
+                verify.stepsFalse = Math.max(0, stillBad.length - dropped);
               } else {
                 verify.stepsFalse = 0;
               }
@@ -33691,6 +33816,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         this.statusMsg = uiL("Engine đang kiểm chứng định lý, ví dụ và từng bước giải…", "Engine is checking the statement, worked examples, and steps…");
         this.renderHubSection();
         await this.verifyLesson(lesson, R, null);
+        if (lesson.verify && lesson.verify.statementRefuted) {
+          this.statusMsg = uiL("Engine thấy phát biểu của phương pháp này SAI nên bài học đã bị huỷ. Bấm thử lại nhé.", "The engine found this method's statement FALSE, so the lesson was discarded. Please try again.");
+          return null;
+        }
         lesson.seconds = Math.round((Date.now() - t0) / 100) / 10;
         this.list = [lesson].concat(this.list.filter((x) => x.cacheKey !== lesson.cacheKey)).slice(0, this.MAX);
         this.activeId = lesson.id;
@@ -33919,11 +34048,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           headRow.appendChild(rb);
         }
         const vb = document.createElement("span");
-        vb.className = "badge ok";
+        const trust = this.trustOf(ls);
+        vb.className = trust.full ? "badge ok" : "badge";
         const dropped = (ls.verify && ls.verify.examplesDropped) || 0;
-        vb.textContent = vi
-          ? ("Đã kiểm tra bằng engine" + (dropped ? " · đã loại " + dropped + " ví dụ sai" : ""))
-          : ("Checked by the engine" + (dropped ? " · dropped " + dropped + " bad example(s)" : ""));
+        vb.textContent = (trust.full ? (vi ? "Đã kiểm tra bằng engine" : "Checked by the engine") : (vi ? "Kiểm tra một phần" : "Partly checked")) +
+          (dropped ? (vi ? " · đã loại " + dropped + " ví dụ sai" : " · dropped " + dropped + " bad example(s)") : "");
+        if (!trust.full) vb.title = trust.why.join("\n");
         headRow.appendChild(vb);
         const openBtn = document.createElement("button");
         openBtn.type = "button"; openBtn.className = "ghost small";
@@ -33934,6 +34064,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         card.appendChild(headRow);
 
         if (isOpen) {
+          if (!trust.full) {
+            const w = document.createElement("p");
+            w.className = "footnote";
+            w.textContent = (vi ? "Lưu ý: " : "Note: ") + trust.why.join("; ") + ".";
+            card.appendChild(w);
+          }
           const actions = document.createElement("div");
           actions.className = "coach-actions";
           const pdfB = document.createElement("button");
@@ -34649,11 +34785,11 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       let source = "seed";
 
       // 1. Prefer Job 13 engine-made variants when available (0 Claude calls, 100% engine-verified)
-      if (meta.variantTemplate && typeof Variants !== "undefined" && Variants && Variants.generate && typeof ALG !== "undefined" && ALG.state !== "failed") {
+      if (meta.variantTemplate && typeof Variants !== "undefined" && Variants && Variants.fromTemplate && typeof ALG !== "undefined" && ALG.state !== "failed") {
         try {
-          const gen = await Variants.generate(meta.variantTemplate, { count: 3, seed: Date.now() % 100000 });
-          if (gen && Array.isArray(gen.variants) && gen.variants.length >= 2) {
-            items = gen.variants.slice(0, 3).map((v) => ({
+          const gen = (await Variants.fromTemplate(meta.variantTemplate, 3, Date.now() % 100000)).filter((v) => v && v.q && !v.answer_only);
+          if (gen.length >= 2) {
+            items = gen.slice(0, 3).map((v) => ({
               q: v.q, answer: v.answer || "", solution: v.solution || "", engine: v.engine || null, keyCheck: "checked"
             }));
             source = "variants";
@@ -35121,27 +35257,20 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 
       try {
         // --- PASS 1: Job 13 Engine Variants (0 Claude calls, 100% engine-verified) ---
-        if (typeof Variants !== "undefined" && Variants && Variants.generate && typeof ALG !== "undefined" && ALG.state !== "failed") {
+        if (typeof Variants !== "undefined" && Variants && Variants.fromTemplate && typeof ALG !== "undefined" && ALG.state !== "failed") {
           for (let i = 0; i < plan.slots.length; i++) {
             const sl = plan.slots[i];
             let tpl = null;
             if (sl.bucket === "drill" && typeof Mistakes !== "undefined" && Mistakes) {
               const meta = Mistakes.tagMeta(sl.tag);
               if (meta && meta.variantTemplate) tpl = meta.variantTemplate;
-            } else if (Variants.cache) {
-              // Find a cached template matching the slot topic
-              const tNorm = this._norm(sl.topic);
-              for (const entry of Object.values(Variants.cache)) {
-                if (entry && entry.template && entry.template.engine) {
-                  const hay = this._norm((entry.template.q || "") + " " + (entry.template.topic || ""));
-                  if (!tNorm || hay.includes(tNorm.split(" ")[0])) { tpl = entry.template; break; }
-                }
-              }
+            } else if (Variants.findTemplate) {
+              tpl = Variants.findTemplate({ mechId: sl.mechId, topic: sl.topic });   // stored templates only: no Claude call
             }
             if (tpl) {
               try {
-                const res = await Variants.generate(tpl, { count: 2, seed: (Date.now() + i * 97) % 100000 });
-                const cand = res && Array.isArray(res.variants) ? res.variants.find((v) => v && v.q) : null;
+                const res = await Variants.fromTemplate(tpl, 2, (Date.now() + i * 97) % 100000);
+                const cand = Array.isArray(res) ? res.find((v) => v && v.q && !v.answer_only) : null;
                 if (cand) {
                   const item = {
                     bucket: sl.bucket, topic: sl.topic, mechId: sl.mechId || null, tag: sl.tag || null,
@@ -35226,8 +35355,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
               const r = out && out.results && out.results[idx];
               if (!r) return;
               const cc = r.claim_check;
-              const bad = (r.status === "false") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false));
-              it.keyCheck = bad ? "wrong" : "checked";
+              const bad = (r.status === "false") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
+              const good = ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status);
+              const ev = extremumVerdict(it.engine, it.answer, r);
+              it.keyCheck = (bad || ev === "mismatch") ? "wrong" : (good && (it.engine.kind !== "extremum" || ev === "match")) ? "checked" : "unchecked";
             });
           } catch (e) {}
           // Drop any refuted stored item so Pass 3 can replace it cleanly
@@ -35252,8 +35383,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
             "SLOTS TO FILL:",
             slotDesc,
             "",
+            "For each item with an engine task, also give \"template\": the same item with 1-3 numbers replaced by {a}, {b}, {c} (q_template, solution_template, task) and their ranges, so new variants can be made later without you; else \"template\": null.",
             'OUTPUT only JSON inside <homework>...</homework>:',
-            '<homework>{"items": [{"slot": 1, "level": "understand|apply|hard|know", "marks": 1, "q": "...", "hints": ["Direction hint", "Key step hint", "Nearly done hint"], "answer": "exact final answer", "solution": "complete solution using only known methods", "engine": {"kind": "equation|evaluate|extremum|prove|system|integer", "vars": [...], "goal": "SymPy expression", "given": []} or null}]}</homework>'
+            '<homework>{"items": [{"slot": 1, "level": "understand|apply|hard|know", "marks": 1, "q": "...", "hints": ["Direction hint", "Key step hint", "Nearly done hint"], "answer": "exact final answer", "solution": "complete solution using only known methods", "engine": {"kind": "equation|evaluate|extremum|prove|system|integer", "vars": [...], "goal": "SymPy expression", "given": []} or null, "template": {"q_template": "...", "solution_template": "...", "params": {"a": {"range": [1, 12], "type": "int"}}, "task": {...}} or null}]}</homework>'
           ].join("\n");
           try {
             const optsC = typeof lightOpts === "function" ? lightOpts({ effort: "medium", cache: false }) : {};
@@ -35279,7 +35411,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
                   const cc = r.claim_check;
                   const bad = (r.status === "false") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
                   const good = ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status);
-                  genItems[gi].keyCheck = bad ? "wrong" : (good ? "checked" : "unchecked");
+                  const ev = extremumVerdict(genItems[gi].engine, genItems[gi].answer, r);
+                  genItems[gi].keyCheck = (bad || ev === "mismatch") ? "wrong" : (good && (genItems[gi].engine.kind !== "extremum" || ev === "match")) ? "checked" : "unchecked";
                 });
               } catch (e) {}
             }
@@ -35296,7 +35429,11 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
                 hints: Array.isArray(g.hints) ? g.hints : [],
                 engine: g.engine || null, keyCheck: g.keyCheck || (g.engine ? "unchecked" : "n/a")
               };
-              if (acceptItem(item)) filled[si] = item;
+              if (acceptItem(item)) {
+                filled[si] = item;
+                // its template: later sets make variants of it with 0 Claude calls
+                try { if (g.template && item.engine && typeof Variants !== "undefined" && Variants && Variants.remember) Variants.remember(item, g.template, { topic: sl.topic, mechId: sl.mechId || null }); } catch (e) {}
+              }
             });
           } catch (e) {}
         }
@@ -35826,13 +35963,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           } catch (e) {}
         }
         if (!g || typeof g.good !== "boolean") {
-          // Offline heuristic fallback: accept substantive explanation (>= 12 chars)
-          const good = txt.length >= 12;
+          // not graded (no reply / unreadable): no mastery credit; the student can try again
           g = {
-            good,
-            feedback: good
-              ? (vi ? "Giải thích rõ ràng — điểm nắm vững được cộng thêm!" : "Clear explanation — stronger mastery credit recorded!")
-              : (vi ? "Hãy nêu rõ định lý hoặc phép biến đổi chính khiến bước này đúng." : "Name the specific rule, condition, or identity that justifies the step.")
+            good: false, ungraded: true,
+            feedback: vi ? "Chưa chấm được lời giải thích (lỗi kết nối hoặc trả lời không đọc được). Bấm gửi lại nhé." : "Couldn't grade the explanation (connection or unreadable reply). Please send it again."
           };
         }
         A.explainResult = g;

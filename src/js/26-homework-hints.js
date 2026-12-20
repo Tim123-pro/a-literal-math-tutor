@@ -145,13 +145,10 @@
           } catch (e) {}
         }
         if (!g || typeof g.good !== "boolean") {
-          // Offline heuristic fallback: accept substantive explanation (>= 12 chars)
-          const good = txt.length >= 12;
+          // not graded (no reply / unreadable): no mastery credit; the student can try again
           g = {
-            good,
-            feedback: good
-              ? (vi ? "Giải thích rõ ràng — điểm nắm vững được cộng thêm!" : "Clear explanation — stronger mastery credit recorded!")
-              : (vi ? "Hãy nêu rõ định lý hoặc phép biến đổi chính khiến bước này đúng." : "Name the specific rule, condition, or identity that justifies the step.")
+            good: false, ungraded: true,
+            feedback: vi ? "Chưa chấm được lời giải thích (lỗi kết nối hoặc trả lời không đọc được). Bấm gửi lại nhé." : "Couldn't grade the explanation (connection or unreadable reply). Please send it again."
           };
         }
         A.explainResult = g;

@@ -605,11 +605,11 @@
       let source = "seed";
 
       // 1. Prefer Job 13 engine-made variants when available (0 Claude calls, 100% engine-verified)
-      if (meta.variantTemplate && typeof Variants !== "undefined" && Variants && Variants.generate && typeof ALG !== "undefined" && ALG.state !== "failed") {
+      if (meta.variantTemplate && typeof Variants !== "undefined" && Variants && Variants.fromTemplate && typeof ALG !== "undefined" && ALG.state !== "failed") {
         try {
-          const gen = await Variants.generate(meta.variantTemplate, { count: 3, seed: Date.now() % 100000 });
-          if (gen && Array.isArray(gen.variants) && gen.variants.length >= 2) {
-            items = gen.variants.slice(0, 3).map((v) => ({
+          const gen = (await Variants.fromTemplate(meta.variantTemplate, 3, Date.now() % 100000)).filter((v) => v && v.q && !v.answer_only);
+          if (gen.length >= 2) {
+            items = gen.slice(0, 3).map((v) => ({
               q: v.q, answer: v.answer || "", solution: v.solution || "", engine: v.engine || null, keyCheck: "checked"
             }));
             source = "variants";

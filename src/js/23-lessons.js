@@ -179,14 +179,11 @@
       return viols;
     },
 
-    async verifyLesson(lesson, R, signal) {
-      const verify = { statementOk: null, examplesChecked: 0, examplesDropped: 0, stepsFalse: 0, repaired: false, kbViolations: [] };
-      const bgText = (R && R.ctx && R.ctx.bg) || (el.background && el.background.value) || "";
-
-      // 1. Numerically / symbolically check statement + every worked example & mini_check with engine tasks
+    // Engine check of the answers of worked examples / mini-check items (and the statement); sets keyCheck on each.
+    async checkAnswers(lesson, withStatement, verify) {
       const tasks = [];
       const map = [];
-      if (lesson.statement_engine && typeof lesson.statement_engine === "object" && lesson.statement_engine.kind) {
+      if (withStatement && lesson.statement_engine && typeof lesson.statement_engine === "object" && lesson.statement_engine.kind) {
         tasks.push(Object.assign({ id: "st0" }, lesson.statement_engine));
         map.push({ kind: "statement", item: lesson });
       }
@@ -195,7 +192,7 @@
           const cl = claimFor(ex.engine, ex.answer);
           tasks.push(Object.assign({ id: "ex" + i }, ex.engine, cl ? { claim: cl } : {}));
           map.push({ kind: "example", item: ex });
-        }
+        } else if (ex) ex.keyCheck = "unchecked";
       });
       (lesson.mini_check || []).forEach((mc, i) => {
         if (mc && mc.engine && typeof mc.engine === "object" && mc.engine.kind) {
@@ -205,23 +202,47 @@
           map.push({ kind: "mini_check", item: mc });
         }
       });
+      if (!tasks.length || ALG.state === "failed") return;
+      const out = await ALG.run({ mode: "solve", tasks, seconds: Math.min(35, 6 + 4 * tasks.length) }, 80000);
+      map.forEach((m, i) => {
+        const r = out && out.results && out.results[i];
+        if (!r) return;
+        const cc = r.claim_check;
+        const bad = (r.status === "false") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
+        const good = ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status);
+        if (m.kind === "statement") {
+          verify.statementOk = !bad && (good || r.status === "holds_numerically");
+          verify.statementRefuted = r.status === "false";
+        } else {
+          const ans = m.kind === "mini_check" && m.item.type === "mcq" && Array.isArray(m.item.choices) ? m.item.choices[Number(m.item.answer)] : m.item.answer;
+          const ev = extremumVerdict(m.item.engine, ans, r);
+          m.item.keyCheck = (bad || ev === "mismatch") ? "wrong" : (good && (m.item.engine.kind !== "extremum" || ev === "match")) ? "checked" : "unchecked";
+        }
+      });
+    },
 
-      if (tasks.length && ALG.state !== "failed") {
-        const out = await ALG.run({ mode: "solve", tasks, seconds: Math.min(35, 6 + 4 * tasks.length) }, 80000);
-        map.forEach((m, i) => {
-          const r = out && out.results && out.results[i];
-          if (!r) return;
-          const cc = r.claim_check;
-          const bad = (r.status === "false") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
-          const good = ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status);
-          if (m.kind === "statement") {
-            verify.statementOk = !bad && (good || r.status === "holds_numerically");
-          } else {
-            m.item.keyCheck = bad ? "wrong" : good ? "checked" : "unchecked";
-            if (m.kind === "example" && good && !bad) verify.examplesChecked++;
-          }
-        });
-      }
+    // What the engines really established, for the badge (never "checked" when something was not)
+    trustOf(ls) {
+      const v = ls.verify || {};
+      const vi = /vietnamese/i.test(String(ls.lang || "")) || (typeof uiVi === "function" && uiVi());
+      const why = [];
+      if (v.statementOk !== true) why.push(vi ? "phát biểu chưa kiểm được bằng engine" : "the statement couldn't be checked by the engine");
+      if (!v.stepCheckRan) why.push(vi ? "chưa kiểm được từng bước của chứng minh và ví dụ" : "the proof and examples weren't checked step by step");
+      if (v.stepsFalse) why.push(vi ? "còn " + v.stepsFalse + " bước engine thấy sai" : v.stepsFalse + " step(s) the engine found false remain");
+      const unchecked = (ls.examples || []).filter((ex) => ex && ex.keyCheck !== "checked").length;
+      if (unchecked) why.push(vi ? unchecked + " ví dụ có đáp số chưa kiểm được" : unchecked + " example answer(s) not checkable");
+      if ((v.kbViolations || []).length) why.push((vi ? "dùng kiến thức ngoài những gì em đã học: " : "uses methods outside what you've learnt: ") + v.kbViolations.slice(0, 3).join(", "));
+      return { full: !why.length, why };
+    },
+
+    async verifyLesson(lesson, R, signal) {
+      const verify = { statementOk: null, statementRefuted: false, examplesChecked: 0, examplesDropped: 0, stepsFalse: 0, stepCheckRan: false, repaired: false, kbViolations: [] };
+      const bgText = (R && R.ctx && R.ctx.bg) || (el.background && el.background.value) || "";
+
+      // 1. Numerically / symbolically check statement + every worked example & mini_check with engine tasks
+      try { await this.checkAnswers(lesson, true, verify); } catch (e) {}
+      if (verify.statementRefuted) { lesson.verify = verify; return lesson; }
+      verify.examplesChecked = (lesson.examples || []).filter((ex) => ex && ex.keyCheck === "checked").length;
 
       // Drop any worked example or mini_check item whose answer was refuted by the engine (Rule 3)
       const beforeEx = (lesson.examples || []).length;
@@ -236,6 +257,7 @@
         const bundle = "## Proof\n" + (lesson.proof || "") + "\n\n" + (lesson.examples || []).map((ex, i) => "## Example " + (i + 1) + "\n" + ex.q + "\n" + ex.solution).join("\n\n");
         try {
           const steps = await stepCheckCore(fakeR, bundle, sig, bundle, false);
+          verify.stepCheckRan = Array.isArray(steps);
           const badSteps = (steps || []).filter((st) => st && st.status === "false");
           verify.stepsFalse = badSteps.length;
           if (badSteps.length && sample) {
@@ -250,7 +272,15 @@
             const fixed = parseJsonTag(rep.text, "repair");
             if (fixed && typeof fixed === "object") {
               if (fixed.proof) lesson.proof = fixed.proof;
-              if (Array.isArray(fixed.examples)) lesson.examples = fixed.examples;
+              if (Array.isArray(fixed.examples)) {
+                lesson.examples = fixed.examples;
+                // the repair may change answers: check them again and drop refuted ones (Rule 3)
+                try { await this.checkAnswers({ examples: lesson.examples }, false, verify); } catch (e) {}
+                const nb = lesson.examples.length;
+                lesson.examples = lesson.examples.filter((ex) => ex && ex.keyCheck !== "wrong");
+                verify.examplesDropped += nb - lesson.examples.length;
+                verify.examplesChecked = lesson.examples.filter((ex) => ex.keyCheck === "checked").length;
+              }
               verify.repaired = true;
               // Re-check repaired bundle; if still false, drop examples that fail
               const bundle2 = "## Proof\n" + (lesson.proof || "") + "\n\n" + (lesson.examples || []).map((ex, i) => "## Example " + (i + 1) + "\n" + ex.q + "\n" + ex.solution).join("\n\n");
@@ -258,13 +288,15 @@
               const stillBad = (steps2 || []).filter((st) => st && st.status === "false");
               if (stillBad.length) {
                 const badText = stillBad.map((s) => Hub.norm(s.say || "")).filter(Boolean);
+                let dropped = 0;
                 lesson.examples = (lesson.examples || []).filter((ex) => {
                   const exNorm = Hub.norm((ex.q || "") + " " + (ex.solution || ""));
                   const hit = badText.some((b) => b.length >= 6 && exNorm.includes(b));
-                  if (hit) verify.examplesDropped++;
+                  if (hit) { verify.examplesDropped++; dropped++; }
                   return !hit;
                 });
-                verify.stepsFalse = stillBad.length;
+                // false steps not inside a dropped example are in the proof: they stay counted (badge says so)
+                verify.stepsFalse = Math.max(0, stillBad.length - dropped);
               } else {
                 verify.stepsFalse = 0;
               }
@@ -315,6 +347,10 @@
         this.statusMsg = uiL("Engine đang kiểm chứng định lý, ví dụ và từng bước giải…", "Engine is checking the statement, worked examples, and steps…");
         this.renderHubSection();
         await this.verifyLesson(lesson, R, null);
+        if (lesson.verify && lesson.verify.statementRefuted) {
+          this.statusMsg = uiL("Engine thấy phát biểu của phương pháp này SAI nên bài học đã bị huỷ. Bấm thử lại nhé.", "The engine found this method's statement FALSE, so the lesson was discarded. Please try again.");
+          return null;
+        }
         lesson.seconds = Math.round((Date.now() - t0) / 100) / 10;
         this.list = [lesson].concat(this.list.filter((x) => x.cacheKey !== lesson.cacheKey)).slice(0, this.MAX);
         this.activeId = lesson.id;
@@ -543,11 +579,12 @@
           headRow.appendChild(rb);
         }
         const vb = document.createElement("span");
-        vb.className = "badge ok";
+        const trust = this.trustOf(ls);
+        vb.className = trust.full ? "badge ok" : "badge";
         const dropped = (ls.verify && ls.verify.examplesDropped) || 0;
-        vb.textContent = vi
-          ? ("Đã kiểm tra bằng engine" + (dropped ? " · đã loại " + dropped + " ví dụ sai" : ""))
-          : ("Checked by the engine" + (dropped ? " · dropped " + dropped + " bad example(s)" : ""));
+        vb.textContent = (trust.full ? (vi ? "Đã kiểm tra bằng engine" : "Checked by the engine") : (vi ? "Kiểm tra một phần" : "Partly checked")) +
+          (dropped ? (vi ? " · đã loại " + dropped + " ví dụ sai" : " · dropped " + dropped + " bad example(s)") : "");
+        if (!trust.full) vb.title = trust.why.join("\n");
         headRow.appendChild(vb);
         const openBtn = document.createElement("button");
         openBtn.type = "button"; openBtn.className = "ghost small";
@@ -558,6 +595,12 @@
         card.appendChild(headRow);
 
         if (isOpen) {
+          if (!trust.full) {
+            const w = document.createElement("p");
+            w.className = "footnote";
+            w.textContent = (vi ? "Lưu ý: " : "Note: ") + trust.why.join("; ") + ".";
+            card.appendChild(w);
+          }
           const actions = document.createElement("div");
           actions.className = "coach-actions";
           const pdfB = document.createElement("button");

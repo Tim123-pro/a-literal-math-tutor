@@ -14,8 +14,11 @@ Verifies against the real SymPy algebra engine (via dev-tests/server2.py):
   7. Both Vietnamese and English UI labels work.
   8. Reports Claude calls & token counts.
 
-Run (with Playwright + dev-tests/server2.py):
+Run (Playwright + Chrome, engine server dev-tests/server2.py on 8766; index.html copied to
+/home/claude/math-path-tutor.html and dev-tests/harness.js.html to /home/claude/tests/, as for the other e2e tests):
     python3 dev-tests/homework-eval/e2e_lesson.py
+(2.19.0: build() argument order, file URL, Chrome path and printed checks fixed; checks for the honest badge and for
+a lesson whose statement the engine refutes added.)
 """
 import json, os, sys
 
@@ -28,6 +31,7 @@ ok = True
 def check(label, cond):
     global ok
     ok = ok and bool(cond)
+    print(("ok   " if cond else "FAIL ") + label, flush=True)
     print(("PASS " if cond else "FAIL ") + label, flush=True)
 
 
@@ -50,7 +54,7 @@ LESSON_WITH_BAD_EXAMPLE_AND_FALSE_STEP = {
             "q": "Find the minimum value of $x^2 + y^2$ given $x + y = 2$.",
             "answer": "2",
             "solution": "By Cauchy-Schwarz, $(1^2+1^2)(x^2+y^2) \\ge (x+y)^2 = 4$, so $x^2+y^2 \\ge 2$. Equality at $x = y = 1$.",
-            "engine": {"kind": "extremum", "vars": ["x", "y"], "goal": "min x**2 + y**2", "given": ["x + y == 2"]}
+            "engine": {"kind": "extremum", "vars": ["x", "y"], "goal": "x**2 + y**2", "want": "min", "given": ["x + y == 2"]}
         },
         {
             "level": "apply",
@@ -64,7 +68,7 @@ LESSON_WITH_BAD_EXAMPLE_AND_FALSE_STEP = {
             "q": "Find the minimum of $a^2 + b^2 + c^2$ given $a + b + c = 3$.",
             "answer": "3",
             "solution": "By Cauchy-Schwarz, $(1^2+1^2+1^2)(a^2+b^2+c^2) \\ge (a+b+c)^2 = 9$, so $a^2+b^2+c^2 \\ge 3$. Equality at $a=b=c=1$.",
-            "engine": {"kind": "extremum", "vars": ["a", "b", "c"], "goal": "min a**2 + b**2 + c**2", "given": ["a + b + c == 3"]}
+            "engine": {"kind": "extremum", "vars": ["a", "b", "c"], "goal": "a**2 + b**2 + c**2", "want": "min", "given": ["a + b + c == 3"]}
         }
     ],
     "mistakes": "Forgetting to check the equality condition $ay = bx$ or squaring inequalities with negative sides.",
@@ -87,7 +91,7 @@ LESSON_WITH_BAD_EXAMPLE_AND_FALSE_STEP = {
             "answer": "8",
             "solution": "$2(x^2+y^2) \\ge (x+y)^2 = 16 \\Rightarrow x^2+y^2 \\ge 8$.",
             "guide": [{"point": "Minimum is 8 at x=y=2", "marks": 1}],
-            "engine": {"kind": "extremum", "vars": ["x", "y"], "goal": "min x**2 + y**2", "given": ["x + y == 4"]}
+            "engine": {"kind": "extremum", "vars": ["x", "y"], "goal": "x**2 + y**2", "want": "min", "given": ["x + y == 4"]}
         },
         {
             "type": "free",
@@ -98,7 +102,7 @@ LESSON_WITH_BAD_EXAMPLE_AND_FALSE_STEP = {
             "answer": "5",
             "solution": "$(3x+4y)^2 \\le 25(x^2+y^2) = 25 \\Rightarrow 3x+4y \\le 5$.",
             "guide": [{"point": "Maximum is 5", "marks": 2}],
-            "engine": {"kind": "extremum", "vars": ["x", "y"], "goal": "max 3*x + 4*y", "given": ["x**2 + y**2 == 1"]}
+            "engine": {"kind": "extremum", "vars": ["x", "y"], "goal": "3*x + 4*y", "want": "max", "given": ["x**2 + y**2 == 1"]}
         }
     ]
 }
@@ -140,11 +144,12 @@ SCENARIO = """(() => {
 
 def main():
     from playwright.sync_api import sync_playwright
-    page_file = build.build(SCENARIO, "test_lesson.html")
-    url = "http://127.0.0.1:8788/" + os.path.basename(page_file)
+    build.build("test_lesson.html", SCENARIO)
+    url = "file:///home/claude/test_lesson.html"
     with sync_playwright() as p:
-        br = p.chromium.launch()
-        pg = br.new_page()
+        br = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox", "--allow-file-access-from-files"])
+        pg = br.new_page(); errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
         # Stub external CDN PDF libraries offline if needed
         pg.goto(url, wait_until="domcontentloaded")
         pg.wait_for_function("() => !document.querySelector('#runBtn').disabled", timeout=15000)
@@ -164,6 +169,8 @@ def main():
         check("seeded wrong worked example (2x+1=7 -> x=10) was dropped", "intentionally wrong" not in body_text and "x = 10" not in body_text)
         check("seeded false proof step was repaired", "falsely claim" not in body_text)
 
+        badge = pg.text_content("#lessonList .badge.ok") if pg.locator("#lessonList .badge.ok").count() else ""   # innerText is upper-cased by CSS
+        check("badge 'Checked by the engine' only when statement, answers and steps all checked", "Checked by the engine" in badge)
         calls_after_first = pg.evaluate("() => window.__calls.length")
         check("calls bounded after lesson + stepCheck + 1 repair", calls_after_first <= 4)
 
@@ -177,10 +184,23 @@ def main():
         status_text = pg.inner_text("#hubLessonStatus")
         check("reuse shows earlier-lesson notice", ("earlier lesson" in status_text.lower()) or ("bài học trước" in status_text.lower()))
 
-        # Switch UI to Vietnamese and verify localized labels
-        pg.select_option("#lang", "vi")
-        pg.wait_for_timeout(200)
-        check("VI UI title renders", "Bài học mới" in pg.inner_text("#hubLessonsTitle"))
+        # A lesson whose statement the engine refutes is discarded, not shown or saved
+        pg.evaluate("""() => { const r = window.__SCENARIO.routes.find((x) => x[0].startsWith("Write a personalized"));
+          const L = JSON.parse(r[1].slice(8, -9)); L.method = "Fake inequality"; L.statement_engine = {kind: "prove", vars: ["a", "b"], goal: "a**2 + b**2 >= 3*a*b", given: []};
+          r[1] = "<lesson>" + JSON.stringify(L) + "</lesson>"; }""")
+        cards = "() => document.querySelectorAll('#lessonList .lesson-card').length"
+        n_before = pg.evaluate(cards)
+        pg.click("#hubNewLessonBtn")
+        pg.fill("#lessonCustomInput", "Fake inequality")
+        pg.click("#lessonCustomGo")
+        pg.wait_for_function("() => /FALSE|SAI/.test(document.querySelector('#hubLessonStatus').textContent)", timeout=60000)
+        check("refuted statement: lesson discarded with a message", pg.evaluate(cards) == n_before)
+
+        # Vietnamese UI (the language select lives in Settings)
+        pg.evaluate("() => { const s = document.querySelector('#uiLang'); s.value = 'vi'; s.dispatchEvent(new Event('change', {bubbles: true})); }")
+        pg.wait_for_timeout(300)
+        check("VI UI title renders", "Bài học" in pg.inner_text("#hubLessonsTitle"))
+        check("no page errors", not errs)
 
         calls = pg.evaluate("() => window.__calls")
         tot_in = sum(c.get("in_tokens", len(c.get("prompt", "")) // 4) for c in calls)

@@ -81,8 +81,9 @@
           const r = out && out.results && out.results[i];
           if (!r) { it.keyCheck = "unchecked"; return; }
           const cc = r.claim_check;
-          const bad = (r.status === "false" && it.engine.kind === "prove") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false));
-          it.keyCheck = bad ? "wrong" : ["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status) ? "checked" : "unchecked";
+          const ev = extremumVerdict(it.engine, it.type === "mcq" && Array.isArray(it.choices) ? it.choices[Number(it.answer)] : it.answer, r);
+          const bad = (r.status === "false" && it.engine.kind === "prove") || (cc && ((cc.invalid && cc.invalid.length) || cc.matches === false || cc.count_matches === false)) || ev === "mismatch";
+          it.keyCheck = bad ? "wrong" : (["solved_exact", "proven", "value_exact", "value_proven", "value_recognised", "solved_recognised", "proven_none", "solved_search", "computed"].includes(r.status) && (it.engine.kind !== "extremum" || ev === "match")) ? "checked" : "unchecked";
           if (bad) it.engineAnswer = r.answer_latex || "";
         });
       }
@@ -157,12 +158,14 @@
         }
       }
       A.result = g; A.attempts = (A.attempts || 0) + 1;
-      if (typeof Learner !== "undefined" && Learner) {
-        const li = parseInt(String(key).split(":")[0], 10);
-        const lv = (P.set && P.set.levels && P.set.levels[li] && P.set.levels[li].level) || "apply";
-        Learner.recordPracticeResult(R, item, lv, item.marks ? g.score / item.marks : 0, A.hints || 0);
-      }
-      if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestPractice(R, item, g);
+      try {
+        if (typeof Learner !== "undefined" && Learner) {
+          const li = parseInt(String(key).split(":")[0], 10);
+          const lv = (P.set && P.set.levels && P.set.levels[li] && P.set.levels[li].level) || "apply";
+          Learner.recordPracticeResult(R, item, lv, item.marks ? g.score / item.marks : 0, A.hints || 0);
+        }
+        if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestPractice(R, item, g);
+      } catch (e) {}
     } catch (e) {
       A.error = e && e.code === "bad_output" ? T(R, "Chưa chấm được, bấm Nộp lại nhé.", "Couldn't grade it; press Submit again.") : errorCopy(e).replace(" What finished is kept; press Build my path to try again.", "");
     }
@@ -208,7 +211,7 @@
             if (A.result) { b.disabled = true; if (ci === it.answer) b.classList.add("right"); else if (ci === A.pick) b.classList.add("wrong"); }
             b.addEventListener("click", () => {
               A.pick = ci; A.result = { correct: ci === Number(it.answer) };
-              if (typeof Learner !== "undefined") Learner.recordPracticeResult(R, it, L.level || "know", A.result.correct ? 1 : 0, 0);
+              try { if (typeof Learner !== "undefined") Learner.recordPracticeResult(R, it, L.level || "know", A.result.correct ? 1 : 0, 0); } catch (e) {}
               saveRunSoon(R); renderPractice(R);
             });
             ol.appendChild(b);
