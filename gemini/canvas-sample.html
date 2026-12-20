@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ask Gemini</title>
+    <!-- Load Inter font for clean typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans min-h-screen flex items-center justify-center p-4 sm:p-6 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- Main App Card -->
+    <main class="w-full max-w-xl bg-white rounded-3xl shadow-sm border border-slate-200/80 p-6 sm:p-8 transition-all">
+        
+        <!-- Header -->
+        <header class="mb-6 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+                    <!-- Sparkle Icon -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-semibold tracking-tight text-slate-900">Ask Gemini</h1>
+                    <p class="text-sm text-slate-500">Type a question below and press Enter or click Ask.</p>
+                </div>
+            </div>
+
+            <!-- Unobtrusive API Key Settings Toggle -->
+            <button
+                id="settings-toggle-btn"
+                type="button"
+                title="Optional API Key Settings"
+                aria-expanded="false"
+                aria-controls="api-key-panel"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all shrink-0"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+                </svg>
+                <span class="hidden sm:inline">API Key</span>
+                <span id="key-status-dot" class="hidden w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            </button>
+        </header>
+
+        <!-- Optional API Key Settings Panel (Hidden by default) -->
+        <div id="api-key-panel" class="hidden mb-6 rounded-2xl bg-slate-50 border border-slate-200/80 p-4 transition-all">
+            <div class="flex items-center justify-between mb-2">
+                <label for="api-key-input" class="text-xs font-semibold text-slate-700">Custom Gemini API Key (Optional)</label>
+                <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-600 hover:text-indigo-700 hover:underline">Get a key &rarr;</a>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Leave blank to use the built-in service. Add your own key as a fallback if you see a 403 permission error.</p>
+            <div class="flex gap-2">
+                <input
+                    id="api-key-input"
+                    type="password"
+                    placeholder="Paste your Gemini API key..."
+                    class="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/10"
+                />
+                <button
+                    id="save-key-btn"
+                    type="button"
+                    class="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors"
+                >Save</button>
+                <button
+                    id="clear-key-btn"
+                    type="button"
+                    class="hidden rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 transition-colors"
+                >Clear</button>
+            </div>
+        </div>
+
+        <!-- Question Input Form -->
+        <form id="ask-form" class="space-y-3">
+            <div class="relative">
+                <label for="question-input" class="sr-only">Your question</label>
+                <textarea
+                    id="question-input"
+                    rows="3"
+                    placeholder="What would you like to know?"
+                    class="w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-4 py-3.5 text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all resize-none text-base"
+                    required
+                ></textarea>
+            </div>
+
+            <div class="flex items-center justify-between gap-3">
+                <span class="text-xs text-slate-400 hidden sm:inline">Press <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-500 font-sans">Enter</kbd> to send</span>
+                <button
+                    id="submit-btn"
+                    type="submit"
+                    class="w-full sm:w-auto ml-auto inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-indigo-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                >
+                    <span>Ask Gemini</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                </button>
+            </div>
+        </form>
+
+        <!-- Output Section (Hidden until first interaction) -->
+        <section id="output-section" class="mt-6 pt-6 border-t border-slate-100 hidden" aria-live="polite">
+            
+            <!-- Loading State -->
+            <div id="loading-indicator" class="hidden items-center gap-3 text-slate-500 py-2">
+                <div class="flex space-x-1.5">
+                    <div class="w-2 h-2 bg-indigo-500 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
+                    <div class="w-2 h-2 bg-indigo-500 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
+                    <div class="w-2 h-2 bg-indigo-500 rounded-full animate-bounce"></div>
+                </div>
+                <span class="text-sm font-medium">Thinking...</span>
+            </div>
+
+            <!-- Error Message Box -->
+            <div id="error-box" class="hidden rounded-2xl bg-red-50 border border-red-100 p-4 text-sm text-red-700">
+                <div class="flex items-start gap-2.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-red-500 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <p id="error-text">Something went wrong. Please try again.</p>
+                </div>
+            </div>
+
+            <!-- Answer Display -->
+            <div id="answer-box" class="hidden">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Answer</div>
+                <div id="answer-text" class="text-slate-700 leading-relaxed whitespace-pre-wrap text-base"></div>
+            </div>
+
+        </section>
+    </main>
+
+    <script>
+        // DOM Elements
+        const form = document.getElementById('ask-form');
+        const input = document.getElementById('question-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const outputSection = document.getElementById('output-section');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const errorBox = document.getElementById('error-box');
+        const errorText = document.getElementById('error-text');
+        const answerBox = document.getElementById('answer-box');
+        const answerText = document.getElementById('answer-text');
+
+        // Optional API Key Panel Elements
+        const settingsToggleBtn = document.getElementById('settings-toggle-btn');
+        const apiKeyPanel = document.getElementById('api-key-panel');
+        const apiKeyInput = document.getElementById('api-key-input');
+        const saveKeyBtn = document.getElementById('save-key-btn');
+        const clearKeyBtn = document.getElementById('clear-key-btn');
+        const keyStatusDot = document.getElementById('key-status-dot');
+
+        // Gemini API Configuration
+        const apiKey = ""; // Provided automatically at runtime
+        const STORAGE_KEY = 'ask_gemini_custom_api_key';
+        let customApiKey = '';
+
+        // Load any saved fallback key from localStorage
+        try {
+            customApiKey = localStorage.getItem(STORAGE_KEY) || '';
+        } catch (e) {
+            customApiKey = '';
+        }
+
+        function updateKeyUI() {
+            apiKeyInput.value = customApiKey;
+            if (customApiKey) {
+                keyStatusDot.classList.remove('hidden');
+                clearKeyBtn.classList.remove('hidden');
+            } else {
+                keyStatusDot.classList.add('hidden');
+                clearKeyBtn.classList.add('hidden');
+            }
+        }
+
+        function toggleApiKeyPanel(forceOpen = null) {
+            const shouldOpen = forceOpen !== null ? forceOpen : apiKeyPanel.classList.contains('hidden');
+            if (shouldOpen) {
+                apiKeyPanel.classList.remove('hidden');
+                settingsToggleBtn.setAttribute('aria-expanded', 'true');
+            } else {
+                apiKeyPanel.classList.add('hidden');
+                settingsToggleBtn.setAttribute('aria-expanded', 'false');
+            }
+        }
+
+        settingsToggleBtn.addEventListener('click', () => toggleApiKeyPanel());
+
+        saveKeyBtn.addEventListener('click', () => {
+            customApiKey = apiKeyInput.value.trim();
+            try {
+                if (customApiKey) {
+                    localStorage.setItem(STORAGE_KEY, customApiKey);
+                } else {
+                    localStorage.removeItem(STORAGE_KEY);
+                }
+            } catch (e) {
+                // Ignore storage restrictions
+            }
+            updateKeyUI();
+            toggleApiKeyPanel(false);
+        });
+
+        clearKeyBtn.addEventListener('click', () => {
+            customApiKey = '';
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+            } catch (e) {
+                // Ignore storage restrictions
+            }
+            updateKeyUI();
+        });
+
+        updateKeyUI();
+
+        /**
+         * Calls the Gemini API with exponential backoff retry logic.
+         * @param {string} userQuery - The question typed by the user.
+         * @returns {Promise<string>} - The generated text response.
+         */
+        async function fetchGeminiAnswer(userQuery) {
+            const activeKey = customApiKey || apiKey;
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${activeKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: {
+                    parts: [{ text: "Provide clear, concise, and helpful answers." }]
+                }
+            };
+
+            const maxRetries = 3;
+            let delay = 1000;
+
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        // Retry on rate limits (429) or server errors (5xx)
+                        if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            delay *= 2;
+                            continue;
+                        }
+
+                        // Extract detailed error message from API response if available
+                        let detail = '';
+                        try {
+                            const errJson = await response.json();
+                            detail = errJson?.error?.message || '';
+                        } catch (_) {}
+
+                        if (response.status === 403) {
+                            toggleApiKeyPanel(true);
+                            apiKeyInput.focus();
+                            throw new Error(`Permission denied (403)${detail ? ': ' + detail : ''}. You can paste your own Gemini API key in the panel above to continue.`);
+                        }
+
+                        throw new Error(`Request failed (${response.status})${detail ? ': ' + detail : '. Please try again.'}`);
+                    }
+
+                    const result = await response.json();
+                    const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                    if (!text) {
+                        throw new Error("Received an empty response from Gemini.");
+                    }
+
+                    return text;
+                } catch (err) {
+                    if (attempt < maxRetries && err.name === 'TypeError') {
+                        // Network error retry
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                        continue;
+                    }
+                    throw err;
+                }
+            }
+        }
+
+        /**
+         * Updates the UI state cleanly.
+         */
+        function setUIState(state, message = '') {
+            outputSection.classList.remove('hidden');
+            loadingIndicator.classList.add('hidden');
+            loadingIndicator.classList.remove('flex');
+            errorBox.classList.add('hidden');
+            answerBox.classList.add('hidden');
+
+            if (state === 'loading') {
+                submitBtn.disabled = true;
+                input.disabled = true;
+                loadingIndicator.classList.remove('hidden');
+                loadingIndicator.classList.add('flex');
+            } else if (state === 'error') {
+                submitBtn.disabled = false;
+                input.disabled = false;
+                errorText.textContent = message;
+                errorBox.classList.remove('hidden');
+            } else if (state === 'success') {
+                submitBtn.disabled = false;
+                input.disabled = false;
+                answerText.textContent = message;
+                answerBox.classList.remove('hidden');
+            }
+        }
+
+        /**
+         * Handles form submission.
+         */
+        async function handleAsk(event) {
+            event.preventDefault();
+            const question = input.value.trim();
+            if (!question) return;
+
+            setUIState('loading');
+
+            try {
+                const answer = await fetchGeminiAnswer(question);
+                setUIState('success', answer);
+            } catch (error) {
+                setUIState('error', error.message || "Unable to reach Gemini right now. Please try again.");
+            } finally {
+                input.focus();
+            }
+        }
+
+        // Submit on button click
+        form.addEventListener('submit', handleAsk);
+
+        // Submit on Enter key (allow Shift+Enter for new lines)
+        input.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                if (!submitBtn.disabled && input.value.trim()) {
+                    form.requestSubmit();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
