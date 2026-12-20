@@ -57,6 +57,7 @@
       if (!s || typeof s !== "object") return { type: "OBJECT", properties: {} };
       const out = {};
       if (s.type) out.type = String(s.type).toUpperCase();
+      if (s.nullable === true) out.nullable = true;
       if (s.description) out.description = String(s.description);
       if (Array.isArray(s.enum)) out.enum = s.enum.slice();
       if (s.properties && typeof s.properties === "object") {
@@ -291,6 +292,17 @@
         })
       }] : undefined;
 
+      // Structured output via Gemini responseSchema (when no function-calling tools are attached)
+      let schemaTag = null;
+      if (o.schema && !toolsPayload) {
+        const schemaObj = (o.schema && o.schema.schema && typeof o.schema.schema === "object") ? o.schema.schema : o.schema;
+        schemaTag = (o.schema && typeof o.schema.tag === "string") ? o.schema.tag : null;
+        if (schemaObj && typeof schemaObj === "object") {
+          generationConfig.responseMimeType = "application/json";
+          generationConfig.responseSchema = sanitizeSchema(schemaObj);
+        }
+      }
+
       const useStream = typeof o.onText === "function";
       const usageAcc = { input_tokens: 0, output_tokens: 0, thoughts_tokens: 0 };
       let combinedText = "";
@@ -319,8 +331,15 @@
           if (!combinedText.trim()) {
             throw Object.assign(new Error("Gemini returned an empty response"), { code: "empty_completion", reason: info.reason || "empty" });
           }
+          let finalText = combinedText;
+          if (schemaTag) {
+            const openRe = new RegExp("<" + schemaTag + ">", "i");
+            if (!openRe.test(finalText)) {
+              finalText = "<" + schemaTag + ">" + finalText.trim() + "</" + schemaTag + ">";
+            }
+          }
           return {
-            text: combinedText,
+            text: finalText,
             usage: { input_tokens: usageAcc.input_tokens, output_tokens: usageAcc.output_tokens },
             model: modelSpec.id,
             modelApplied: true

@@ -331,7 +331,7 @@
       this.renderHubSection();
       const t0 = Date.now();
       try {
-        const opts = R ? modelOptsFor(R, { effort: "medium", cache: false }) : lightOpts({ effort: "medium", cache: false });
+        const opts = R ? modelOptsFor(R, { effort: "medium", cache: false, schema: SCHEMAS.lesson }) : lightOpts({ effort: "medium", cache: false, schema: SCHEMAS.lesson });
         const res = await sample(this.lessonPrompt(name, R, lang), opts);
         const parsed = parseJsonTag(res.text, "lesson");
         if (!parsed || !parsed.statement) throw { code: "bad_output" };
@@ -664,7 +664,7 @@
                 } else if (sample) {
                   go.disabled = true;
                   try {
-                    const res = await sample(practiceGradePrompt({ lang: ls.lang }, it, ta.value.trim()), lightOpts({ effort: "low", cache: false }));
+                    const res = await sample(practiceGradePrompt({ lang: ls.lang }, it, ta.value.trim()), lightOpts({ effort: "low", cache: false, schema: SCHEMAS.result }));
                     const g = parseJsonTag(res.text, "result");
                     A.result = g || { score: 0, verdict: "wrong", feedback: "" };
                   } catch (e) { A.result = { score: 0, verdict: "wrong", feedback: "" }; }

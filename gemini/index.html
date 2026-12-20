@@ -19978,6 +19978,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (!s || typeof s !== "object") return { type: "OBJECT", properties: {} };
       const out = {};
       if (s.type) out.type = String(s.type).toUpperCase();
+      if (s.nullable === true) out.nullable = true;
       if (s.description) out.description = String(s.description);
       if (Array.isArray(s.enum)) out.enum = s.enum.slice();
       if (s.properties && typeof s.properties === "object") {
@@ -20212,6 +20213,17 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         })
       }] : undefined;
 
+      // Structured output via Gemini responseSchema (when no function-calling tools are attached)
+      let schemaTag = null;
+      if (o.schema && !toolsPayload) {
+        const schemaObj = (o.schema && o.schema.schema && typeof o.schema.schema === "object") ? o.schema.schema : o.schema;
+        schemaTag = (o.schema && typeof o.schema.tag === "string") ? o.schema.tag : null;
+        if (schemaObj && typeof schemaObj === "object") {
+          generationConfig.responseMimeType = "application/json";
+          generationConfig.responseSchema = sanitizeSchema(schemaObj);
+        }
+      }
+
       const useStream = typeof o.onText === "function";
       const usageAcc = { input_tokens: 0, output_tokens: 0, thoughts_tokens: 0 };
       let combinedText = "";
@@ -20240,8 +20252,15 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           if (!combinedText.trim()) {
             throw Object.assign(new Error("Gemini returned an empty response"), { code: "empty_completion", reason: info.reason || "empty" });
           }
+          let finalText = combinedText;
+          if (schemaTag) {
+            const openRe = new RegExp("<" + schemaTag + ">", "i");
+            if (!openRe.test(finalText)) {
+              finalText = "<" + schemaTag + ">" + finalText.trim() + "</" + schemaTag + ">";
+            }
+          }
           return {
-            text: combinedText,
+            text: finalText,
             usage: { input_tokens: usageAcc.input_tokens, output_tokens: usageAcc.output_tokens },
             model: modelSpec.id,
             modelApplied: true
@@ -20529,6 +20548,403 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
 
   const Platform = createPlatform(PLATFORM_MODELS_CONFIG);
+  // ---------- structured output schemas for JSON-in-tag replies (Job 25) ----------
+  // Passed via `opts.schema` to `sample(prompt, opts)`:
+  //   - Ignored/stripped by `src/platform/claude.js` (zero change to Claude build).
+  //   - Sent as `responseMimeType: "application/json"` + `responseSchema` by `src/platform/gemini-api.js`,
+  //     which wraps the returned valid JSON back into `<tag>...</tag>` transparently so callers stay unchanged.
+  const SCHEMA_ENGINE_TASK = {
+    type: "object",
+    nullable: true,
+    properties: {
+      kind: { type: "string" },
+      part: { type: "string" },
+      vars: { type: "array", items: { type: "string" } },
+      goal: { type: "string" },
+      equations: { type: "array", items: { type: "string" } },
+      given: { type: "array", items: { type: "string" } },
+      sense: { type: "string" },
+      want: { type: "string" },
+      param: { type: "string" },
+      claim: { type: "string" },
+      plain: { type: "string" }
+    }
+  };
+
+  const SCHEMA_PRACTICE_ITEM = {
+    type: "object",
+    properties: {
+      type: { type: "string" },
+      level: { type: "string" },
+      q: { type: "string" },
+      choices: { type: "array", items: { type: "string" } },
+      answer: { type: "string" },
+      why: { type: "string" },
+      marks: { type: "number" },
+      hints: { type: "array", items: { type: "string" } },
+      solution: { type: "string" },
+      guide: {
+        type: "array",
+        items: { type: "object", properties: { point: { type: "string" }, marks: { type: "number" } }, required: ["point", "marks"] }
+      },
+      engine: SCHEMA_ENGINE_TASK
+    },
+    required: ["q"]
+  };
+
+  const SCHEMAS = {
+    // 1. Grading Works paper grade (`10-grading-works.js`: 2 call sites)
+    gw_grade: {
+      tag: "grade",
+      schema: {
+        type: "object",
+        properties: {
+          addressed_to_grader: { type: "array", items: { type: "string" } },
+          questions: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                q: { type: "string" },
+                parts: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      part: { type: "string" },
+                      awarded: { type: "number" },
+                      max: { type: "number" },
+                      basis: { type: "string" },
+                      route: { type: "string" },
+                      reaches_goal: { type: "boolean" },
+                      corrected: { type: "string" },
+                      items: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            point: { type: "string" },
+                            awarded: { type: "number" },
+                            max: { type: "number" },
+                            where: { type: "string" },
+                            comment: { type: "string" }
+                          },
+                          required: ["awarded", "max"]
+                        }
+                      },
+                      mistakes: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            kind: { type: "string" },
+                            where: { type: "string" },
+                            what: { type: "string" }
+                          },
+                          required: ["what"]
+                        }
+                      }
+                    },
+                    required: ["part", "awarded"]
+                  }
+                }
+              },
+              required: ["q", "parts"]
+            }
+          },
+          summary: { type: "string" }
+        },
+        required: ["questions"]
+      }
+    },
+
+    // 2. Grade my work student grade (`12-grade-my-work.js`: 1 call site)
+    student_grade: {
+      tag: "grade",
+      schema: {
+        type: "object",
+        properties: {
+          parts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                part: { type: "string" },
+                max: { type: "number" },
+                score: { type: "number" },
+                direction: { type: "string" },
+                method: { type: "string" },
+                items: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      max: { type: "number" },
+                      awarded: { type: "number" },
+                      where: { type: "string" },
+                      comment: { type: "string" }
+                    },
+                    required: ["awarded", "max"]
+                  }
+                }
+              },
+              required: ["part", "score"]
+            }
+          },
+          errors: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                where: { type: "string" },
+                severity: { type: "string" },
+                what: { type: "string" },
+                fix: { type: "string" }
+              },
+              required: ["what"]
+            }
+          },
+          wordy: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                where: { type: "string" },
+                original: { type: "string" },
+                concise: { type: "string" }
+              }
+            }
+          },
+          summary: { type: "string" }
+        },
+        required: ["parts", "summary"]
+      }
+    },
+
+    // 3. Practice / lesson mini-check / homework item grading (`11-practice.js`, `23-lessons.js`, `25-homework.js`: 3 call sites)
+    result: {
+      tag: "result",
+      schema: {
+        type: "object",
+        properties: {
+          score: { type: "number" },
+          verdict: { type: "string", enum: ["correct", "partial", "wrong"] },
+          final_answer: { type: "string" },
+          feedback: { type: "string" },
+          missing: { type: "array", items: { type: "string" } },
+          wrong_line: { type: "string" },
+          fix: { type: "string" },
+          next_step: { type: "string" }
+        },
+        required: ["score", "verdict", "feedback"]
+      }
+    },
+
+    // 4. Practice set generation (`11-practice.js`: 1 call site)
+    practice: {
+      tag: "practice",
+      schema: {
+        type: "object",
+        properties: {
+          levels: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                level: { type: "string" },
+                items: { type: "array", items: SCHEMA_PRACTICE_ITEM }
+              },
+              required: ["level", "items"]
+            }
+          }
+        },
+        required: ["levels"]
+      }
+    },
+
+    // 4b. Practice item repair (`11-practice.js`: 1 call site)
+    practice_repair: {
+      tag: "practice",
+      schema: {
+        type: "object",
+        properties: {
+          items: { type: "array", items: SCHEMA_PRACTICE_ITEM }
+        },
+        required: ["items"]
+      }
+    },
+
+    // 5. Teacher grading rules list (`10-grading-works.js`: 2 call sites)
+    rules: {
+      tag: "rules",
+      schema: {
+        type: "array",
+        items: { type: "string" }
+      }
+    },
+
+    // 6. Double-grading adjudicator (`10-grading-works.js`: 1 call site)
+    adjudicate: {
+      tag: "adjudicate",
+      schema: {
+        type: "object",
+        properties: {
+          parts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                q: { type: "string" },
+                part: { type: "string" },
+                pick: { type: "string", enum: ["first", "second", "unsure"] },
+                why: { type: "string" }
+              },
+              required: ["q", "part", "pick", "why"]
+            }
+          }
+        },
+        required: ["parts"]
+      }
+    },
+
+    // 7. Mark scheme / rubric (`12-grade-my-work.js`: 1 call site)
+    rubric: {
+      tag: "rubric",
+      schema: {
+        type: "object",
+        properties: {
+          total: { type: "number" },
+          parts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                part: { type: "string" },
+                marks: { type: "number" },
+                items: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      marks: { type: "number" },
+                      idea: { type: "string" }
+                    },
+                    required: ["id", "marks", "idea"]
+                  }
+                }
+              },
+              required: ["part", "marks", "items"]
+            }
+          }
+        },
+        required: ["total", "parts"]
+      }
+    },
+
+    // 8. Step-by-step claim breakdown (`15-step-check.js`: called on every Normal/Deep/Grade/Lesson run when !wantFigure)
+    steps: {
+      tag: "steps",
+      schema: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            part: { type: "string" },
+            say: { type: "string" },
+            check: { type: "string", enum: ["geo", "alg", "none"] },
+            pred: { type: "string" },
+            task: SCHEMA_ENGINE_TASK
+          },
+          required: ["say", "check"]
+        }
+      }
+    },
+
+    // 9. Personalized 7-section lesson (`23-lessons.js`: 1 call site)
+    lesson: {
+      tag: "lesson",
+      schema: {
+        type: "object",
+        properties: {
+          method: { type: "string" },
+          prereqs: { type: "array", items: { type: "string" } },
+          why: { type: "string" },
+          statement: { type: "string" },
+          statement_engine: SCHEMA_ENGINE_TASK,
+          proof: { type: "string" },
+          recognise: { type: "string" },
+          examples: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                level: { type: "string" },
+                q: { type: "string" },
+                answer: { type: "string" },
+                solution: { type: "string" },
+                engine: SCHEMA_ENGINE_TASK
+              },
+              required: ["q", "answer", "solution"]
+            }
+          },
+          mistakes: { type: "string" },
+          mini_check: { type: "array", items: SCHEMA_PRACTICE_ITEM }
+        },
+        required: ["method", "why", "statement", "proof", "recognise", "examples", "mistakes", "mini_check"]
+      }
+    },
+
+    // 10. Batched homework generation (`25-homework.js`: 1 call site)
+    homework: {
+      tag: "homework",
+      schema: {
+        type: "object",
+        properties: {
+          items: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                slot: { type: "number" },
+                level: { type: "string" },
+                marks: { type: "number" },
+                q: { type: "string" },
+                hints: { type: "array", items: { type: "string" } },
+                answer: { type: "string" },
+                solution: { type: "string" },
+                engine: SCHEMA_ENGINE_TASK
+              },
+              required: ["q", "answer", "solution"]
+            }
+          }
+        },
+        required: ["items"]
+      }
+    },
+
+    // Bonus lightweight JSON callers (`24-mistakes.js`, `26-homework-hints.js`)
+    tags: {
+      tag: "tags",
+      schema: { type: "array", items: { type: "string" } }
+    },
+    hints: {
+      tag: "hints",
+      schema: { type: "array", items: { type: "string" } }
+    },
+    explain: {
+      tag: "explain",
+      schema: {
+        type: "object",
+        properties: {
+          good: { type: "boolean" },
+          feedback: { type: "string" }
+        },
+        required: ["good", "feedback"]
+      }
+    }
+  };
   // ---------- model choice ----------
   const APP_VERSION = "2.19.0";   // shown in Settings; see CHANGELOG.md (2.19.0: personalized lessons, learner model, homework, mistake drills, teacher assignments)
   const MODELS = Platform.models;
@@ -27701,7 +28117,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const twice = !!(GW.ws.settings && GW.ws.settings.double);
       st.stage = twice ? gwL("Đang chấm hai lần độc lập…", "Grading twice, independently…") : gwL("Đang chấm…", "Grading…"); gwRender();
       const prompt = gwGradePrompt(test, st);
-      const one = () => sample(prompt, modelOptsFor(R0, { effort: "medium", cache: false }))
+      const one = () => sample(prompt, modelOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.gw_grade }))
         .then((res) => { const g = parseJsonTag(res.text, "grade"); if (!g || !Array.isArray(g.questions)) return null; const said = g.addressed_to_grader; const n = gwNormalise(test, g); n.addressed_to_grader = said; return n; })
         .catch((e) => { if (e && isPermanent(e.code)) throw e; return null; });
       const got = (await Promise.all(twice ? [one(), one()] : [one()])).filter(Boolean);
@@ -27715,7 +28131,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         // the marks are on screen meanwhile; the Keep / Use buttons wait (st.busy) until the adjudicator answers
         st.stage = gwL("Trọng tài đang xem " + disputes.length + " ý lệch nhau…", "Adjudicating " + disputes.length + " part(s) that differ…"); gwRender();
         try {
-          const res = await sample(gwAdjudicatePrompt(test, st, disputes), modelOptsFor(R0, { effort: "medium", cache: false }));
+          const res = await sample(gwAdjudicatePrompt(test, st, disputes), modelOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.adjudicate }));
           const v = parseJsonTag(res.text, "adjudicate");
           if (v) gwApplyAdjudication(st.result, v);
         } catch (e) { if (e && isPermanent(e.code)) st.result.double.adjFailed = true; }
@@ -27757,7 +28173,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const gradedTranscriptKey = gwGradeTranscriptKey(st);
       const R0 = gwR(test, st);
       const before = st.result.total;
-      const res = await sample(gwFeedbackPrompt(test, st, fb), modelOptsFor(R0, { effort: "medium", cache: false }));
+      const res = await sample(gwFeedbackPrompt(test, st, fb), modelOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.gw_grade }));
       const g = parseJsonTag(res.text, "grade");
       if (!g || !Array.isArray(g.questions)) throw { code: "bad_output" };
       st.history = (st.history || []).concat([{ at: Date.now(), feedback: fb, before, after: null }]);
@@ -27770,7 +28186,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       gwCalibAdd(P.calib || (P.calib = { n: 0, mean: 0 }), before, st.result.total, Number(st.result.max) || gwTotalMax(test));
       if (remember) {
         st.stage = gwL("Đang ghi nhớ cách chấm của cô…", "Learning from your feedback…"); gwRender();
-        const rr = await sample(gwRulePrompt(fb, before, st.result.total, P), lightOptsFor(R0, { effort: "medium", cache: false }));
+        const rr = await sample(gwRulePrompt(fb, before, st.result.total, P), lightOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.rules }));
         const rules = parseJsonTag(rr.text, "rules");
         (Array.isArray(rules) ? rules : []).filter((x) => typeof x === "string" && x.trim()).slice(0, 4).forEach((text) => P.rules.push({ text: text.trim(), source: "feedback", at: Date.now() }));
       }
@@ -27827,7 +28243,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (notes.trim()) notes.split("\n").map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean).forEach((x) => rulesNew.push(x));
       let all = P.rules.map((r) => r.text).concat(rulesNew);
       if (all.length > 20) {
-        const mr = await sample(gwMergeRulesPrompt(all), lightOptsFor(R0, { effort: "medium", cache: false }));
+        const mr = await sample(gwMergeRulesPrompt(all), lightOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.rules }));
         const merged = parseJsonTag(mr.text, "rules");
         if (Array.isArray(merged) && merged.length) all = merged;
         P.rules = all.map((t) => ({ text: t, source: "merged", at: Date.now() }));
@@ -28710,7 +29126,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (P.busy || !R.solutionFinal) return;
     P.busy = "make"; P.error = ""; renderPractice(R);
     try {
-      const res = await sample(practicePrompt(R.ctx), modelOptsFor(R, { effort: "medium", cache: false }));
+      const res = await sample(practicePrompt(R.ctx), modelOptsFor(R, { effort: "medium", cache: false, schema: SCHEMAS.practice }));
       const set = parseJsonTag(res.text, "practice");
       if (!set || !Array.isArray(set.levels)) throw { code: "bad_output" };
       // check every computable answer key (free-response AND computational MCQ) with the engine;
@@ -28755,7 +29171,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
             "",
             "Write in " + R.ctx.lang + ". OUTPUT only: <practice>{\"items\": [ ... same item JSON schema, one per rejected item in order ... ]}</practice>"
           ].join("\n");
-          const fixRes = await sample(fixPrompt, lightOptsFor(R, { effort: "medium", cache: false }));
+          const fixRes = await sample(fixPrompt, lightOptsFor(R, { effort: "medium", cache: false, schema: SCHEMAS.practice_repair }));
           const fixed = parseJsonTag(fixRes.text, "practice");
           if (fixed && Array.isArray(fixed.items)) {
             const repls = fixed.items.slice(0, wrongList.length).filter((x) => x && typeof x === "object");
@@ -28788,7 +29204,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (A.busy || (!String(A.text || "").trim() && !files.length)) return;
     A.busy = true; renderPractice(R);
     try {
-      const opts = files.length ? modelOptsFor(R, { effort: "low", images: files, cache: false }) : lightOptsFor(R, { effort: "medium", cache: false });
+      const opts = files.length ? modelOptsFor(R, { effort: "low", images: files, cache: false, schema: SCHEMAS.result }) : lightOptsFor(R, { effort: "medium", cache: false, schema: SCHEMAS.result });
       const res = await sample(practiceGradePrompt(R.ctx, item, String(A.text || "").trim()), opts);
       const g = parseJsonTag(res.text, "result");
       if (!g) throw { code: "bad_output" };
@@ -29324,7 +29740,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       G.transcript = numbered;
       const needRubric = !G.rubric || markNum(G.rubric.total) !== max;
       G.busy = needRubric ? "rubric" : "check"; renderGrade(R);
-      const rubricJob = needRubric ? sample(rubricPrompt(R.ctx, max), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false })).then((res) => {
+      const rubricJob = needRubric ? sample(rubricPrompt(R.ctx, max), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false, schema: SCHEMAS.rubric })).then((res) => {
         const rb = parseJsonTag(res.text, "rubric");
         if (!rb || !Array.isArray(rb.parts) || !rb.parts.length) throw { code: "bad_output" };
         rb.total = max;
@@ -29335,7 +29751,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const [rb, steps] = await Promise.all([rubricJob, stepsJob]);
       G.rubric = rb; G.max = max; G.steps = steps;
       G.busy = "grade"; renderGrade(R);
-      const res2 = await sample(gradePrompt(R.ctx, G), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false }));
+      const res2 = await sample(gradePrompt(R.ctx, G), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false, schema: SCHEMAS.student_grade }));
       const gr = parseJsonTag(res2.text, "grade");
       if (!gr || !Array.isArray(gr.parts)) throw { code: "bad_output" };
       G.result = normaliseGrade(gr, G.rubric);
@@ -30463,7 +30879,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const wantFigure = !fig && looksGeometric(ctx);
     let steps;
     try {
-      const res = await (ask || sample)(stepsPrompt(ctx, solution, fig ? Object.keys(fig.coords) : [], wantFigure, student), lightOptsFor(R, { effort: "medium", signal, cache: false }));
+      const res = await (ask || sample)(stepsPrompt(ctx, solution, fig ? Object.keys(fig.coords) : [], wantFigure, student), lightOptsFor(R, Object.assign({ effort: "medium", signal, cache: false }, !wantFigure ? { schema: SCHEMAS.steps } : {})));
       steps = parseSteps(res.text);
       if (wantFigure) {
         const fx = tag(res.text, "figure");
@@ -34488,7 +34904,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       this.renderHubSection();
       const t0 = Date.now();
       try {
-        const opts = R ? modelOptsFor(R, { effort: "medium", cache: false }) : lightOpts({ effort: "medium", cache: false });
+        const opts = R ? modelOptsFor(R, { effort: "medium", cache: false, schema: SCHEMAS.lesson }) : lightOpts({ effort: "medium", cache: false, schema: SCHEMAS.lesson });
         const res = await sample(this.lessonPrompt(name, R, lang), opts);
         const parsed = parseJsonTag(res.text, "lesson");
         if (!parsed || !parsed.statement) throw { code: "bad_output" };
@@ -34821,7 +35237,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
                 } else if (sample) {
                   go.disabled = true;
                   try {
-                    const res = await sample(practiceGradePrompt({ lang: ls.lang }, it, ta.value.trim()), lightOpts({ effort: "low", cache: false }));
+                    const res = await sample(practiceGradePrompt({ lang: ls.lang }, it, ta.value.trim()), lightOpts({ effort: "low", cache: false, schema: SCHEMAS.result }));
                     const g = parseJsonTag(res.text, "result");
                     A.result = g || { score: 0, verdict: "wrong", feedback: "" };
                   } catch (e) { A.result = { score: 0, verdict: "wrong", feedback: "" }; }
@@ -35329,7 +35745,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           'OUTPUT only JSON inside <tags>...</tags>: <tags>["tag1", "tag2", ...]</tags>'
         ].join("\n");
         try {
-          const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false }) : {};
+          const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.tags : undefined }) : {};
           const res = await caller(prompt, opts);
           const rawText = (res && res.text) || String(res || "");
           const arr = typeof parseJsonTag === "function" ? parseJsonTag(rawText, "tags") : (() => {
@@ -36076,7 +36492,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
             '<homework>{"items": [{"slot": 1, "level": "understand|apply|hard|know", "marks": 1, "q": "...", "hints": ["Direction hint", "Key step hint", "Nearly done hint"], "answer": "exact final answer", "solution": "complete solution using only known methods", "engine": {"kind": "equation|evaluate|extremum|prove|system|integer", "vars": [...], "goal": "SymPy expression", "given": []} or null, "template": {"q_template": "...", "solution_template": "...", "params": {"a": {"range": [1, 12], "type": "int"}}, "task": {...}} or null}]}</homework>'
           ].join("\n");
           try {
-            const optsC = typeof lightOpts === "function" ? lightOpts({ effort: "medium", cache: false }) : {};
+            const optsC = typeof lightOpts === "function" ? lightOpts({ effort: "medium", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.homework : undefined }) : {};
             const res = await caller(prompt, optsC);
             const parsed = typeof parseJsonTag === "function" ? parseJsonTag(res.text, "homework") : null;
             const genItems = parsed && Array.isArray(parsed.items) ? parsed.items : [];
@@ -36203,7 +36619,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         } else {
           const caller = (opts && opts.askFn) || (typeof sample !== "undefined" ? sample : null);
           if (caller && typeof practiceGradePrompt === "function") {
-            const res = await caller(practiceGradePrompt({ lang: set.lang || (vi ? "Vietnamese" : "English") }, it, text), lightOpts({ effort: "low", cache: false }));
+            const res = await caller(practiceGradePrompt({ lang: set.lang || (vi ? "Vietnamese" : "English") }, it, text), lightOpts({ effort: "low", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.result : undefined }));
             g = typeof parseJsonTag === "function" ? parseJsonTag(res.text, "result") : null;
           }
           if (!g) {
@@ -36523,7 +36939,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           'OUTPUT only JSON inside <hints>...</hints>: <hints>["step 1", "step 2", "step 3"]</hints>'
         ].join("\n");
         try {
-          const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false }) : {};
+          const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.hints : undefined }) : {};
           const res = await caller(prompt, opts);
           const raw = (res && res.text) || String(res || "");
           const arr = typeof parseJsonTag === "function" ? parseJsonTag(raw, "hints") : (() => {
@@ -36641,7 +37057,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
             'OUTPUT only JSON inside <explain>...</explain>: <explain>{"good": true|false, "feedback": "one short sentence"}</explain>'
           ].join("\n");
           try {
-            const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false }) : {};
+            const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.explain : undefined }) : {};
             const res = await caller(prompt, opts);
             const raw = (res && res.text) || String(res || "");
             g = typeof parseJsonTag === "function" ? parseJsonTag(raw, "explain") : (() => {

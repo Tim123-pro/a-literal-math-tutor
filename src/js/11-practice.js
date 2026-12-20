@@ -61,7 +61,7 @@
     if (P.busy || !R.solutionFinal) return;
     P.busy = "make"; P.error = ""; renderPractice(R);
     try {
-      const res = await sample(practicePrompt(R.ctx), modelOptsFor(R, { effort: "medium", cache: false }));
+      const res = await sample(practicePrompt(R.ctx), modelOptsFor(R, { effort: "medium", cache: false, schema: SCHEMAS.practice }));
       const set = parseJsonTag(res.text, "practice");
       if (!set || !Array.isArray(set.levels)) throw { code: "bad_output" };
       // check every computable answer key (free-response AND computational MCQ) with the engine;
@@ -106,7 +106,7 @@
             "",
             "Write in " + R.ctx.lang + ". OUTPUT only: <practice>{\"items\": [ ... same item JSON schema, one per rejected item in order ... ]}</practice>"
           ].join("\n");
-          const fixRes = await sample(fixPrompt, lightOptsFor(R, { effort: "medium", cache: false }));
+          const fixRes = await sample(fixPrompt, lightOptsFor(R, { effort: "medium", cache: false, schema: SCHEMAS.practice_repair }));
           const fixed = parseJsonTag(fixRes.text, "practice");
           if (fixed && Array.isArray(fixed.items)) {
             const repls = fixed.items.slice(0, wrongList.length).filter((x) => x && typeof x === "object");
@@ -139,7 +139,7 @@
     if (A.busy || (!String(A.text || "").trim() && !files.length)) return;
     A.busy = true; renderPractice(R);
     try {
-      const opts = files.length ? modelOptsFor(R, { effort: "low", images: files, cache: false }) : lightOptsFor(R, { effort: "medium", cache: false });
+      const opts = files.length ? modelOptsFor(R, { effort: "low", images: files, cache: false, schema: SCHEMAS.result }) : lightOptsFor(R, { effort: "medium", cache: false, schema: SCHEMAS.result });
       const res = await sample(practiceGradePrompt(R.ctx, item, String(A.text || "").trim()), opts);
       const g = parseJsonTag(res.text, "result");
       if (!g) throw { code: "bad_output" };
