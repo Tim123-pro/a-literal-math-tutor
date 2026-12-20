@@ -217,6 +217,7 @@
       if (signal.aborted) throw { code: "cancelled" };
       algSteps.forEach((st, i) => applyStepResult(st, (out && out.results && out.results[i]) || { status: out.status || "error", message: out.message }));
     }
+    if (student && typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestSteps(steps, "step_check");
     return steps;
   }
   // the problem's own equality case (from the solver stage), for an inequality step of the same part: the engine then

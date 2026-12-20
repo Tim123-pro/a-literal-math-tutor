@@ -772,3 +772,11 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 .deeppanel .deep-doubts { border-top: 1px solid var(--line); padding-top: 6px; }
 .deeppanel .deep-doubts p { margin: 0; }
 .deeppanel .deep-doubts ul { margin: 4px 0 0; padding-left: 1.2em; }
+
+/* Learner mastery bar & due badge in Hub (Job 11) */
+.mbar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 2px; font-size: 0.82rem; color: var(--muted); }
+.mbar { width: 110px; height: 7px; border-radius: 999px; background: var(--line); overflow: hidden; display: inline-block; }
+.mbar-fill { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.2s; }
+.mbar-fill.good { background: var(--good); }
+.mbar-fill.low { background: var(--bad); }
+.mbar-fill.mid { background: var(--mark); }

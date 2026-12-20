@@ -584,6 +584,7 @@
       if (ok) m.quiz.right++; else m.quiz.wrong++;
       m.lastSeen = Date.now();
       this.save(m);
+      if (typeof Learner !== "undefined") Learner.recordSignal(id, { score: ok ? 1 : 0, level: "quiz", name: m.name });
     },
     recordPractice(name, summary, items, R) {
       const id = this.idFor(name);
@@ -594,6 +595,7 @@
       if (R && !R.demo) m.uses = m.uses.some((u) => u.pid === R.id) ? m.uses : [{ pid: R.id, title: R.title, at: Date.now(), used: "" }].concat(m.uses).slice(0, 60);
       m.lastSeen = Date.now();
       this.save(m);
+      if (typeof Learner !== "undefined") Learner.stateFor(m.id, m.name);
       return m;
     }
   };
@@ -613,7 +615,8 @@
     hubTitle: "Kho định lý và kỹ thuật",
     hubIntro: "Mọi định lý và kỹ thuật mà các bài của bạn đã dùng: cách xây dựng, gặp ở bài nào, kết quả kiểm tra nhanh và bài luyện thêm.",
     hubSearchPh: "Tìm định lý, kỹ thuật",
-    sort: "Sắp xếp", sortUsed: "Dùng nhiều nhất", sortRecent: "Gặp gần đây", sortWeak: "Cần luyện thêm",
+    sort: "Sắp xếp", sortReview: "Cần ôn lại", sortUsed: "Dùng nhiều nhất", sortRecent: "Gặp gần đây", sortWeak: "Cần luyện thêm",
+    teachNewMethod: "Dạy em một phương pháp mới",
     bgLabel: "Những gì bạn đã học",
     modeLegend: "Mức độ suy nghĩ",
     prefTheme: "Giao diện", themeSystem: "Theo thiết bị", themeLight: "Sáng", themeDark: "Tối", prefLang: "Ngôn ngữ",
