@@ -1553,6 +1553,7 @@
       ps.addEventListener("change", () => { T0.profileId = ps.value; gwSaveTest(); gwRender(); });
       pp.appendChild(ps); s2.appendChild(pp);
     }
+    if (typeof TeacherClass !== "undefined" && TeacherClass) TeacherClass.renderAssignBar(s2, T0);
     const r2 = gwEl("div", "coach-actions"); r2.appendChild(gwFilePicker("gwTestFiles", gwL("Ảnh/PDF đề", "Test photos/PDF"), "test"));
     s2.appendChild(r2);
     const tt = gwEl("textarea"); tt.id = "gwTestText"; tt.rows = 4; tt.placeholder = gwL("…hoặc gõ / dán đề vào đây", "…or type / paste the test here"); tt.value = T0 && !GW.files.test.length ? T0.text || "" : ""; s2.appendChild(tt);
@@ -1647,6 +1648,7 @@
             s3.appendChild(progress);
           }
           s3.appendChild(gwReportOptions());
+          if (typeof TeacherClass !== "undefined" && TeacherClass) TeacherClass.renderClassReport(s3, T0);
         }
         // usage for this test: setup + every paper, and the average per graded paper
         const papers = gwSum((T0.students || []).map((x) => x.usage)), all = gwSum([T0.usage, papers]);
