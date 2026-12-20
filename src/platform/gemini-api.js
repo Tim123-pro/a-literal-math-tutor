@@ -16,6 +16,20 @@
       Object.assign({ role: "quick", family: "flash-lite" }, roleMap.quick)
     ];
     let strongestInfo = { id: roleMap.best.id, name: roleMap.best.name, upgraded: false, notice: "", reason: "" };
+    let pricingTable = Object.assign({}, (cfg && cfg.pricingPerMillionUsd) || {});
+    const usageListeners = [];
+    function notifyUsage() {
+      for (const fn of usageListeners) {
+        try { fn(); } catch (e) {}
+      }
+    }
+    function estimateCostUsd(modelId, tin, tout) {
+      const p = pricingTable && pricingTable[modelId];
+      if (!p || typeof p.input !== "number" || typeof p.output !== "number") return 0;
+      const inRate = (tin > 200000 && typeof p.inputLong === "number") ? p.inputLong : p.input;
+      const outRate = (tin > 200000 && typeof p.outputLong === "number") ? p.outputLong : p.output;
+      return (tin / 1e6) * inRate + (tout / 1e6) * outRate;
+    }
     const thinkingBudgets = Object.assign({ low: 1024, medium: 4096, high: 8192, xhigh: 16384, max: 24576 }, (cfg && cfg.thinkingBudgets) || {});
     const thinkingLevels = Object.assign({ low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "xhigh" }, (cfg && cfg.thinkingLevels) || {});
 
@@ -260,10 +274,17 @@
       }
 
       const modelUsed = resp.headers && typeof resp.headers.get === "function" ? (resp.headers.get("x-gemini-model-used") || null) : null;
+      const callCostHdr = resp.headers && typeof resp.headers.get === "function" ? resp.headers.get("x-gemini-call-cost-usd") : null;
+      const quotaHdr = resp.headers && typeof resp.headers.get === "function" ? resp.headers.get("x-gemini-quota") : null;
+      if (modelUsed) platform.lastModelUsed = modelUsed;
+      if (quotaHdr) {
+        try { platform.lastQuota = JSON.parse(quotaHdr); } catch (e) {}
+      }
+      const callCostUsd = callCostHdr != null && isFinite(Number(callCostHdr)) ? Number(callCostHdr) : null;
 
       if (!onChunk) {
         const data = await resp.json();
-        return { info: extractCandidateInfo(data), usageMetadata: data && data.usageMetadata, raw: data, modelUsed };
+        return { info: extractCandidateInfo(data), usageMetadata: data && data.usageMetadata, raw: data, modelUsed, callCostUsd };
       }
 
       // Parse Server-Sent Events stream (`data: {...}\n\n`)
@@ -272,7 +293,7 @@
         const data = await resp.json();
         const info = extractCandidateInfo(data);
         if (info.text) onChunk(info.text);
-        return { info, usageMetadata: data && data.usageMetadata, raw: data, modelUsed };
+        return { info, usageMetadata: data && data.usageMetadata, raw: data, modelUsed, callCostUsd };
       }
 
       const dec = new TextDecoder();
@@ -320,7 +341,8 @@
       return {
         info: { blocked, reason, text: fullText, calls, parts: rawParts },
         usageMetadata: lastUsage,
-        modelUsed
+        modelUsed,
+        callCostUsd
       };
     }
 
@@ -370,6 +392,7 @@
       let combinedText = "";
 
       let lastModelUsed = modelSpec.id;
+      let totalCostUsd = 0;
       for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
         if (o.signal && o.signal.aborted) throw Object.assign(new Error("Request aborted"), { code: "cancelled" });
         const body = {
@@ -383,9 +406,25 @@
 
         const prefix = combinedText;
         const onChunk = useStream ? (roundText) => { o.onText({ text: prefix + roundText }); } : null;
-        const { info, usageMetadata, modelUsed } = await callOnce(useStream ? "/api/stream" : "/api/generate", body, o.signal, onChunk);
+        const prevIn = usageAcc.input_tokens, prevOut = usageAcc.output_tokens;
+        const { info, usageMetadata, modelUsed, callCostUsd } = await callOnce(useStream ? "/api/stream" : "/api/generate", body, o.signal, onChunk);
         if (modelUsed) lastModelUsed = modelUsed;
         addUsage(usageAcc, usageMetadata);
+        const roundIn = usageAcc.input_tokens - prevIn;
+        const roundOut = usageAcc.output_tokens - prevOut;
+        const roundCost = callCostUsd != null ? callCostUsd : estimateCostUsd(lastModelUsed, roundIn, roundOut);
+        totalCostUsd += roundCost;
+        if (callCostUsd == null && platform.lastQuota) {
+          // Locally decrement cached quota after SSE streams so the UI reflects spend immediately
+          const q = platform.lastQuota;
+          if (typeof q.callsUsed === "number") q.callsUsed += 1;
+          if (typeof q.callsRemaining === "number") q.callsRemaining = Math.max(0, q.callsRemaining - 1);
+          if (typeof q.tokensUsed === "number") q.tokensUsed += (roundIn + roundOut);
+          if (typeof q.tokensRemaining === "number") q.tokensRemaining = Math.max(0, q.tokensRemaining - (roundIn + roundOut));
+          if (typeof q.costUsedUsd === "number") q.costUsedUsd = Math.round((q.costUsedUsd + roundCost) * 1e6) / 1e6;
+          if (typeof q.costRemainingUsd === "number") q.costRemainingUsd = Math.max(0, Math.round((q.costRemainingUsd - roundCost) * 1e6) / 1e6);
+        }
+        notifyUsage();
 
         if (info.blocked) {
           throw Object.assign(new Error("Gemini blocked response (" + info.reason + ")"), { code: "empty_completion", blocked: true, reason: info.reason });
@@ -406,7 +445,7 @@
           }
           return {
             text: finalText,
-            usage: { input_tokens: usageAcc.input_tokens, output_tokens: usageAcc.output_tokens },
+            usage: { input_tokens: usageAcc.input_tokens, output_tokens: usageAcc.output_tokens, cost_usd: totalCostUsd },
             model: lastModelUsed || modelSpec.id,
             modelApplied: true
           };
@@ -459,6 +498,12 @@
               Object.assign({ role: "quick" }, roleMap.quick)
             ];
           }
+          if (data && data.pricingPerMillionUsd && typeof data.pricingPerMillionUsd === "object") {
+            pricingTable = Object.assign({}, pricingTable, data.pricingPerMillionUsd);
+          }
+          if (data && data.quota && typeof data.quota === "object") {
+            platform.lastQuota = data.quota;
+          }
           if (data && (data.roles || data.availableModels)) {
             platform.models.splice(0, platform.models.length, ...allModels());
             platform.defaultModel = "strongest";
@@ -467,6 +512,7 @@
             Object.assign(platform.fastModels.repair, { model: roleMap.default.id, modelTier: "default", effort: "low" });
             Object.assign(platform.fastModels.intake, { model: roleMap.quick.id, modelTier: "quick" });
           }
+          notifyUsage();
           if (data && Number(data.inputTokenLimit) > 0) maxInTokens = Number(data.inputTokenLimit);
         }
       } catch (e) {}
@@ -863,6 +909,11 @@
       importBackup,
       storageStatus,
       backupReminderStatus,
+      lastModelUsed: null,
+      lastQuota: null,
+      onUsageUpdate(fn) {
+        if (typeof fn === "function") usageListeners.push(fn);
+      },
       onStorageChange(fn) {
         if (typeof fn === "function") changeListeners.push(fn);
       },

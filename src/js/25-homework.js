@@ -670,8 +670,8 @@
       }
       const cost = q("#hwCostNote");
       if (cost) cost.textContent = vi
-        ? "Chi phí dự kiến: 0–1 lượt Claude (ưu tiên biến thể engine & bài đã lưu, bám sát Những gì bạn đã học)."
-        : "Estimated cost: 0–1 Claude calls (prefers engine variants & stored items, strictly within What I've learnt).";
+        ? "Chi phí dự kiến: 0–1 lượt " + BRAND + " (ưu tiên biến thể engine & bài đã lưu, bám sát Những gì bạn đã học)."
+        : "Estimated cost: 0–1 " + BRAND + " calls (prefers engine variants & stored items, strictly within What I've learnt).";
       const st = q("#hwStatus");
       if (st) st.textContent = this.statusMsg || "";
       const dueIn = q("#hwDueDate");

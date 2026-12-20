@@ -454,7 +454,7 @@
   }
   function chatErrorCopy(e) {
     const known = ["not_granted", "sampling_disabled", "capability_disabled", "not_declared", "capability_removed", "rate_limited", "session_expired", "refused", "prompt_too_large", "empty_completion"];
-    return e && known.includes(e.code) ? errorCopy(e) : "Couldn't reach Claude. Send your message again.";
+    return e && known.includes(e.code) ? errorCopy(e) : ("Couldn't reach " + BRAND + ". Send your message again.");
   }
   function openChat(focus) {
     el.chat.hidden = false;
@@ -480,7 +480,9 @@
     if ((!text && !quote) || chatBusy) return;
     if (!sample) {
       const m = addMsg("bot", ""); m.classList.add("err");
-      m.textContent = "Chat needs Claude, which isn't available in this view. Open this page on claude.ai.";
+      m.textContent = Platform.name === "claude"
+        ? "Chat needs Claude, which isn't available in this view. Open this page on claude.ai."
+        : ("Chat needs " + BRAND + ", which isn't available in this view.");
       return;
     }
     let content = text;
@@ -726,3 +728,129 @@
     }
     await saved;
   })();
+
+  // ---------- Job 24: Gemini-only About note (Settings) & First-run setup screen ----------
+  function renderGeminiAbout() {
+    const box = q("#geminiAboutBox");
+    if (!box || typeof Platform === "undefined" || !Platform || Platform.name === "claude") return;
+    box.hidden = false;
+    const vi = uiVi();
+    const tEl = q("#geminiAboutTitle"), mEl = q("#geminiAboutModel"), eEl = q("#geminiAboutEngines"), qEl = q("#geminiAboutQuota");
+    if (tEl) tEl.textContent = vi ? "Giới thiệu phiên bản " + BRAND : "About this " + BRAND + " build";
+    const usedId = Platform.lastModelUsed || null;
+    const active = modelInfo();
+    const usedSpec = usedId && MODELS.find((x) => x.id === usedId);
+    const usedLabel = usedSpec ? modelDisplayName(usedSpec) + " (" + usedId + ")" : (usedId || modelDisplayName(active));
+    if (mEl) {
+      mEl.textContent = usedId
+        ? (vi ? "Mô hình vừa trả lời (X-Gemini-Model-Used): " : "Last model that answered (X-Gemini-Model-Used): ") + usedLabel
+        : (vi ? "Mô hình đang chọn: " : "Selected model: ") + usedLabel;
+    }
+    if (eEl) {
+      eEl.textContent = vi
+        ? "Các máy chứng minh toán học (AlphaGeometry 2 DDAR & SymPy) chạy độc lập ngay trong trình duyệt để kiểm chứng lời giải, không phụ thuộc vào " + BRAND + "."
+        : "The math proof engines (AlphaGeometry 2 DDAR & SymPy) run locally in your browser and verify solutions independently of " + BRAND + ".";
+    }
+    const qt = Platform.lastQuota;
+    if (qEl) {
+      if (qt && typeof qt.callsRemaining === "number") {
+        const k = (n) => (n >= 1000000 ? (n / 1000000).toFixed(2) + "M" : n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n));
+        const fmtUsd = (v) => "$" + (v < 0.01 ? v.toFixed(4) : v.toFixed(2));
+        const tokPart = typeof qt.tokensRemaining === "number" ? (" · " + k(qt.tokensRemaining) + "/" + k(qt.tokensCap || 0) + " tokens") : "";
+        const usdPart = typeof qt.costRemainingUsd === "number" ? (" · " + fmtUsd(qt.costRemainingUsd) + "/" + fmtUsd(qt.costCapUsd || 0)) : "";
+        qEl.textContent = (vi ? "Hạn mức máy chủ hôm nay còn lại: " : "Server daily cap left: ") +
+          qt.callsRemaining + "/" + (qt.callsCap || 0) + (vi ? " lượt" : " calls") + tokPart + usdPart + ".";
+      } else {
+        qEl.textContent = "";
+      }
+    }
+  }
+  function syncFirstRunLabels() {
+    const card = q("#firstRunCard");
+    if (!card || card.hidden) return;
+    const vi = uiVi();
+    if (q("#frTitle")) q("#frTitle").textContent = vi ? "Chào mừng đến với Math Path Tutor (" + BRAND + ")" : "Welcome to Math Path Tutor (" + BRAND + ")";
+    if (q("#frSubtitle")) q("#frSubtitle").textContent = vi
+      ? "Chọn ngôn ngữ, kiến thức bạn đã học và cách trình bày lời giải. Bạn luôn có thể đổi lại trong Cài đặt."
+      : "Pick your language, what you have learnt, and how solutions should be written. You can change these anytime in Settings.";
+    if (q("#frLangLbl")) q("#frLangLbl").textContent = vi ? "Ngôn ngữ" : "Language";
+    if (q("#frPresentLbl")) q("#frPresentLbl").textContent = vi ? "Cách trình bày lời giải" : "How to write solutions";
+    if (q("#frPresentKey")) q("#frPresentKey").textContent = vi ? "Đáp án thi vào lớp 10" : "Grade-10 entrance exam answer key";
+    if (q("#frPresentDetail")) q("#frPresentDetail").textContent = vi ? "Giải thích chi tiết" : "Detailed explanation";
+    if (q("#frBgLbl")) q("#frBgLbl").textContent = vi ? "Lớp / chương trình học (“Những gì bạn đã học”)" : "Grade / curriculum (“What I've learnt”)";
+    if (q("#frSaveBtn")) q("#frSaveBtn").textContent = vi ? "Lưu & bắt đầu" : "Save & start";
+    if (q("#frSkipBtn")) q("#frSkipBtn").textContent = vi ? "Bỏ qua" : "Skip for now";
+  }
+  if (typeof Platform !== "undefined" && Platform && Platform.name !== "claude") {
+    try {
+      const savedBg = localStorage.getItem("mpt-bg");
+      if (savedBg && el.background) el.background.value = savedBg;
+    } catch (e) {}
+    if (el.background) {
+      el.background.addEventListener("input", () => {
+        try { localStorage.setItem("mpt-bg", el.background.value); } catch (e) {}
+      });
+    }
+    if (typeof Platform.onUsageUpdate === "function") {
+      Platform.onUsageUpdate(() => {
+        renderGeminiAbout();
+        if (selRun) renderUsage(selRun);
+      });
+    }
+    renderGeminiAbout();
+
+    const frCard = q("#firstRunCard");
+    let frDone = false;
+    try { frDone = localStorage.getItem("mpt-firstrun-done") === "1"; } catch (e) {}
+    if (frCard && !frDone) {
+      frCard.hidden = false;
+      const frLang = q("#frLang"), frPresent = q("#frPresent"), frBg = q("#frBg");
+      if (frLang) frLang.value = uiVi() ? "vi" : "en";
+      if (frPresent && el.presentSel) frPresent.value = el.presentSel.value || (uiVi() ? "key" : "detail");
+      if (frBg && el.background) frBg.value = el.background.value || "";
+      syncFirstRunLabels();
+
+      if (frLang) {
+        frLang.addEventListener("change", () => {
+          const v = frLang.value;
+          const uiSel = q("#uiLang");
+          if (uiSel) { uiSel.value = v; uiSel.dispatchEvent(new Event("change")); }
+          if (el.lang) { el.lang.value = v; el.lang.dispatchEvent(new Event("change")); }
+          if (frPresent && el.presentSel) frPresent.value = el.presentSel.value;
+          syncFirstRunLabels();
+        });
+      }
+      if (q("#frBgChips") && frBg) {
+        q("#frBgChips").addEventListener("click", (e) => {
+          const b = e.target.closest("button"); if (!b) return;
+          const cur = frBg.value.trim();
+          frBg.value = cur ? (cur + ", " + b.textContent) : b.textContent;
+        });
+      }
+      if (q("#frSaveBtn")) {
+        q("#frSaveBtn").addEventListener("click", () => {
+          const vLang = frLang ? frLang.value : (uiVi() ? "vi" : "en");
+          const uiSel = q("#uiLang");
+          if (uiSel && uiSel.value !== vLang) { uiSel.value = vLang; uiSel.dispatchEvent(new Event("change")); }
+          if (el.lang) { el.lang.value = vLang; el.lang.dispatchEvent(new Event("change")); }
+          if (frPresent && el.presentSel) {
+            el.presentSel.value = frPresent.value;
+            el.presentSel.dispatchEvent(new Event("change"));
+          }
+          if (frBg && el.background) {
+            el.background.value = frBg.value.trim();
+            el.background.dispatchEvent(new Event("input"));
+            try { localStorage.setItem("mpt-bg", el.background.value); } catch (e) {}
+          }
+          try { localStorage.setItem("mpt-firstrun-done", "1"); } catch (e) {}
+          frCard.hidden = true;
+        });
+      }
+      if (q("#frSkipBtn")) {
+        q("#frSkipBtn").addEventListener("click", () => {
+          try { localStorage.setItem("mpt-firstrun-done", "1"); } catch (e) {}
+          frCard.hidden = true;
+        });
+      }
+    }
+  }

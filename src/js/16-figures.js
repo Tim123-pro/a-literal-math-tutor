@@ -15,7 +15,7 @@
     title.className = "badge geo-status " + words[0];
     title.textContent = words[1];
     const say = (md) => { const d = document.createElement("div"); d.className = "md"; setMD(d, md); body.appendChild(d); };
-    if (ag.status === "working") { say("Claude is translating the problem into AlphaGeometry 2's language, then the engine runs here in your browser."); return; }
+    if (ag.status === "working") { say(BRAND + " is translating the problem into AlphaGeometry 2's language, then the engine runs here in your browser."); return; }
     if (ag.status === "unsupported") { say("This problem isn't the kind AlphaGeometry 2 handles, so it was solved without it. " + (ag.message || "")); return; }
     if (ag.status === "translate_failed" || ag.status === "engine_unavailable" || ag.status === "timeout") { say((ag.message || "") + " The problem was still solved and checked as usual."); }
     if (ag.coords) body.appendChild(drawFigure(ag));
@@ -64,12 +64,12 @@
     if (ag.status === "partial") say("The engine proved the parts marked above. The solution builds on them and proves the rest by hand.");
     if (ag.status === "proven" && ag.goals && ag.goals.length > 1) say("The engine proved every part it could express" + ((ag.aux || []).length ? ", using the auxiliary points below where needed." : " from the givens alone."));
     else if (ag.status === "proven") say(ag.value_deg ? "The engine certified the angle **" + ag.value_deg + "°** (measured between lines, so it may be written as 180° minus this)." : ag.aux.length ? "The givens alone weren't enough. With the auxiliary points below, the engine proved the statement. The solution below is built around them." : "The engine proved the statement from the givens alone." + (ag.seconds != null ? " (" + ag.seconds + " s)" : ""));
-    if (ag.status === "not_proven") say("The engine couldn't finish the proof" + (ag.auto ? ", even after trying " + ag.auto.tried + " standard auxiliary points" : "") + (R.quick ? "" : (ag.auto ? " and" : ", even after") + " Claude's proposals") + ". That doesn't make the statement false; the solution was checked in the usual way.");
+    if (ag.status === "not_proven") say("The engine couldn't finish the proof" + (ag.auto ? ", even after trying " + ag.auto.tried + " standard auxiliary points" : "") + (R.quick ? "" : (ag.auto ? " and" : ", even after") + " " + BRAND + "'s proposals") + ". That doesn't make the statement false; the solution was checked in the usual way.");
     (ag.aux || []).forEach((a, i) => {
       const d = document.createElement("div");
       d.className = "geo-aux";
       d.innerHTML = '<span class="label"></span><div class="md"></div>';
-      d.querySelector(".label").textContent = "Auxiliary point" + (a.points.length > 1 ? "s " : " ") + a.points.join(", ").toUpperCase() + (a.forPart ? " · part " + a.forPart : "") + (a.auto ? " · found by the engine's own search" + (ag.auto ? " (" + ag.auto.tried + " tried)" : "") : " · proposed by Claude");
+      d.querySelector(".label").textContent = "Auxiliary point" + (a.points.length > 1 ? "s " : " ") + a.points.join(", ").toUpperCase() + (a.forPart ? " · part " + a.forPart : "") + (a.auto ? " · found by the engine's own search" + (ag.auto ? " (" + ag.auto.tried + " tried)" : "") : " · proposed by " + BRAND);
       setMD(d.querySelector(".md"), (a.why || "") + "\n\n`" + a.facts + "`");
       body.appendChild(d);
     });

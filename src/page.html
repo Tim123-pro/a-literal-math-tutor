@@ -34,6 +34,42 @@
 <div class="wrap store-alert" id="storeAlert" role="alert" hidden><span></span><button type="button" class="textbtn" aria-label="Dismiss" onclick="this.parentNode.hidden = true">×</button></div>
 
 <main class="wrap" id="page-solve">
+  <!--gemini-only-->
+  <section class="card" id="firstRunCard" hidden aria-label="Welcome setup">
+    <h2 id="frTitle" style="margin:0 0 6px;font-size:1.1rem;">Welcome to Math Path Tutor ({{brand}})</h2>
+    <p class="hint-text" id="frSubtitle" style="margin:0 0 12px;">Pick your language, what you have learnt, and how solutions should be written. You can change these anytime in Settings.</p>
+    <div class="field inline" style="margin-bottom:8px;">
+      <label for="frLang" id="frLangLbl">Language</label>
+      <select id="frLang">
+        <option value="en">English</option>
+        <option value="vi">Tiếng Việt</option>
+      </select>
+    </div>
+    <div class="field inline" style="margin-bottom:8px;">
+      <label for="frPresent" id="frPresentLbl">How to write solutions</label>
+      <select id="frPresent">
+        <option value="key" id="frPresentKey">Grade-10 entrance exam answer key</option>
+        <option value="detail" id="frPresentDetail">Detailed explanation</option>
+      </select>
+    </div>
+    <div class="field" style="margin-bottom:10px;">
+      <label for="frBg" id="frBgLbl">Grade / curriculum ("What I've learnt")</label>
+      <div class="chips" id="frBgChips" style="margin-bottom:6px;">
+        <button type="button" class="chip">Lớp 9 (Việt Nam)</button>
+        <button type="button" class="chip">Lớp 10 (Việt Nam)</button>
+        <button type="button" class="chip">Lớp 11–12 (Việt Nam)</button>
+        <button type="button" class="chip">AP Calculus BC</button>
+        <button type="button" class="chip">Olympiad training</button>
+      </div>
+      <textarea id="frBg" rows="2" placeholder="E.g. Lớp 9 ở Việt Nam, vững phương trình bậc hai và Vi-ét..."></textarea>
+    </div>
+    <div class="coach-actions">
+      <button type="button" class="primary small" id="frSaveBtn">Save &amp; start</button>
+      <button type="button" class="ghost small" id="frSkipBtn">Skip for now</button>
+    </div>
+  </section>
+  <!--/gemini-only-->
+
   <form class="card ask" id="form" novalidate>
     <fieldset class="modes" id="modeSel">
       <legend class="label" data-i18n="modeLegend">How hard should it think?</legend>
@@ -85,7 +121,7 @@
         <div class="mats-head">
           <label class="ghost small filebtn" for="matsFile" data-i18n="matsAdd">Add your documents</label>
           <input type="file" id="matsFile" multiple hidden accept=".pdf,.docx,.txt,.md,.tex,image/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
-          <span class="footnote" data-i18n="matsHint">Your textbook, handouts or notes (PDF, Word, photos, text). Problems are then solved with what they teach. Typed PDFs and Word files are read for free; photos and scanned pages are read by Claude.</span>
+          <span class="footnote" data-i18n="matsHint">Your textbook, handouts or notes (PDF, Word, photos, text). Problems are then solved with what they teach. Typed PDFs and Word files are read for free; photos and scanned pages are read by {{brand}}.</span>
         </div>
         <ul class="mats-list" id="matsList"></ul>
         <p class="footnote" id="matsNote" role="status" aria-live="polite"></p>
@@ -118,13 +154,13 @@
       <label class="toggle" for="useAG">
         <input type="checkbox" id="useAG" checked>
         <span><span data-i18n="setUseAG">Use the proof engines</span>
-          <small data-i18n="setUseAGDesc">AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Symmetric three-variable inequalities with roots can be proved by an SOS method (sum of squares) with exact certificates. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
+          <small data-i18n="setUseAGDesc">AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then {{brand}}'s proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Symmetric three-variable inequalities with roots can be proved by an SOS method (sum of squares) with exact certificates. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
         </span>
       </label>
       <label class="toggle" for="useWeb">
         <input type="checkbox" id="useWeb" checked>
         <span><span data-i18n="setUseWeb">Web search</span>
-          <small data-i18n="setUseWebDesc">On: before solving, the app looks up known solutions to the problem and your curriculum. While solving (Normal and Deep), it searches again only when Claude and the engines are really stuck on a step, for a missing lemma, formula or known result; the engines check what it finds before it is used, and the searches stay within the run's token budget. Fast mode doesn't search while solving. Off (no-web mode): nothing is looked up online, so the solution shows what Claude and the proof engines can do on their own.</small>
+          <small data-i18n="setUseWebDesc">On: before solving, the app looks up known solutions to the problem and your curriculum. While solving (Normal and Deep), it searches again only when {{brand}} and the engines are really stuck on a step, for a missing lemma, formula or known result; the engines check what it finds before it is used, and the searches stay within the run's token budget. Fast mode doesn't search while solving. Off (no-web mode): nothing is looked up online, so the solution shows what {{brand}} and the proof engines can do on their own.</small>
           <small id="webStatus">Checking for a web search connector…</small>
         </span>
       </label>
@@ -155,15 +191,21 @@
       <label class="toggle" for="saveUsage">
         <input type="checkbox" id="saveUsage" checked>
         <span><span data-i18n="setSaveUsage">Save usage on small jobs</span>
-          <small data-i18n="setSaveUsageDesc">When you pick Opus or Fable, small jobs (reading your background, extra practice, grading your answers, listing proof steps for the engine) go to Sonnet 5.5. Solving and checking always use your chosen model; planning does too, except after a Fast-mode solve. Fast mode itself always uses Sonnet 5.5 with low effort.</small>
+          <small data-i18n="setSaveUsageDesc">{{setSaveUsageDesc}}</small>
         </span>
       </label>
       <div class="selftest">
         <button type="button" class="ghost" id="selfTestBtn" data-i18n="setSelfTestBtn">Test the engines</button>
-        <span class="hint-text" id="selfTestSum" data-i18n="setSelfTestSum">Runs AlphaGeometry 2 and the algebra engine on 23 known problems in your browser. Uses none of your Claude plan.</span>
+        <span class="hint-text" id="selfTestSum" data-i18n="setSelfTestSum">Runs AlphaGeometry 2 and the algebra engine on 23 known problems in your browser. Uses none of your {{brand}} plan.</span>
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
-      <p class="hint-text" data-i18n="setAccountHint">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
+      <p class="hint-text" data-i18n="setAccountHint">{{setAccountHint}}</p>
+      <!--gemini-only--><div class="card" id="geminiAboutBox" hidden>
+        <strong id="geminiAboutTitle">About this {{brand}} build</strong>
+        <p class="footnote" id="geminiAboutModel" style="margin:4px 0 0;"></p>
+        <p class="footnote" id="geminiAboutEngines" style="margin:4px 0 0;"></p>
+        <p class="footnote" id="geminiAboutQuota" style="margin:4px 0 0;"></p>
+      </div><!--/gemini-only-->
       <div id="deviceBackupBar" hidden>
         <div class="coach-actions">
           <button type="button" class="ghost small" id="deviceBackupBtn">Backup all (JSON)</button>
@@ -238,12 +280,12 @@
       <section class="card geopanel" id="geoPanel" hidden aria-label="AlphaGeometry 2 engine">
         <div class="geo-head"><h3>AlphaGeometry 2 engine</h3><span class="badge geo-status"></span></div>
         <div class="geo-body" id="geoBody"></div>
-        <p class="footnote geo-credit">Runs Google DeepMind's open-source AlphaGeometry 2 symbolic engine (DDAR, Apache 2.0) inside your browser. AlphaGeometry 2's language model wasn't released, so Claude translates the problem. Auxiliary points come first from the engine's own search over standard constructions, then from Claude.</p>
+        <p class="footnote geo-credit">Runs Google DeepMind's open-source AlphaGeometry 2 symbolic engine (DDAR, Apache 2.0) inside your browser. AlphaGeometry 2's language model wasn't released, so {{brand}} translates the problem. Auxiliary points come first from the engine's own search over standard constructions, then from {{brand}}.</p>
       </section>
       <section class="card geopanel" id="algPanel" hidden aria-label="Algebra engine">
         <div class="geo-head"><h3>Algebra engine</h3><span class="badge alg-status"></span></div>
         <div class="geo-body" id="algBody"></div>
-        <p class="footnote geo-credit">For problems AlphaGeometry 2 can't express (lengths and areas as numbers, trigonometry, inequalities, loci): Claude writes a coordinate model and SymPy checks it exactly in your browser. Equalities and values are certified symbolically; inequalities get a numeric search for the minimum and the equality case, then a certificate (a substitution into positive variables plus the Buffalo Way) that turns the evidence into a proof when it succeeds.</p>
+        <p class="footnote geo-credit">For problems AlphaGeometry 2 can't express (lengths and areas as numbers, trigonometry, inequalities, loci): {{brand}} writes a coordinate model and SymPy checks it exactly in your browser. Equalities and values are certified symbolically; inequalities get a numeric search for the minimum and the equality case, then a certificate (a substitution into positive variables plus the Buffalo Way) that turns the evidence into a proof when it succeeds.</p>
       </section>
       <div class="soltools" id="solTools" hidden>
         <button type="button" class="ghost small" id="walkBtn">Walk me through it</button>
@@ -431,7 +473,7 @@
   <button type="button" id="selAsk">Ask about this…</button>
 </div>
 
-<button type="button" class="chat-launch" id="chatLaunch" aria-controls="chat" aria-expanded="false" aria-label="Ask Claude"><span class="q" aria-hidden="true">?</span><span class="lbl">Ask Claude</span></button>
+<button type="button" class="chat-launch" id="chatLaunch" aria-controls="chat" aria-expanded="false" aria-label="Ask {{brand}}"><span class="q" aria-hidden="true">?</span><span class="lbl">Ask {{brand}}</span></button>
 
 <aside class="chat" id="chat" aria-label="Chat about this problem" hidden>
   <div class="chat-head">
@@ -439,7 +481,7 @@
     <button type="button" class="ghost" id="chatClear">Clear</button>
     <button type="button" class="ghost" id="chatClose" aria-label="Close chat">Close</button>
   </div>
-  <div class="chat-ctx" id="chatCtx">Claude can see the problem, the solution and the learning path on this page. Select any text on the page to ask about it.</div>
+  <div class="chat-ctx" id="chatCtx">{{brand}} can see the problem, the solution and the learning path on this page. Select any text on the page to ask about it.</div>
   <div class="chat-log" id="chatLog" aria-live="polite">
     <div class="chat-empty" id="chatEmpty">
       <p style="margin:0">Ask anything: a step you don't follow, a "why", a simpler explanation, or one more practice problem.</p>

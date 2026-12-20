@@ -46,7 +46,7 @@
     const ctx = R.ctx;
     R.solver = { status: "working", results: [] };
     runStage(R, "algebra");
-    runStatus(R, "Claude is writing the problem for the algebra solver in your browser…");
+    runStatus(R, BRAND + " is writing the problem for the algebra solver in your browser…");
     ALG.start();
     if (isSel(R)) renderSolverPanel(R);
     let feedback = "", tasks = null, results = [];
@@ -176,7 +176,7 @@
     if (!panel) {
       panel = document.createElement("section");
       panel.className = "card geopanel"; panel.id = "solverPanel"; panel.setAttribute("aria-label", "Algebra solver");
-      panel.innerHTML = '<div class="geo-head"><h3>Algebra solver</h3><span class="badge alg-status"></span></div><div class="geo-body"></div><p class="footnote geo-credit">Runs in your browser. Each task tries several methods, fastest first, each with its own time limit so nothing hangs: a numeric search, exact SymPy methods (roots, Gröbner bases, certificates such as the Buffalo Way and exact root counting), and turning numbers back into exact values. Every answer is checked in the original problem. Parts it can\'t settle are left to Claude.</p>';
+      panel.innerHTML = '<div class="geo-head"><h3>Algebra solver</h3><span class="badge alg-status"></span></div><div class="geo-body"></div><p class="footnote geo-credit">Runs in your browser. Each task tries several methods, fastest first, each with its own time limit so nothing hangs: a numeric search, exact SymPy methods (roots, Gröbner bases, certificates such as the Buffalo Way and exact root counting), and turning numbers back into exact values. Every answer is checked in the original problem. Parts it can\'t settle are left to ' + BRAND + '.</p>';
       el.algPanel.parentNode.insertBefore(panel, el.algPanel);
     }
     const S = R && R.solver;
@@ -184,7 +184,7 @@
     if (!S) return;
     const badge = panel.querySelector(".alg-status"), body = panel.querySelector(".geo-body");
     body.innerHTML = "";
-    if (S.status === "working") { badge.className = "badge alg-status"; badge.textContent = "Working…"; const d = document.createElement("div"); d.className = "md"; d.textContent = "Claude is writing the tasks, then the solver runs them here."; body.appendChild(d); return; }
+    if (S.status === "working") { badge.className = "badge alg-status"; badge.textContent = "Working…"; const d = document.createElement("div"); d.className = "md"; d.textContent = BRAND + " is writing the tasks, then the solver runs them here."; body.appendChild(d); return; }
     const lv = S.results.map(solverLevel);
     const exact = lv.filter((x) => x.startsWith("EXACT") || x === "COMPUTED").length;
     badge.className = "badge alg-status " + (exact === lv.length ? "ok" : exact ? "fixed" : "");

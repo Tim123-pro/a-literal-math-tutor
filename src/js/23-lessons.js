@@ -321,7 +321,7 @@
         cached.reused = true;
         this.activeId = cached.id;
         this.pickerOpen = false;
-        this.statusMsg = uiL("Mở từ bài học trước (0 lượt Claude).", "Reused from your earlier lesson (0 Claude calls).");
+        this.statusMsg = uiL("Mở từ bài học trước (0 lượt " + BRAND + ").", "Reused from your earlier lesson (0 " + BRAND + " calls).");
         this.renderHubSection();
         return cached;
       }
@@ -502,7 +502,7 @@
         newBtn.disabled = this.busy;
       }
       const costHint = q("#hubLessonCost");
-      if (costHint) costHint.textContent = vi ? "Khoảng 1–2 lượt Claude (0 lượt nếu đã có bài học trước)" : "About 1–2 Claude calls (0 if reused from an earlier lesson)";
+      if (costHint) costHint.textContent = vi ? "Khoảng 1–2 lượt " + BRAND + " (0 lượt nếu đã có bài học trước)" : "About 1–2 " + BRAND + " calls (0 if reused from an earlier lesson)";
       const stEl = q("#hubLessonStatus");
       if (stEl) stEl.textContent = this.statusMsg || "";
 
@@ -517,7 +517,7 @@
           h.textContent = vi ? "Chọn phương pháp muốn học" : "Choose a method to learn";
           const note = document.createElement("p");
           note.className = "footnote";
-          note.textContent = vi ? "Gợi ý theo bài bạn vừa làm và kiến thức bạn đã nắm (tốn khoảng 1–2 lượt Claude):" : "Suggested from your current problem and what you already know (about 1–2 Claude calls):";
+          note.textContent = vi ? "Gợi ý theo bài bạn vừa làm và kiến thức bạn đã nắm (tốn khoảng 1–2 lượt " + BRAND + "):" : "Suggested from your current problem and what you already know (about 1–2 " + BRAND + " calls):";
           picker.append(h, note);
           const list = document.createElement("div");
           list.className = "grade-items";

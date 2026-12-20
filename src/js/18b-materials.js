@@ -63,7 +63,7 @@
     const ocr = scanned.slice(0, MAT_LIMITS.ocrPages);
     for (let k = 0; k < ocr.length; k++) {
       const i = ocr[k];
-      onStep(uiL("Trang quét: Claude đang đọc ", "Scanned page: Claude is reading ") + (k + 1) + "/" + ocr.length + "…");
+      onStep(uiL("Trang quét: " + BRAND + " đang đọc ", "Scanned page: " + BRAND + " is reading ") + (k + 1) + "/" + ocr.length + "…");
       const page = await pdf.getPage(i);
       const vp0 = page.getViewport({ scale: 1 });
       const vp = page.getViewport({ scale: Math.min(3, 1800 / Math.max(vp0.width, vp0.height)) });
@@ -90,7 +90,7 @@
       return { text: String(r.value || "").replace(/\n{3,}/g, "\n\n").trim(), pages: 0, ocr: 0, skipped: 0 };
     }
     if (/^image\//.test(file.type) || /\.(png|jpe?g|webp|heic|gif)$/.test(lower)) {
-      onStep(uiL("Claude đang đọc ảnh…", "Claude is reading the photo…"));
+      onStep(uiL(BRAND + " đang đọc ảnh…", BRAND + " is reading the photo…"));
       return { text: await matsOcr(await shrinkImage(file, 2000), name, 1, 1), pages: 1, ocr: 1, skipped: 0 };
     }
     if (lower.endsWith(".doc")) throw new Error(uiL("Tệp .doc cũ chưa đọc được: hãy lưu thành .docx hoặc PDF.", "Old .doc files can't be read: save it as .docx or PDF."));
@@ -137,7 +137,7 @@
 
   // ---------- adding and removing documents ----------
   async function matsAdd(files) {
-    if (!sample) { matsNote(uiL("Cần mở trang trên claude.ai để đọc tài liệu.", "Open this page on claude.ai to read documents.")); return; }
+    if (!sample) { matsNote(Platform.name === "claude" ? uiL("Cần mở trang trên claude.ai để đọc tài liệu.", "Open this page on claude.ai to read documents.") : uiL("Cần kết nối " + BRAND + " để đọc tài liệu.", "Connect to " + BRAND + " to read documents.")); return; }
     for (const file of files) {
       if (MATS.list.length + MATS.reading.size >= MAT_LIMITS.files) { matsNote(uiL("Tối đa " + MAT_LIMITS.files + " tài liệu.", "At most " + MAT_LIMITS.files + " documents.")); break; }
       const id = "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -149,7 +149,7 @@
         if (text.replace(/\s+/g, "").length < 20) throw new Error(uiL("Không tìm thấy chữ trong tệp này.", "No text found in this file."));
         let cut = 0;
         if (text.length > MAT_LIMITS.chars) { cut = text.length - MAT_LIMITS.chars; text = text.slice(0, MAT_LIMITS.chars); }
-        job.step = uiL("Claude đang tóm tắt những gì tài liệu dạy…", "Claude is summing up what it teaches…"); matsRender();
+        job.step = uiL(BRAND + " đang tóm tắt những gì tài liệu dạy…", BRAND + " is summing up what it teaches…"); matsRender();
         const res = await sample(matsDigestPrompt(job.name, text), lightOptsFor(null, { effort: "medium", cache: false }));
         const digest = (tag(res.text, "digest") || "").trim();
         if (!digest) throw { code: "bad_output" };
@@ -267,7 +267,7 @@
       const nm = document.createElement("span"); nm.className = "mat-name"; nm.textContent = m.name; sm.appendChild(nm);
       const meta = document.createElement("span"); meta.className = "footnote mat-meta";
       meta.textContent = [m.pages ? m.pages + uiL(" trang", " pages") : k(m.chars) + uiL(" ký tự", " characters"),
-        m.ocr ? m.ocr + uiL(" trang do Claude đọc", " read by Claude") : "",
+        m.ocr ? m.ocr + uiL(" trang do " + BRAND + " đọc", " read by " + BRAND) : "",
         m.skipped ? uiL("bỏ qua " + m.skipped + " trang", m.skipped + " pages left out") : "",
         m.cut ? uiL("quá dài, chỉ giữ phần đầu", "too long: the start was kept") : ""].filter(Boolean).join(" · ");
       sm.appendChild(meta); det.appendChild(sm);

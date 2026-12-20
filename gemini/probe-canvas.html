@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Math Path Tutor — Gemini Canvas Capability Probe (Job 18)</title>
+<style>
+  :root { --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569; --line: #e2e8f0; --accent: #1f5c4e; --ok: #15803d; --ok-bg: #dcfce7; --bad: #b91c1c; --bad-bg: #fee2e2; --warn: #a16207; --warn-bg: #fef9c3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.55 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--ink); padding: 20px; }
+  main { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  h1 { margin: 0 0 6px; font-size: 1.35rem; }
+  h2 { margin: 0 0 10px; font-size: 1.05rem; }
+  p.muted { margin: 0 0 10px; color: var(--muted); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  button { font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: #f1f5f9; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 600; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.bad { background: var(--bad-bg); color: var(--bad); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.84rem; word-break: break-word; }
+  textarea, input[type="text"], select { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  label.fld { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+  #copyStatus { font-size: 0.85rem; color: var(--ok); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <h1>Gemini Canvas Capability Probe (Job 18)</h1>
+    <p class="muted">Tests built-in Gemini Canvas runtime access (<code>apiKey = ""</code>, no custom key), model availability, streaming, thinking, tools, structured output, images, prompt size, Pyodide/SymPy + Blob Workers, storage persistence, cross-host fetch, and Blob downloads.</p>
+    <div class="bar">
+      <button id="runAllBtn" class="primary" type="button">Run all probes</button>
+      <button id="runModelsBtn" type="button">1. Models only</button>
+      <button id="runFeaturesBtn" type="button">2. Features only</button>
+      <button id="runEnginesBtn" type="button">3. Engines only</button>
+      <button id="runEnvBtn" type="button">4–5. Storage &amp; Net only</button>
+      <button id="testDlBtn" type="button">Manual Blob Download Test</button>
+      <button id="copyBtn" type="button">Copy results (Markdown)</button>
+      <span id="copyStatus" aria-live="polite"></span>
+    </div>
+    <p id="progressLine" class="muted" style="margin-top:10px;margin-bottom:0;">Idle. Press <strong>Run all probes</strong>.</p>
+  </section>
+
+  <section class="card">
+    <h2>Results Table</h2>
+    <table>
+      <thead>
+        <tr><th style="width:18%">Section</th><th style="width:24%">Probe</th><th style="width:12%">Status</th><th style="width:12%">Time</th><th>Details</th></tr>
+      </thead>
+      <tbody id="resultsBody">
+        <tr><td colspan="5" class="muted">No probes run yet.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>6–7. Owner Manual Checks (Paste Size &amp; Who Pays)</h2>
+    <p class="muted">Fill these in after pasting <code>probe-size-1mb.html</code> / <code>3mb</code> / <code>5mb</code> into Canvas and opening the shared Canvas link from a <strong>second Google account</strong>. They are included automatically when you click <strong>Copy results (Markdown)</strong>.</p>
+    <div class="grid2">
+      <label class="fld">1 MB paste (<code>probe-size-1mb.html</code>)
+        <select id="noteSize1"><option value="TBD">TBD</option><option value="Accepted">Accepted</option><option value="Rejected / truncated">Rejected / truncated</option></select>
+      </label>
+      <label class="fld">3 MB paste (<code>probe-size-3mb.html</code>)
+        <select id="noteSize3"><option value="TBD">TBD</option><option value="Accepted">Accepted</option><option value="Rejected / truncated">Rejected / truncated</option></select>
+      </label>
+      <label class="fld">5 MB paste (<code>probe-size-5mb.html</code>)
+        <select id="noteSize5"><option value="TBD">TBD</option><option value="Accepted">Accepted</option><option value="Rejected / truncated">Rejected / truncated</option></select>
+      </label>
+      <label class="fld">Canvas "Save data across sessions" toggle observed?
+        <select id="noteCanvasSave"><option value="TBD">TBD</option><option value="Yes (describe below)">Yes (describe below)</option><option value="No">No</option></select>
+      </label>
+    </div>
+    <label class="fld" style="margin-top:10px;">Who pays when another account opens the shared Canvas app? (Does it answer? Whose Gemini quota/account is charged? Any 403 or login prompt?)
+      <textarea id="noteWhoPays" rows="3" placeholder="e.g., Tested with second account B: app answered without login / required sign-in / charged viewer B's Gemini / charged owner A / returned 403..."></textarea>
+    </label>
+  </section>
+
+  <section class="card">
+    <h2>Markdown Output Preview</h2>
+    <textarea id="mdOut" class="mono" rows="12" readonly placeholder="Markdown table will appear here as probes complete..."></textarea>
+  </section>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  // Provided automatically at runtime by Gemini Canvas (never store or ask for a custom key).
+  const apiKey = "";
+  const API_BASE = "https://generativelanguage.googleapis.com/v1beta";
+  const PYODIDE_CDN = "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/";
+
+  // Models from gemini/models.json (roles' preferences + strength list), starting with Canvas sample's model.
+  const MODELS_TO_PROBE = [
+    "gemini-3-flash-preview",
+    "gemini-3.1-pro-preview",
+    "gemini-3-pro",
+    "gemini-3-pro-preview",
+    "gemini-2.5-pro",
+    "gemini-3.8-flash",
+    "gemini-3-flash",
+    "gemini-2.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-2.5-flash-lite"
+  ];
+
+  // Tiny 1x1 red PNG (base64) for inline image test.
+  const TINY_RED_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+  const rows = [];
+  let workingModel = null;
+
+  const $ = (id) => document.getElementById(id);
+  const progressLine = $("progressLine");
+  const resultsBody = $("resultsBody");
+  const mdOut = $("mdOut");
+
+  function setStatus(msg) {
+    progressLine.textContent = msg;
+    console.log("[CanvasProbe]", msg);
+  }
+
+  function addRow(section, probe, status, ms, details) {
+    const rec = { section, probe, status, ms: ms != null ? Math.round(ms) + " ms" : "—", details: String(details || "") };
+    const idx = rows.findIndex((r) => r.section === section && r.probe === probe);
+    if (idx >= 0) rows[idx] = rec;
+    else rows.push(rec);
+    renderTable();
+    console.log("[CanvasProbe RESULT]", rec);
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function pillClass(st) {
+    if (/^PASS|YES|OK/i.test(st)) return "ok";
+    if (/^FAIL|NO|403|404|ERR/i.test(st)) return "bad";
+    return "warn";
+  }
+
+  function buildMarkdown() {
+    const lines = [
+      "### Gemini Canvas Probe Results",
+      `- Timestamp: ${new Date().toISOString()}`,
+      `- Origin: \`${location.origin}\``,
+      `- User-Agent: \`${navigator.userAgent}\``,
+      `- Working model for Feature probes: \`${workingModel || "none"}\``,
+      "",
+      "| Section | Probe | Status | Time | Details |",
+      "|---|---|---|---|---|"
+    ];
+    for (const r of rows) {
+      const clean = (x) => String(x || "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+      lines.push(`| ${clean(r.section)} | ${clean(r.probe)} | ${clean(r.status)} | ${clean(r.ms)} | ${clean(r.details)} |`);
+    }
+    lines.push(
+      "",
+      "### Manual Checks (Paste Size & Who Pays)",
+      `- 1 MB (\`probe-size-1mb.html\`): ${$("noteSize1").value}`,
+      `- 3 MB (\`probe-size-3mb.html\`): ${$("noteSize3").value}`,
+      `- 5 MB (\`probe-size-5mb.html\`): ${$("noteSize5").value}`,
+      `- Canvas "Save data across sessions" observed: ${$("noteCanvasSave").value}`,
+      `- Who pays / shared app with another account: ${($("noteWhoPays").value || "TBD").replace(/\r?\n/g, " ")}`
+    );
+    return lines.join("\n");
+  }
+
+  function renderTable() {
+    if (!rows.length) {
+      resultsBody.innerHTML = '<tr><td colspan="5" class="muted">No probes run yet.</td></tr>';
+    } else {
+      resultsBody.innerHTML = rows.map((r) =>
+        `<tr><td>${escHtml(r.section)}</td><td class="mono">${escHtml(r.probe)}</td>` +
+        `<td><span class="pill ${pillClass(r.status)}">${escHtml(r.status)}</span></td>` +
+        `<td class="mono">${escHtml(r.ms)}</td><td class="mono">${escHtml(r.details)}</td></tr>`
+      ).join("");
+    }
+    mdOut.value = buildMarkdown();
+  }
+
+  ["noteSize1", "noteSize3", "noteSize5", "noteCanvasSave", "noteWhoPays"].forEach((id) => {
+    $(id).addEventListener("input", () => { mdOut.value = buildMarkdown(); });
+    $(id).addEventListener("change", () => { mdOut.value = buildMarkdown(); });
+  });
+
+  async function geminiFetch(path, payload, method = "POST") {
+    const sep = path.includes("?") ? "&" : "?";
+    const url = `${API_BASE}${path}${sep}key=${apiKey}`;
+    const t0 = performance.now();
+    const opts = { method, headers: {} };
+    if (payload !== undefined) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(payload);
+    }
+    const resp = await fetch(url, opts);
+    const ms = performance.now() - t0;
+    return { resp, ms };
+  }
+
+  function extractText(json) {
+    const parts = json?.candidates?.[0]?.content?.parts || [];
+    return parts.filter((p) => p && !p.thought && typeof p.text === "string").map((p) => p.text).join("").trim();
+  }
+
+  async function readErrMsg(resp) {
+    try {
+      const j = await resp.json();
+      return j?.error?.message || JSON.stringify(j).slice(0, 180);
+    } catch {
+      try { return (await resp.text()).slice(0, 180); } catch { return ""; }
+    }
+  }
+
+  // ---------- 1. Models Probe ----------
+  async function probeModels() {
+    setStatus("Running Section 1: models.list & configured model IDs...");
+    try {
+      const { resp, ms } = await geminiFetch("/models?pageSize=200", undefined, "GET");
+      if (resp.ok) {
+        const j = await resp.json();
+        const ids = (j.models || []).map((m) => String(m.name || "").replace(/^models\//, ""));
+        addRow("1. Models", "models.list", "PASS", ms, `HTTP 200, ${ids.length} models: ${ids.slice(0, 12).join(", ")}${ids.length > 12 ? " ..." : ""}`);
+      } else {
+        addRow("1. Models", "models.list", `HTTP ${resp.status}`, ms, await readErrMsg(resp));
+      }
+    } catch (e) {
+      addRow("1. Models", "models.list", "ERR", null, e.message || String(e));
+    }
+
+    for (const model of MODELS_TO_PROBE) {
+      setStatus(`Section 1: testing model ${model}...`);
+      try {
+        const { resp, ms } = await geminiFetch(`/models/${encodeURIComponent(model)}:generateContent`, {
+          contents: [{ role: "user", parts: [{ text: "Reply with just: OK" }] }]
+        });
+        if (resp.ok) {
+          const j = await resp.json();
+          const txt = extractText(j);
+          const mv = j.modelVersion ? ` modelVersion=${j.modelVersion}` : "";
+          if (!workingModel) workingModel = model;
+          addRow("1. Models", model, "PASS", ms, `HTTP 200${mv} text="${txt.slice(0, 60)}"`);
+        } else {
+          addRow("1. Models", model, `HTTP ${resp.status}`, ms, await readErrMsg(resp));
+        }
+      } catch (e) {
+        addRow("1. Models", model, "ERR", null, e.message || String(e));
+      }
+    }
+  }
+
+  // ---------- 2. Features Probe ----------
+  async function probeFeatures() {
+    const model = workingModel || "gemini-3-flash-preview";
+    setStatus(`Running Section 2: features on ${model}...`);
+
+    // 2a. Streaming SSE
+    try {
+      const t0 = performance.now();
+      const { resp } = await geminiFetch(`/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+        contents: [{ role: "user", parts: [{ text: "Count from 1 to 5 separated by commas." }] }]
+      });
+      if (!resp.ok) {
+        addRow("2. Features", "streaming (SSE)", `HTTP ${resp.status}`, performance.now() - t0, await readErrMsg(resp));
+      } else if (!resp.body || !resp.body.getReader) {
+        addRow("2. Features", "streaming (SSE)", "WARN", performance.now() - t0, "HTTP 200 but ReadableStream unavailable");
+      } else {
+        const reader = resp.body.getReader();
+        const dec = new TextDecoder();
+        let chunks = 0, buf = "", out = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split(/\r?\n/);
+          buf = lines.pop() || "";
+          for (const ln of lines) {
+            const tr = ln.trim();
+            if (tr.startsWith("data:")) {
+              const p = tr.slice(5).trim();
+              if (p && p !== "[DONE]") {
+                try {
+                  const o = JSON.parse(p);
+                  const t = extractText(o);
+                  if (t) { chunks++; out += t; }
+                } catch {}
+              }
+            }
+          }
+        }
+        addRow("2. Features", "streaming (SSE)", chunks > 0 ? "PASS" : "FAIL", performance.now() - t0, `chunks=${chunks} text="${out.slice(0, 80)}"`);
+      }
+    } catch (e) {
+      addRow("2. Features", "streaming (SSE)", "ERR", null, e.message || String(e));
+    }
+
+    // 2b. thinkingConfig (low & high)
+    const isLevel = /gemini-(?:[3-9]|\d{2})/i.test(model);
+    for (const lvl of ["low", "high"]) {
+      const tc = isLevel ? { thinkingLevel: lvl } : { thinkingBudget: lvl === "low" ? 1024 : 8192 };
+      try {
+        const { resp, ms } = await geminiFetch(`/models/${encodeURIComponent(model)}:generateContent`, {
+          contents: [{ role: "user", parts: [{ text: "What is 17 * 23? Answer with the number." }] }],
+          generationConfig: { thinkingConfig: tc }
+        });
+        if (resp.ok) {
+          const j = await resp.json();
+          const u = j.usageMetadata || {};
+          addRow("2. Features", `thinkingConfig (${lvl})`, "PASS", ms, `ans="${extractText(j).slice(0, 40)}" thoughtsTokens=${u.thoughtsTokenCount ?? "n/a"}`);
+        } else {
+          addRow("2. Features", `thinkingConfig (${lvl})`, `HTTP ${resp.status}`, ms, await readErrMsg(resp));
+        }
+      } catch (e) {
+        addRow("2. Features", `thinkingConfig (${lvl})`, "ERR", null, e.message || String(e));
+      }
+    }
+
+    // 2c. Function calling (1 tool round)
+    try {
+      const t0 = performance.now();
+      const tools = [{
+        functionDeclarations: [{
+          name: "add_nums",
+          description: "Add two integers a and b and return their exact sum.",
+          parameters: { type: "OBJECT", properties: { a: { type: "INTEGER" }, b: { type: "INTEGER" } }, required: ["a", "b"] }
+        }]
+      }];
+      const contents = [{ role: "user", parts: [{ text: "Use the add_nums tool to compute 17 + 25, then state the result." }] }];
+      const r1 = await geminiFetch(`/models/${encodeURIComponent(model)}:generateContent`, { contents, tools });
+      if (!r1.resp.ok) {
+        addRow("2. Features", "function calling (1 round)", `HTTP ${r1.resp.status}`, performance.now() - t0, await readErrMsg(r1.resp));
+      } else {
+        const j1 = await r1.resp.json();
+        const parts1 = j1?.candidates?.[0]?.content?.parts || [];
+        const fc = parts1.find((p) => p && p.functionCall)?.functionCall;
+        if (!fc) {
+          addRow("2. Features", "function calling (1 round)", "FAIL", performance.now() - t0, `No functionCall returned; text="${extractText(j1).slice(0, 80)}"`);
+        } else {
+          contents.push({ role: "model", parts: parts1 });
+          contents.push({ role: "user", parts: [{ functionResponse: { name: fc.name, response: { sum: Number(fc.args?.a || 0) + Number(fc.args?.b || 0) } } }] });
+          const r2 = await geminiFetch(`/models/${encodeURIComponent(model)}:generateContent`, { contents, tools });
+          if (!r2.resp.ok) {
+            addRow("2. Features", "function calling (1 round)", `HTTP ${r2.resp.status}`, performance.now() - t0, `Round 2 failed: ${await readErrMsg(r2.resp)}`);
+          } else {
+            const j2 = await r2.resp.json();
+            const txt2 = extractText(j2);
+            addRow("2. Features", "function calling (1 round)", txt2.includes("42") ? "PASS" : "WARN", performance.now() - t0, `call=${fc.name}(${JSON.stringify(fc.args)}) -> "${txt2.slice(0, 80)}"`);
+          }
+        }
+      }
+    } catch (e) {
+      addRow("2. Features", "function calling (1 round)", "ERR", null, e.message || String(e));
+    }
+
+    // 2d. Structured output (responseMimeType + responseSchema)
+    try {
+      const { resp, ms } = await geminiFetch(`/models/${encodeURIComponent(model)}:generateContent`, {
+        contents: [{ role: "user", parts: [{ text: "Return answer=7 and ok=true." }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: { answer: { type: "INTEGER" }, ok: { type: "BOOLEAN" } },
+            required: ["answer", "ok"]
+          }
+        }
+      });
+      if (!resp.ok) {
+        addRow("2. Features", "responseSchema JSON", `HTTP ${resp.status}`, ms, await readErrMsg(resp));
+      } else {
+        const j = await resp.json();
+        const raw = extractText(j);
+        let parsed = null;
+        try { parsed = JSON.parse(raw); } catch {}
+        addRow("2. Features", "responseSchema JSON", parsed && parsed.answer === 7 && parsed.ok === true ? "PASS" : "FAIL", ms, raw.slice(0, 120));
+      }
+    } catch (e) {
+      addRow("2. Features", "responseSchema JSON", "ERR", null, e.message || String(e));
+    }
+
+    // 2e. Inline image
+    try {
+      const { resp, ms } = await geminiFetch(`/models/${encodeURIComponent(model)}:generateContent`, {
+        contents: [{
+          role: "user",
+          parts: [
+            { text: "What single primary color is this image? Reply in one word." },
+            { inlineData: { mimeType: "image/png", data: TINY_RED_PNG_B64 } }
+          ]
+        }]
+      });
+      if (!resp.ok) {
+        addRow("2. Features", "inline image", `HTTP ${resp.status}`, ms, await readErrMsg(resp));
+      } else {
+        const j = await resp.json();
+        const txt = extractText(j);
+        addRow("2. Features", "inline image", txt ? "PASS" : "FAIL", ms, `reply="${txt.slice(0, 80)}"`);
+      }
+    } catch (e) {
+      addRow("2. Features", "inline image", "ERR", null, e.message || String(e));
+    }
+
+    // 2f. systemInstruction
+    try {
+      const { resp, ms } = await geminiFetch(`/models/${encodeURIComponent(model)}:generateContent`, {
+        systemInstruction: { parts: [{ text: "Always reply with the exact token CANVAS_SYS_OK and nothing else." }] },
+        contents: [{ role: "user", parts: [{ text: "Hello" }] }]
+      });
+      if (!resp.ok) {
+        addRow("2. Features", "systemInstruction", `HTTP ${resp.status}`, ms, await readErrMsg(resp));
+      } else {
+        const j = await resp.json();
+        const txt = extractText(j);
+        addRow("2. Features", "systemInstruction", txt.includes("CANVAS_SYS_OK") ? "PASS" : "WARN", ms, `reply="${txt.slice(0, 80)}"`);
+      }
+    } catch (e) {
+      addRow("2. Features", "systemInstruction", "ERR", null, e.message || String(e));
+    }
+
+    // 2g. Prompt sizes: 50 KB / 200 KB / 1 MB
+    let largestAccepted = "none";
+    for (const [label, kb] of [["50 KB", 50], ["200 KB", 200], ["1 MB", 1024]]) {
+      setStatus(`Section 2: testing ${label} prompt on ${model}...`);
+      const pad = "x = 1; ".repeat(Math.ceil((kb * 1024) / 7)).slice(0, kb * 1024);
+      try {
+        const { resp, ms } = await geminiFetch(`/models/${encodeURIComponent(model)}:generateContent`, {
+          contents: [{ role: "user", parts: [{ text: `Ignore the padding below and reply ONLY with SIZE_OK.\n${pad}` }] }]
+        });
+        if (resp.ok) {
+          const j = await resp.json();
+          largestAccepted = label;
+          addRow("2. Features", `prompt size ${label}`, "PASS", ms, `promptTokens=${j.usageMetadata?.promptTokenCount ?? "n/a"} reply="${extractText(j).slice(0, 40)}"`);
+        } else {
+          addRow("2. Features", `prompt size ${label}`, `HTTP ${resp.status}`, ms, await readErrMsg(resp));
+        }
+      } catch (e) {
+        addRow("2. Features", `prompt size ${label}`, "ERR", null, e.message || String(e));
+      }
+    }
+    addRow("2. Features", "largest prompt accepted", largestAccepted !== "none" ? "PASS" : "FAIL", null, largestAccepted);
+  }
+
+  // ---------- 3. Engines Probe (Blob Worker + Pyodide CDN + SymPy) ----------
+  async function probeEngines() {
+    setStatus("Running Section 3: Blob Web Worker + Pyodide CDN + SymPy...");
+    let workerOk = false;
+    try {
+      const t0 = performance.now();
+      const blob = new Blob([`self.onmessage = (e) => self.postMessage({ pong: e.data * 2 });`], { type: "text/javascript" });
+      const url = URL.createObjectURL(blob);
+      const w = new Worker(url);
+      const ans = await new Promise((res, rej) => {
+        const timer = setTimeout(() => rej(new Error("Worker timeout")), 5000);
+        w.onmessage = (e) => { clearTimeout(timer); res(e.data); };
+        w.onerror = (e) => { clearTimeout(timer); rej(new Error(e.message || "Worker error")); };
+        w.postMessage(21);
+      });
+      w.terminate();
+      URL.revokeObjectURL(url);
+      workerOk = ans && ans.pong === 42;
+      addRow("3. Engines", "Blob Web Worker", workerOk ? "PASS" : "FAIL", performance.now() - t0, `pong=${JSON.stringify(ans)}`);
+    } catch (e) {
+      addRow("3. Engines", "Blob Web Worker", "FAIL", null, e.message || String(e));
+    }
+
+    // Pyodide + SymPy inside Blob Worker (falls back to main thread if Worker blocked)
+    const tStart = performance.now();
+    try {
+      if (workerOk) {
+        const workerSrc = `
+          self.onmessage = async () => {
+            try {
+              const t0 = performance.now();
+              importScripts("${PYODIDE_CDN}pyodide.js");
+              const py = await loadPyodide({ indexURL: "${PYODIDE_CDN}" });
+              const pyMs = Math.round(performance.now() - t0);
+              const t1 = performance.now();
+              await py.loadPackage("sympy");
+              const res = py.runPython("import sympy as sp; x = sp.Symbol('x'); str(sp.factor(x**2 - 1))");
+              const sympyMs = Math.round(performance.now() - t1);
+              self.postMessage({ ok: true, pyMs, sympyMs, res });
+            } catch (err) {
+              self.postMessage({ ok: false, error: String(err && err.message || err) });
+            }
+          };
+        `;
+        const wUrl = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
+        const w = new Worker(wUrl);
+        const out = await new Promise((res, rej) => {
+          const timer = setTimeout(() => rej(new Error("Pyodide/SymPy timeout (120s)")), 120000);
+          w.onmessage = (e) => { clearTimeout(timer); res(e.data); };
+          w.onerror = (e) => { clearTimeout(timer); rej(new Error(e.message || "Worker error")); };
+          w.postMessage("go");
+        });
+        w.terminate();
+        URL.revokeObjectURL(wUrl);
+        if (out && out.ok) {
+          addRow("3. Engines", "Pyodide CDN (in Worker)", "PASS", out.pyMs, `loaded from ${PYODIDE_CDN}`);
+          addRow("3. Engines", "SymPy loadPackage (in Worker)", "PASS", out.sympyMs, `factor(x^2-1) = ${out.res}`);
+          return;
+        }
+        addRow("3. Engines", "Pyodide CDN (in Worker)", "FAIL", performance.now() - tStart, (out && out.error) || "unknown worker failure");
+      }
+
+      // Main-thread fallback check
+      const tMain = performance.now();
+      await new Promise((res, rej) => {
+        const s = document.createElement("script");
+        s.src = PYODIDE_CDN + "pyodide.js";
+        s.onload = res;
+        s.onerror = () => rej(new Error("Failed to load pyodide.js from jsDelivr"));
+        document.head.appendChild(s);
+      });
+      const py = await window.loadPyodide({ indexURL: PYODIDE_CDN });
+      const pyMs = performance.now() - tMain;
+      addRow("3. Engines", "Pyodide CDN (main thread)", "PASS", pyMs, `loaded from ${PYODIDE_CDN}`);
+      const tSym = performance.now();
+      await py.loadPackage("sympy");
+      const res = py.runPython("import sympy as sp; x = sp.Symbol('x'); str(sp.factor(x**2 - 1))");
+      addRow("3. Engines", "SymPy loadPackage (main thread)", "PASS", performance.now() - tSym, `factor(x^2-1) = ${res}`);
+    } catch (e) {
+      addRow("3. Engines", "Pyodide + SymPy CDN", "FAIL", performance.now() - tStart, e.message || String(e));
+    }
+  }
+
+  // ---------- 4 & 5. Storage, Network, Files ----------
+  async function probeEnv() {
+    setStatus("Running Sections 4–5: storage, Canvas globals, cross-host fetch, Blob download...");
+
+    // 4a. localStorage
+    try {
+      const key = "mpt_canvas_probe_ls_v1";
+      const prev = localStorage.getItem(key);
+      const now = new Date().toISOString();
+      localStorage.setItem(key, now);
+      const back = localStorage.getItem(key);
+      addRow("4. Storage", "localStorage", back === now ? "PASS" : "FAIL", null,
+        prev ? `Persisted across reload! prev=${prev}, now=${now}` : `Write/read OK (first run — reload page & re-run to confirm persistence)`);
+    } catch (e) {
+      addRow("4. Storage", "localStorage", "FAIL", null, e.message || String(e));
+    }
+
+    // 4b. IndexedDB
+    try {
+      const prev = await new Promise((res, rej) => {
+        const req = indexedDB.open("mpt-canvas-probe-db", 1);
+        req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("kv")) req.result.createObjectStore("kv"); };
+        req.onerror = () => rej(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx1 = db.transaction("kv", "readonly");
+          const g = tx1.objectStore("kv").get("ts");
+          g.onerror = () => rej(g.error);
+          g.onsuccess = () => {
+            const oldVal = g.result || null;
+            const tx2 = db.transaction("kv", "readwrite");
+            tx2.objectStore("kv").put(new Date().toISOString(), "ts");
+            tx2.oncomplete = () => { db.close(); res(oldVal); };
+            tx2.onerror = () => rej(tx2.error);
+          };
+        };
+      });
+      addRow("4. Storage", "IndexedDB", "PASS", null,
+        prev ? `Persisted across reload! prev=${prev}` : "Write/read OK (first run — reload page & re-run to confirm persistence)");
+    } catch (e) {
+      addRow("4. Storage", "IndexedDB", "FAIL", null, e.message || String(e));
+    }
+
+    // 4c. navigator.storage.estimate & persisted
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        const est = await navigator.storage.estimate();
+        const persisted = navigator.storage.persisted ? await navigator.storage.persisted() : null;
+        const fmt = (b) => b == null ? "?" : (b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : (b / 1024).toFixed(1) + " KB");
+        addRow("4. Storage", "storage.estimate()", "PASS", null, `usage=${fmt(est.usage)}, quota=${fmt(est.quota)}, persisted=${persisted}`);
+      } else {
+        addRow("4. Storage", "storage.estimate()", "NO", null, "navigator.storage.estimate unavailable");
+      }
+    } catch (e) {
+      addRow("4. Storage", "storage.estimate()", "FAIL", null, e.message || String(e));
+    }
+
+    // 4d. Canvas built-in storage / Firebase / Cache Storage inspection
+    const globalsFound = [];
+    for (const k of ["__firebase_config", "__app_id", "__initial_auth_token", "firebase", "canvas", "gemini", "google", "aistudio"]) {
+      if (typeof window[k] !== "undefined") globalsFound.push(`${k}(${typeof window[k]})`);
+    }
+    let cacheOk = "unavailable";
+    try {
+      if (typeof caches !== "undefined") {
+        const c = await caches.open("mpt-canvas-probe-cache");
+        await c.put("/probe-ping", new Response("ok"));
+        const hit = await c.match("/probe-ping");
+        cacheOk = hit ? "works" : "miss";
+        await caches.delete("mpt-canvas-probe-cache");
+      }
+    } catch (e) { cacheOk = "blocked: " + (e.message || e); }
+    addRow("4. Storage", "Canvas APIs & CacheStorage", "INFO", null,
+      `globals=[${globalsFound.join(", ") || "none"}], CacheStorage=${cacheOk}`);
+
+    // 5a. Cross-host fetch
+    try {
+      const t0 = performance.now();
+      const resp = await fetch("https://cdn.jsdelivr.net/pyodide/v0.29.5/full/pyodide-lock.json");
+      const ms = performance.now() - t0;
+      if (resp.ok) {
+        const txt = await resp.text();
+        addRow("5. Network", "cross-host fetch (jsDelivr JSON)", "PASS", ms, `HTTP 200, ${txt.length} bytes`);
+      } else {
+        addRow("5. Network", "cross-host fetch (jsDelivr JSON)", `HTTP ${resp.status}`, ms, "non-200 response");
+      }
+    } catch (e) {
+      addRow("5. Network", "cross-host fetch (jsDelivr JSON)", "FAIL", null, e.message || String(e));
+    }
+
+    // 5b. Blob link download
+    try {
+      const blob = new Blob(["Math Path Tutor Canvas probe download test\n"], { type: "text/plain;charset=utf-8" });
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = u;
+      a.download = "canvas-probe-test.txt";
+      const supported = "download" in a && u.startsWith("blob:");
+      URL.revokeObjectURL(u);
+      addRow("5. Files", "Blob download link", supported ? "PASS" : "FAIL", null,
+        supported ? "Blob URL + a[download] supported (click 'Manual Blob Download Test' to confirm browser saves file)" : "unsupported");
+    } catch (e) {
+      addRow("5. Files", "Blob download link", "FAIL", null, e.message || String(e));
+    }
+  }
+
+  function setBusy(b) {
+    ["runAllBtn", "runModelsBtn", "runFeaturesBtn", "runEnginesBtn", "runEnvBtn"].forEach((id) => { $(id).disabled = b; });
+  }
+
+  $("runAllBtn").addEventListener("click", async () => {
+    setBusy(true);
+    try {
+      await probeModels();
+      await probeFeatures();
+      await probeEngines();
+      await probeEnv();
+      setStatus("Done! Click 'Copy results (Markdown)' and paste into claude/gemini-canvas-probe.md.");
+      console.log("\n=== MARKDOWN RESULTS ===\n" + buildMarkdown());
+    } finally { setBusy(false); }
+  });
+  $("runModelsBtn").addEventListener("click", async () => { setBusy(true); try { await probeModels(); setStatus("Section 1 done."); } finally { setBusy(false); } });
+  $("runFeaturesBtn").addEventListener("click", async () => { setBusy(true); try { await probeFeatures(); setStatus("Section 2 done."); } finally { setBusy(false); } });
+  $("runEnginesBtn").addEventListener("click", async () => { setBusy(true); try { await probeEngines(); setStatus("Section 3 done."); } finally { setBusy(false); } });
+  $("runEnvBtn").addEventListener("click", async () => { setBusy(true); try { await probeEnv(); setStatus("Sections 4–5 done."); } finally { setBusy(false); } });
+
+  $("testDlBtn").addEventListener("click", () => {
+    const blob = new Blob(["Math Path Tutor Canvas download test OK\n" + new Date().toISOString() + "\n"], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "canvas-probe-test.txt";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    addRow("5. Files", "Blob download (manual click)", "PASS", null, "Triggered download of canvas-probe-test.txt");
+  });
+
+  $("copyBtn").addEventListener("click", async () => {
+    const text = buildMarkdown();
+    mdOut.value = text;
+    try {
+      await navigator.clipboard.writeText(text);
+      $("copyStatus").textContent = "Copied!";
+    } catch {
+      mdOut.select();
+      document.execCommand("copy");
+      $("copyStatus").textContent = "Copied (fallback)!";
+    }
+    setTimeout(() => { $("copyStatus").textContent = ""; }, 3000);
+  });
+
+  renderTable();
+})();
+</script>
+</body>
+</html>

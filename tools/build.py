@@ -29,6 +29,18 @@ PROVIDERS = {
         "output": "index.html",
         "head": "",
         "sw": None,
+        "brand": "Claude",
+        "save_usage_desc": (
+            "When you pick Opus or Fable, small jobs (reading your background, extra practice, "
+            "grading your answers, listing proof steps for the engine) go to Sonnet 5.5. Solving and "
+            "checking always use your chosen model; planning does too, except after a Fast-mode solve. "
+            "Fast mode itself always uses Sonnet 5.5 with low effort."
+        ),
+        "account_hint": (
+            "Runs on your own Claude account. If your plan doesn't include the model you pick, the "
+            "closest one answers and the page tells you. A run takes several minutes because every "
+            "solution is checked and every theorem is built step by step."
+        ),
     },
     "gemini-api": {
         "adapter": "src/platform/gemini-api.js",
@@ -40,6 +52,18 @@ PROVIDERS = {
             '<meta name="theme-color" content="#1f5c4e">\n'
         ),
         "sw": ("src/platform/sw.js", "gemini/sw.js"),
+        "brand": "Gemini",
+        "save_usage_desc": (
+            "When you pick Strongest available or a Pro model, small jobs (reading your background, "
+            "extra practice, grading your answers, listing proof steps for the engine) go to the "
+            "faster Flash model. Solving and checking always use your chosen model; planning does "
+            "too, except after a Fast-mode solve. Fast mode itself always uses Flash with low effort."
+        ),
+        "account_hint": (
+            "Runs on the Gemini API server with built-in daily usage limits. The math engines run "
+            "locally in your browser and verify solutions independently of Gemini. A run takes "
+            "several minutes because every solution is checked and every theorem is built step by step."
+        ),
     },
     "gemini-canvas": {
         "adapter": "src/platform/gemini-canvas.js",
@@ -47,6 +71,17 @@ PROVIDERS = {
         "output": "gemini/canvas.html",
         "head": "",
         "sw": None,
+        "brand": "Gemini",
+        "save_usage_desc": (
+            "When you pick Strongest available or a Pro model, small jobs (reading your background, "
+            "extra practice, grading your answers, listing proof steps for the engine) go to the "
+            "faster Flash model. Solving and checking always use your chosen model; planning does "
+            "too, except after a Fast-mode solve. Fast mode itself always uses Flash with low effort."
+        ),
+        "account_hint": (
+            "Runs inside Gemini Canvas. A run takes several minutes because every solution is "
+            "checked and every theorem is built step by step."
+        ),
     },
 }
 
@@ -95,6 +130,14 @@ def build(provider="claude"):
         models_json = "null"
 
     out = out.replace("{{provider-head}}", spec.get("head", ""))
+    # Gemini-only markup (first-run screen, About note) is left out of the Claude build entirely
+    if provider == "claude":
+        out = re.sub(r"[ \t]*<!--gemini-only-->.*?<!--/gemini-only-->\n?", "", out, flags=re.S)
+    else:
+        out = out.replace("<!--gemini-only-->", "").replace("<!--/gemini-only-->", "")
+    out = out.replace("{{brand}}", spec.get("brand", "Claude"))
+    out = out.replace("{{setSaveUsageDesc}}", spec.get("save_usage_desc", ""))
+    out = out.replace("{{setAccountHint}}", spec.get("account_hint", ""))
     out = out.replace("{{provider-models}}", models_json)
     out = out.replace("{{provider-adapter}}", adapter_text)
     return out

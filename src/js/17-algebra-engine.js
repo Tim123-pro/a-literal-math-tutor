@@ -86,7 +86,7 @@
     const ctx = R.ctx;
     R.alg = { status: "working" };
     runStage(R, "algebra");
-    runStatus(R, looksGeometric(ctx) ? "This problem doesn't fit AlphaGeometry 2, so Claude is writing a coordinate model for the algebra engine…" : "Claude is writing the inequality for the algebra engine, with a certificate to try…");
+    runStatus(R, looksGeometric(ctx) ? "This problem doesn't fit AlphaGeometry 2, so " + BRAND + " is writing a coordinate model for the algebra engine…" : BRAND + " is writing the inequality for the algebra engine, with a certificate to try…");
     ALG.start();
     if (isSel(R)) renderAlgebraPanel(R);
     let model = null, result = null, feedback = "", certTries = 0, best = null;
@@ -120,7 +120,7 @@
         best = { result, model };
         R.alg = Object.assign({}, result, { model, status: result.status });
         if (isSel(R)) renderAlgebraPanel(R);
-        runStatus(R, "The inequality holds numerically. Claude is trying a different certificate to turn that into a proof…");
+        runStatus(R, "The inequality holds numerically. " + BRAND + " is trying a different certificate to turn that into a proof…");
         feedback = "The inequality holds in every figure tried (smallest value " + cleanMin(result.min) + " at " + JSON.stringify(result.argmin || {}) + "), but there is no proof yet. " +
           (model.cert ? "Your certificate failed: " + (result.cert_message || result.cert_status || "unknown reason") + ". Try a different substitution (Ravi for triangle sides, squares to remove square roots, or model the figure by side lengths)." : "Give a certificate (<cert_vars>, <cert_subs>) this time.") +
           " Keep the same kind, goal and domain unless they were wrong.";
@@ -129,7 +129,7 @@
       break;
     }
     if (best && (!result || !["proven", "holds_numerically"].includes(result.status))) { result = best.result; model = best.model; }
-    if (!result) { R.alg = { status: "model_failed", message: "Claude's model kept failing: " + feedback, model }; finishAlgebra(R); return; }
+    if (!result) { R.alg = { status: "model_failed", message: BRAND + "'s model kept failing: " + feedback, model }; finishAlgebra(R); return; }
     R.alg = Object.assign({}, result, { model });
     finishAlgebra(R);
   }
@@ -171,7 +171,7 @@
     badge.className = "badge alg-status " + words[0];
     badge.textContent = words[1];
     const say = (md) => { const d = document.createElement("div"); d.className = "md"; setMD(d, md); body.appendChild(d); };
-    if (a.status === "working") { say("Claude is writing a coordinate model, then SymPy checks it here in your browser."); return; }
+    if (a.status === "working") { say(BRAND + " is writing a coordinate model, then SymPy checks it here in your browser."); return; }
     if (["unsupported", "model_failed", "engine_unavailable", "timeout", "bad_model", "error"].includes(a.status)) { say((a.message || "") + " The problem was still solved and checked as usual."); return; }
     if (a.coords && Object.keys(a.coords).length) body.appendChild(drawFigure({ coords: a.coords, form: { draw: a.model.draw }, aux: [], trace: a.trace }, a.kind === "locus" ? "The moving point's path is drawn in colour." : a.kind === "inequality" ? "Figure at the smallest value found." : "One of the figures the engine checked."));
     if (a.model.plain) say("**Model:** " + a.model.plain);

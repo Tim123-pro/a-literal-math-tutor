@@ -221,7 +221,7 @@
       break;
     }
     if (R.ag.status === "unsupported") { finishGeometry(R); return; }
-    if (!check) { R.ag = { status: "translate_failed", message: "Claude's translation kept failing the engine's checks: " + feedback.split("\n")[0], form, skipped: form && form.skipped }; finishGeometry(R); return; }
+    if (!check) { R.ag = { status: "translate_failed", message: BRAND + "'s translation kept failing the engine's checks: " + feedback.split("\n")[0], form, skipped: form && form.skipped }; finishGeometry(R); return; }
     if (check.status === "engine_unavailable" || check.status === "timeout") { R.ag = { status: check.status, message: check.message, form }; finishGeometry(R); return; }
     const goals = form.goals.map((g, i) => Object.assign({}, g, { status: check.results[i] === "follows" ? "proven" : "not_proven", value_deg: (check.values || [])[i] || null, aux: [], theorem: (check.named || [])[i] || null }));
     R.ag.theorems = (check.theorems || []).slice(0, 6);   // 2.6.0: named theorems the deduction used (theorems.py)
@@ -364,7 +364,7 @@
     for (const g of goals.filter((q) => wantSynth(q) && !q.verified && !(q.chain && q.chain.status === "synthetic"))) {
       for (let round = 1; wantSynth(g) && rounds > 0 && round <= 2; round++) {
         rounds--;
-        runStatus(R, "Part " + (g.part || "?") + " needs auxiliary points. Claude proposes constructions, the engine tests each one…");
+        runStatus(R, "Part " + (g.part || "?") + " needs auxiliary points. " + BRAND + " proposes constructions, the engine tests each one…");
         const gform = Object.assign({}, form, { goal: g.pred, plain: form.plain + " (now: part " + (g.part || "?") + ", " + (g.say || g.pred) + ")" });
         const res = await sample(agAuxPrompt(ctx, gform, tried), modelOptsFor(R, { effort: "medium", signal, cache: false }));
         const cands = parseAux(res.text).slice(0, 3);
