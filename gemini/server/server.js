@@ -79,15 +79,165 @@ function createServer(opts = {}) {
 
   const modelsCfg = JSON.parse(fs.readFileSync(opts.modelsPath || DEFAULT_MODELS_PATH, "utf8"));
   const pricingTable = modelsCfg.pricingPerMillionUsd || {};
+  const allowedFamilies = new Set(
+    (Array.isArray(modelsCfg.allowedFamilies) && modelsCfg.allowedFamilies.length
+      ? modelsCfg.allowedFamilies
+      : ["pro", "flash", "flash-lite"]
+    ).map((f) => String(f || "").toLowerCase())
+  );
+  const strengthList = Array.isArray(modelsCfg.strength) ? modelsCfg.strength : [];
+  const deepThinkEnabled = opts.deepThinkEnabled != null
+    ? !!opts.deepThinkEnabled
+    : (process.env.ENABLE_DEEP_THINK === "1" || !!modelsCfg.deepThinkEnabled);
   const roleCaps = modelsCfg.roleCaps || {
-    best: { maxOutputTokens: 16384, maxThinkingBudget: 16384, maxThinkingLevel: "high" },
+    best: { maxOutputTokens: 16384, maxThinkingBudget: 24576, maxThinkingLevel: "xhigh" },
     default: { maxOutputTokens: 8192, maxThinkingBudget: 8192, maxThinkingLevel: "medium" },
     quick: { maxOutputTokens: 4096, maxThinkingBudget: 2048, maxThinkingLevel: "low" }
   };
-  const LEVEL_ORDER = ["minimal", "low", "medium", "high"];
+  const LEVEL_ORDER = ["minimal", "low", "medium", "high", "xhigh"];
+  const NON_TEXT_RE = /(imagen|veo|video|image|tts|audio|live|embedding|aqa|robotics|computer-use|learnlm|gemma)/i;
+
+  function getModelPrice(modelId) {
+    if (!modelId || modelId === "default") return null;
+    if (!Object.prototype.hasOwnProperty.call(pricingTable, modelId)) return null;
+    const p = pricingTable[modelId];
+    if (!p || typeof p !== "object") return null;
+    if (typeof p.input !== "number" || !isFinite(p.input) || p.input < 0) return null;
+    if (typeof p.output !== "number" || !isFinite(p.output) || p.output < 0) return null;
+    return p;
+  }
+
+  function parseGeminiModelId(id) {
+    const s = String(id || "").toLowerCase().trim();
+    const vm = s.match(/^gemini-(\d+)(?:\.(\d+))?/);
+    const major = vm ? Number(vm[1]) : 0;
+    const minor = vm && vm[2] != null ? Number(vm[2]) : 0;
+    let family = null;
+    if (/deep[-_]?think/.test(s)) family = "deep-think";
+    else if (/\bultra\b|-ultra/.test(s)) family = "ultra";
+    else if (/flash[-_]?lite/.test(s)) family = "flash-lite";
+    else if (/\bflash\b|-flash/.test(s)) family = "flash";
+    else if (/\bpro\b|-pro/.test(s)) family = "pro";
+    const isPreview = /(preview|exp)/.test(s);
+    const thinkingMode = major >= 3 ? "level" : "budget";
+    const tier = family === "flash-lite" ? "quick" : (family === "flash" ? "default" : "complex");
+    const role = tier === "quick" ? "quick" : (tier === "default" ? "default" : "best");
+    return { major, minor, family, isPreview, thinkingMode, tier, role };
+  }
+
+  function prettyModelName(id, liveMeta) {
+    if (liveMeta && liveMeta.displayName) return String(liveMeta.displayName);
+    return String(id || "")
+      .split("-")
+      .map((w) => (w === "lite" ? "Lite" : w ? (w[0].toUpperCase() + w.slice(1)) : ""))
+      .join(" ")
+      .replace(/Flash Lite/g, "Flash-Lite");
+  }
+
+  function defaultModelNotes(family) {
+    if (family === "deep-think" || family === "ultra" || family === "pro") {
+      return {
+        note: "Careful reasoning. Recommended for hard problems and Deep mode.",
+        noteVi: "Suy luận cẩn thận. Khuyên dùng cho bài khó và chế độ Sâu."
+      };
+    }
+    if (family === "flash-lite") {
+      return {
+        note: "Fastest and lowest cost for light helper steps.",
+        noteVi: "Nhanh nhất và tiết kiệm nhất cho các bước nhẹ."
+      };
+    }
+    return {
+      note: "Faster and balanced. Good for most school problems.",
+      noteVi: "Nhanh và cân bằng. Phù hợp với đa số bài tập ở trường."
+    };
+  }
+
+  const strengthFamilyOrder = [];
+  const strengthById = new Map();
+  strengthList.forEach((entry, idx) => {
+    if (!entry || typeof entry !== "object") return;
+    if (entry.family) {
+      const f = String(entry.family).toLowerCase();
+      if (!strengthFamilyOrder.includes(f)) strengthFamilyOrder.push(f);
+    }
+    if (entry.id) strengthById.set(entry.id, { idx, entry });
+  });
+  ["deep-think", "ultra", "pro", "flash", "flash-lite"].forEach((f) => {
+    if (!strengthFamilyOrder.includes(f)) strengthFamilyOrder.push(f);
+  });
+
+  function familyRank(f) {
+    const idx = strengthFamilyOrder.indexOf(String(f || "").toLowerCase());
+    return idx >= 0 ? idx : 999;
+  }
+
+  function compareStrength(a, b) {
+    const fa = familyRank(a.family), fb = familyRank(b.family);
+    if (fa !== fb) return fa - fb;
+    if ((b.major || 0) !== (a.major || 0)) return (b.major || 0) - (a.major || 0);
+    if ((b.minor || 0) !== (a.minor || 0)) return (b.minor || 0) - (a.minor || 0);
+    if (!!a.isPreview !== !!b.isPreview) return a.isPreview ? 1 : -1;
+    const ea = strengthById.get(a.id), eb = strengthById.get(b.id);
+    const ia = ea ? ea.idx : 9999, ib = eb ? eb.idx : 9999;
+    if (ia !== ib) return ia - ib;
+    return String(a.id).localeCompare(String(b.id));
+  }
+
+  function supportsTextGenerate(liveMeta, id) {
+    if (!id || NON_TEXT_RE.test(id)) return false;
+    if (liveMeta && Array.isArray(liveMeta.supportedGenerationMethods)) {
+      return liveMeta.supportedGenerationMethods.includes("generateContent");
+    }
+    return true;
+  }
+
+  function buildInitialAvailableModels() {
+    const seen = new Set();
+    const out = [];
+    const roles = modelsCfg.roles || {};
+    ["best", "default", "quick"].forEach((r) => {
+      const sp = roles[r];
+      if (!sp || !sp.id || seen.has(sp.id)) return;
+      const price = getModelPrice(sp.id);
+      if (!price) return;
+      const p = parseGeminiModelId(sp.id);
+      if (!p.family || !allowedFamilies.has(p.family)) return;
+      const notes = defaultModelNotes(p.family);
+      seen.add(sp.id);
+      out.push({
+        id: sp.id,
+        name: sp.name || prettyModelName(sp.id),
+        family: p.family,
+        major: p.major,
+        minor: p.minor,
+        isPreview: p.isPreview,
+        tier: sp.tier || p.tier,
+        role: r,
+        thinkingMode: sp.thinkingMode || p.thinkingMode,
+        maxThinkingBudget: sp.maxThinkingBudget || (p.thinkingMode === "budget" ? 24576 : undefined),
+        maxThinkingLevel: sp.maxThinkingLevel || (p.thinkingMode === "level" ? "high" : undefined),
+        supportsDeepThink: !!sp.supportsDeepThink || p.family === "deep-think",
+        inputTokenLimit: sp.inputTokenLimit || 1048576,
+        note: sp.note || notes.note,
+        noteVi: sp.noteVi || notes.noteVi,
+        price
+      });
+    });
+    return out.sort(compareStrength);
+  }
+
   const validatedModels = {
     checked: false,
     roles: JSON.parse(JSON.stringify(modelsCfg.roles || {})),
+    availableModels: buildInitialAvailableModels(),
+    strongest: {
+      id: (modelsCfg.roles && modelsCfg.roles.best && modelsCfg.roles.best.id) || "gemini-2.5-pro",
+      name: (modelsCfg.roles && modelsCfg.roles.best && modelsCfg.roles.best.name) || "Gemini 2.5 Pro",
+      upgraded: false,
+      notice: "",
+      reason: "default configured best role before models.list check"
+    },
     inputTokenLimit: (modelsCfg.roles && modelsCfg.roles.best && modelsCfg.roles.best.inputTokenLimit) || 1048576
   };
 
@@ -324,8 +474,13 @@ function createServer(opts = {}) {
     const pin = Number(meta.promptTokenCount || 0);
     const pout = Number(meta.candidatesTokenCount || 0) + Number(meta.thoughtsTokenCount || 0);
     const add = pin + pout;
-    const price = pricingTable[modelId] || pricingTable.default || { input: 1.25, output: 10.0 };
-    const cost = (pin / 1e6) * Number(price.input || 0) + (pout / 1e6) * Number(price.output || 0);
+    const price = getModelPrice(modelId);
+    let cost = 0;
+    if (price) {
+      const inRate = (pin > 200000 && typeof price.inputLong === "number") ? price.inputLong : price.input;
+      const outRate = (pin > 200000 && typeof price.outputLong === "number") ? price.outputLong : price.output;
+      cost = (pin / 1e6) * inRate + (pout / 1e6) * outRate;
+    }
     if (add > 0) daily.tokens += add;
     if (cost > 0) daily.costUsd += cost;
     if (did) {
@@ -348,15 +503,80 @@ function createServer(opts = {}) {
   function applyRoleChoice(role, pref, liveMeta, reason) {
     const spec = validatedModels.roles[role];
     if (!spec || !pref) return;
+    const p = parseGeminiModelId(pref.id);
     spec.id = pref.id;
-    spec.name = pref.name || pref.id;
-    spec.thinkingMode = pref.thinkingMode || (/gemini-(?:[3-9]|\d{2})/i.test(pref.id) ? "level" : "budget");
+    spec.name = pref.name || prettyModelName(pref.id, liveMeta);
+    spec.family = pref.family || p.family || spec.family;
+    spec.thinkingMode = pref.thinkingMode || p.thinkingMode || "budget";
+    spec.maxThinkingBudget = pref.maxThinkingBudget != null ? pref.maxThinkingBudget : (spec.thinkingMode === "budget" ? 24576 : undefined);
+    spec.maxThinkingLevel = pref.maxThinkingLevel != null ? pref.maxThinkingLevel : (spec.thinkingMode === "level" ? "high" : undefined);
+    spec.supportsDeepThink = !!(pref.supportsDeepThink || p.family === "deep-think");
     spec.inputTokenLimit = (liveMeta && Number(liveMeta.inputTokenLimit) > 0) ? Number(liveMeta.inputTokenLimit) : (pref.inputTokenLimit || spec.inputTokenLimit || 1048576);
     spec.available = true;
     spec.reason = reason;
   }
 
-  // Rule 7 + Job 26: pick the first live model in each role's ordered preference list from `models.list`
+  function buildLiveCandidate(id, liveMeta) {
+    if (!supportsTextGenerate(liveMeta, id)) return null;
+    const parsed = parseGeminiModelId(id);
+    if (!parsed.family || !allowedFamilies.has(parsed.family)) return null;
+    const price = getModelPrice(id);
+    if (!price) return null; // Job 31: a model with no price in pricingPerMillionUsd is NEVER offered
+
+    // Merge metadata from strength table or configured role preferences if present
+    const stEntry = strengthById.get(id) && strengthById.get(id).entry;
+    let prefEntry = null;
+    ["best", "default", "quick"].forEach((r) => {
+      if (!prefEntry) {
+        const hit = rolePrefs(r).find((x) => x && x.id === id);
+        if (hit) prefEntry = hit;
+      }
+    });
+    const notes = defaultModelNotes(parsed.family);
+    const thinkingMode = (stEntry && stEntry.thinkingMode) || (prefEntry && prefEntry.thinkingMode) || parsed.thinkingMode;
+    const liveMaxBudget = liveMeta && Number(liveMeta.maxThinkingBudget) > 0 ? Number(liveMeta.maxThinkingBudget) : null;
+    const maxThinkingBudget = thinkingMode === "budget"
+      ? (liveMaxBudget || (stEntry && stEntry.maxThinkingBudget) || (prefEntry && prefEntry.maxThinkingBudget) || 24576)
+      : undefined;
+    const liveLevels = liveMeta && Array.isArray(liveMeta.supportedThinkingLevels) ? liveMeta.supportedThinkingLevels.map((x) => String(x).toLowerCase()) : null;
+    const liveMaxLevel = liveLevels && liveLevels.length
+      ? LEVEL_ORDER.slice().reverse().find((lv) => liveLevels.includes(lv))
+      : (liveMeta && liveMeta.maxThinkingLevel ? String(liveMeta.maxThinkingLevel).toLowerCase() : null);
+    const maxThinkingLevel = thinkingMode === "level"
+      ? (liveMaxLevel || (stEntry && stEntry.maxThinkingLevel) || (prefEntry && prefEntry.maxThinkingLevel) || "high")
+      : undefined;
+
+    return {
+      id,
+      name: (prefEntry && prefEntry.name) || prettyModelName(id, liveMeta),
+      family: parsed.family,
+      major: parsed.major,
+      minor: parsed.minor,
+      isPreview: parsed.isPreview,
+      tier: (stEntry && stEntry.tier) || parsed.tier,
+      role: parsed.role,
+      thinkingMode,
+      maxThinkingBudget,
+      maxThinkingLevel,
+      supportsDeepThink: !!(
+        (liveMeta && liveMeta.supportsDeepThink) ||
+        (stEntry && stEntry.supportsDeepThink) ||
+        (prefEntry && prefEntry.supportsDeepThink) ||
+        parsed.family === "deep-think"
+      ),
+      inputTokenLimit: (liveMeta && Number(liveMeta.inputTokenLimit) > 0)
+        ? Number(liveMeta.inputTokenLimit)
+        : ((prefEntry && prefEntry.inputTokenLimit) || 1048576),
+      outputTokenLimit: (liveMeta && Number(liveMeta.outputTokenLimit) > 0) ? Number(liveMeta.outputTokenLimit) : undefined,
+      note: (prefEntry && prefEntry.note) || notes.note,
+      noteVi: (prefEntry && prefEntry.noteVi) || notes.noteVi,
+      price
+    };
+  }
+
+  // Rule 7 + Job 26 + Job 31: read live `models.list`, keep text generateContent models in allowedFamilies
+  // that have an explicit price, rank by strength (newer family versions automatically outrank older ones),
+  // and update "Strongest available" (`roles.best`) plus `availableModels` for the user picker.
   async function validateLiveModels() {
     const key = getApiKey();
     if (!key) return validatedModels;
@@ -368,35 +588,76 @@ function createServer(opts = {}) {
       const data = await resp.json();
       const liveList = Array.isArray(data && data.models) ? data.models : [];
       const byId = new Map();
+      const eligible = [];
       liveList.forEach((m) => {
         const id = String(m.name || "").replace(/^models\//, "");
-        if (id) byId.set(id, m);
+        if (!id) return;
+        byId.set(id, m);
+        const cand = buildLiveCandidate(id, m);
+        if (cand) eligible.push(cand);
       });
+      eligible.sort(compareStrength);
+      validatedModels.availableModels = eligible;
+
       let maxIn = validatedModels.inputTokenLimit;
-      Object.keys(validatedModels.roles).forEach((role) => {
-        const spec = validatedModels.roles[role];
-        const prefs = rolePrefs(role);
-        const skipped = [];
-        let picked = null;
-        for (let i = 0; i < prefs.length; i++) {
-          const p = prefs[i];
-          if (!p || !p.id) continue;
-          if (!unavailableModels.has(p.id) && byId.has(p.id)) {
-            const reason = skipped.length
-              ? ("preferred [" + skipped.join(", ") + "] not in models.list; fell back to #" + (i + 1) + " (" + p.id + ")")
-              : ("matched preferred #1 (" + p.id + ") in models.list");
-            applyRoleChoice(role, p, byId.get(p.id), reason);
-            picked = p;
-            maxIn = Math.max(maxIn, spec.inputTokenLimit || 0);
-            break;
-          }
-          skipped.push(p.id);
+
+      // 1. Pick "Strongest available" (roles.best) from strength-ranked live models
+      const bestPrefs = rolePrefs("best");
+      const bestPrefIds = new Set(bestPrefs.map((p) => p && p.id).filter(Boolean));
+      const topLive = eligible.find((c) => !unavailableModels.has(c.id));
+      if (topLive) {
+        const topPrefLive = bestPrefs.find((p) => p && !unavailableModels.has(p.id) && byId.has(p.id) && getModelPrice(p.id));
+        const isAutoNewer = !bestPrefIds.has(topLive.id) || (topPrefLive && topLive.id !== topPrefLive.id && compareStrength(topLive, buildLiveCandidate(topPrefLive.id, byId.get(topPrefLive.id)) || parseGeminiModelId(topPrefLive.id)) < 0);
+        let reason, notice = "";
+        if (isAutoNewer) {
+          notice = "đã chuyển sang " + topLive.id + " (mới hơn)";
+          reason = notice;
+        } else {
+          const prefIdx = bestPrefs.findIndex((p) => p && p.id === topLive.id);
+          const skipped = prefIdx > 0 ? bestPrefs.slice(0, prefIdx).map((p) => p.id) : [];
+          reason = skipped.length
+            ? ("preferred [" + skipped.join(", ") + "] not in models.list; fell back to #" + (prefIdx + 1) + " (" + topLive.id + ")")
+            : ("matched preferred #1 (" + topLive.id + ") in models.list");
         }
-        if (!picked) {
+        applyRoleChoice("best", topLive, byId.get(topLive.id), reason);
+        validatedModels.strongest = {
+          id: topLive.id,
+          name: topLive.name,
+          upgraded: !!isAutoNewer,
+          notice,
+          reason
+        };
+        maxIn = Math.max(maxIn, validatedModels.roles.best.inputTokenLimit || 0);
+      } else if (validatedModels.roles.best) {
+        const skipped = bestPrefs.map((p) => p.id);
+        validatedModels.roles.best.available = false;
+        validatedModels.roles.best.reason = "none of configured preferences [" + skipped.join(", ") + "] found in models.list; keeping " + validatedModels.roles.best.id;
+      }
+
+      // 2. Pick default (flash) and quick (flash-lite) roles from their families / preference lists
+      [["default", "flash"], ["quick", "flash-lite"]].forEach(([role, fam]) => {
+        const spec = validatedModels.roles[role];
+        if (!spec) return;
+        const prefs = rolePrefs(role);
+        const prefIds = new Set(prefs.map((p) => p && p.id).filter(Boolean));
+        const famTop = eligible.find((c) => c.family === fam && !unavailableModels.has(c.id));
+        if (famTop) {
+          const isNewer = !prefIds.has(famTop.id);
+          const prefIdx = prefs.findIndex((p) => p && p.id === famTop.id);
+          const skipped = prefIdx > 0 ? prefs.slice(0, prefIdx).map((p) => p.id) : [];
+          const reason = isNewer
+            ? ("đã chuyển sang " + famTop.id + " (mới hơn)")
+            : (skipped.length
+              ? ("preferred [" + skipped.join(", ") + "] not in models.list; fell back to #" + (prefIdx + 1) + " (" + famTop.id + ")")
+              : ("matched preferred #1 (" + famTop.id + ") in models.list"));
+          applyRoleChoice(role, famTop, byId.get(famTop.id), reason);
+          maxIn = Math.max(maxIn, spec.inputTokenLimit || 0);
+        } else {
           spec.available = false;
-          spec.reason = "none of configured preferences [" + skipped.join(", ") + "] found in models.list; keeping " + spec.id;
+          spec.reason = "none of configured preferences [" + prefs.map((p) => p.id).join(", ") + "] found in models.list; keeping " + spec.id;
         }
       });
+
       validatedModels.inputTokenLimit = maxIn;
       validatedModels.checked = true;
     } catch (e) {
@@ -405,24 +666,40 @@ function createServer(opts = {}) {
     return validatedModels;
   }
 
-  // Allowlist = union of all configured role preference lists (plus role names). Anything else -> 400 model_not_allowed.
+  // Allowlist (Job 31): (configured role lists U live text models in allowedFamilies), all requiring an explicit price.
+  // Special id "strongest" (and "" / "best") resolves to the live strongest available model.
+  // Anything else -> 400 model_not_allowed.
   function resolveAllowedModel(requested) {
     const id = String(requested || "").trim();
     const roles = validatedModels.roles || {};
-    if (!id) {
-      return roles.best ? { role: "best", id: roles.best.id, spec: roles.best } : null;
+    if (!id || id === "strongest" || id === "best") {
+      return roles.best ? { role: "best", id: roles.best.id, spec: roles.best, viaStrongest: true } : null;
     }
     if (roles[id]) {
-      return { role: id, id: roles[id].id, spec: roles[id] };
+      return { role: id, id: roles[id].id, spec: roles[id], viaStrongest: false };
     }
+    // Job 31: a model with no price in pricingPerMillionUsd is NEVER offered or forwarded
+    if (!getModelPrice(id)) return null;
+
+    const liveHit = (validatedModels.availableModels || []).find((m) => m && m.id === id);
+    if (liveHit) {
+      const r = liveHit.role || "best";
+      if (unavailableModels.has(id) && roles[r] && !unavailableModels.has(roles[r].id)) {
+        return { role: r, id: roles[r].id, spec: roles[r], viaStrongest: false };
+      }
+      return { role: r, id: liveHit.id, spec: liveHit, viaStrongest: false };
+    }
+
     for (const r of Object.keys(roles)) {
       const prefs = rolePrefs(r);
       const hit = prefs.find((p) => p && p.id === id);
       if (hit) {
+        const parsed = parseGeminiModelId(hit.id);
+        if (parsed.family && !allowedFamilies.has(parsed.family)) return null;
         if (unavailableModels.has(id) && roles[r] && !unavailableModels.has(roles[r].id)) {
-          return { role: r, id: roles[r].id, spec: roles[r] };
+          return { role: r, id: roles[r].id, spec: roles[r], viaStrongest: false };
         }
-        return { role: r, id: hit.id, spec: hit };
+        return { role: r, id: hit.id, spec: hit, viaStrongest: false };
       }
     }
     return null;
@@ -441,41 +718,93 @@ function createServer(opts = {}) {
     return aboutModel && /not found|deprecated|no longer available|not supported for generateContent/i.test(msg);
   }
 
-  function nextFallbackModel(role, failedId) {
+  function nextFallbackModel(role, failedId, viaStrongest) {
     if (failedId) unavailableModels.add(failedId);
-    const prefs = rolePrefs(role);
-    const next = prefs.find((p) => p && p.id && p.id !== failedId && !unavailableModels.has(p.id));
+    // Remove unavailable model from availableModels? Keep list accurate for subsequent /api/models calls
+    if (Array.isArray(validatedModels.availableModels)) {
+      validatedModels.availableModels = validatedModels.availableModels.filter((m) => m && !unavailableModels.has(m.id));
+    }
+    let next = null;
+    if (viaStrongest || role === "best") {
+      next = (validatedModels.availableModels || []).find((m) => m && m.id !== failedId && !unavailableModels.has(m.id));
+    } else {
+      const fam = role === "quick" ? "flash-lite" : "flash";
+      next = (validatedModels.availableModels || []).find((m) => m && m.family === fam && m.id !== failedId && !unavailableModels.has(m.id));
+    }
+    if (!next) {
+      const prefs = rolePrefs(role);
+      next = prefs.find((p) => p && p.id && p.id !== failedId && !unavailableModels.has(p.id) && getModelPrice(p.id));
+    }
     if (!next) return null;
-    applyRoleChoice(role, next, null, "mid-run fallback after " + failedId + " returned not found/deprecated");
+    const reason = "mid-run fallback after " + failedId + " returned not found/deprecated";
+    applyRoleChoice(role, next, null, reason);
+    if (role === "best") {
+      validatedModels.strongest = {
+        id: next.id,
+        name: next.name || prettyModelName(next.id),
+        upgraded: false,
+        notice: "",
+        reason
+      };
+    }
     return next;
   }
 
-  function adaptPayloadForModel(payload, spec, role) {
+  function adaptPayloadForModel(payload, spec, role, reqMeta) {
     const out = Object.assign({}, payload);
+    const meta = reqMeta || {};
     const caps = (role && roleCaps[role]) || roleCaps.default || { maxOutputTokens: 8192, maxThinkingBudget: 8192, maxThinkingLevel: "medium" };
     const gc = Object.assign({}, out.generationConfig || {});
     // Server-side per-role cap on maxOutputTokens
     if (gc.maxOutputTokens == null || Number(gc.maxOutputTokens) > caps.maxOutputTokens) {
       gc.maxOutputTokens = caps.maxOutputTokens;
     }
+
+    const specMode = (spec && spec.thinkingMode) || "budget";
+    const modelMaxBudget = (spec && Number(spec.maxThinkingBudget) > 0) ? Number(spec.maxThinkingBudget) : 24576;
+    const modelMaxLevel = (spec && spec.maxThinkingLevel) ? String(spec.maxThinkingLevel).toLowerCase() : "high";
+
+    if (meta.maxThinking) {
+      const tc = Object.assign({ includeThoughts: false }, gc.thinkingConfig || {});
+      if (specMode === "level") {
+        tc.thinkingLevel = modelMaxLevel;
+        delete tc.thinkingBudget;
+      } else {
+        tc.thinkingBudget = modelMaxBudget;
+        delete tc.thinkingLevel;
+      }
+      gc.thinkingConfig = tc;
+    }
+
     if (gc.thinkingConfig && spec) {
       const tc = Object.assign({}, gc.thinkingConfig);
-      if (spec.thinkingMode === "budget" && tc.thinkingLevel && tc.thinkingBudget == null) {
-        const budgets = modelsCfg.thinkingBudgets || { low: 1024, medium: 4096, high: 8192 };
+      if (specMode === "budget" && tc.thinkingLevel && tc.thinkingBudget == null) {
+        const budgets = modelsCfg.thinkingBudgets || { low: 1024, medium: 4096, high: 8192, xhigh: 16384, max: 24576 };
         tc.thinkingBudget = budgets[String(tc.thinkingLevel).toLowerCase()] || 4096;
         delete tc.thinkingLevel;
-      } else if (spec.thinkingMode === "level" && tc.thinkingBudget != null && !tc.thinkingLevel) {
+      } else if (specMode === "level" && tc.thinkingBudget != null && !tc.thinkingLevel) {
         tc.thinkingLevel = tc.thinkingBudget <= 1500 ? "low" : (tc.thinkingBudget <= 5000 ? "medium" : "high");
         delete tc.thinkingBudget;
       }
-      // Server-side per-role cap on thinkingBudget / thinkingLevel
-      if (tc.thinkingBudget != null && Number(tc.thinkingBudget) > caps.maxThinkingBudget) {
-        tc.thinkingBudget = caps.maxThinkingBudget;
+      // Server-side per-role AND per-model cap on thinkingBudget / thinkingLevel
+      if (tc.thinkingBudget != null) {
+        const effMaxBudget = Math.min(caps.maxThinkingBudget, modelMaxBudget);
+        if (Number(tc.thinkingBudget) > effMaxBudget) tc.thinkingBudget = effMaxBudget;
+        delete tc.thinkingLevel;
       }
-      if (tc.thinkingLevel && caps.maxThinkingLevel) {
+      if (tc.thinkingLevel) {
         const reqIdx = LEVEL_ORDER.indexOf(String(tc.thinkingLevel).toLowerCase());
-        const capIdx = LEVEL_ORDER.indexOf(String(caps.maxThinkingLevel).toLowerCase());
-        if (reqIdx > capIdx && capIdx >= 0) tc.thinkingLevel = caps.maxThinkingLevel;
+        const roleCapIdx = caps.maxThinkingLevel ? LEVEL_ORDER.indexOf(String(caps.maxThinkingLevel).toLowerCase()) : LEVEL_ORDER.length - 1;
+        const modelCapIdx = LEVEL_ORDER.indexOf(modelMaxLevel);
+        const effCapIdx = Math.min(roleCapIdx >= 0 ? roleCapIdx : LEVEL_ORDER.length - 1, modelCapIdx >= 0 ? modelCapIdx : LEVEL_ORDER.length - 1);
+        if (reqIdx > effCapIdx && effCapIdx >= 0) tc.thinkingLevel = LEVEL_ORDER[effCapIdx];
+        delete tc.thinkingBudget;
+      }
+      // Deep Think mode: only for Deep mode's main solve, behind the opt-in flag, when supported by the model
+      if (meta.deepMainSolve && deepThinkEnabled && spec.supportsDeepThink) {
+        tc.deepThink = true;
+      } else {
+        delete tc.deepThink;
       }
       gc.thinkingConfig = tc;
     }
@@ -596,6 +925,11 @@ function createServer(opts = {}) {
       const did = resolveDeviceId(req, res);
       return sendJson(res, 200, {
         roles: validatedModels.roles,
+        availableModels: validatedModels.availableModels,
+        strongest: validatedModels.strongest,
+        allowedFamilies: Array.from(allowedFamilies),
+        pricingCheckedDate: modelsCfg.pricingCheckedDate || null,
+        deepThinkEnabled,
         inputTokenLimit: validatedModels.inputTokenLimit,
         checked: validatedModels.checked,
         quota: quotaInfo(did)
@@ -662,11 +996,12 @@ function createServer(opts = {}) {
         if (body.generationConfig && Object.keys(body.generationConfig).length) basePayload.generationConfig = body.generationConfig;
         if (Array.isArray(body.tools) && body.tools.length) basePayload.tools = body.tools;
         if (body.systemInstruction) basePayload.systemInstruction = body.systemInstruction;
+        const reqMeta = { maxThinking: !!body.maxThinking, deepMainSolve: !!body.deepMainSolve };
 
         if (pathname === "/api/generate") {
           let up, cleanText;
           for (let attempt = 0; attempt < 2; attempt++) {
-            const payload = adaptPayloadForModel(basePayload, activeSpec, resolved.role);
+            const payload = adaptPayloadForModel(basePayload, activeSpec, resolved.role, reqMeta);
             up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(activeModel)}:generateContent`, {
               method: "POST",
               headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -675,7 +1010,7 @@ function createServer(opts = {}) {
             cleanText = scrubSecret(await up.text(), key);
             if (up.ok) break;
             if (attempt === 0 && isModelGoneError(up.status, cleanText, activeModel)) {
-              const fb = nextFallbackModel(resolved.role, activeModel);
+              const fb = nextFallbackModel(resolved.role, activeModel, resolved.viaStrongest);
               if (fb) { activeModel = fb.id; activeSpec = fb; fallbackUsed = fb.id; continue; }
             }
             break;
@@ -688,7 +1023,11 @@ function createServer(opts = {}) {
           let parsed;
           try { parsed = JSON.parse(cleanText); } catch { parsed = {}; }
           recordUsage(parsed && parsed.usageMetadata, activeModel, did);
-          const hdrs = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+          const hdrs = {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Gemini-Model-Used": activeModel
+          };
           if (fallbackUsed) hdrs["X-Gemini-Model-Fallback"] = fallbackUsed;
           res.writeHead(200, hdrs);
           return res.end(cleanText);
@@ -697,7 +1036,7 @@ function createServer(opts = {}) {
         // POST /api/stream -> SSE proxy (with 1 mid-run fallback retry on 404/deprecated)
         let up, errTxt = "";
         for (let attempt = 0; attempt < 2; attempt++) {
-          const payload = adaptPayloadForModel(basePayload, activeSpec, resolved.role);
+          const payload = adaptPayloadForModel(basePayload, activeSpec, resolved.role, reqMeta);
           up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(activeModel)}:streamGenerateContent?alt=sse`, {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -706,7 +1045,7 @@ function createServer(opts = {}) {
           if (up.ok) break;
           errTxt = scrubSecret(await up.text(), key);
           if (attempt === 0 && isModelGoneError(up.status, errTxt, activeModel)) {
-            const fb = nextFallbackModel(resolved.role, activeModel);
+            const fb = nextFallbackModel(resolved.role, activeModel, resolved.viaStrongest);
             if (fb) { activeModel = fb.id; activeSpec = fb; fallbackUsed = fb.id; continue; }
           }
           break;
@@ -720,7 +1059,8 @@ function createServer(opts = {}) {
         const sseHdrs = {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache",
-          "Connection": "keep-alive"
+          "Connection": "keep-alive",
+          "X-Gemini-Model-Used": activeModel
         };
         if (fallbackUsed) sseHdrs["X-Gemini-Model-Fallback"] = fallbackUsed;
         res.writeHead(200, sseHdrs);

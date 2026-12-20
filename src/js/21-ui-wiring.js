@@ -28,25 +28,46 @@
   el.toPath.addEventListener("click", () => { selectTab("path"); showNode(view.pos); scrollToTabs(); });
 
   // ---------- model picker ----------
+  let userPickedModel = false;
+  function modelDisplayName(m) {
+    if (!m) return "";
+    return uiVi() && m.nameVi ? m.nameVi : m.name;
+  }
+  function modelDisplayNote(m) {
+    if (!m) return "";
+    return uiVi() && (m.noteVi || MODEL_NOTE_VI[m.id]) ? (m.noteVi || MODEL_NOTE_VI[m.id]) : m.note;
+  }
   function renderModelChoice() {
     const m = modelInfo();
     el.modelSel.value = m.id;
-    el.modelHint.textContent = uiVi() && MODEL_NOTE_VI[m.id] ? MODEL_NOTE_VI[m.id] : m.note;
-    el.modelLink.textContent = "Model: " + m.name.replace(/^Claude /, "") + (el.useWeb.checked ? "" : " · no web") + " · change";
+    Array.from(el.modelSel.options).forEach((o) => {
+      const mm = MODELS.find((x) => x.id === o.value);
+      if (mm) o.textContent = modelDisplayName(mm);
+    });
+    el.modelHint.textContent = modelDisplayNote(m);
+    el.modelLink.textContent = "Model: " + modelDisplayName(m).replace(/^Claude /, "") + (el.useWeb.checked ? "" : " · no web") + " · change";
   }
   function fillModels(allowInherit) {
+    if (!userPickedModel) {
+      try {
+        const saved = localStorage.getItem("mpt-model");
+        if (saved && MODELS.some((m) => m.id === saved && (m.id !== "inherit" || allowInherit))) MODEL = saved;
+      } catch (e) {}
+    }
     el.modelSel.innerHTML = "";
     MODELS.filter((m) => m.id !== "inherit" || allowInherit).forEach((m) => {
       const o = document.createElement("option");
-      o.value = m.id; o.textContent = m.name;
+      o.value = m.id; o.textContent = modelDisplayName(m);
       el.modelSel.appendChild(o);
     });
     if (!allowInherit && MODEL === "inherit") MODEL = MODELS[0].id;
+    if (!MODELS.some((m) => m.id === MODEL)) MODEL = MODELS[0].id;
     renderModelChoice();
   }
   try { const saved = localStorage.getItem("mpt-model"); if (saved && MODELS.some((m) => m.id === saved)) MODEL = saved; } catch (e) {}
   fillModels(false);
   el.modelSel.addEventListener("change", () => {
+    userPickedModel = true;
     MODEL = el.modelSel.value;
     try { localStorage.setItem("mpt-model", MODEL); } catch (e) {}
     renderModelChoice();

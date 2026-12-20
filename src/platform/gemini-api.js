@@ -6,12 +6,18 @@
 
     const baseRoles = (cfg && cfg.roles) || {};
     const roleMap = {
-      best: Object.assign({ id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", tier: "complex", thinkingMode: "budget", inputTokenLimit: 1048576, note: "Careful reasoning. Recommended for hard problems and Deep mode." }, baseRoles.best || {}),
-      default: Object.assign({ id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", tier: "default", thinkingMode: "budget", inputTokenLimit: 1048576, note: "Faster and balanced. Good for most school problems." }, baseRoles.default || {}),
-      quick: Object.assign({ id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite", tier: "quick", thinkingMode: "budget", inputTokenLimit: 1048576, note: "Fastest and lowest cost for light helper steps." }, baseRoles.quick || {})
+      best: Object.assign({ id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", tier: "complex", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576, note: "Careful reasoning. Recommended for hard problems and Deep mode.", noteVi: "Suy luận cẩn thận. Khuyên dùng cho bài khó và chế độ Sâu." }, baseRoles.best || {}),
+      default: Object.assign({ id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", tier: "default", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576, note: "Faster and balanced. Good for most school problems.", noteVi: "Nhanh và cân bằng. Phù hợp với đa số bài tập ở trường." }, baseRoles.default || {}),
+      quick: Object.assign({ id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite", tier: "quick", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576, note: "Fastest and lowest cost for light helper steps.", noteVi: "Nhanh nhất và tiết kiệm nhất cho các bước nhẹ." }, baseRoles.quick || {})
     };
+    let availableModels = [
+      Object.assign({ role: "best", family: "pro" }, roleMap.best),
+      Object.assign({ role: "default", family: "flash" }, roleMap.default),
+      Object.assign({ role: "quick", family: "flash-lite" }, roleMap.quick)
+    ];
+    let strongestInfo = { id: roleMap.best.id, name: roleMap.best.name, upgraded: false, notice: "", reason: "" };
     const thinkingBudgets = Object.assign({ low: 1024, medium: 4096, high: 8192, xhigh: 16384, max: 24576 }, (cfg && cfg.thinkingBudgets) || {});
-    const thinkingLevels = Object.assign({ low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" }, (cfg && cfg.thinkingLevels) || {});
+    const thinkingLevels = Object.assign({ low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "xhigh" }, (cfg && cfg.thinkingLevels) || {});
 
     const apiBase = () => {
       if (cfg && typeof cfg.apiBase === "string") return cfg.apiBase.replace(/\/+$/, "");
@@ -19,37 +25,76 @@
       return "";
     };
 
+    function strongestEntry() {
+      const bestName = (strongestInfo && strongestInfo.name) || roleMap.best.name || roleMap.best.id;
+      const notice = strongestInfo && strongestInfo.notice ? strongestInfo.notice : "";
+      const baseEn = "Automatically uses the strongest live Gemini model (" + bestName + "). Recommended for hard problems and Deep mode.";
+      const baseVi = "Tự động dùng mô hình Gemini mạnh nhất hiện có (" + bestName + "). Khuyên dùng cho bài khó và chế độ Sâu.";
+      return {
+        id: "strongest",
+        role: "best",
+        resolvedId: roleMap.best.id,
+        name: "Strongest available (" + bestName + ")",
+        nameVi: "Mạnh nhất hiện có (" + bestName + ")",
+        tier: "complex",
+        thinkingMode: roleMap.best.thinkingMode,
+        maxThinkingBudget: roleMap.best.maxThinkingBudget,
+        maxThinkingLevel: roleMap.best.maxThinkingLevel,
+        supportsDeepThink: !!roleMap.best.supportsDeepThink,
+        inputTokenLimit: roleMap.best.inputTokenLimit || 1048576,
+        note: notice ? (baseEn + " — " + notice) : baseEn,
+        noteVi: notice ? (baseVi + " — " + notice) : baseVi
+      };
+    }
+
     function allModels() {
-      return [
-        Object.assign({ role: "best" }, roleMap.best),
-        Object.assign({ role: "default" }, roleMap.default),
-        Object.assign({ role: "quick" }, roleMap.quick)
-      ];
+      const out = [strongestEntry()];
+      const seen = new Set(["strongest"]);
+      const src = Array.isArray(availableModels) && availableModels.length ? availableModels : [roleMap.best, roleMap.default, roleMap.quick];
+      src.forEach((m) => {
+        if (!m || !m.id || seen.has(m.id)) return;
+        seen.add(m.id);
+        out.push(Object.assign({}, m));
+      });
+      return out;
     }
 
     function resolveModel(opts) {
       const o = opts || {};
       const list = allModels();
+      if (o.model === "strongest" || o.model === "best") {
+        return Object.assign({}, roleMap.best, { requestModel: "strongest" });
+      }
       if (o.model) {
         const hit = list.find((m) => m.id === o.model || m.role === o.model);
-        if (hit) return hit;
+        if (hit) {
+          if (hit.id === "strongest") return Object.assign({}, roleMap.best, { requestModel: "strongest" });
+          return Object.assign({}, hit, { requestModel: hit.id });
+        }
         // Unknown explicit id: infer thinkingMode from id (3.x+ uses level, 2.5 uses budget)
         const mode = /gemini-(?:[3-9]|\d{2})/i.test(o.model) ? "level" : "budget";
-        return { id: o.model, name: o.model, tier: o.modelTier || "default", thinkingMode: mode, inputTokenLimit: 1048576 };
+        return { id: o.model, requestModel: o.model, name: o.model, tier: o.modelTier || "default", thinkingMode: mode, maxThinkingBudget: mode === "budget" ? 24576 : undefined, maxThinkingLevel: mode === "level" ? "high" : undefined, inputTokenLimit: 1048576 };
       }
-      if (o.modelTier === "quick") return roleMap.quick;
-      if (o.modelTier === "default") return roleMap.default;
-      return roleMap.best;
+      if (o.modelTier === "quick") return Object.assign({}, roleMap.quick, { requestModel: roleMap.quick.id });
+      if (o.modelTier === "default") return Object.assign({}, roleMap.default, { requestModel: roleMap.default.id });
+      return Object.assign({}, roleMap.best, { requestModel: "strongest" });
     }
 
-    function buildThinkingConfig(modelSpec, effort) {
-      if (!effort) return undefined;
-      const e = String(effort).toLowerCase();
+    function buildThinkingConfig(modelSpec, effort, opts) {
+      const wantMax = String(effort || "").toLowerCase() === "max" || !!(opts && (opts.__deep || opts.__deepMain));
+      if (!effort && !wantMax) return undefined;
+      const e = String(effort || "high").toLowerCase();
       if (modelSpec.thinkingMode === "level") {
-        return { thinkingLevel: thinkingLevels[e] || "medium", includeThoughts: false };
+        const maxLv = modelSpec.maxThinkingLevel || "high";
+        const lv = wantMax ? maxLv : (thinkingLevels[e] || "medium");
+        // Never exceed the model's own maximum level
+        const ord = ["minimal", "low", "medium", "high", "xhigh"];
+        const effLv = (ord.indexOf(lv) > ord.indexOf(maxLv) && ord.indexOf(maxLv) >= 0) ? maxLv : lv;
+        return { thinkingLevel: effLv, includeThoughts: false };
       }
-      const budget = thinkingBudgets[e];
-      return budget != null ? { thinkingBudget: budget, includeThoughts: false } : undefined;
+      const maxB = modelSpec.maxThinkingBudget || thinkingBudgets.max || 24576;
+      const budget = wantMax ? maxB : thinkingBudgets[e];
+      return budget != null ? { thinkingBudget: Math.min(budget, maxB), includeThoughts: false } : undefined;
     }
 
     // Sanitize JSON Schema for Gemini functionDeclarations
@@ -214,9 +259,11 @@
         throw mapHttpError(resp.status, errBody);
       }
 
+      const modelUsed = resp.headers && typeof resp.headers.get === "function" ? (resp.headers.get("x-gemini-model-used") || null) : null;
+
       if (!onChunk) {
         const data = await resp.json();
-        return { info: extractCandidateInfo(data), usageMetadata: data && data.usageMetadata, raw: data };
+        return { info: extractCandidateInfo(data), usageMetadata: data && data.usageMetadata, raw: data, modelUsed };
       }
 
       // Parse Server-Sent Events stream (`data: {...}\n\n`)
@@ -225,7 +272,7 @@
         const data = await resp.json();
         const info = extractCandidateInfo(data);
         if (info.text) onChunk(info.text);
-        return { info, usageMetadata: data && data.usageMetadata, raw: data };
+        return { info, usageMetadata: data && data.usageMetadata, raw: data, modelUsed };
       }
 
       const dec = new TextDecoder();
@@ -272,7 +319,8 @@
 
       return {
         info: { blocked, reason, text: fullText, calls, parts: rawParts },
-        usageMetadata: lastUsage
+        usageMetadata: lastUsage,
+        modelUsed
       };
     }
 
@@ -288,7 +336,8 @@
 
       const modelSpec = resolveModel(o);
       const contents = await buildContents(input, o.images);
-      const thinkingConfig = buildThinkingConfig(modelSpec, o.effort);
+      const wantMaxThinking = String(o.effort || "").toLowerCase() === "max" || !!(o.__deep || o.__deepMain);
+      const thinkingConfig = buildThinkingConfig(modelSpec, o.effort, o);
       const generationConfig = {};
       if (thinkingConfig) generationConfig.thinkingConfig = thinkingConfig;
 
@@ -320,18 +369,22 @@
       const usageAcc = { input_tokens: 0, output_tokens: 0, thoughts_tokens: 0 };
       let combinedText = "";
 
+      let lastModelUsed = modelSpec.id;
       for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
         if (o.signal && o.signal.aborted) throw Object.assign(new Error("Request aborted"), { code: "cancelled" });
         const body = {
-          model: modelSpec.id,
+          model: modelSpec.requestModel || modelSpec.id,
           contents,
           generationConfig
         };
+        if (wantMaxThinking) body.maxThinking = true;
+        if (o.__deepMain) body.deepMainSolve = true;
         if (toolsPayload && round < MAX_TOOL_ROUNDS) body.tools = toolsPayload;
 
         const prefix = combinedText;
         const onChunk = useStream ? (roundText) => { o.onText({ text: prefix + roundText }); } : null;
-        const { info, usageMetadata } = await callOnce(useStream ? "/api/stream" : "/api/generate", body, o.signal, onChunk);
+        const { info, usageMetadata, modelUsed } = await callOnce(useStream ? "/api/stream" : "/api/generate", body, o.signal, onChunk);
+        if (modelUsed) lastModelUsed = modelUsed;
         addUsage(usageAcc, usageMetadata);
 
         if (info.blocked) {
@@ -354,7 +407,7 @@
           return {
             text: finalText,
             usage: { input_tokens: usageAcc.input_tokens, output_tokens: usageAcc.output_tokens },
-            model: modelSpec.id,
+            model: lastModelUsed || modelSpec.id,
             modelApplied: true
           };
         }
@@ -391,8 +444,24 @@
             ["best", "default", "quick"].forEach((r) => {
               if (data.roles[r]) Object.assign(roleMap[r], data.roles[r]);
             });
+          }
+          if (data && data.strongest) {
+            strongestInfo = Object.assign({}, strongestInfo, data.strongest);
+          } else {
+            strongestInfo = Object.assign({}, strongestInfo, { id: roleMap.best.id, name: roleMap.best.name });
+          }
+          if (data && Array.isArray(data.availableModels) && data.availableModels.length) {
+            availableModels = data.availableModels.map((m) => Object.assign({}, m));
+          } else {
+            availableModels = [
+              Object.assign({ role: "best" }, roleMap.best),
+              Object.assign({ role: "default" }, roleMap.default),
+              Object.assign({ role: "quick" }, roleMap.quick)
+            ];
+          }
+          if (data && (data.roles || data.availableModels)) {
             platform.models.splice(0, platform.models.length, ...allModels());
-            platform.defaultModel = roleMap.best.id;
+            platform.defaultModel = "strongest";
             Object.assign(platform.lightModel, { model: roleMap.default.id, modelTier: "default" });
             Object.assign(platform.fastModels.solve, { model: roleMap.default.id, modelTier: "default", effort: "low" });
             Object.assign(platform.fastModels.repair, { model: roleMap.default.id, modelTier: "default", effort: "low" });
@@ -763,15 +832,23 @@
       name: "gemini-api",
       brand: "Gemini",
       models: allModels(),
-      defaultModel: roleMap.best.id,
+      defaultModel: "strongest",
       lightModel: { model: roleMap.default.id, modelTier: "default" },
       fastModels: {
         solve: { model: roleMap.default.id, modelTier: "default", effort: "low" },
         repair: { model: roleMap.default.id, modelTier: "default", effort: "low" },
         intake: { model: roleMap.quick.id, modelTier: "quick" }
       },
-      isBigModel(id) { return id === roleMap.best.id || /pro/i.test(id || ""); },
+      isBigModel(id) {
+        return id === "strongest" || id === "best" || id === roleMap.best.id || /pro|ultra|deep[-_]?think/i.test(id || "");
+      },
       answeredBy(m, res) {
+        if (m && m.id === "strongest") {
+          const usedId = (res && res.model) || roleMap.best.id;
+          const usedSpec = availableModels.find((x) => x.id === usedId);
+          const nm = (usedSpec && usedSpec.name) || roleMap.best.name || usedId || "Gemini";
+          return "Answered by " + nm;
+        }
         const nm = (m && m.name) || "Gemini";
         return res && res.modelApplied !== false ? "Answered by " + nm : nm + " wasn't available, so the closest Gemini model answered";
       },

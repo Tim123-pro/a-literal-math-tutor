@@ -66,7 +66,7 @@
     try { return await sample(prompt, Object.assign({ __run: R.id, signal: R.ctl.signal }, opts)); }
     finally { D.inflight--; deepRender(R); }
   }
-  const deepStrong = (R, extra) => modelOptsFor(R, Object.assign({}, DEEP.strong, extra || {}));
+  const deepStrong = (R, extra) => modelOptsFor(R, Object.assign({}, DEEP.strong, { __deep: true }, extra || {}));
   const deepLight = (R, extra) => lightOptsFor(R, Object.assign({}, DEEP.light, extra || {}));
   const deepAsk = (R) => (prompt, opts) => deepCall(R, prompt, opts);
   // a solve or repair call, with the engine tools when they are on (06f)
@@ -583,7 +583,7 @@
     let solved;
     try {
       D.inflight++;
-      const solveOpts = modelOptsFor(R, { effort: "high", signal, onText: ({ text }) => { ctx.solution = text; draw(text); } });
+      const solveOpts = modelOptsFor(R, { effort: "high", __deep: true, __deepMain: true, signal, onText: ({ text }) => { ctx.solution = text; draw(text); } });
       solved = ENGINE_TOOLS.deep ? await sampleWithTools(R, sample, solvePrompt(ctx, false, research), solveOpts) : await sample(solvePrompt(ctx, false, research), solveOpts);
     } finally { D.inflight--; draw.cancel(); }
     D.calls++;

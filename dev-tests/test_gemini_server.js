@@ -60,11 +60,11 @@ async function run() {
         }));
       }
 
-      if (req.url.includes("gemini-3.5-pro:") || req.url.includes("gemini-3-pro:")) {
+      if (req.url.includes("gemini-3.1-pro-preview:") || req.url.includes("gemini-3-pro:")) {
         const txt0 = (body.contents && body.contents[0] && body.contents[0].parts && body.contents[0].parts[0] && body.contents[0].parts[0].text) || "";
-        if (txt0.includes("SIMULATE_404_35") && req.url.includes("gemini-3.5-pro:")) {
+        if (txt0.includes("SIMULATE_404_31") && req.url.includes("gemini-3.1-pro-preview:")) {
           res.writeHead(404, { "Content-Type": "application/json" });
-          return res.end(JSON.stringify({ error: { message: "models/gemini-3.5-pro is not found for API version v1beta" } }));
+          return res.end(JSON.stringify({ error: { message: "models/gemini-3.1-pro-preview is not found for API version v1beta" } }));
         }
         if (txt0.includes("SIMULATE_PLAIN_404")) {
           res.writeHead(404, { "Content-Type": "text/plain" });
@@ -225,27 +225,28 @@ async function run() {
     try {
       // a 404 that isn't Google's "model not found" (wrong path, a proxy, the replay harness) must not switch models
       const plain = await fetchText(fbBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "gemini-3.5-pro", contents: [{ role: "user", parts: [{ text: "SIMULATE_PLAIN_404" }] }] }) });
+        body: JSON.stringify({ model: "gemini-3.1-pro-preview", contents: [{ role: "user", parts: [{ text: "SIMULATE_PLAIN_404" }] }] }) });
       const modsAfter = JSON.parse((await fetchText(fbBase + "/api/models")).text);
-      ok("a plain 404 is passed on and does NOT switch the role's model", plain.status !== 200 && !plain.headers.get("x-gemini-model-fallback") && JSON.stringify(modsAfter).includes("gemini-3.5-pro"), `status=${plain.status}`);
+      ok("a plain 404 is passed on and does NOT switch the role's model", plain.status !== 200 && !plain.headers.get("x-gemini-model-fallback") && JSON.stringify(modsAfter).includes("gemini-3.1-pro-preview"), `status=${plain.status}`);
       const r404 = await fetchText(fbBase + "/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: "gemini-3.5-pro",
-          contents: [{ role: "user", parts: [{ text: "SIMULATE_404_35" }] }],
+          model: "gemini-3.1-pro-preview",
+          contents: [{ role: "user", parts: [{ text: "SIMULATE_404_31" }] }],
           generationConfig: { thinkingConfig: { thinkingLevel: "high" } }
         })
       });
-      ok("mid-run 404 on gemini-3.5-pro retries once on gemini-3-pro and succeeds",
-        r404.status === 200 && r404.headers.get("x-gemini-model-fallback") === "gemini-3-pro");
+      ok("mid-run 404 on gemini-3.1-pro-preview retries once on next live model (gemini-2.5-pro) and succeeds",
+        r404.status === 200 && r404.headers.get("x-gemini-model-fallback") === "gemini-2.5-pro",
+        `fallback=${r404.headers.get("x-gemini-model-fallback")}`);
 
-      // Second call requesting deprecated gemini-3.5-pro skips straight to gemini-3-pro without another 404
+      // Second call requesting deprecated gemini-3.1-pro-preview skips straight to gemini-3-pro without another 404
       const nBefore = upstreamReqs.length;
       const rSkip = await fetchText(fbBase + "/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "gemini-3.5-pro", contents: [{ role: "user", parts: [{ text: "SIMULATE_404_35" }] }] })
+        body: JSON.stringify({ model: "gemini-3.1-pro-preview", contents: [{ role: "user", parts: [{ text: "SIMULATE_404_31" }] }] })
       });
       ok("marked-unavailable model routes directly to fallback on next call (1 upstream req)",
         rSkip.status === 200 && upstreamReqs.length - nBefore === 1);
@@ -262,7 +263,8 @@ async function run() {
       });
       const lastAdapted = upstreamReqs[upstreamReqs.length - 1];
       ok("fallback from 3.x to 2.5 translates thinkingLevel -> thinkingBudget",
-        rAdapt.status === 200 && rAdapt.headers.get("x-gemini-model-fallback") === "gemini-2.5-pro" && lastAdapted.body.generationConfig.thinkingConfig.thinkingBudget === 8192);
+        rAdapt.status === 200 && rAdapt.headers.get("x-gemini-model-fallback") === "gemini-2.5-pro" && lastAdapted.body.generationConfig.thinkingConfig.thinkingBudget === 8192,
+        `fallback=${rAdapt.headers.get("x-gemini-model-fallback")}`);
     } finally { fbSrv.close(); }
 
     const daySrv = createServer({
@@ -374,6 +376,159 @@ async function run() {
       ok("per-device fair share blocks heavy device (429) while another device still succeeds (200)",
         devBlocked.status === 429 && JSON.parse(devBlocked.text).code === "device_daily_cap" && devOther.status === 200);
     } finally { fairSrv.close(); }
+
+    // 8d. Job 31: Strongest available auto-upgrade for newer Pro id, fallback when it disappears,
+    // allowedFamilies filtering, unpriced model exclusion, and max thinking + deepThink flag
+    const j31Reqs = [];
+    let failNewer40 = false;
+    const j31Up = http.createServer((req, res) => {
+      const chunks = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        let body = {};
+        try { body = raw ? JSON.parse(raw) : {}; } catch {}
+        j31Reqs.push({ url: req.url, body });
+        if (req.url.startsWith("/v1beta/models?")) {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          return res.end(JSON.stringify({
+            models: [
+              // Newer Pro id NOT in roles.best.preferences, priced in temp models.json -> should win "Strongest available"!
+              { name: "models/gemini-4.0-pro", displayName: "Gemini 4.0 Pro", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 2097152, supportedThinkingLevels: ["low", "medium", "high", "xhigh"], supportsDeepThink: true },
+              { name: "models/gemini-3.1-pro-preview", displayName: "Gemini 3.1 Pro Preview", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1048576 },
+              { name: "models/gemini-2.5-pro", displayName: "Gemini 2.5 Pro", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1048576 },
+              { name: "models/gemini-3-flash", displayName: "Gemini 3 Flash", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1048576 },
+              { name: "models/gemini-2.5-flash-lite", displayName: "Gemini 2.5 Flash-Lite", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1048576 },
+              // Unpriced model in allowed family -> MUST NOT be offered or forwarded!
+              { name: "models/gemini-9.0-pro", displayName: "Gemini 9.0 Pro Unpriced", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1048576 },
+              // Disallowed family / non-text models -> MUST NOT be offered or forwarded!
+              { name: "models/gemini-3-ultra", displayName: "Gemini 3 Ultra", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1048576 },
+              { name: "models/imagen-3.0-generate-002", displayName: "Imagen 3", supportedGenerationMethods: ["predict"] },
+              { name: "models/gemini-2.5-flash-preview-tts", displayName: "Gemini TTS", supportedGenerationMethods: ["generateContent"] },
+              { name: "models/gemini-2.5-flash-image", displayName: "Gemini Image", supportedGenerationMethods: ["generateContent"] },
+              { name: "models/embedding-001", displayName: "Embedding", supportedGenerationMethods: ["embedContent"] }
+            ]
+          }));
+        }
+        if (failNewer40 && req.url.includes("gemini-4.0-pro:")) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          return res.end(JSON.stringify({ error: { message: "models/gemini-4.0-pro is no longer available" } }));
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "Job31 OK" }] }, finishReason: "STOP" }],
+          usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 10 }
+        }));
+      });
+    });
+    await new Promise((r) => j31Up.listen(0, "127.0.0.1", r));
+    const j31UpPort = j31Up.address().port;
+
+    const tmpModelsFile = path.join(os.tmpdir(), "mpt-j31-models-" + Date.now() + ".json");
+    const j31Cfg = JSON.parse(fs.readFileSync(path.join(ROOT, "gemini", "models.json"), "utf8"));
+    // Add explicit price for gemini-4.0-pro & gemini-3-ultra (ultra is still outside allowedFamilies!),
+    // while leaving gemini-9.0-pro UNPRICED to test strict pricing guard.
+    j31Cfg.pricingPerMillionUsd["gemini-4.0-pro"] = { input: 2.50, output: 15.00 };
+    j31Cfg.pricingPerMillionUsd["gemini-3-ultra"] = { input: 10.00, output: 40.00 };
+    fs.writeFileSync(tmpModelsFile, JSON.stringify(j31Cfg), "utf8");
+
+    const j31Srv = createServer({
+      repoRoot: ROOT,
+      modelsPath: tmpModelsFile,
+      geminiBaseUrl: `http://127.0.0.1:${j31UpPort}`,
+      apiKey: FAKE_SECRET,
+      deepThinkEnabled: true,
+      rateLimitRpm: 50,
+      dailyCallCap: 50,
+      log: () => {}
+    });
+    await new Promise((r) => j31Srv.listen(0, "127.0.0.1", r));
+    const j31Base = `http://127.0.0.1:${j31Srv.address().port}`;
+    try {
+      const mRes = await fetchText(j31Base + "/api/models");
+      const mj = JSON.parse(mRes.text);
+      const offeredIds = (mj.availableModels || []).map((m) => m.id);
+      ok("Job 31: Strongest available automatically picks newer Pro id (gemini-4.0-pro) with upgrade notice",
+        mj.strongest && mj.strongest.id === "gemini-4.0-pro" && mj.roles.best.id === "gemini-4.0-pro" &&
+        mj.strongest.notice === "đã chuyển sang gemini-4.0-pro (mới hơn)",
+        JSON.stringify(mj.strongest));
+      ok("Job 31: unpriced model (gemini-9.0-pro) is NOT offered in availableModels",
+        !offeredIds.includes("gemini-9.0-pro"), JSON.stringify(offeredIds));
+      ok("Job 31: models outside allowedFamilies / non-text (ultra, imagen, tts, image, embedding) are NOT offered",
+        !offeredIds.includes("gemini-3-ultra") && !offeredIds.includes("imagen-3.0-generate-002") &&
+        !offeredIds.includes("gemini-2.5-flash-preview-tts") && !offeredIds.includes("gemini-2.5-flash-image") &&
+        !offeredIds.includes("embedding-001"),
+        JSON.stringify(offeredIds));
+
+      // Direct calls to unpriced / outside-family models -> 400 and never forwarded upstream
+      const uBefore = j31Reqs.length;
+      const unpricedReq = await fetchText(j31Base + "/api/generate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "gemini-9.0-pro", contents: [{ role: "user", parts: [{ text: "hi" }] }] })
+      });
+      const disallowedFamReq = await fetchText(j31Base + "/api/generate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "gemini-3-ultra", contents: [{ role: "user", parts: [{ text: "hi" }] }] })
+      });
+      const ttsReq = await fetchText(j31Base + "/api/generate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "gemini-2.5-flash-preview-tts", contents: [{ role: "user", parts: [{ text: "hi" }] }] })
+      });
+      ok("Job 31: unpriced & outside-allowedFamilies models return 400 and are never forwarded",
+        unpricedReq.status === 400 && disallowedFamReq.status === 400 && ttsReq.status === 400 && j31Reqs.length === uBefore,
+        `statuses=${unpricedReq.status}/${disallowedFamReq.status}/${ttsReq.status}`);
+
+      // Deep mode max thinking + deepThink flag ONLY on Deep main solve
+      const deepMainRes = await fetchText(j31Base + "/api/generate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "strongest", maxThinking: true, deepMainSolve: true, contents: [{ role: "user", parts: [{ text: "deep main" }] }] })
+      });
+      const deepMainUp = j31Reqs[j31Reqs.length - 1];
+      ok("Job 31: Strongest + Deep main solve sends model's max thinkingLevel (xhigh) and opt-in deepThink=true",
+        deepMainRes.status === 200 && deepMainRes.headers.get("x-gemini-model-used") === "gemini-4.0-pro" &&
+        deepMainUp.body.generationConfig.thinkingConfig.thinkingLevel === "xhigh" &&
+        deepMainUp.body.generationConfig.thinkingConfig.deepThink === true,
+        JSON.stringify(deepMainUp.body.generationConfig.thinkingConfig));
+
+      const nonMainRes = await fetchText(j31Base + "/api/generate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "strongest", maxThinking: true, contents: [{ role: "user", parts: [{ text: "deep verifier" }] }] })
+      });
+      const nonMainUp = j31Reqs[j31Reqs.length - 1];
+      ok("Job 31: non-main Deep call sends max thinkingLevel without deepThink flag",
+        nonMainRes.status === 200 && nonMainUp.body.generationConfig.thinkingConfig.thinkingLevel === "xhigh" &&
+        nonMainUp.body.generationConfig.thinkingConfig.deepThink === undefined,
+        JSON.stringify(nonMainUp.body.generationConfig.thinkingConfig));
+
+      // Budget model max thinking -> 24576
+      await fetchText(j31Base + "/api/generate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "gemini-2.5-pro", maxThinking: true, contents: [{ role: "user", parts: [{ text: "deep 2.5" }] }] })
+      });
+      const b25Up = j31Reqs[j31Reqs.length - 1];
+      ok("Job 31: Gemini 2.5 Pro with maxThinking sends full maxThinkingBudget=24576 (no thinkingLevel)",
+        b25Up.body.generationConfig.thinkingConfig.thinkingBudget === 24576 &&
+        b25Up.body.generationConfig.thinkingConfig.thinkingLevel === undefined,
+        JSON.stringify(b25Up.body.generationConfig.thinkingConfig));
+
+      // Newer Pro disappears -> Strongest falls back cleanly to next strongest (gemini-3.1-pro-preview)
+      failNewer40 = true;
+      const fbNewer = await fetchText(j31Base + "/api/generate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "strongest", maxThinking: true, contents: [{ role: "user", parts: [{ text: "after 4.0 gone" }] }] })
+      });
+      const fbUp = j31Reqs[j31Reqs.length - 1];
+      const mAfterGone = JSON.parse((await fetchText(j31Base + "/api/models")).text);
+      ok("Job 31: when newer Pro disappears (404), Strongest falls back to next strongest (gemini-3.1-pro-preview) and caps thinkingLevel to high",
+        fbNewer.status === 200 && fbNewer.headers.get("x-gemini-model-fallback") === "gemini-3.1-pro-preview" &&
+        fbUp.body.generationConfig.thinkingConfig.thinkingLevel === "high" &&
+        mAfterGone.strongest.id === "gemini-3.1-pro-preview",
+        `fallback=${fbNewer.headers.get("x-gemini-model-fallback")}, level=${fbUp.body.generationConfig.thinkingConfig.thinkingLevel}, strongest=${mAfterGone.strongest.id}`);
+    } finally {
+      j31Srv.close();
+      j31Up.close();
+      try { fs.unlinkSync(tmpModelsFile); } catch {}
+    }
 
     // 9. Strict secret-leak & no-prompt-logging audit across ALL responses, gemini/index.html, and server logs
     const builtHtml = fs.readFileSync(path.join(ROOT, "gemini", "index.html"), "utf8");

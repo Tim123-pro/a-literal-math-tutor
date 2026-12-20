@@ -19996,11 +19996,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           try {
             const rawSample = hasClaude ? await window.claude.use("sample") : null;
             if (rawSample) {
-              // Strip Gemini-only opts.schema so Claude receives the exact same options object
+              // Strip Gemini-only opts (schema, __deep, __deepMain) so Claude receives the exact same options object
               const wrapped = (input, opts) => {
-                if (opts && Object.prototype.hasOwnProperty.call(opts, "schema")) {
+                if (opts && (Object.prototype.hasOwnProperty.call(opts, "schema") || Object.prototype.hasOwnProperty.call(opts, "__deep") || Object.prototype.hasOwnProperty.call(opts, "__deepMain"))) {
                   const clean = Object.assign({}, opts);
                   delete clean.schema;
+                  delete clean.__deep;
+                  delete clean.__deepMain;
                   return rawSample(input, clean);
                 }
                 return rawSample(input, opts);
@@ -23913,7 +23915,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     try { return await sample(prompt, Object.assign({ __run: R.id, signal: R.ctl.signal }, opts)); }
     finally { D.inflight--; deepRender(R); }
   }
-  const deepStrong = (R, extra) => modelOptsFor(R, Object.assign({}, DEEP.strong, extra || {}));
+  const deepStrong = (R, extra) => modelOptsFor(R, Object.assign({}, DEEP.strong, { __deep: true }, extra || {}));
   const deepLight = (R, extra) => lightOptsFor(R, Object.assign({}, DEEP.light, extra || {}));
   const deepAsk = (R) => (prompt, opts) => deepCall(R, prompt, opts);
   // a solve or repair call, with the engine tools when they are on (06f)
@@ -24430,7 +24432,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     let solved;
     try {
       D.inflight++;
-      const solveOpts = modelOptsFor(R, { effort: "high", signal, onText: ({ text }) => { ctx.solution = text; draw(text); } });
+      const solveOpts = modelOptsFor(R, { effort: "high", __deep: true, __deepMain: true, signal, onText: ({ text }) => { ctx.solution = text; draw(text); } });
       solved = ENGINE_TOOLS.deep ? await sampleWithTools(R, sample, solvePrompt(ctx, false, research), solveOpts) : await sample(solvePrompt(ctx, false, research), solveOpts);
     } finally { D.inflight--; draw.cancel(); }
     D.calls++;
@@ -32880,7 +32882,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (av) av.textContent = "Math Path Tutor " + APP_VERSION + " · " + (uiVi() ? "Máy tính toán làm việc cùng Claude" : "Engines working with Claude");
     if (el.settingsToggle && el.settings) el.settingsToggle.textContent = el.settings.hidden ? uiL("Cài đặt", "Settings") : uiL("Ẩn cài đặt", "Hide settings");
     if (el.webStatus) setWebStatus(webStatusKey);
-    if (el.modelHint) { const m = modelInfo(); el.modelHint.textContent = uiVi() && MODEL_NOTE_VI[m.id] ? MODEL_NOTE_VI[m.id] : m.note; }
+    if (typeof renderModelChoice === "function") renderModelChoice();
+    else if (el.modelHint) { const m = modelInfo(); el.modelHint.textContent = uiVi() && (m.noteVi || MODEL_NOTE_VI[m.id]) ? (m.noteVi || MODEL_NOTE_VI[m.id]) : m.note; }
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));
     document.querySelectorAll("[data-i18n-title]").forEach((n) => uiSet(n, "title", n.dataset.i18nTitle));   // e.g. the modes' notes (a tooltip, no line)
@@ -33171,25 +33174,46 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   el.toPath.addEventListener("click", () => { selectTab("path"); showNode(view.pos); scrollToTabs(); });
 
   // ---------- model picker ----------
+  let userPickedModel = false;
+  function modelDisplayName(m) {
+    if (!m) return "";
+    return uiVi() && m.nameVi ? m.nameVi : m.name;
+  }
+  function modelDisplayNote(m) {
+    if (!m) return "";
+    return uiVi() && (m.noteVi || MODEL_NOTE_VI[m.id]) ? (m.noteVi || MODEL_NOTE_VI[m.id]) : m.note;
+  }
   function renderModelChoice() {
     const m = modelInfo();
     el.modelSel.value = m.id;
-    el.modelHint.textContent = uiVi() && MODEL_NOTE_VI[m.id] ? MODEL_NOTE_VI[m.id] : m.note;
-    el.modelLink.textContent = "Model: " + m.name.replace(/^Claude /, "") + (el.useWeb.checked ? "" : " · no web") + " · change";
+    Array.from(el.modelSel.options).forEach((o) => {
+      const mm = MODELS.find((x) => x.id === o.value);
+      if (mm) o.textContent = modelDisplayName(mm);
+    });
+    el.modelHint.textContent = modelDisplayNote(m);
+    el.modelLink.textContent = "Model: " + modelDisplayName(m).replace(/^Claude /, "") + (el.useWeb.checked ? "" : " · no web") + " · change";
   }
   function fillModels(allowInherit) {
+    if (!userPickedModel) {
+      try {
+        const saved = localStorage.getItem("mpt-model");
+        if (saved && MODELS.some((m) => m.id === saved && (m.id !== "inherit" || allowInherit))) MODEL = saved;
+      } catch (e) {}
+    }
     el.modelSel.innerHTML = "";
     MODELS.filter((m) => m.id !== "inherit" || allowInherit).forEach((m) => {
       const o = document.createElement("option");
-      o.value = m.id; o.textContent = m.name;
+      o.value = m.id; o.textContent = modelDisplayName(m);
       el.modelSel.appendChild(o);
     });
     if (!allowInherit && MODEL === "inherit") MODEL = MODELS[0].id;
+    if (!MODELS.some((m) => m.id === MODEL)) MODEL = MODELS[0].id;
     renderModelChoice();
   }
   try { const saved = localStorage.getItem("mpt-model"); if (saved && MODELS.some((m) => m.id === saved)) MODEL = saved; } catch (e) {}
   fillModels(false);
   el.modelSel.addEventListener("change", () => {
+    userPickedModel = true;
     MODEL = el.modelSel.value;
     try { localStorage.setItem("mpt-model", MODEL); } catch (e) {}
     renderModelChoice();
