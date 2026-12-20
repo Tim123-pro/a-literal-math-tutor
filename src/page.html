@@ -144,6 +144,29 @@
         <select id="modelSel"></select>
       </div>
       <p class="hint-text" id="modelHint"></p>
+      <!--byok-only--><div class="card" id="byokKeyBlock" hidden>
+        <strong id="byokTitle">Your Gemini API key</strong>
+        <div class="field" style="margin-top:8px;">
+          <label for="byokKeyInput" id="byokKeyLbl">API key</label>
+          <input type="password" id="byokKeyInput" autocomplete="off" spellcheck="false" placeholder="Paste your Gemini API key (AIza…)…">
+        </div>
+        <div class="coach-actions" style="margin-top:6px;">
+          <button type="button" class="primary small" id="byokSaveBtn">Save</button>
+          <button type="button" class="ghost small" id="byokForgetBtn" hidden>Forget my key</button>
+          <span class="footnote" id="byokKeyMask" role="status" aria-live="polite"></span>
+        </div>
+        <p class="footnote" id="byokKeyAlert" style="color:var(--bad);margin:6px 0 0;" role="alert" hidden></p>
+        <div class="field" style="margin-top:8px;">
+          <label for="byokLimitUsd" id="byokLimitLbl">Daily limit (USD / calls / tokens)</label>
+          <div class="coach-actions">
+            <input type="number" id="byokLimitUsd" min="0" step="0.25" value="1" aria-label="Daily USD limit" style="width:92px;">
+            <input type="number" id="byokLimitCalls" min="0" step="10" placeholder="calls" aria-label="Daily calls limit" style="width:92px;">
+            <input type="number" id="byokLimitTokens" min="0" step="10000" placeholder="tokens" aria-label="Daily tokens limit" style="width:110px;">
+          </div>
+          <span class="footnote" id="byokSpendStatus" style="margin-top:4px;"></span>
+        </div>
+        <p class="footnote" id="byokPrivacyNote" style="margin:6px 0 0;">This key is yours, stays only on this device, and anyone with it can use your quota. On the free tier, Google may use your prompts to improve its products. Set a budget in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.</p>
+      </div><!--/byok-only-->
       <div class="field inline">
         <label for="lang" data-i18n="setLang">Explanations in</label>
         <select id="lang">

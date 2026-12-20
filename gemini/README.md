@@ -103,9 +103,10 @@ Use this checklist whenever publishing an updated Gemini build from `main`:
    - Verify `pricingPerMillionUsd` and `pricingCheckedDate` in `gemini/models.json` match [ai.google.dev/gemini-api/docs/pricing](https://ai.google.dev/gemini-api/docs/pricing).
 2. **Build and verify all outputs**
    - `python3 tools/build.py --all`
-   - `python3 tools/build.py --all --check` (must report `index.html`, `gemini/index.html`, and `gemini/sw.js` up to date).
+   - `python3 tools/build.py --all --check` (must report `index.html`, `gemini/index.html`, `gemini/sw.js`, and `gemini/byok.html` up to date).
 3. **Run the Gemini & parity test suites**
    - `node dev-tests/test_gemini_identity.js` (0 visible "Claude" strings in `gemini/index.html`, first-run & usage checks)
+   - `node dev-tests/test_gemini_byok.js` (BYOK adapter, key safety, header-only auth, EN/VI strict Claude-vs-BYOK parity)
    - `node dev-tests/test_platform_gemini.js`
    - `node dev-tests/test_gemini_server.js`
    - `node dev-tests/test_trusted_storage.js`
@@ -120,3 +121,19 @@ Use this checklist whenever publishing an updated Gemini build from `main`:
    - `GET /healthz` → `{ "ok": true, "provider": "gemini-api" }`.
    - `GET /api/models` → confirm `checked: true`, expected `strongest.id` and `availableModels`, and healthy `quota` (`callsRemaining`, `costRemainingUsd`).
    - Open the deployed URL in an incognito window: verify the first-run screen works and is skippable, Settings About shows the model & engine verification note, and a short solve returns a verified answer with usage & remaining cap.
+
+---
+
+## 7. Bring Your Own Key (BYOK) Standalone Build (`gemini/byok.html`)
+
+For users who want to run Math Path Tutor directly in their browser with **their own Gemini API key** (no server required):
+
+- **Build:** `python3 tools/build.py --provider gemini-byok` writes a single self-contained HTML file at `gemini/byok.html` (~2.29 MB).
+- **Direct to Google (header-only):** calls `https://generativelanguage.googleapis.com/v1beta/models/<id>:generateContent` and `:streamGenerateContent?alt=sse` directly from the browser using the `x-goog-api-key` HTTP header (verified CORS-allowed by Google with HTTP 200). The key is never placed in any URL (`?key=`), never stored in History, IndexedDB, backups/exports, logs, or error messages, and is shown only as `AIza…last4`.
+- **On-device controls:** Settings → **Your Gemini API key** provides **Save**, **Forget my key**, and a per-device daily spending limit (default `$1/day`, calculated with `gemini/models.json` pricing).
+- **Canvas & GitHub Pages + Add to Home Screen:**
+  - If pasted into Gemini Canvas and Canvas injects `apiKey` at runtime, the key box is skipped automatically.
+  - Because `gemini/byok.html` is ~2.29 MB (including all embedded Python engines), if Gemini Canvas rejects pasting a file of this size, host the repo on **GitHub Pages** and open `https://<owner>.github.io/<repo>/gemini/byok.html` (or open `gemini/byok.html` directly):
+    - **iPhone / iPad (Safari):** open the link → tap **Share** → **Add to Home Screen**.
+    - **Android (Chrome):** open the link → tap **⋮** → **Add to Home screen** / **Install app**.
+
