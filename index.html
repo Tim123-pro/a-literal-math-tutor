@@ -22577,7 +22577,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 
   // Every Claude call goes through this. An empty answer (usually all the budget went on thinking)
   // is retried with less effort; a dropped connection is retried once after a short wait.
-  const NO_RETRY = ["cancelled", "not_granted", "sampling_disabled", "capability_disabled", "not_declared", "capability_removed", "rate_limited", "session_expired", "refused", "image_rejected", "images_unavailable", "prompt_too_large", "tools_unavailable"];
+  const NO_RETRY = ["cancelled", "not_granted", "sampling_disabled", "capability_disabled", "not_declared", "capability_removed", "rate_limited", "session_expired", "refused", "image_rejected", "images_unavailable", "prompt_too_large", "tools_unavailable", "offline"];
   const LOWER = { max: "high", xhigh: "high", high: "medium", medium: "low", low: "low" };
   // Calls made outside a run (the Grading works page) report their usage to a sink registered under their id.
   const USAGE_SINKS = new Map();
@@ -22642,6 +22642,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       case "image_rejected": return "That image couldn't be used. Try a JPG or PNG under 20 MB.";
       case "images_unavailable": return "Photos can't be sent from this view. Type the problem instead.";
       case "prompt_too_large": return "The problem or background is too long. Shorten it and try again.";
+      case "offline": return (typeof uiVi === "function" && uiVi())
+        ? "Cần mạng để hỏi " + brand + " (bài đã lưu và engine kiểm chứng vẫn hoạt động ngoại tuyến)."
+        : brand + " needs an internet connection (saved pages and local engines still work offline).";
       case "empty_completion": return "Claude thought for a long time but didn't write an answer, even after two more tries with less effort. Press Build my path to try again; a lighter model (Settings) or Fast mode often gets through.";
       default: return "Couldn't reach Claude. What finished is kept; press Build my path to try again.";
     }
@@ -22655,6 +22658,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       case "not_in_manifest": case "approval_required": case "not_granted": return "Web search wasn't allowed for this page, so the solution was found without it.";
       case "blocked_by_policy": return "Your organization blocks this search tool, so the solution was found without it.";
       case "server_unavailable": return "The search service didn't answer, so the solution was found without it.";
+      case "offline": return (typeof uiVi === "function" && uiVi()) ? "Đang ngoại tuyến nên không tìm kiếm web được." : "You are offline, so web search isn't available.";
       default: return "Web search failed, so the solution was found without it.";
     }
   }
@@ -26039,11 +26043,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "let py = null, OWN = null, CACHE = null, geoP = null, algP = null, total = 0, fromCache = 0;",
     "const realFetch = self.fetch.bind(self);",
     "const note = (m) => self.postMessage(Object.assign({ note: true, bytes: total, cached: fromCache }, m));",
-    "const CACHE_NAME = 'mpt-engine-pyodide-0.29.5';",
-    "// files of an older Pyodide are never used again: free the space they take",
-    "async function openCache() { try { CACHE = await caches.open(CACHE_NAME); (await caches.keys()).forEach((k) => { if (k.startsWith('mpt-engine-pyodide-') && k !== CACHE_NAME) caches.delete(k); }); } catch (e) { CACHE = null; } }",
+    "let CACHE_NAME = 'mpt-engine-pyodide-0.29.5';",
+    "// files of an older Pyodide (or older app version when sharing the PWA cache) are never used again: free the space they take",
+    "async function openCache(name) { if (name) CACHE_NAME = name; try { CACHE = await caches.open(CACHE_NAME); const isApp = CACHE_NAME.startsWith('mpt-app-v'); (await caches.keys()).forEach((k) => { if ((k.startsWith('mpt-engine-pyodide-') || (isApp && k.startsWith('mpt-app-v'))) && k !== CACHE_NAME) caches.delete(k); }); } catch (e) { CACHE = null; } }",
     "async function fetchOwn(url, o) {",
-    "  if (CACHE && !/pyodide-lock\\.json$/.test(url)) { try { const hit = await CACHE.match(url); if (hit) { const n = Number(hit.headers.get('content-length') || 0); total += n; fromCache += n; note({}); return hit; } } catch (e) {} }",
+    "  const cacheLock = CACHE_NAME.startsWith('mpt-app-v');",
+    "  if (CACHE && (cacheLock || !/pyodide-lock\\.json$/.test(url))) { try { const hit = await CACHE.match(url); if (hit) { const n = Number(hit.headers.get('content-length') || 0); total += n; fromCache += n; note({}); return hit; } } catch (e) {} }",
     "  let lastErr = null;",
     "  for (let attempt = 0; attempt < 3; attempt++) {",
     "    const ac = new AbortController(); let last = Date.now(), got = 0;",
@@ -26054,7 +26059,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "      const reader = r.body.getReader(); const chunks = [];",
     "      for (;;) { const x = await reader.read(); if (x.done) break; chunks.push(x.value); got += x.value.length; total += x.value.length; last = Date.now(); if (chunks.length % 16 === 0) note({}); }",
     "      clearInterval(watch); note({});",
-    "      const type = /\\.(whl|zip)\\.wasm$/.test(url) ? 'application/octet-stream' : /\\.wasm$/.test(url) ? 'application/wasm' : /\\.json$/.test(url) ? 'application/json' : (r.headers.get('content-type') || 'application/octet-stream');",
+    "      const type = /\\.(whl|zip)\\.wasm$/.test(url) ? 'application/octet-stream' : /\\.wasm$/.test(url) ? 'application/wasm' : /\\.json$/.test(url) ? 'application/json' : /\\.js$/.test(url) ? 'application/javascript' : (r.headers.get('content-type') || 'application/octet-stream');",
     "      const blob = new Blob(chunks, { type });",
     "      const resp = new Response(blob, { status: 200, headers: { 'Content-Type': type, 'Content-Length': String(blob.size) } });",
     "      if (CACHE) { try { await CACHE.put(url, resp.clone()); } catch (e) {} }",
@@ -26062,6 +26067,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "    } catch (err) { clearInterval(watch); total -= got; lastErr = err; note({ retry: url.split('/').pop() }); }",
     "  }",
     "  throw new Error('download stalled: ' + url.split('/').pop() + ' (' + String((lastErr && lastErr.message) || lastErr) + ')');",
+    "}",
+    "async function loadCachedScript(url) {",
+    "  const r = await fetchOwn(url);",
+    "  if (!r.ok) throw new Error(url.split('/').pop() + ' did not download (' + r.status + ')');",
+    "  const blobUrl = URL.createObjectURL(new Blob([await r.text()], { type: 'application/javascript' }));",
+    "  try { importScripts(blobUrl); } finally { URL.revokeObjectURL(blobUrl); }",
     "}",
     "// The artifact review refuses archives, so the page ships none: each archive Pyodide asks for (the standard",
     "// library zip, the numpy and SymPy wheels) is rebuilt here from its text files (one JSON bundle) and its",
@@ -26104,14 +26115,19 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "  return new Response(blob, { status: 200, headers: { 'Content-Type': 'application/zip', 'Content-Length': String(blob.size) } });",
     "}",
     "self.fetch = (u, o) => { const s = typeof u === 'string' ? u : (u && u.url) || String(u); if (OWN && s.startsWith(OWN)) return /\\.(whl|zip)$/.test(s) ? rebuildArchive(s, o) : fetchOwn(s, o); return realFetch(u, o); };",
-    "async function initGeo(files, bases) {",
-    "  await openCache();",
+    "async function initGeo(files, bases, cacheName) {",
+    "  await openCache(cacheName);",
     "  const errs = [];",
     "  for (const base of bases) {",
     "    OWN = base.indexOf('cdn.jsdelivr') >= 0 ? null : base;",
     "    try {",
     "      note({ step: 'python' });",
-    "      importScripts(base + 'pyodide.js');",
+    "      if (OWN && CACHE && CACHE_NAME.startsWith('mpt-app-v')) {",
+    "        if (typeof loadPyodide !== 'function') await loadCachedScript(base + 'pyodide.js');",
+    "        if (typeof _createPyodideModule !== 'function') await loadCachedScript(base + 'pyodide.asm.js');",
+    "      } else {",
+    "        importScripts(base + 'pyodide.js');",
+    "      }",
     "      py = await loadPyodide({ indexURL: base });",
     "      note({ step: 'numpy' });",
     "      const nerr = []; await py.loadPackage(['numpy'], { errorCallback: (m) => nerr.push(String(m)) });",
@@ -26133,10 +26149,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "  py.runPython('import alg_runner');",
     "}",
     "self.onmessage = async (e) => {",
-    "  const { id, type, stage, files, bases, module, job } = e.data;",
+    "  const { id, type, stage, files, bases, cacheName, module, job } = e.data;",
     "  try {",
     "    if (type === 'init') {",
-    "      geoP = geoP || initGeo(files, bases); await geoP;",
+    "      geoP = geoP || initGeo(files, bases, cacheName); await geoP;",
     "      if (stage === 'alg') { algP = algP || initAlg().catch((er) => { algP = null; throw er; }); await algP; }",
     "      self.postMessage({ id, ok: true, cached: fromCache, bytes: total }); return;",
     "    }",
@@ -26212,7 +26228,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         this.stageState[stage] = "loading"; showEngineLoad();
         const payload = {};
         GEO_FILES.concat(ALG_FILES).forEach((f) => { payload[f] = q('script[data-pyfile="' + f + '"]').textContent; });
-        const p = this.call({ type: "init", stage, files: payload, bases: pyodideBases() }, STALL_MS, stage)
+        const cacheName = (typeof Platform !== "undefined" && Platform && Platform.cachePrefix && typeof APP_VERSION === "string") ? (Platform.cachePrefix + APP_VERSION) : "";
+        const p = this.call({ type: "init", stage, files: payload, bases: pyodideBases(), cacheName }, STALL_MS, stage)
           .then(() => { this.stageState[stage] = "ready"; showEngineLoad(); })
           .catch((e) => {
             if (this.stageState[stage] !== "failed") {
