@@ -54,5 +54,22 @@
     "high": "high",
     "xhigh": "high",
     "max": "high"
+  },
+  "pricingPerMillionUsd": {
+    "gemini-3.5-pro": { "input": 1.25, "output": 10.0 },
+    "gemini-3-pro": { "input": 1.25, "output": 10.0 },
+    "gemini-2.5-pro": { "input": 1.25, "output": 10.0 },
+    "gemini-3.5-flash": { "input": 0.30, "output": 2.50 },
+    "gemini-3-flash": { "input": 0.30, "output": 2.50 },
+    "gemini-2.5-flash": { "input": 0.30, "output": 2.50 },
+    "gemini-3.5-flash-lite": { "input": 0.10, "output": 0.40 },
+    "gemini-3.1-flash-lite": { "input": 0.10, "output": 0.40 },
+    "gemini-2.5-flash-lite": { "input": 0.10, "output": 0.40 },
+    "default": { "input": 1.25, "output": 10.0 }
+  },
+  "roleCaps": {
+    "best": { "maxOutputTokens": 16384, "maxThinkingBudget": 16384, "maxThinkingLevel": "high" },
+    "default": { "maxOutputTokens": 8192, "maxThinkingBudget": 8192, "maxThinkingLevel": "medium" },
+    "quick": { "maxOutputTokens": 4096, "maxThinkingBudget": 2048, "maxThinkingLevel": "low" }
   }
 }

@@ -274,6 +274,98 @@ async function run() {
       ok("daily call cap triggers HTTP 429 with daily=true and clear reset message", dayHit.status === 429 && dj.daily === true && dj.code === "daily_cap" && dj.message.includes("Resets at"));
     } finally { daySrv.close(); }
 
+    // 8c. Job 27: USD cost cap, per-role request clamping, per-device fair share, same-origin 403, persistent counters
+    const os = require("os");
+    const cFile = path.join(os.tmpdir(), "mpt-counters-test-" + Date.now() + ".json");
+    const guardSrv = createServer({
+      repoRoot: ROOT,
+      geminiBaseUrl: `http://127.0.0.1:${upPort}`,
+      apiKey: FAKE_SECRET,
+      rateLimitRpm: 50,
+      dailyCallCap: 50,
+      dailyCostCapUsd: 0.0001, // tiny cap to verify USD spend triggers 429
+      deviceDailyCallCap: 2,
+      countersFile: cFile,
+      log: () => {}
+    });
+    await new Promise((r) => guardSrv.listen(0, "127.0.0.1", r));
+    const gBase = `http://127.0.0.1:${guardSrv.address().port}`;
+    try {
+      // Cross-origin -> 403; same-origin -> 200
+      const badOrig = await fetchText(gBase + "/api/models", { headers: { Origin: "https://evil-site.example" } });
+      ok("cross-origin request to /api/* is rejected with 403 origin_not_allowed", badOrig.status === 403 && badOrig.text.includes("origin_not_allowed"));
+      const goodOrig = await fetchText(gBase + "/api/models", { headers: { Origin: gBase } });
+      const gmJson = JSON.parse(goodOrig.text);
+      ok("same-origin /api/models succeeds and reports USD cost quota", goodOrig.status === 200 && gmJson.quota.costCapUsd === 0.0001);
+
+      // Per-role clamping: quick role clamps maxOutputTokens & thinkingBudget
+      const clampRes = await fetchText(gBase + "/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Device-Id": "device_alpha_001" },
+        body: JSON.stringify({
+          model: "gemini-2.5-flash-lite",
+          contents: [{ role: "user", parts: [{ text: "clamp test" }] }],
+          generationConfig: { maxOutputTokens: 999999, thinkingConfig: { thinkingBudget: 999999 } }
+        })
+      });
+      const clampedUp = upstreamReqs[upstreamReqs.length - 1];
+      ok("server clamps maxOutputTokens and thinkingBudget by role (quick <= 4096 / 2048)",
+        clampRes.status === 200 && clampedUp.body.generationConfig.maxOutputTokens === 4096 && clampedUp.body.generationConfig.thinkingConfig.thinkingBudget === 2048);
+
+      // Trigger USD cost cap using Pro model (25 in + 10 out tokens at $1.25/$10 per 1M = $0.00013125 > $0.0001!)
+      await fetchText(gBase + "/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Device-Id": "device_alpha_001" },
+        body: JSON.stringify({ model: "gemini-2.5-pro", contents: [{ role: "user", parts: [{ text: "spend" }] }] })
+      });
+      const costHit = await fetchText(gBase + "/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Device-Id": "device_beta_002" },
+        body: JSON.stringify({ model: "gemini-2.5-flash", contents: [{ role: "user", parts: [{ text: "after cap" }] }] })
+      });
+      ok("DAILY_COST_CAP_USD triggers HTTP 429 daily_cap with USD message",
+        costHit.status === 429 && JSON.parse(costHit.text).code === "daily_cap" && costHit.text.includes("$"));
+    } finally { guardSrv.close(); }
+
+    // Counters survive restart when COUNTERS_FILE is set
+    const restartSrv = createServer({
+      repoRoot: ROOT,
+      geminiBaseUrl: `http://127.0.0.1:${upPort}`,
+      apiKey: FAKE_SECRET,
+      countersFile: cFile,
+      log: () => {}
+    });
+    await new Promise((r) => restartSrv.listen(0, "127.0.0.1", r));
+    try {
+      const mAfter = JSON.parse((await fetchText(`http://127.0.0.1:${restartSrv.address().port}/api/models`)).text);
+      ok("counters persist across server restart via COUNTERS_FILE", mAfter.quota.callsUsed === 2 && mAfter.quota.costUsedUsd > 0, JSON.stringify(mAfter.quota));
+    } finally {
+      restartSrv.close();
+      try { fs.unlinkSync(cFile); } catch {}
+    }
+
+    // Per-device fair share: Device A hits cap while Device B still succeeds
+    const fairSrv = createServer({
+      repoRoot: ROOT,
+      geminiBaseUrl: `http://127.0.0.1:${upPort}`,
+      apiKey: FAKE_SECRET,
+      rateLimitRpm: 50,
+      dailyCallCap: 50,
+      dailyCostCapUsd: 10,
+      deviceDailyCallCap: 1,
+      log: () => {}
+    });
+    await new Promise((r) => fairSrv.listen(0, "127.0.0.1", r));
+    const fBase = `http://127.0.0.1:${fairSrv.address().port}`;
+    try {
+      const b1 = JSON.stringify({ model: "gemini-2.5-flash", contents: [{ role: "user", parts: [{ text: "dev" }] }] });
+      await fetchText(fBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json", "X-Device-Id": "device_heavy_01" }, body: b1 });
+      const devBlocked = await fetchText(fBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json", "X-Device-Id": "device_heavy_01" }, body: b1 });
+      const devOther = await fetchText(fBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json", "X-Device-Id": "device_fresh_02" }, body: b1 });
+      ok("per-device fair share blocks heavy device (429) while another device still succeeds (200)",
+        devBlocked.status === 429 && JSON.parse(devBlocked.text).code === "device_daily_cap" && devOther.status === 200);
+    } finally { fairSrv.close(); }
+
     // 9. Strict secret-leak & no-prompt-logging audit across ALL responses, gemini/index.html, and server logs
     const builtHtml = fs.readFileSync(path.join(ROOT, "gemini", "index.html"), "utf8");
     const keyLeaked = builtHtml.includes(FAKE_SECRET) || allResponses.some((t) => t.includes(FAKE_SECRET)) || serverLogs.some((l) => l.includes(FAKE_SECRET));
