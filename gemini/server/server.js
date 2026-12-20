@@ -185,7 +185,27 @@ function createServer(opts = {}) {
     if (add > 0) daily.tokens += add;
   }
 
-  // Rule 7: validate configured model IDs against live `models.list` on startup
+  const unavailableModels = new Set();
+
+  function rolePrefs(role) {
+    const spec = validatedModels.roles && validatedModels.roles[role];
+    if (!spec) return [];
+    if (Array.isArray(spec.preferences) && spec.preferences.length) return spec.preferences;
+    return [{ id: spec.id, name: spec.name, thinkingMode: spec.thinkingMode || "budget", inputTokenLimit: spec.inputTokenLimit || 1048576 }];
+  }
+
+  function applyRoleChoice(role, pref, liveMeta, reason) {
+    const spec = validatedModels.roles[role];
+    if (!spec || !pref) return;
+    spec.id = pref.id;
+    spec.name = pref.name || pref.id;
+    spec.thinkingMode = pref.thinkingMode || (/gemini-(?:[3-9]|\d{2})/i.test(pref.id) ? "level" : "budget");
+    spec.inputTokenLimit = (liveMeta && Number(liveMeta.inputTokenLimit) > 0) ? Number(liveMeta.inputTokenLimit) : (pref.inputTokenLimit || spec.inputTokenLimit || 1048576);
+    spec.available = true;
+    spec.reason = reason;
+  }
+
+  // Rule 7 + Job 26: pick the first live model in each role's ordered preference list from `models.list`
   async function validateLiveModels() {
     const key = getApiKey();
     if (!key) return validatedModels;
@@ -204,15 +224,26 @@ function createServer(opts = {}) {
       let maxIn = validatedModels.inputTokenLimit;
       Object.keys(validatedModels.roles).forEach((role) => {
         const spec = validatedModels.roles[role];
-        const live = byId.get(spec.id);
-        if (live) {
-          spec.available = true;
-          if (Number(live.inputTokenLimit) > 0) {
-            spec.inputTokenLimit = Number(live.inputTokenLimit);
-            maxIn = Math.max(maxIn, spec.inputTokenLimit);
+        const prefs = rolePrefs(role);
+        const skipped = [];
+        let picked = null;
+        for (let i = 0; i < prefs.length; i++) {
+          const p = prefs[i];
+          if (!p || !p.id) continue;
+          if (!unavailableModels.has(p.id) && byId.has(p.id)) {
+            const reason = skipped.length
+              ? ("preferred [" + skipped.join(", ") + "] not in models.list; fell back to #" + (i + 1) + " (" + p.id + ")")
+              : ("matched preferred #1 (" + p.id + ") in models.list");
+            applyRoleChoice(role, p, byId.get(p.id), reason);
+            picked = p;
+            maxIn = Math.max(maxIn, spec.inputTokenLimit || 0);
+            break;
           }
-        } else {
+          skipped.push(p.id);
+        }
+        if (!picked) {
           spec.available = false;
+          spec.reason = "none of configured preferences [" + skipped.join(", ") + "] found in models.list; keeping " + spec.id;
         }
       });
       validatedModels.inputTokenLimit = maxIn;
@@ -223,16 +254,60 @@ function createServer(opts = {}) {
     return validatedModels;
   }
 
-  // Only the models configured in gemini/models.json (best / default / quick) may be called with the owner's key:
-  // any other id (an expensive or image/video model) is refused, never forwarded. "" means the best role.
-  function allowedModelId(requested) {
+  // Allowlist = union of all configured role preference lists (plus role names). Anything else -> 400 model_not_allowed.
+  function resolveAllowedModel(requested) {
     const id = String(requested || "").trim();
     const roles = validatedModels.roles || {};
-    if (!id) return roles.best && roles.best.id;
+    if (!id) {
+      return roles.best ? { role: "best", id: roles.best.id, spec: roles.best } : null;
+    }
+    if (roles[id]) {
+      return { role: id, id: roles[id].id, spec: roles[id] };
+    }
     for (const r of Object.keys(roles)) {
-      if (roles[r] && (roles[r].id === id || r === id)) return roles[r].id;
+      const prefs = rolePrefs(r);
+      const hit = prefs.find((p) => p && p.id === id);
+      if (hit) {
+        if (unavailableModels.has(id) && roles[r] && !unavailableModels.has(roles[r].id)) {
+          return { role: r, id: roles[r].id, spec: roles[r] };
+        }
+        return { role: r, id: hit.id, spec: hit };
+      }
     }
     return null;
+  }
+
+  function isModelGoneError(status, errText) {
+    if (status === 404) return true;
+    return status === 400 && /not found|deprecated|no longer available|not supported for generateContent/i.test(String(errText || ""));
+  }
+
+  function nextFallbackModel(role, failedId) {
+    if (failedId) unavailableModels.add(failedId);
+    const prefs = rolePrefs(role);
+    const next = prefs.find((p) => p && p.id && p.id !== failedId && !unavailableModels.has(p.id));
+    if (!next) return null;
+    applyRoleChoice(role, next, null, "mid-run fallback after " + failedId + " returned not found/deprecated");
+    return next;
+  }
+
+  function adaptPayloadForModel(payload, spec) {
+    const out = Object.assign({}, payload);
+    const gc = out.generationConfig && Object.assign({}, out.generationConfig);
+    if (gc && gc.thinkingConfig && spec) {
+      const tc = Object.assign({}, gc.thinkingConfig);
+      if (spec.thinkingMode === "budget" && tc.thinkingLevel && tc.thinkingBudget == null) {
+        const budgets = modelsCfg.thinkingBudgets || { low: 1024, medium: 4096, high: 8192 };
+        tc.thinkingBudget = budgets[String(tc.thinkingLevel).toLowerCase()] || 4096;
+        delete tc.thinkingLevel;
+      } else if (spec.thinkingMode === "level" && tc.thinkingBudget != null && !tc.thinkingLevel) {
+        tc.thinkingLevel = tc.thinkingBudget <= 1500 ? "low" : (tc.thinkingBudget <= 5000 ? "medium" : "high");
+        delete tc.thinkingBudget;
+      }
+      gc.thinkingConfig = tc;
+      out.generationConfig = gc;
+    }
+    return out;
   }
 
   function extractGroundingResults(data) {
@@ -392,23 +467,35 @@ function createServer(opts = {}) {
           return sendJson(res, 200, { results: extractGroundingResults(data) });
         }
 
-        const model = allowedModelId(body.model);
-        if (!model) {
+        const resolved = resolveAllowedModel(body.model);
+        if (!resolved) {
           return sendJson(res, 400, { code: "model_not_allowed", message: "This server only serves the models configured in gemini/models.json." });
         }
-        const upstreamPayload = { contents: body.contents || [] };
-        if (body.generationConfig && Object.keys(body.generationConfig).length) upstreamPayload.generationConfig = body.generationConfig;
-        if (Array.isArray(body.tools) && body.tools.length) upstreamPayload.tools = body.tools;
-        if (body.systemInstruction) upstreamPayload.systemInstruction = body.systemInstruction;
+        let activeModel = resolved.id;
+        let activeSpec = resolved.spec;
+        let fallbackUsed = null;
+        const basePayload = { contents: body.contents || [] };
+        if (body.generationConfig && Object.keys(body.generationConfig).length) basePayload.generationConfig = body.generationConfig;
+        if (Array.isArray(body.tools) && body.tools.length) basePayload.tools = body.tools;
+        if (body.systemInstruction) basePayload.systemInstruction = body.systemInstruction;
 
         if (pathname === "/api/generate") {
-          const up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-            body: JSON.stringify(upstreamPayload)
-          });
-          const text = await up.text();
-          const cleanText = scrubSecret(text, key);
+          let up, cleanText;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const payload = adaptPayloadForModel(basePayload, activeSpec);
+            up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(activeModel)}:generateContent`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+              body: JSON.stringify(payload)
+            });
+            cleanText = scrubSecret(await up.text(), key);
+            if (up.ok) break;
+            if (attempt === 0 && isModelGoneError(up.status, cleanText)) {
+              const fb = nextFallbackModel(resolved.role, activeModel);
+              if (fb) { activeModel = fb.id; activeSpec = fb; fallbackUsed = fb.id; continue; }
+            }
+            break;
+          }
           if (!up.ok) {
             let errObj;
             try { errObj = JSON.parse(cleanText); } catch { errObj = { message: cleanText }; }
@@ -417,28 +504,42 @@ function createServer(opts = {}) {
           let parsed;
           try { parsed = JSON.parse(cleanText); } catch { parsed = {}; }
           recordUsage(parsed && parsed.usageMetadata);
-          res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+          const hdrs = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+          if (fallbackUsed) hdrs["X-Gemini-Model-Fallback"] = fallbackUsed;
+          res.writeHead(200, hdrs);
           return res.end(cleanText);
         }
 
-        // POST /api/stream -> SSE proxy
-        const up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify(upstreamPayload)
-        });
+        // POST /api/stream -> SSE proxy (with 1 mid-run fallback retry on 404/deprecated)
+        let up, errTxt = "";
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const payload = adaptPayloadForModel(basePayload, activeSpec);
+          up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(activeModel)}:streamGenerateContent?alt=sse`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+            body: JSON.stringify(payload)
+          });
+          if (up.ok) break;
+          errTxt = scrubSecret(await up.text(), key);
+          if (attempt === 0 && isModelGoneError(up.status, errTxt)) {
+            const fb = nextFallbackModel(resolved.role, activeModel);
+            if (fb) { activeModel = fb.id; activeSpec = fb; fallbackUsed = fb.id; continue; }
+          }
+          break;
+        }
         if (!up.ok) {
-          const errTxt = scrubSecret(await up.text(), key);
           let errObj;
           try { errObj = JSON.parse(errTxt); } catch { errObj = { message: errTxt }; }
           return sendJson(res, up.status, errObj);
         }
 
-        res.writeHead(200, {
+        const sseHdrs = {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache",
           "Connection": "keep-alive"
-        });
+        };
+        if (fallbackUsed) sseHdrs["X-Gemini-Model-Fallback"] = fallbackUsed;
+        res.writeHead(200, sseHdrs);
         const reader = up.body.getReader();
         const dec = new TextDecoder();
         let sseBuf = "", lastUsage = null;

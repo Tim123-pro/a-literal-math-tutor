@@ -60,6 +60,18 @@ async function run() {
         }));
       }
 
+      if (req.url.includes("gemini-3.5-pro:") || req.url.includes("gemini-3-pro:")) {
+        const txt0 = (body.contents && body.contents[0] && body.contents[0].parts && body.contents[0].parts[0] && body.contents[0].parts[0].text) || "";
+        if (txt0.includes("SIMULATE_404_35") && req.url.includes("gemini-3.5-pro:")) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          return res.end(JSON.stringify({ error: { message: "models/gemini-3.5-pro is not found for API version v1beta" } }));
+        }
+        if (txt0.includes("SIMULATE_404_30") && req.url.includes("gemini-3-pro:")) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          return res.end(JSON.stringify({ error: { message: "models/gemini-3-pro is deprecated" } }));
+        }
+      }
+
       const txt = (body.contents && body.contents[0] && body.contents[0].parts && body.contents[0].parts[0] && body.contents[0].parts[0].text) || "";
       if (txt.includes("LEAK_ERROR_TEST")) {
         res.writeHead(500, { "Content-Type": "application/json" });
@@ -115,10 +127,12 @@ async function run() {
     const trav = await fetchText(base + "/pyodide/..%2F..%2Fpackage.json");
     ok("path traversal outside allowed dirs is blocked", trav.status === 403 || trav.status === 404, `status=${trav.status}`);
 
-    // 2. /api/models validates against live models.list
+    // 2. /api/models validates against live models.list (newest 3.x missing -> picks 2.5 fallback and explains why)
     const mods = await fetchText(base + "/api/models");
     const modsJson = JSON.parse(mods.text);
-    ok("GET /api/models checks live models.list and returns quota", mods.status === 200 && modsJson.checked === true && modsJson.roles.best.available === true && modsJson.quota.callsCap === 20);
+    ok("GET /api/models checks live models.list and falls back when newest preferred ids are missing",
+      mods.status === 200 && modsJson.checked === true && modsJson.roles.best.id === "gemini-2.5-pro" && /fell back/i.test(modsJson.roles.best.reason || "") && modsJson.quota.callsCap === 20,
+      modsJson.roles.best.reason);
 
     // 3. /api/generate sends key via header ONLY (not URL) and tracks usage
     const gen = await fetchText(base + "/api/generate", {
@@ -192,6 +206,55 @@ async function run() {
     ok("a model outside gemini/models.json is refused (400) and never sent upstream", other.status === 400 && other.text.includes("model_not_allowed") && upstreamReqs.length === n0, `status=${other.status}`);
     const role = await fetchText(base + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "gemini-2.5-flash-lite", contents: [{ role: "user", parts: [{ text: "hi" }] }] }) });
     ok("a configured role model is served", role.status === 200, `status=${role.status}`);
+
+    // 8b. Job 26: mid-run 404 retries ONCE on next preference in that role, marks failed model unavailable, adapts thinkingConfig
+    const fbSrv = createServer({
+      repoRoot: ROOT,
+      geminiBaseUrl: `http://127.0.0.1:${upPort}`,
+      apiKey: FAKE_SECRET,
+      rateLimitRpm: 50,
+      dailyCallCap: 50,
+      log: () => {}
+    });
+    await new Promise((r) => fbSrv.listen(0, "127.0.0.1", r));
+    const fbBase = `http://127.0.0.1:${fbSrv.address().port}`;
+    try {
+      const r404 = await fetchText(fbBase + "/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "gemini-3.5-pro",
+          contents: [{ role: "user", parts: [{ text: "SIMULATE_404_35" }] }],
+          generationConfig: { thinkingConfig: { thinkingLevel: "high" } }
+        })
+      });
+      ok("mid-run 404 on gemini-3.5-pro retries once on gemini-3-pro and succeeds",
+        r404.status === 200 && r404.headers.get("x-gemini-model-fallback") === "gemini-3-pro");
+
+      // Second call requesting deprecated gemini-3.5-pro skips straight to gemini-3-pro without another 404
+      const nBefore = upstreamReqs.length;
+      const rSkip = await fetchText(fbBase + "/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "gemini-3.5-pro", contents: [{ role: "user", parts: [{ text: "SIMULATE_404_35" }] }] })
+      });
+      ok("marked-unavailable model routes directly to fallback on next call (1 upstream req)",
+        rSkip.status === 200 && upstreamReqs.length - nBefore === 1);
+
+      // Fallback from level-mode gemini-3-pro -> budget-mode gemini-2.5-pro translates thinkingLevel -> thinkingBudget
+      const rAdapt = await fetchText(fbBase + "/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "gemini-3-pro",
+          contents: [{ role: "user", parts: [{ text: "SIMULATE_404_30" }] }],
+          generationConfig: { thinkingConfig: { thinkingLevel: "high" } }
+        })
+      });
+      const lastAdapted = upstreamReqs[upstreamReqs.length - 1];
+      ok("fallback from 3.x to 2.5 translates thinkingLevel -> thinkingBudget",
+        rAdapt.status === 200 && rAdapt.headers.get("x-gemini-model-fallback") === "gemini-2.5-pro" && lastAdapted.body.generationConfig.thinkingConfig.thinkingBudget === 8192);
+    } finally { fbSrv.close(); }
 
     const daySrv = createServer({
       repoRoot: ROOT,

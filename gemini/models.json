@@ -7,7 +7,12 @@
       "tier": "complex",
       "thinkingMode": "budget",
       "inputTokenLimit": 1048576,
-      "note": "Careful reasoning. Recommended for hard problems and Deep mode."
+      "note": "Careful reasoning. Recommended for hard problems and Deep mode.",
+      "preferences": [
+        { "id": "gemini-3.5-pro", "name": "Gemini 3.5 Pro", "thinkingMode": "level", "inputTokenLimit": 1048576 },
+        { "id": "gemini-3-pro", "name": "Gemini 3 Pro", "thinkingMode": "level", "inputTokenLimit": 1048576 },
+        { "id": "gemini-2.5-pro", "name": "Gemini 2.5 Pro", "thinkingMode": "budget", "inputTokenLimit": 1048576 }
+      ]
     },
     "default": {
       "id": "gemini-2.5-flash",
@@ -15,7 +20,12 @@
       "tier": "default",
       "thinkingMode": "budget",
       "inputTokenLimit": 1048576,
-      "note": "Faster and balanced. Good for most school problems."
+      "note": "Faster and balanced. Good for most school problems.",
+      "preferences": [
+        { "id": "gemini-3.5-flash", "name": "Gemini 3.5 Flash", "thinkingMode": "level", "inputTokenLimit": 1048576 },
+        { "id": "gemini-3-flash", "name": "Gemini 3 Flash", "thinkingMode": "level", "inputTokenLimit": 1048576 },
+        { "id": "gemini-2.5-flash", "name": "Gemini 2.5 Flash", "thinkingMode": "budget", "inputTokenLimit": 1048576 }
+      ]
     },
     "quick": {
       "id": "gemini-2.5-flash-lite",
@@ -23,7 +33,12 @@
       "tier": "quick",
       "thinkingMode": "budget",
       "inputTokenLimit": 1048576,
-      "note": "Fastest and lowest cost for light helper steps."
+      "note": "Fastest and lowest cost for light helper steps.",
+      "preferences": [
+        { "id": "gemini-3.5-flash-lite", "name": "Gemini 3.5 Flash-Lite", "thinkingMode": "level", "inputTokenLimit": 1048576 },
+        { "id": "gemini-3.1-flash-lite", "name": "Gemini 3.1 Flash-Lite", "thinkingMode": "level", "inputTokenLimit": 1048576 },
+        { "id": "gemini-2.5-flash-lite", "name": "Gemini 2.5 Flash-Lite", "thinkingMode": "budget", "inputTokenLimit": 1048576 }
+      ]
     }
   },
   "thinkingBudgets": {
