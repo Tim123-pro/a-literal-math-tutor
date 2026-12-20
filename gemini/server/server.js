@@ -1,0 +1,499 @@
+#!/usr/bin/env node
+"use strict";
+/**
+ * Math Path Tutor — Route B Gemini API Server (Job 20)
+ * Zero external dependencies (Node 18+ built-ins only).
+ *
+ * Security & cost protections:
+ * - Reads GEMINI_API_KEY strictly from process.env; NEVER logged, NEVER sent to browser,
+ *   NEVER placed in URL query strings (sent via `x-goog-api-key` header only), and scrubbed
+ *   from any upstream error message.
+ * - Per-IP sliding-window rate limit (RATE_LIMIT_RPM, default 30/min).
+ * - Global daily call cap (DAILY_CALL_CAP, default 500/day) and daily token cap
+ *   (DAILY_TOKEN_CAP, default 2,000,000/day), resetting at midnight UTC.
+ * - Request body size cap (MAX_BODY_BYTES, default 12 MB).
+ * - Never logs prompts or request bodies.
+ */
+const fs = require("fs");
+const http = require("http");
+const path = require("path");
+
+const REPO_ROOT = path.resolve(__dirname, "..", "..");
+const DEFAULT_MODELS_PATH = path.join(REPO_ROOT, "gemini", "models.json");
+const DEFAULT_GEMINI_BASE = "https://generativelanguage.googleapis.com";
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".py": "text/plain; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".whl": "application/octet-stream",
+  ".zip": "application/octet-stream",
+  ".data": "application/octet-stream"
+};
+
+function utcDayKey(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+function nextUtcMidnightIso(now = Date.now()) {
+  const d = new Date(now);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 0, 0, 0)).toISOString();
+}
+
+function scrubSecret(str, secret) {
+  let out = String(str == null ? "" : str);
+  if (secret && secret.length >= 6) {
+    out = out.split(secret).join("[REDACTED]");
+  }
+  return out;
+}
+
+function createServer(opts = {}) {
+  const repoRoot = opts.repoRoot || REPO_ROOT;
+  const geminiBase = (opts.geminiBaseUrl || process.env.GEMINI_BASE_URL || DEFAULT_GEMINI_BASE).replace(/\/+$/, "");
+  const getApiKey = () => (opts.apiKey !== undefined ? opts.apiKey : (process.env.GEMINI_API_KEY || ""));
+  const rateLimitRpm = Number(opts.rateLimitRpm || process.env.RATE_LIMIT_RPM || 30);
+  const dailyCallCap = Number(opts.dailyCallCap || process.env.DAILY_CALL_CAP || 500);
+  const dailyTokenCap = Number(opts.dailyTokenCap || process.env.DAILY_TOKEN_CAP || 2000000);
+  const maxBodyBytes = Number(opts.maxBodyBytes || process.env.MAX_BODY_BYTES || 12 * 1024 * 1024);
+  const logFn = opts.log || ((line) => process.stdout.write(line + "\n"));
+
+  const modelsCfg = JSON.parse(fs.readFileSync(opts.modelsPath || DEFAULT_MODELS_PATH, "utf8"));
+  const validatedModels = {
+    checked: false,
+    roles: JSON.parse(JSON.stringify(modelsCfg.roles || {})),
+    inputTokenLimit: (modelsCfg.roles && modelsCfg.roles.best && modelsCfg.roles.best.inputTokenLimit) || 1048576
+  };
+
+  // Rate limiting & daily quota state
+  const ipHits = new Map(); // ip -> number[] timestamps in last 60s
+  const daily = { day: utcDayKey(), calls: 0, tokens: 0 };
+
+  function rollDailyIfNeeded() {
+    const today = utcDayKey();
+    if (daily.day !== today) {
+      daily.day = today;
+      daily.calls = 0;
+      daily.tokens = 0;
+    }
+  }
+
+  function quotaInfo() {
+    rollDailyIfNeeded();
+    return {
+      day: daily.day,
+      callsUsed: daily.calls,
+      callsCap: dailyCallCap,
+      callsRemaining: Math.max(0, dailyCallCap - daily.calls),
+      tokensUsed: daily.tokens,
+      tokensCap: dailyTokenCap,
+      tokensRemaining: Math.max(0, dailyTokenCap - daily.tokens),
+      resetAt: nextUtcMidnightIso()
+    };
+  }
+
+  // The client's address for the per-IP limit. X-Forwarded-For's FIRST entry is written by the client and can be
+  // anything (a new fake address per request would dodge the limit), so only the entries added by trusted proxies
+  // count: TRUST_PROXY_HOPS (default 1 on Cloud Run, which appends the real client address; 0 elsewhere).
+  const trustHops = Number(process.env.TRUST_PROXY_HOPS != null ? process.env.TRUST_PROXY_HOPS : (process.env.K_SERVICE ? 1 : 0)) || 0;
+  function clientIp(req) {
+    const fwd = req.headers["x-forwarded-for"];
+    if (trustHops > 0 && typeof fwd === "string" && fwd.trim()) {
+      const list = fwd.split(",").map((x) => x.trim()).filter(Boolean);
+      if (list.length >= trustHops) return list[list.length - trustHops];
+    }
+    return (req.socket && req.socket.remoteAddress) || "unknown";
+  }
+
+  function checkProtections(req, res) {
+    rollDailyIfNeeded();
+    if (daily.calls >= dailyCallCap || daily.tokens >= dailyTokenCap) {
+      sendJson(res, 429, {
+        code: "daily_cap",
+        daily: true,
+        message: "Daily Gemini usage cap reached (" + daily.calls + "/" + dailyCallCap + " calls, " + daily.tokens + "/" + dailyTokenCap + " tokens). Resets at " + nextUtcMidnightIso() + ".",
+        quota: quotaInfo()
+      });
+      return false;
+    }
+    const ip = clientIp(req);
+    const now = Date.now();
+    const list = (ipHits.get(ip) || []).filter((ts) => now - ts < 60000);
+    if (list.length >= rateLimitRpm) {
+      res.setHeader("Retry-After", "10");
+      sendJson(res, 429, {
+        code: "rate_limit_rpm",
+        daily: false,
+        message: "Too many requests from this IP (" + rateLimitRpm + "/min). Please wait a moment and try again."
+      });
+      return false;
+    }
+    list.push(now);
+    ipHits.set(ip, list);
+    return true;
+  }
+
+  function sendJson(res, status, obj) {
+    const payload = JSON.stringify(obj);
+    res.writeHead(status, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store"
+    });
+    res.end(payload);
+  }
+
+  function readJsonBody(req) {
+    return new Promise((resolve, reject) => {
+      const chunks = [];
+      let total = 0;
+      let aborted = false;
+      req.on("data", (chunk) => {
+        if (aborted) return;
+        total += chunk.length;
+        if (total > maxBodyBytes) {
+          aborted = true;
+          reject(Object.assign(new Error("Request body exceeds " + maxBodyBytes + " bytes"), { status: 413, code: "prompt_too_large" }));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on("end", () => {
+        if (aborted) return;
+        const raw = Buffer.concat(chunks).toString("utf8");
+        if (!raw.trim()) return resolve({});
+        try { resolve(JSON.parse(raw)); }
+        catch (e) { reject(Object.assign(new Error("Invalid JSON body"), { status: 400, code: "bad_request" })); }
+      });
+      req.on("error", (e) => { if (!aborted) reject(e); });
+    });
+  }
+
+  function recordUsage(meta) {
+    if (!meta || typeof meta !== "object") return;
+    rollDailyIfNeeded();
+    const add = Number(meta.promptTokenCount || 0) + Number(meta.candidatesTokenCount || 0) + Number(meta.thoughtsTokenCount || 0);
+    if (add > 0) daily.tokens += add;
+  }
+
+  // Rule 7: validate configured model IDs against live `models.list` on startup
+  async function validateLiveModels() {
+    const key = getApiKey();
+    if (!key) return validatedModels;
+    try {
+      const resp = await fetch(`${geminiBase}/v1beta/models?pageSize=200`, {
+        headers: { "x-goog-api-key": key }
+      });
+      if (!resp.ok) return validatedModels;
+      const data = await resp.json();
+      const liveList = Array.isArray(data && data.models) ? data.models : [];
+      const byId = new Map();
+      liveList.forEach((m) => {
+        const id = String(m.name || "").replace(/^models\//, "");
+        if (id) byId.set(id, m);
+      });
+      let maxIn = validatedModels.inputTokenLimit;
+      Object.keys(validatedModels.roles).forEach((role) => {
+        const spec = validatedModels.roles[role];
+        const live = byId.get(spec.id);
+        if (live) {
+          spec.available = true;
+          if (Number(live.inputTokenLimit) > 0) {
+            spec.inputTokenLimit = Number(live.inputTokenLimit);
+            maxIn = Math.max(maxIn, spec.inputTokenLimit);
+          }
+        } else {
+          spec.available = false;
+        }
+      });
+      validatedModels.inputTokenLimit = maxIn;
+      validatedModels.checked = true;
+    } catch (e) {
+      // Offline / unreachable: keep gemini/models.json defaults safely
+    }
+    return validatedModels;
+  }
+
+  // Only the models configured in gemini/models.json (best / default / quick) may be called with the owner's key:
+  // any other id (an expensive or image/video model) is refused, never forwarded. "" means the best role.
+  function allowedModelId(requested) {
+    const id = String(requested || "").trim();
+    const roles = validatedModels.roles || {};
+    if (!id) return roles.best && roles.best.id;
+    for (const r of Object.keys(roles)) {
+      if (roles[r] && (roles[r].id === id || r === id)) return roles[r].id;
+    }
+    return null;
+  }
+
+  function extractGroundingResults(data) {
+    const out = [];
+    const seen = new Set();
+    const cand = data && Array.isArray(data.candidates) && data.candidates[0];
+    const gm = cand && cand.groundingMetadata;
+    const chunks = (gm && Array.isArray(gm.groundingChunks)) ? gm.groundingChunks : [];
+    const supports = (gm && Array.isArray(gm.groundingSupports)) ? gm.groundingSupports : [];
+
+    // Map chunk index -> supporting snippet text
+    const snippetsByIdx = new Map();
+    supports.forEach((sup) => {
+      const seg = sup && sup.segment && sup.segment.text ? String(sup.segment.text).trim() : "";
+      (sup && Array.isArray(sup.groundingChunkIndices) ? sup.groundingChunkIndices : []).forEach((idx) => {
+        if (seg && !snippetsByIdx.has(idx)) snippetsByIdx.set(idx, seg);
+      });
+    });
+
+    chunks.forEach((ch, idx) => {
+      const web = ch && ch.web;
+      if (!web || !web.uri) return;
+      if (seen.has(web.uri)) return;
+      seen.add(web.uri);
+      out.push({
+        title: String(web.title || web.uri),
+        url: String(web.uri),
+        snippet: snippetsByIdx.get(idx) || ""
+      });
+    });
+
+    // Fallback: extract text & any URLs if no groundingChunks returned
+    const candText = ((cand && cand.content && cand.content.parts) || [])
+      .filter((p) => p && !p.thought && typeof p.text === "string")
+      .map((p) => p.text)
+      .join("\n");
+    if (!out.length && candText) {
+      const urls = [...new Set(candText.match(/https?:\/\/[^\s)"'\]]+/g) || [])].slice(0, 8);
+      urls.forEach((u) => out.push({ title: u, url: u, snippet: candText.slice(0, 400) }));
+      if (!out.length) {
+        out.push({ title: "Gemini Search Summary", url: "", snippet: candText.slice(0, 1200) });
+      }
+    }
+    return out.slice(0, 8);
+  }
+
+  function serveStatic(req, res, pathname) {
+    let rel = null;
+    if (pathname === "/" || pathname === "/index.html") {
+      rel = path.join("gemini", "index.html");
+    } else if (pathname.startsWith("/pyodide/")) {
+      rel = pathname.slice(1);
+    } else if (pathname.startsWith("/engine-src/")) {
+      rel = pathname.slice(1);
+    } else {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      return res.end("Not found");
+    }
+
+    // Strict path traversal protection
+    const abs = path.resolve(repoRoot, rel);
+    const allowedPrefix = pathname.startsWith("/pyodide/")
+      ? path.resolve(repoRoot, "pyodide")
+      : pathname.startsWith("/engine-src/")
+        ? path.resolve(repoRoot, "engine-src")
+        : path.resolve(repoRoot, "gemini");
+
+    if (abs !== allowedPrefix && !abs.startsWith(allowedPrefix + path.sep)) {
+      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+      return res.end("Forbidden");
+    }
+
+    fs.stat(abs, (err, st) => {
+      if (err || !st.isFile()) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end("Not found");
+      }
+      const ext = path.extname(abs).toLowerCase();
+      const mime = MIME_TYPES[ext] || "application/octet-stream";
+      const headers = {
+        "Content-Type": mime,
+        "Content-Length": st.size,
+        "Cache-Control": pathname.startsWith("/pyodide/") ? "public, max-age=86400" : "no-cache"
+      };
+      res.writeHead(200, headers);
+      if (req.method === "HEAD") return res.end();
+      fs.createReadStream(abs).pipe(res);
+    });
+  }
+
+  const server = http.createServer(async (req, res) => {
+    const t0 = Date.now();
+    const parsedUrl = new URL(req.url || "/", "http://127.0.0.1");
+    const pathname = parsedUrl.pathname;
+
+    res.on("finish", () => {
+      // Never log prompts, request bodies, or API keys
+      logFn(`[${new Date().toISOString()}] ${req.method} ${pathname} ${res.statusCode} ${Date.now() - t0}ms`);
+    });
+
+    if (req.method === "GET" && pathname === "/healthz") {
+      return sendJson(res, 200, { ok: true, provider: "gemini-api" });
+    }
+
+    if (req.method === "GET" && pathname === "/api/models") {
+      if (!validatedModels.checked) await validateLiveModels();
+      return sendJson(res, 200, {
+        roles: validatedModels.roles,
+        inputTokenLimit: validatedModels.inputTokenLimit,
+        checked: validatedModels.checked,
+        quota: quotaInfo()
+      });
+    }
+
+    if (req.method === "POST" && (pathname === "/api/generate" || pathname === "/api/stream" || pathname === "/api/search")) {
+      const key = getApiKey();
+      if (!key) {
+        return sendJson(res, 503, { code: "not_granted", message: "Server GEMINI_API_KEY is not configured." });
+      }
+      if (!checkProtections(req, res)) return;
+
+      let body;
+      try { body = await readJsonBody(req); }
+      catch (e) { return sendJson(res, e.status || 400, { code: e.code || "bad_request", message: e.message }); }
+
+      rollDailyIfNeeded();
+      daily.calls += 1;
+
+      try {
+        if (pathname === "/api/search") {
+          const searchModel = (validatedModels.roles.default && validatedModels.roles.default.id) || "gemini-2.5-flash";
+          const objective = String(body.objective || "").slice(0, 800);
+          const queries = Array.isArray(body.queries) ? body.queries.slice(0, 4).map((q) => String(q).slice(0, 200)) : [];
+          const prompt = [
+            "Search the web for mathematical references, theorems, or facts relevant to:",
+            objective,
+            queries.length ? ("Queries: " + queries.join("; ")) : "",
+            "Summarize the relevant mathematical facts concisely and cite the sources."
+          ].filter(Boolean).join("\n");
+
+          const up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(searchModel)}:generateContent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              tools: [{ google_search: {} }]
+            })
+          });
+          const data = await up.json().catch(() => ({}));
+          if (!up.ok) {
+            return sendJson(res, up.status, {
+              code: up.status === 429 ? "rate_limited" : "upstream_error",
+              message: scrubSecret((data && data.error && data.error.message) || ("Gemini Search HTTP " + up.status), key)
+            });
+          }
+          recordUsage(data && data.usageMetadata);
+          return sendJson(res, 200, { results: extractGroundingResults(data) });
+        }
+
+        const model = allowedModelId(body.model);
+        if (!model) {
+          return sendJson(res, 400, { code: "model_not_allowed", message: "This server only serves the models configured in gemini/models.json." });
+        }
+        const upstreamPayload = { contents: body.contents || [] };
+        if (body.generationConfig && Object.keys(body.generationConfig).length) upstreamPayload.generationConfig = body.generationConfig;
+        if (Array.isArray(body.tools) && body.tools.length) upstreamPayload.tools = body.tools;
+        if (body.systemInstruction) upstreamPayload.systemInstruction = body.systemInstruction;
+
+        if (pathname === "/api/generate") {
+          const up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+            body: JSON.stringify(upstreamPayload)
+          });
+          const text = await up.text();
+          const cleanText = scrubSecret(text, key);
+          if (!up.ok) {
+            let errObj;
+            try { errObj = JSON.parse(cleanText); } catch { errObj = { message: cleanText }; }
+            return sendJson(res, up.status, errObj);
+          }
+          let parsed;
+          try { parsed = JSON.parse(cleanText); } catch { parsed = {}; }
+          recordUsage(parsed && parsed.usageMetadata);
+          res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+          return res.end(cleanText);
+        }
+
+        // POST /api/stream -> SSE proxy
+        const up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify(upstreamPayload)
+        });
+        if (!up.ok) {
+          const errTxt = scrubSecret(await up.text(), key);
+          let errObj;
+          try { errObj = JSON.parse(errTxt); } catch { errObj = { message: errTxt }; }
+          return sendJson(res, up.status, errObj);
+        }
+
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache",
+          "Connection": "keep-alive"
+        });
+        const reader = up.body.getReader();
+        const dec = new TextDecoder();
+        let sseBuf = "", lastUsage = null;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const chunkStr = scrubSecret(dec.decode(value, { stream: true }), key);
+          res.write(chunkStr);
+          sseBuf += chunkStr;
+          const lines = sseBuf.split(/\r?\n/);
+          sseBuf = lines.pop() || "";
+          for (const ln of lines) {
+            const tr = ln.trim();
+            if (tr.startsWith("data:")) {
+              const p = tr.slice(5).trim();
+              if (p && p !== "[DONE]") {
+                try {
+                  const obj = JSON.parse(p);
+                  if (obj && obj.usageMetadata) lastUsage = obj.usageMetadata;
+                } catch {}
+              }
+            }
+          }
+        }
+        if (lastUsage) recordUsage(lastUsage);
+        return res.end();
+      } catch (e) {
+        return sendJson(res, 502, {
+          code: "upstream_error",
+          message: scrubSecret((e && e.message) || "Upstream Gemini request failed", key)
+        });
+      }
+    }
+
+    if (req.method === "GET" || req.method === "HEAD") {
+      return serveStatic(req, res, pathname);
+    }
+
+    res.writeHead(405, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Method not allowed");
+  });
+
+  server.validateLiveModels = validateLiveModels;
+  server.quotaInfo = quotaInfo;
+  return server;
+}
+
+if (require.main === module) {
+  const port = Number(process.env.PORT || 8080);
+  const srv = createServer();
+  srv.validateLiveModels().finally(() => {
+    srv.listen(port, () => {
+      process.stdout.write(`Math Path Tutor (Gemini Route B) listening on http://127.0.0.1:${port}\n`);
+    });
+  });
+}
+
+module.exports = { createServer };

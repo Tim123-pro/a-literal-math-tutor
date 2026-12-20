@@ -43,11 +43,13 @@
   function renderSources(list, note) { renderSourceGroups([{ title: "Web sources.", note, results: list }]); }
 
   async function searchWeb(objective, queries, signal, modelId) {
-    const input = { objective, search_queries: queries, session_id: SESSION, model_name: modelId && modelId !== "inherit" ? modelId : "claude" };
+    const input = { objective, search_queries: queries, session_id: SESSION, model_name: modelId && modelId !== "inherit" ? modelId : (Platform.name === "claude" ? "claude" : "gemini") };
+    const searcher = Platform.search;
+    if (!searcher || typeof searcher.call !== "function") return { error: "Web search isn't available here.", results: [], text: "" };
     let res = null;
     for (let attempt = 0; attempt < 2 && !res; attempt++) {
       try {
-        res = await mcp.callTool(SEARCH_SERVER, "web_search", input, { signal });
+        res = await searcher.call(input, { signal });
       } catch (e) {
         if (e && e.code === "cancelled") throw { code: "cancelled" };
         if (e && e.retryable && attempt === 0) { await sleep((e.retryAfterMs || 1500) + Math.random() * 800); continue; }

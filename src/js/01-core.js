@@ -1,16 +1,7 @@
-(function () {
-  "use strict";
   // ---------- model choice ----------
   const APP_VERSION = "2.19.0";   // shown in Settings; see CHANGELOG.md (2.19.0: personalized lessons, learner model, homework, mistake drills, teacher assignments)
-  const MODELS = [
-    { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
-    { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
-    { id: "claude-opus-5", name: "Claude Opus 5", note: "The earlier Opus model.", tier: "complex" },
-    { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", note: "Faster. Good for most school problems.", tier: "default" },
-    { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", note: "Fastest, but makes more mistakes on hard problems.", tier: "quick" },
-    { id: "inherit", name: "Same model as my Claude chat", note: "Uses whichever model you picked in Claude.", tier: "inherit" }
-  ];
-  let MODEL = "claude-opus-5-5";
+  const MODELS = Platform.models;
+  let MODEL = Platform.defaultModel;
   function modelInfo() { return MODELS.find((m) => m.id === MODEL) || MODELS[0]; }
   function modelOpts(extra) {
     const m = modelInfo();
@@ -18,9 +9,7 @@
     return Object.assign(o, extra || {});
   }
   function answeredBy(res) {
-    const m = modelInfo();
-    if (m.id === "inherit") return "Answered by the model you use in Claude";
-    return res && res.modelApplied ? "Answered by " + m.name : m.name + " wasn't available on your plan, so the closest model answered";
+    return Platform.answeredBy(modelInfo(), res);
   }
   const SEARCH_SERVER = "Parallel Search";
   const LANGS = { en: "English", vi: "Vietnamese (Tiếng Việt)" };
@@ -227,13 +216,20 @@
     });
     return out;
   }
+  function stripFence(s) {
+    const t = String(s || "").trim();
+    const m = t.match(/^```(?:json|JSON)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/);   // json or unlabelled only: ```figure etc. are content
+    return m ? m[1].trim() : t;
+  }
   function tag(block, name) {
-    const m = block.match(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "i"));
-    return m ? m[1].trim() : "";
+    const src = String(block || "");
+    const m = src.match(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "i"));
+    return m ? stripFence(m[1]) : "";
   }
   function lastTag(block, name) {
-    const all = [...block.matchAll(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "gi"))];
-    return all.length ? all[all.length - 1][1].trim() : "";
+    const src = String(block || "");
+    const all = [...src.matchAll(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "gi"))];
+    return all.length ? stripFence(all[all.length - 1][1]) : "";
   }
   function parsePractices(b) {
     return [...b.matchAll(/<practice>([\s\S]*?)<\/practice>/gi)]

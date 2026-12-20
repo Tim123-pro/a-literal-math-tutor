@@ -33,7 +33,7 @@
   };
   if (window.__RESEARCH_TEST) Object.assign(RESEARCH, window.__RESEARCH_TEST);   // test pages only
 
-  function researchReady(R) { return RESEARCH.on && !!R && R.useWeb !== false && !R.quick && R.mode !== "fast" && !!mcp && webReady && !!sample; }
+  function researchReady(R) { return RESEARCH.on && !!R && R.useWeb !== false && !R.quick && R.mode !== "fast" && !!(Platform.search && Platform.search.available) && webReady && !!sample; }
   // the engines' own strategies on a stuck gap (2.13.0): no web needed
   function escalateReady(R) { return RESEARCH.escalate && !!R && !R.quick && R.mode !== "fast" && R.useAG !== false && typeof ALG !== "undefined" && ALG.state !== "failed" && (RESEARCH.escalateWebOff || researchReady(R)); }
   function researchState(R) {

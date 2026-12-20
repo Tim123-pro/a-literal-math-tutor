@@ -164,6 +164,12 @@
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text" data-i18n="setAccountHint">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
+      <div class="coach-actions" id="deviceBackupBar" hidden>
+        <button type="button" class="ghost small" id="deviceBackupBtn">Backup all (JSON)</button>
+        <label class="ghost small filebtn" for="deviceRestoreFile" id="deviceRestoreLbl">Restore (JSON)…</label>
+        <input type="file" id="deviceRestoreFile" accept="application/json,.json" hidden>
+        <span class="footnote" id="deviceBackupStatus" role="status" aria-live="polite"></span>
+      </div>
       <p class="footnote" id="appVersion">Math Path Tutor 2.16.0</p>
     </div>
 

@@ -5,15 +5,19 @@
     chains: new Map(),
     async init() {
       let db = null, user = null, uid = null, canWrite = null;
-      const hasClaude = !!(window.claude && window.claude.use);
-      try { db = hasClaude ? await window.claude.use("db") : null; } catch (e) { db = null; }
-      try { user = hasClaude ? await window.claude.use("user") : null; } catch (e) { user = null; }
+      try {
+        const st = Platform.initStorage ? await Platform.initStorage() : { db: Platform.db, user: Platform.user };
+        db = st && st.db ? st.db : null;
+        user = st && st.user ? st.user : null;
+      } catch (e) { db = null; user = null; }
       try { uid = user && user.id ? await user.id() : null; } catch (e) { uid = null; }
       try { canWrite = user && user.can ? await user.can("data.write") : null; } catch (e) { canWrite = null; }
       if (db && uid && canWrite !== false) {
         this.mode = "db"; this.db = db; this.uid = uid;
         this.lib = db.doc("data/users/" + uid + "/lib");
-        this.note = "Saved to your Claude account, visible only to you.";
+        this.note = Platform.name === "claude"
+          ? "Saved to your Claude account, visible only to you."
+          : "Saved on this device (IndexedDB), visible only to you.";
         await this.moveLocalToAccount();
       } else if (localOk()) { this.mode = "local"; this.note = "Saved in this browser only."; }
       else { this.mode = "none"; this.note = "History can't be saved in this view."; }

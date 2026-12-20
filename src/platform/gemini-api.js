@@ -1,0 +1,608 @@
+  // ---------- Gemini API (Route B) platform adapter (Job 19) ----------
+  function createPlatform(cfg) {
+    const MAX_TOOL_ROUNDS = 7;
+    const TOOL_RESULT_CAP = 2400;
+    const BLOCK_REASONS = new Set(["SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "IMAGE_SAFETY", "MALFORMED_FUNCTION_CALL"]);
+
+    const baseRoles = (cfg && cfg.roles) || {};
+    const roleMap = {
+      best: Object.assign({ id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", tier: "complex", thinkingMode: "budget", inputTokenLimit: 1048576, note: "Careful reasoning. Recommended for hard problems and Deep mode." }, baseRoles.best || {}),
+      default: Object.assign({ id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", tier: "default", thinkingMode: "budget", inputTokenLimit: 1048576, note: "Faster and balanced. Good for most school problems." }, baseRoles.default || {}),
+      quick: Object.assign({ id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite", tier: "quick", thinkingMode: "budget", inputTokenLimit: 1048576, note: "Fastest and lowest cost for light helper steps." }, baseRoles.quick || {})
+    };
+    const thinkingBudgets = Object.assign({ low: 1024, medium: 4096, high: 8192, xhigh: 16384, max: 24576 }, (cfg && cfg.thinkingBudgets) || {});
+    const thinkingLevels = Object.assign({ low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" }, (cfg && cfg.thinkingLevels) || {});
+
+    const apiBase = () => {
+      if (cfg && typeof cfg.apiBase === "string") return cfg.apiBase.replace(/\/+$/, "");
+      if (typeof window !== "undefined" && typeof window.__GEMINI_API_BASE === "string") return window.__GEMINI_API_BASE.replace(/\/+$/, "");
+      return "";
+    };
+
+    function allModels() {
+      return [
+        Object.assign({ role: "best" }, roleMap.best),
+        Object.assign({ role: "default" }, roleMap.default),
+        Object.assign({ role: "quick" }, roleMap.quick)
+      ];
+    }
+
+    function resolveModel(opts) {
+      const o = opts || {};
+      const list = allModels();
+      if (o.model) {
+        const hit = list.find((m) => m.id === o.model || m.role === o.model);
+        if (hit) return hit;
+        // Unknown explicit id: infer thinkingMode from id (3.x+ uses level, 2.5 uses budget)
+        const mode = /gemini-(?:[3-9]|\d{2})/i.test(o.model) ? "level" : "budget";
+        return { id: o.model, name: o.model, tier: o.modelTier || "default", thinkingMode: mode, inputTokenLimit: 1048576 };
+      }
+      if (o.modelTier === "quick") return roleMap.quick;
+      if (o.modelTier === "default") return roleMap.default;
+      return roleMap.best;
+    }
+
+    function buildThinkingConfig(modelSpec, effort) {
+      if (!effort) return undefined;
+      const e = String(effort).toLowerCase();
+      if (modelSpec.thinkingMode === "level") {
+        return { thinkingLevel: thinkingLevels[e] || "medium", includeThoughts: false };
+      }
+      const budget = thinkingBudgets[e];
+      return budget != null ? { thinkingBudget: budget, includeThoughts: false } : undefined;
+    }
+
+    // Sanitize JSON Schema for Gemini functionDeclarations
+    function sanitizeSchema(s) {
+      if (!s || typeof s !== "object") return { type: "OBJECT", properties: {} };
+      const out = {};
+      if (s.type) out.type = String(s.type).toUpperCase();
+      if (s.description) out.description = String(s.description);
+      if (Array.isArray(s.enum)) out.enum = s.enum.slice();
+      if (s.properties && typeof s.properties === "object") {
+        out.properties = {};
+        Object.keys(s.properties).forEach((k) => { out.properties[k] = sanitizeSchema(s.properties[k]); });
+      }
+      if (Array.isArray(s.required) && s.required.length) out.required = s.required.slice();
+      if (s.items && typeof s.items === "object") out.items = sanitizeSchema(s.items);
+      return out;
+    }
+
+    async function toInlineImagePart(img) {
+      if (!img) return null;
+      if (typeof img === "string") {
+        const m = img.match(/^data:([^;]+);base64,(.+)$/i);
+        if (m) return { inlineData: { mimeType: m[1], data: m[2] } };
+        return { inlineData: { mimeType: "image/png", data: img } };
+      }
+      if (typeof Blob !== "undefined" && img instanceof Blob) {
+        const buf = await img.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 8192) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        }
+        return { inlineData: { mimeType: img.type || "image/png", data: btoa(bin) } };
+      }
+      if (typeof img === "object" && img.data) {
+        return { inlineData: { mimeType: img.mimeType || img.mediaType || "image/png", data: String(img.data) } };
+      }
+      return null;
+    }
+
+    async function buildContents(input, images) {
+      const contents = [];
+      if (Array.isArray(input)) {
+        for (let i = 0; i < input.length; i++) {
+          const msg = input[i];
+          if (!msg) continue;
+          const role = msg.role === "assistant" || msg.role === "model" ? "model" : "user";
+          const parts = [];
+          if (typeof msg.content === "string") parts.push({ text: msg.content });
+          else if (Array.isArray(msg.content)) {
+            for (const p of msg.content) {
+              if (typeof p === "string") parts.push({ text: p });
+              else if (p && p.type === "text") parts.push({ text: String(p.text || "") });
+              else if (p && (p.inlineData || p.data)) {
+                const ip = p.inlineData ? p : await toInlineImagePart(p);
+                if (ip) parts.push(ip);
+              }
+            }
+          }
+          if (parts.length) contents.push({ role, parts });
+        }
+      } else {
+        contents.push({ role: "user", parts: [{ text: String(input == null ? "" : input) }] });
+      }
+      if (Array.isArray(images) && images.length) {
+        const lastUser = [...contents].reverse().find((c) => c.role === "user") || contents[contents.length - 1];
+        for (const img of images) {
+          const ip = await toInlineImagePart(img);
+          if (ip && lastUser) lastUser.parts.push(ip);
+        }
+      }
+      return contents;
+    }
+
+    function extractCandidateInfo(data) {
+      if (data && data.promptFeedback && data.promptFeedback.blockReason) {
+        return { blocked: true, reason: data.promptFeedback.blockReason, text: "", calls: [], parts: [] };
+      }
+      const cand = data && Array.isArray(data.candidates) && data.candidates[0];
+      if (!cand) return { blocked: false, reason: "no_candidates", text: "", calls: [], parts: [] };
+      const finish = cand.finishReason || "";
+      const rawParts = (cand.content && Array.isArray(cand.content.parts)) ? cand.content.parts : [];
+      let text = "";
+      const calls = [];
+      for (const p of rawParts) {
+        if (!p) continue;
+        // Thought parts are NEVER concatenated into text
+        if (p.thought === true) continue;
+        if (typeof p.text === "string") text += p.text;
+        if (p.functionCall && p.functionCall.name) calls.push(p.functionCall);
+      }
+      const blocked = BLOCK_REASONS.has(finish) && !text.trim() && !calls.length;
+      return { blocked, reason: finish, text, calls, parts: rawParts };
+    }
+
+    function mapHttpError(status, body) {
+      const msg = (body && (body.error && (body.error.message || body.error) || body.message)) || ("HTTP " + status);
+      const codeStr = String((body && (body.code || (body.error && body.error.status))) || "");
+      if (status === 413 || /prompt.*too.*large|too many tokens|exceeds.*token/i.test(String(msg))) {
+        return Object.assign(new Error(String(msg)), { code: "prompt_too_large" });
+      }
+      if (status === 429) {
+        const isDaily = body && (body.daily === true || body.code === "daily_cap" || body.code === "rate_limited") ||
+          /daily|per day|quota.*exceeded|daily_cap/i.test(String(msg) + " " + codeStr);
+        return Object.assign(new Error(String(msg)), {
+          code: isDaily ? "rate_limited" : "transient_429",
+          retryable: !isDaily
+        });
+      }
+      if (status === 400 && /image|mime/i.test(String(msg))) {
+        return Object.assign(new Error(String(msg)), { code: "image_rejected" });
+      }
+      if (status === 401 || status === 403) {
+        return Object.assign(new Error(String(msg)), { code: "not_granted" });
+      }
+      return Object.assign(new Error(String(msg)), { code: "server_error", status });
+    }
+
+    function addUsage(acc, meta) {
+      if (!meta || typeof meta !== "object") return;
+      const pin = Number(meta.promptTokenCount || 0);
+      const cout = Number(meta.candidatesTokenCount || 0);
+      const th = Number(meta.thoughtsTokenCount || 0);
+      acc.input_tokens += pin;
+      acc.output_tokens += cout + th;
+      acc.thoughts_tokens += th;
+    }
+
+    async function callOnce(endpoint, body, signal, onChunk) {
+      let resp;
+      try {
+        resp = await fetch(apiBase() + endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal
+        });
+      } catch (e) {
+        if ((signal && signal.aborted) || (e && e.name === "AbortError")) {
+          throw Object.assign(new Error("Request aborted"), { code: "cancelled" });
+        }
+        throw Object.assign(new Error(String((e && e.message) || e)), { code: "network_error" });
+      }
+
+      if (!resp.ok) {
+        let errBody = null;
+        try { errBody = await resp.json(); } catch (e) { try { errBody = { message: await resp.text() }; } catch (e2) {} }
+        throw mapHttpError(resp.status, errBody);
+      }
+
+      if (!onChunk) {
+        const data = await resp.json();
+        return { info: extractCandidateInfo(data), usageMetadata: data && data.usageMetadata, raw: data };
+      }
+
+      // Parse Server-Sent Events stream (`data: {...}\n\n`)
+      const reader = resp.body && resp.body.getReader ? resp.body.getReader() : null;
+      if (!reader) {
+        const data = await resp.json();
+        const info = extractCandidateInfo(data);
+        if (info.text) onChunk(info.text);
+        return { info, usageMetadata: data && data.usageMetadata, raw: data };
+      }
+
+      const dec = new TextDecoder();
+      let buf = "", fullText = "", blocked = false, reason = "", lastUsage = null;
+      const calls = [], rawParts = [];
+
+      const handleLine = (line) => {
+        const trimmed = line.trim();
+        if (!trimmed || !trimmed.startsWith("data:")) return;
+        const payload = trimmed.slice(5).trim();
+        if (!payload || payload === "[DONE]") return;
+        let obj;
+        try { obj = JSON.parse(payload); } catch (e) { return; }
+        if (obj.error) throw mapHttpError(obj.status || 500, obj);
+        if (obj.usageMetadata) lastUsage = obj.usageMetadata;
+        const chunkInfo = extractCandidateInfo(obj);
+        if (chunkInfo.blocked) { blocked = true; reason = chunkInfo.reason; }
+        if (chunkInfo.reason) reason = chunkInfo.reason;
+        if (chunkInfo.parts.length) chunkInfo.parts.forEach((p) => rawParts.push(p));
+        if (chunkInfo.calls.length) chunkInfo.calls.forEach((c) => calls.push(c));
+        if (chunkInfo.text) {
+          fullText += chunkInfo.text;
+          onChunk(fullText);
+        }
+      };
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split(/\r?\n/);
+          buf = lines.pop() || "";
+          for (const ln of lines) handleLine(ln);
+        }
+        buf += dec.decode();
+        if (buf.trim()) buf.split(/\r?\n/).forEach(handleLine);
+      } catch (e) {
+        if ((signal && signal.aborted) || (e && e.name === "AbortError")) {
+          throw Object.assign(new Error("Request aborted"), { code: "cancelled" });
+        }
+        throw e;
+      }
+
+      return {
+        info: { blocked, reason, text: fullText, calls, parts: rawParts },
+        usageMetadata: lastUsage
+      };
+    }
+
+    function clipToolOutput(val) {
+      const s = JSON.stringify(val);
+      if (s.length <= TOOL_RESULT_CAP) return typeof val === "object" && val !== null && !Array.isArray(val) ? val : { result: val };
+      return { truncated: true, json: s.slice(0, TOOL_RESULT_CAP - 60) };
+    }
+
+    async function sampleFn(input, opts) {
+      const o = opts || {};
+      if (o.signal && o.signal.aborted) throw Object.assign(new Error("Request aborted"), { code: "cancelled" });
+
+      const modelSpec = resolveModel(o);
+      const contents = await buildContents(input, o.images);
+      const thinkingConfig = buildThinkingConfig(modelSpec, o.effort);
+      const generationConfig = {};
+      if (thinkingConfig) generationConfig.thinkingConfig = thinkingConfig;
+
+      const toolList = Array.isArray(o.tools) && o.tools.length ? o.tools : null;
+      const toolMap = new Map();
+      const toolsPayload = toolList ? [{
+        functionDeclarations: toolList.map((t) => {
+          toolMap.set(t.name, t);
+          return {
+            name: t.name,
+            description: String(t.description || ""),
+            parameters: sanitizeSchema(t.inputSchema || t.parameters)
+          };
+        })
+      }] : undefined;
+
+      const useStream = typeof o.onText === "function";
+      const usageAcc = { input_tokens: 0, output_tokens: 0, thoughts_tokens: 0 };
+      let combinedText = "";
+
+      for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+        if (o.signal && o.signal.aborted) throw Object.assign(new Error("Request aborted"), { code: "cancelled" });
+        const body = {
+          model: modelSpec.id,
+          contents,
+          generationConfig
+        };
+        if (toolsPayload && round < MAX_TOOL_ROUNDS) body.tools = toolsPayload;
+
+        const prefix = combinedText;
+        const onChunk = useStream ? (roundText) => { o.onText({ text: prefix + roundText }); } : null;
+        const { info, usageMetadata } = await callOnce(useStream ? "/api/stream" : "/api/generate", body, o.signal, onChunk);
+        addUsage(usageAcc, usageMetadata);
+
+        if (info.blocked) {
+          throw Object.assign(new Error("Gemini blocked response (" + info.reason + ")"), { code: "empty_completion", blocked: true, reason: info.reason });
+        }
+
+        if (info.text) combinedText += info.text;
+
+        if (!info.calls.length || !toolList || round >= MAX_TOOL_ROUNDS) {
+          if (!combinedText.trim()) {
+            throw Object.assign(new Error("Gemini returned an empty response"), { code: "empty_completion", reason: info.reason || "empty" });
+          }
+          return {
+            text: combinedText,
+            usage: { input_tokens: usageAcc.input_tokens, output_tokens: usageAcc.output_tokens },
+            model: modelSpec.id,
+            modelApplied: true
+          };
+        }
+
+        // Execute all tool calls in this round IN PARALLEL
+        contents.push({ role: "model", parts: info.parts });
+        const toolResults = await Promise.all(info.calls.map(async (fc) => {
+          const tool = toolMap.get(fc.name);
+          if (!tool || typeof tool.execute !== "function") {
+            return { functionResponse: { name: fc.name, response: { error: "Unknown tool: " + fc.name } } };
+          }
+          try {
+            const out = await tool.execute(fc.args || {});
+            return { functionResponse: { name: fc.name, response: clipToolOutput(out) } };
+          } catch (e) {
+            return { functionResponse: { name: fc.name, response: { error: String((e && e.message) || e).slice(0, 300) } } };
+          }
+        }));
+        contents.push({ role: "user", parts: toolResults });
+      }
+
+      throw Object.assign(new Error("Tool call limit reached without final answer"), { code: "empty_completion" });
+    }
+
+    let _limitsCache = null;
+    async function limitsFn() {
+      if (_limitsCache) return _limitsCache;
+      let maxInTokens = roleMap.best.inputTokenLimit || 1048576;
+      try {
+        const resp = await fetch(apiBase() + "/api/models");
+        if (resp && resp.ok) {
+          const data = await resp.json();
+          if (data && data.roles) {
+            ["best", "default", "quick"].forEach((r) => {
+              if (data.roles[r]) Object.assign(roleMap[r], data.roles[r]);
+            });
+            platform.models.splice(0, platform.models.length, ...allModels());
+            platform.defaultModel = roleMap.best.id;
+            Object.assign(platform.lightModel, { model: roleMap.default.id, modelTier: "default" });
+            Object.assign(platform.fastModels.solve, { model: roleMap.default.id, modelTier: "default", effort: "low" });
+            Object.assign(platform.fastModels.repair, { model: roleMap.default.id, modelTier: "default", effort: "low" });
+            Object.assign(platform.fastModels.intake, { model: roleMap.quick.id, modelTier: "quick" });
+          }
+          if (data && Number(data.inputTokenLimit) > 0) maxInTokens = Number(data.inputTokenLimit);
+        }
+      } catch (e) {}
+      _limitsCache = {
+        maxPromptBytes: Math.floor(maxInTokens * 3),
+        inputTokenLimit: maxInTokens,
+        images: { mediaTypes: ["image/jpeg", "image/png", "image/webp"] },
+        tools: { maxCount: 20 },
+        modelTiers: ["complex", "default", "quick"]
+      };
+      return _limitsCache;
+    }
+    sampleFn.limits = limitsFn;
+
+    const searchAdapter = {
+      available: true,
+      async status() {
+        return { ready: true, key: "webStatusReady", err: false };
+      },
+      async call(input, opts) {
+        const signal = opts && opts.signal;
+        let resp;
+        try {
+          resp = await fetch(apiBase() + "/api/search", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              objective: input && input.objective || "",
+              queries: (input && input.search_queries) || []
+            }),
+            signal
+          });
+        } catch (e) {
+          if ((signal && signal.aborted) || (e && e.name === "AbortError")) throw { code: "cancelled" };
+          throw e;
+        }
+        if (!resp.ok) throw mapHttpError(resp.status, await resp.json().catch(() => ({})));
+        const data = await resp.json();
+        const list = Array.isArray(data && data.results) ? data.results : [];
+        return {
+          payload: {
+            results: list.map((r) => ({
+              title: r.title || r.url || "",
+              url: r.url || "",
+              excerpts: [r.snippet || r.text || ""]
+            }))
+          }
+        };
+      }
+    };
+
+    const downloadAdapter = {
+      async save({ filename, data }) {
+        if (typeof document === "undefined" || typeof URL === "undefined") return;
+        const blob = data instanceof Blob ? data : new Blob([data]);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = filename || "download";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }
+    };
+
+    // IndexedDB storage behind the exact Store db/user contract (250 KB per-record cap + full JSON backup/restore)
+    const IDB_NAME = "mpt-gemini-v1";
+    const IDB_STORE = "docs";
+    const MAX_REC_BYTES = 250000;
+    let _idbP = null;
+
+    function openIdb() {
+      if (typeof indexedDB === "undefined") return Promise.resolve(null);
+      if (_idbP) return _idbP;
+      _idbP = new Promise((resolve, reject) => {
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        } catch (e) { resolve(null); }
+      }).catch(() => null);
+      return _idbP;
+    }
+
+    function idbTx(db, mode, fn) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, mode);
+        const st = tx.objectStore(IDB_STORE);
+        let val;
+        try { val = fn(st); } catch (e) { return reject(e); }
+        if (val && typeof val.onsuccess !== "undefined") {
+          val.onsuccess = () => resolve(val.result);
+          val.onerror = () => reject(val.error);
+        } else {
+          tx.oncomplete = () => resolve(val);
+          tx.onerror = () => reject(tx.error);
+        }
+      });
+    }
+
+    function idbAllKeys(db) {
+      return idbTx(db, "readonly", (st) => st.getAllKeys());
+    }
+
+    function makeIdbAdapter(idb) {
+      function docRef(fullPath) {
+        return {
+          async get() {
+            const v = await idbTx(idb, "readonly", (st) => st.get(fullPath));
+            return v === undefined ? { exists: false, data: () => undefined } : { exists: true, data: () => v };
+          },
+          async set(obj) {
+            const clean = JSON.parse(JSON.stringify(obj));
+            const bytes = new TextEncoder().encode(JSON.stringify(clean)).length;
+            if (bytes > MAX_REC_BYTES) throw Object.assign(new Error("Record exceeds 250 KB"), { code: "invalid_argument" });
+            await idbTx(idb, "readwrite", (st) => st.put(clean, fullPath));
+          },
+          async delete() {
+            await idbTx(idb, "readwrite", (st) => st.delete(fullPath));
+          },
+          collection(colName) {
+            return colRef(fullPath + "/" + colName);
+          }
+        };
+      }
+      function colRef(prefix, opts) {
+        const qOpts = opts || {};
+        return {
+          doc(id) { return docRef(prefix + "/" + String(id)); },
+          orderBy(field, dir) { return colRef(prefix, Object.assign({}, qOpts, { orderBy: field, dir: dir || "asc" })); },
+          limit(n) { return colRef(prefix, Object.assign({}, qOpts, { limit: Number(n) || 500 })); },
+          async get() {
+            const keys = (await idbAllKeys(idb)) || [];
+            const p = prefix + "/";
+            const matched = keys.filter((k) => typeof k === "string" && k.startsWith(p) && k.indexOf("/", p.length) === -1);
+            const docs = [];
+            for (const k of matched) {
+              const v = await idbTx(idb, "readonly", (st) => st.get(k));
+              if (v !== undefined) docs.push({ id: k.slice(p.length), _val: v, data: () => v });
+            }
+            if (qOpts.orderBy) {
+              const f = qOpts.orderBy, mult = qOpts.dir === "desc" ? -1 : 1;
+              docs.sort((a, b) => {
+                const av = a._val && a._val[f] != null ? a._val[f] : 0;
+                const bv = b._val && b._val[f] != null ? b._val[f] : 0;
+                return av < bv ? -mult : av > bv ? mult : 0;
+              });
+            }
+            const lim = qOpts.limit ? docs.slice(0, qOpts.limit) : docs;
+            return { docs: lim.map((d) => ({ id: d.id, data: d.data })) };
+          }
+        };
+      }
+      return { doc: docRef };
+    }
+
+    async function exportBackup() {
+      const idb = await openIdb();
+      const entries = {};
+      if (idb) {
+        const keys = (await idbAllKeys(idb)) || [];
+        for (const k of keys) {
+          const v = await idbTx(idb, "readonly", (st) => st.get(k));
+          if (v !== undefined) entries[k] = v;
+        }
+      }
+      return {
+        kind: "mpt-device-backup",
+        version: 1,
+        provider: "gemini-api",
+        exportedAt: new Date().toISOString(),
+        entries
+      };
+    }
+
+    async function importBackup(bundle) {
+      if (!bundle || bundle.kind !== "mpt-device-backup" || !bundle.entries || typeof bundle.entries !== "object") {
+        throw new Error("Invalid backup file");
+      }
+      const idb = await openIdb();
+      if (!idb) throw new Error("IndexedDB unavailable");
+      const keys = Object.keys(bundle.entries);
+      let count = 0;
+      for (const k of keys) {
+        const v = bundle.entries[k];
+        if (typeof k !== "string" || !k.startsWith("data/users/")) continue;
+        const clean = JSON.parse(JSON.stringify(v));
+        if (new TextEncoder().encode(JSON.stringify(clean)).length > MAX_REC_BYTES) continue;
+        await idbTx(idb, "readwrite", (st) => st.put(clean, k));
+        count++;
+      }
+      return count;
+    }
+
+    const platform = {
+      name: "gemini-api",
+      brand: "Gemini",
+      models: allModels(),
+      defaultModel: roleMap.best.id,
+      lightModel: { model: roleMap.default.id, modelTier: "default" },
+      fastModels: {
+        solve: { model: roleMap.default.id, modelTier: "default", effort: "low" },
+        repair: { model: roleMap.default.id, modelTier: "default", effort: "low" },
+        intake: { model: roleMap.quick.id, modelTier: "quick" }
+      },
+      isBigModel(id) { return id === roleMap.best.id || /pro/i.test(id || ""); },
+      answeredBy(m, res) {
+        const nm = (m && m.name) || "Gemini";
+        return res && res.modelApplied !== false ? "Answered by " + nm : nm + " wasn't available, so the closest Gemini model answered";
+      },
+      sample: sampleFn,
+      db: null,
+      user: null,
+      search: searchAdapter,
+      download: downloadAdapter,
+      limits: limitsFn,
+      exportBackup,
+      importBackup,
+      async initStorage() {
+        if (!platform.db) {
+          const idb = await openIdb();
+          if (idb) {
+            platform.db = makeIdbAdapter(idb);
+            platform.user = {
+              async id() { return "local-device"; },
+              async can() { return true; }
+            };
+          }
+        }
+        return { db: platform.db, user: platform.user };
+      },
+      async init() {
+        await limitsFn();
+        return platform;
+      }
+    };
+    return platform;
+  }

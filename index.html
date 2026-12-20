@@ -1047,6 +1047,12 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text" data-i18n="setAccountHint">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
+      <div class="coach-actions" id="deviceBackupBar" hidden>
+        <button type="button" class="ghost small" id="deviceBackupBtn">Backup all (JSON)</button>
+        <label class="ghost small filebtn" for="deviceRestoreFile" id="deviceRestoreLbl">Restore (JSON)…</label>
+        <input type="file" id="deviceRestoreFile" accept="application/json,.json" hidden>
+        <span class="footnote" id="deviceBackupStatus" role="status" aria-live="polite"></span>
+      </div>
       <p class="footnote" id="appVersion">Math Path Tutor 2.16.0</p>
     </div>
 
@@ -19891,17 +19897,118 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 <script>
 (function () {
   "use strict";
+  // ---------- provider / platform abstraction layer (Job 19) ----------
+  // One general interface for all providers (Claude artifact, Gemini Route B web app, Gemini Canvas).
+  // No Node or server assumptions live here: each adapter in src/platform/<provider>.js supplies `createPlatform(cfg)`.
+  // Contract:
+  //   Platform = {
+  //     name: "claude" | "gemini-api" | "gemini-canvas",
+  //     brand: "Claude" | "Gemini",
+  //     models: [{ id, name, note, tier, role? }],
+  //     defaultModel: string,
+  //     lightModel: { model, modelTier },
+  //     fastModels: { solve, repair, intake },
+  //     isBigModel(id): boolean,
+  //     answeredBy(modelInfo, res): string,
+  //     init(): Promise<{ sample, db, user, search, download, limits }>,
+  //     sample: Function | null,    // (input, opts) => Promise<{ text, usage, modelApplied, model }>
+  //     db: Object | null,
+  //     user: Object | null,
+  //     search: Object | null,      // { status(), call(objective, queries, signal, modelId) }
+  //     download: Object | null,    // { save({ filename, data }) }
+  //     limits: Function            // () => Promise<{ maxPromptBytes, images, tools, modelTiers }>
+  //   }
+  const PLATFORM_MODELS_CONFIG = null;
+    // ---------- Claude artifact platform adapter (preserves exact window.claude.use behavior) ----------
+  function createPlatform() {
+    const SEARCH_SERVER_NAME = "Parallel Search";
+    const MODELS_LIST = [
+      { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
+      { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
+      { id: "claude-opus-5", name: "Claude Opus 5", note: "The earlier Opus model.", tier: "complex" },
+      { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", note: "Faster. Good for most school problems.", tier: "default" },
+      { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", note: "Fastest, but makes more mistakes on hard problems.", tier: "quick" },
+      { id: "inherit", name: "Same model as my Claude chat", note: "Uses whichever model you picked in Claude.", tier: "inherit" }
+    ];
+    let _inited = false, _initP = null;
+    let _sample = null, _db = null, _user = null, _mcp = null, _downloads = null;
+
+    const platform = {
+      name: "claude",
+      brand: "Claude",
+      models: MODELS_LIST,
+      defaultModel: "claude-opus-5-5",
+      lightModel: { model: "claude-sonnet-5-5", modelTier: "default" },
+      fastModels: {
+        solve: { model: "claude-sonnet-5-5", modelTier: "default", effort: "low" },
+        repair: { model: "claude-sonnet-5-5", modelTier: "default", effort: "low" },
+        intake: { modelTier: "quick" }
+      },
+      isBigModel(id) { return /opus|fable/.test(id || ""); },
+      answeredBy(m, res) {
+        if (m && m.id === "inherit") return "Answered by the model you use in Claude";
+        const nm = (m && m.name) || "Claude";
+        return res && res.modelApplied ? "Answered by " + nm : nm + " wasn't available on your plan, so the closest model answered";
+      },
+      sample: null,
+      db: null,
+      user: null,
+      search: null,
+      download: null,
+      async limits() {
+        if (_sample && typeof _sample.limits === "function") return _sample.limits();
+        return null;
+      },
+      async initStorage() {
+        const hasClaude = !!(typeof window !== "undefined" && window.claude && window.claude.use);
+        if (!hasClaude) return { db: null, user: null };
+        if (_db === null) { try { _db = await window.claude.use("db"); } catch (e) { _db = null; } }
+        if (_user === null) { try { _user = await window.claude.use("user"); } catch (e) { _user = null; } }
+        platform.db = _db;
+        platform.user = _user;
+        return { db: _db, user: _user };
+      },
+      async init() {
+        if (_inited) return platform;
+        if (_initP) return _initP;
+        _initP = (async () => {
+          const hasClaude = !!(typeof window !== "undefined" && window.claude && window.claude.use);
+          try { _sample = hasClaude ? await window.claude.use("sample") : null; } catch (e) { _sample = null; }
+          try { _mcp = hasClaude ? await window.claude.use("mcp") : null; } catch (e) { _mcp = null; }
+          try { _downloads = hasClaude ? await window.claude.use("downloads") : null; } catch (e) { _downloads = null; }
+          platform.sample = _sample;
+          platform.download = _downloads;
+          platform.search = _mcp ? {
+            available: true,
+            async status() {
+              try {
+                const lt = await _mcp.listTools(SEARCH_SERVER_NAME);
+                const srv = (lt.servers || []).find((s) => s.server === SEARCH_SERVER_NAME);
+                if (!srv) return { ready: false, key: "webStatusMissing", err: true };
+                if (srv.authStatus === "needs_reauth") return { ready: false, key: "webStatusReauth", err: true };
+                return { ready: true, key: "webStatusReady", err: false };
+              } catch (e) {
+                return { ready: true, key: "webStatusMaybe", err: false };
+              }
+            },
+            async call(input, opts) {
+              return _mcp.callTool(SEARCH_SERVER_NAME, "web_search", input, opts);
+            }
+          } : null;
+          _inited = true;
+          return platform;
+        })();
+        return _initP;
+      }
+    };
+    return platform;
+  }
+
+  const Platform = createPlatform(PLATFORM_MODELS_CONFIG);
   // ---------- model choice ----------
   const APP_VERSION = "2.19.0";   // shown in Settings; see CHANGELOG.md (2.19.0: personalized lessons, learner model, homework, mistake drills, teacher assignments)
-  const MODELS = [
-    { id: "claude-opus-5-5", name: "Claude Opus 5.5", note: "Careful reasoning. Recommended for hard problems.", tier: "complex" },
-    { id: "claude-fable-5-2", name: "Claude Fable 5.2", note: "The most capable model. Slower, and uses more of your plan.", tier: "complex" },
-    { id: "claude-opus-5", name: "Claude Opus 5", note: "The earlier Opus model.", tier: "complex" },
-    { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", note: "Faster. Good for most school problems.", tier: "default" },
-    { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", note: "Fastest, but makes more mistakes on hard problems.", tier: "quick" },
-    { id: "inherit", name: "Same model as my Claude chat", note: "Uses whichever model you picked in Claude.", tier: "inherit" }
-  ];
-  let MODEL = "claude-opus-5-5";
+  const MODELS = Platform.models;
+  let MODEL = Platform.defaultModel;
   function modelInfo() { return MODELS.find((m) => m.id === MODEL) || MODELS[0]; }
   function modelOpts(extra) {
     const m = modelInfo();
@@ -19909,9 +20016,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     return Object.assign(o, extra || {});
   }
   function answeredBy(res) {
-    const m = modelInfo();
-    if (m.id === "inherit") return "Answered by the model you use in Claude";
-    return res && res.modelApplied ? "Answered by " + m.name : m.name + " wasn't available on your plan, so the closest model answered";
+    return Platform.answeredBy(modelInfo(), res);
   }
   const SEARCH_SERVER = "Parallel Search";
   const LANGS = { en: "English", vi: "Vietnamese (Tiếng Việt)" };
@@ -20118,13 +20223,20 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     });
     return out;
   }
+  function stripFence(s) {
+    const t = String(s || "").trim();
+    const m = t.match(/^```(?:json|JSON)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/);   // json or unlabelled only: ```figure etc. are content
+    return m ? m[1].trim() : t;
+  }
   function tag(block, name) {
-    const m = block.match(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "i"));
-    return m ? m[1].trim() : "";
+    const src = String(block || "");
+    const m = src.match(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "i"));
+    return m ? stripFence(m[1]) : "";
   }
   function lastTag(block, name) {
-    const all = [...block.matchAll(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "gi"))];
-    return all.length ? all[all.length - 1][1].trim() : "";
+    const src = String(block || "");
+    const all = [...src.matchAll(new RegExp("<" + name + ">([\\s\\S]*?)</" + name + ">", "gi"))];
+    return all.length ? stripFence(all[all.length - 1][1]) : "";
   }
   function parsePractices(b) {
     return [...b.matchAll(/<practice>([\s\S]*?)<\/practice>/gi)]
@@ -20305,9 +20417,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (R && R.id) o.__run = R.id;
     return Object.assign(o, extra || {});
   }
-  // Small jobs go to Sonnet when the chosen model is a large one and "Save usage" is on.
-  const LIGHT = { model: "claude-sonnet-5-5", modelTier: "default" };
-  function isBig(id) { return /opus|fable/.test(id || ""); }
+  // Small jobs go to the light model when the chosen model is a large one and "Save usage" is on.
+  const LIGHT = Platform.lightModel;
+  function isBig(id) { return Platform.isBigModel(id); }
   function wantLight(R) { return R ? R.saveUsage !== false : !!(el.saveUsage && el.saveUsage.checked); }
   function lightOptsFor(R, extra) {
     const id = (R && R.model) || MODEL;
@@ -20323,8 +20435,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function modelNameFor(R) { const m = MODELS.find((x) => x.id === ((R && R.model) || MODEL)) || MODELS[0]; return m.name; }
   function answeredByFor(R, res) {
     const m = MODELS.find((x) => x.id === R.model) || MODELS[0];
-    if (m.id === "inherit") return "Answered by the model you use in Claude";
-    return res && res.modelApplied ? "Answered by " + m.name : m.name + " wasn't available on your plan, so the closest model answered";
+    return Platform.answeredBy(m, res);
   }
 
   // ---------- rendering the selected run ----------
@@ -22078,19 +22189,21 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const u = R && R.usage;
     if (!R || ((!u || (!u.calls && !u.saved)) && !R.reused)) { line.textContent = ""; return; }
     const k = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n));
-    line.textContent = (R.reused ? "Reused from History: no new Claude usage. " : "") +
-      (u && u.calls ? (R.reused ? "The first solve used about " : "Claude usage for this problem: about ") + k(u.tin) + " tokens in, " + k(u.tout) + " out, " + u.calls + " call" + (u.calls > 1 ? "s" : "") + "." : "") +
+    const brand = Platform.brand || "Claude";
+    line.textContent = (R.reused ? "Reused from History: no new " + brand + " usage. " : "") +
+      (u && u.calls ? (R.reused ? "The first solve used about " : brand + " usage for this problem: about ") + k(u.tin) + " tokens in, " + k(u.tout) + " out, " + u.calls + " call" + (u.calls > 1 ? "s" : "") + "." : "") +
       (u && u.saved ? " Saved by the engines and routing: about " + u.saved + " call" + (u.saved > 1 ? "s" : "") + "." : "");
   }
   function setStatus(text, isError) { el.status.textContent = text || ""; el.status.classList.toggle("error", !!isError); }
   function errorCopy(e) {
+    const brand = Platform.brand || "Claude";
     switch (e && e.code) {
-      case "not_granted": return "Claude wasn't allowed to run for this page. Reload and choose Allow to use it.";
+      case "not_granted": return brand + " wasn't allowed to run for this page. Reload and choose Allow to use it.";
       case "sampling_disabled": case "capability_disabled": case "not_declared": case "capability_removed":
-        return "Claude isn't available for this account here.";
+        return brand + " isn't available for this account here.";
       case "rate_limited": return "You've reached a usage limit. Wait a while, then press Build my path again.";
-      case "session_expired": return "Your Claude session expired. Sign in again, then retry.";
-      case "refused": return "Claude declined this request. Try rewording the problem.";
+      case "session_expired": return "Your " + brand + " session expired. Sign in again, then retry.";
+      case "refused": return brand + " declined this request. Try rewording the problem.";
       case "image_rejected": return "That image couldn't be used. Try a JPG or PNG under 20 MB.";
       case "images_unavailable": return "Photos can't be sent from this view. Type the problem instead.";
       case "prompt_too_large": return "The problem or background is too long. Shorten it and try again.";
@@ -22764,11 +22877,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function renderSources(list, note) { renderSourceGroups([{ title: "Web sources.", note, results: list }]); }
 
   async function searchWeb(objective, queries, signal, modelId) {
-    const input = { objective, search_queries: queries, session_id: SESSION, model_name: modelId && modelId !== "inherit" ? modelId : "claude" };
+    const input = { objective, search_queries: queries, session_id: SESSION, model_name: modelId && modelId !== "inherit" ? modelId : (Platform.name === "claude" ? "claude" : "gemini") };
+    const searcher = Platform.search;
+    if (!searcher || typeof searcher.call !== "function") return { error: "Web search isn't available here.", results: [], text: "" };
     let res = null;
     for (let attempt = 0; attempt < 2 && !res; attempt++) {
       try {
-        res = await mcp.callTool(SEARCH_SERVER, "web_search", input, { signal });
+        res = await searcher.call(input, { signal });
       } catch (e) {
         if (e && e.code === "cancelled") throw { code: "cancelled" };
         if (e && e.retryable && attempt === 0) { await sleep((e.retryAfterMs || 1500) + Math.random() * 800); continue; }
@@ -22854,9 +22969,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   // No web search, no reviewer call, no automatic learning path. Geometry gets a short engine pass only.
   // The speed settings are all here, so they are easy to change after timing sample() with the probe page.
   const FAST = {
-    solve: { model: "claude-sonnet-5-5", modelTier: "default", effort: "low" },   // the one solve call
-    repair: { model: "claude-sonnet-5-5", modelTier: "default", effort: "low" },  // the repair call, only after a failed check
-    intake: { modelTier: "quick" },  // splitting and formatting what was typed (before the run's clock starts)
+    solve: Platform.fastModels.solve,   // the one solve call
+    repair: Platform.fastModels.repair,  // the repair call, only after a failed check
+    intake: Platform.fastModels.intake,  // splitting and formatting what was typed (before the run's clock starts)
     deadlineMs: 60000,               // hard stop for the whole run
     repairByMs: 38000,               // a repair starts only if this much time hasn't passed yet
     engineSeconds: 8,                // algebra solver budget for the answer check
@@ -25024,7 +25139,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   };
   if (window.__RESEARCH_TEST) Object.assign(RESEARCH, window.__RESEARCH_TEST);   // test pages only
 
-  function researchReady(R) { return RESEARCH.on && !!R && R.useWeb !== false && !R.quick && R.mode !== "fast" && !!mcp && webReady && !!sample; }
+  function researchReady(R) { return RESEARCH.on && !!R && R.useWeb !== false && !R.quick && R.mode !== "fast" && !!(Platform.search && Platform.search.available) && webReady && !!sample; }
   // the engines' own strategies on a stuck gap (2.13.0): no web needed
   function escalateReady(R) { return RESEARCH.escalate && !!R && !R.quick && R.mode !== "fast" && R.useAG !== false && typeof ALG !== "undefined" && ALG.state !== "failed" && (RESEARCH.escalateWebOff || researchReady(R)); }
   function researchState(R) {
@@ -28564,7 +28679,15 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   function parseJsonTag(text, name) {
     const raw = tag(text, name) || "";
-    try { return JSON.parse(raw.replace(/^```(?:json)?|```$/g, "").trim()); } catch (e) { return null; }
+    if (!raw) return null;
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    try { return JSON.parse(cleaned); } catch (e) {}
+    // Accept surrounding prose inside the tag without inventing or altering JSON fields
+    const iObj = cleaned.indexOf("{"), jObj = cleaned.lastIndexOf("}");
+    const iArr = cleaned.indexOf("["), jArr = cleaned.lastIndexOf("]");
+    const trySlice = (i, j) => { if (i >= 0 && j > i) { try { return JSON.parse(cleaned.slice(i, j + 1)); } catch (e) {} } return null; };
+    if (iArr >= 0 && (iObj < 0 || iArr < iObj)) return trySlice(iArr, jArr) || trySlice(iObj, jObj);
+    return trySlice(iObj, jObj) || trySlice(iArr, jArr);
   }
   // Marks as the grader wrote them: 0.75, "0.75", "0,75" (Vietnamese decimal comma), "0,75đ". "0,75" used to read
   // as 0, so a part written that way lost its marks.
@@ -31603,15 +31726,19 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     chains: new Map(),
     async init() {
       let db = null, user = null, uid = null, canWrite = null;
-      const hasClaude = !!(window.claude && window.claude.use);
-      try { db = hasClaude ? await window.claude.use("db") : null; } catch (e) { db = null; }
-      try { user = hasClaude ? await window.claude.use("user") : null; } catch (e) { user = null; }
+      try {
+        const st = Platform.initStorage ? await Platform.initStorage() : { db: Platform.db, user: Platform.user };
+        db = st && st.db ? st.db : null;
+        user = st && st.user ? st.user : null;
+      } catch (e) { db = null; user = null; }
       try { uid = user && user.id ? await user.id() : null; } catch (e) { uid = null; }
       try { canWrite = user && user.can ? await user.can("data.write") : null; } catch (e) { canWrite = null; }
       if (db && uid && canWrite !== false) {
         this.mode = "db"; this.db = db; this.uid = uid;
         this.lib = db.doc("data/users/" + uid + "/lib");
-        this.note = "Saved to your Claude account, visible only to you.";
+        this.note = Platform.name === "claude"
+          ? "Saved to your Claude account, visible only to you."
+          : "Saved on this device (IndexedDB), visible only to you.";
         await this.moveLocalToAccount();
       } else if (localOk()) { this.mode = "local"; this.note = "Saved in this browser only."; }
       else { this.mode = "none"; this.note = "History can't be saved in this view."; }
@@ -32731,6 +32858,42 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   });
   if (q("#hwMinutes")) q("#hwMinutes").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.minutes = Number(q("#hwMinutes").value) || 20; });
   if (q("#hwDueDate")) q("#hwDueDate").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.dueDate = q("#hwDueDate").value; });
+  if (typeof Platform !== "undefined" && Platform && typeof Platform.exportBackup === "function" && q("#deviceBackupBar")) {
+    q("#deviceBackupBar").hidden = false;
+    const syncBackupLabels = () => {
+      const vi = uiVi();
+      if (q("#deviceBackupBtn")) q("#deviceBackupBtn").textContent = vi ? "Sao lưu toàn bộ (JSON)" : "Backup all (JSON)";
+      if (q("#deviceRestoreLbl")) q("#deviceRestoreLbl").textContent = vi ? "Khôi phục (JSON)…" : "Restore (JSON)…";
+    };
+    syncBackupLabels();
+    if (el.lang) el.lang.addEventListener("change", syncBackupLabels);
+    q("#deviceBackupBtn").addEventListener("click", async () => {
+      const st = q("#deviceBackupStatus");
+      try {
+        const data = await Platform.exportBackup();
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+        const fname = "math-path-tutor-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+        if (Platform.download) await Platform.download.save({ filename: fname, data: blob });
+        window.__lastDeviceBackup = { name: fname, count: Object.keys(data.entries || {}).length };
+        if (st) st.textContent = uiL("Đã sao lưu " + Object.keys(data.entries || {}).length + " mục.", "Backed up " + Object.keys(data.entries || {}).length + " record(s).");
+      } catch (e) {
+        if (st) st.textContent = uiL("Không sao lưu được: ", "Backup failed: ") + (e.message || e);
+      }
+    });
+    q("#deviceRestoreFile").addEventListener("change", async () => {
+      const inp = q("#deviceRestoreFile"), st = q("#deviceBackupStatus");
+      const file = inp.files && inp.files[0]; inp.value = "";
+      if (!file) return;
+      try {
+        const bundle = JSON.parse(await file.text());
+        const n = await Platform.importBackup(bundle);
+        if (st) st.textContent = uiL("Đã khôi phục " + n + " mục. Đang tải lại…", "Restored " + n + " record(s). Reloading…");
+        await loadSaved();
+      } catch (e) {
+        if (st) st.textContent = uiL("Tệp khôi phục không hợp lệ.", "Invalid backup file.");
+      }
+    });
+  }
   el.walkBtn.addEventListener("click", () => { if (selRun) openWalk(selRun); });
   el.pathBtn.addEventListener("click", () => { if (selRun) buildPathNow(selRun); });
   el.form.addEventListener("submit", (e) => { e.preventDefault(); onBuild(); });
@@ -33035,15 +33198,18 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   (async () => {
     el.runBtn.disabled = true;
-    const hasClaude = !!(window.claude && window.claude.use);
     const saved = loadSaved().catch(() => {});
-    try { sample = hasClaude ? withRetry(await window.claude.use("sample")) : null; } catch (e) { sample = null; }
-    try { mcp = hasClaude ? await window.claude.use("mcp") : null; } catch (e) { mcp = null; }
-    try { downloads = hasClaude ? await window.claude.use("downloads") : null; } catch (e) { downloads = null; }
+    try { await Platform.init(); } catch (e) {}
+    sample = Platform.sample ? withRetry(Platform.sample) : null;
+    mcp = Platform.search || null;
+    downloads = Platform.download || null;
     if (!sample) {
       el.runBtn.disabled = true;
       setWebStatus("webStatusNeedsClaude");
-      setStatus("Open this page on claude.ai to solve problems with Claude. The example below still works.");
+      const brand = Platform.brand || "Claude";
+      setStatus(Platform.name === "claude"
+        ? "Open this page on claude.ai to solve problems with Claude. The example below still works."
+        : ("Connect to " + brand + " to solve problems. The example below still works."));
       document.querySelectorAll('[data-act="check"], [data-act="more"], .sect-btn, [data-act="gen"]').forEach((b) => (b.hidden = true));
       await saved;
       return;
@@ -33060,16 +33226,14 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     document.querySelectorAll('[data-act="check"], [data-act="more"], [data-act="gen"]').forEach((b) => (b.hidden = false));
     el.runBtn.disabled = false;
 
-    if (!mcp) {
+    if (!Platform.search || !Platform.search.available) {
       webReady = false;
       setWebStatus("webStatusUnavailable", true);
     } else {
       try {
-        const lt = await mcp.listTools(SEARCH_SERVER);
-        const srv = (lt.servers || []).find((s) => s.server === SEARCH_SERVER);
-        if (!srv) { webReady = false; setWebStatus("webStatusMissing", true); }
-        else if (srv.authStatus === "needs_reauth") { webReady = false; setWebStatus("webStatusReauth", true); }
-        else { webReady = true; setWebStatus("webStatusReady", false); }
+        const st = await Platform.search.status();
+        webReady = !!(st && st.ready);
+        setWebStatus((st && st.key) || "webStatusReady", !!(st && st.err));
       } catch (e) {
         webReady = true;
         setWebStatus("webStatusMaybe");

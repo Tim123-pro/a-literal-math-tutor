@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: "20"
       - name: index.html matches the source files
-        run: python3 tools/build.py --check
+        run: python3 tools/build.py --all --check
       - name: the assembled script parses
         run: |
           python3 - <<'PY'

@@ -7,9 +7,9 @@
   // No web search, no reviewer call, no automatic learning path. Geometry gets a short engine pass only.
   // The speed settings are all here, so they are easy to change after timing sample() with the probe page.
   const FAST = {
-    solve: { model: "claude-sonnet-5-5", modelTier: "default", effort: "low" },   // the one solve call
-    repair: { model: "claude-sonnet-5-5", modelTier: "default", effort: "low" },  // the repair call, only after a failed check
-    intake: { modelTier: "quick" },  // splitting and formatting what was typed (before the run's clock starts)
+    solve: Platform.fastModels.solve,   // the one solve call
+    repair: Platform.fastModels.repair,  // the repair call, only after a failed check
+    intake: Platform.fastModels.intake,  // splitting and formatting what was typed (before the run's clock starts)
     deadlineMs: 60000,               // hard stop for the whole run
     repairByMs: 38000,               // a repair starts only if this much time hasn't passed yet
     engineSeconds: 8,                // algebra solver budget for the answer check

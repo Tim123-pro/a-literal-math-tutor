@@ -32,9 +32,9 @@
     if (R && R.id) o.__run = R.id;
     return Object.assign(o, extra || {});
   }
-  // Small jobs go to Sonnet when the chosen model is a large one and "Save usage" is on.
-  const LIGHT = { model: "claude-sonnet-5-5", modelTier: "default" };
-  function isBig(id) { return /opus|fable/.test(id || ""); }
+  // Small jobs go to the light model when the chosen model is a large one and "Save usage" is on.
+  const LIGHT = Platform.lightModel;
+  function isBig(id) { return Platform.isBigModel(id); }
   function wantLight(R) { return R ? R.saveUsage !== false : !!(el.saveUsage && el.saveUsage.checked); }
   function lightOptsFor(R, extra) {
     const id = (R && R.model) || MODEL;
@@ -50,8 +50,7 @@
   function modelNameFor(R) { const m = MODELS.find((x) => x.id === ((R && R.model) || MODEL)) || MODELS[0]; return m.name; }
   function answeredByFor(R, res) {
     const m = MODELS.find((x) => x.id === R.model) || MODELS[0];
-    if (m.id === "inherit") return "Answered by the model you use in Claude";
-    return res && res.modelApplied ? "Answered by " + m.name : m.name + " wasn't available on your plan, so the closest model answered";
+    return Platform.answeredBy(m, res);
   }
 
   // ---------- rendering the selected run ----------

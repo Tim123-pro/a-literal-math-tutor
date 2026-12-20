@@ -168,6 +168,42 @@
   });
   if (q("#hwMinutes")) q("#hwMinutes").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.minutes = Number(q("#hwMinutes").value) || 20; });
   if (q("#hwDueDate")) q("#hwDueDate").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.dueDate = q("#hwDueDate").value; });
+  if (typeof Platform !== "undefined" && Platform && typeof Platform.exportBackup === "function" && q("#deviceBackupBar")) {
+    q("#deviceBackupBar").hidden = false;
+    const syncBackupLabels = () => {
+      const vi = uiVi();
+      if (q("#deviceBackupBtn")) q("#deviceBackupBtn").textContent = vi ? "Sao lưu toàn bộ (JSON)" : "Backup all (JSON)";
+      if (q("#deviceRestoreLbl")) q("#deviceRestoreLbl").textContent = vi ? "Khôi phục (JSON)…" : "Restore (JSON)…";
+    };
+    syncBackupLabels();
+    if (el.lang) el.lang.addEventListener("change", syncBackupLabels);
+    q("#deviceBackupBtn").addEventListener("click", async () => {
+      const st = q("#deviceBackupStatus");
+      try {
+        const data = await Platform.exportBackup();
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+        const fname = "math-path-tutor-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+        if (Platform.download) await Platform.download.save({ filename: fname, data: blob });
+        window.__lastDeviceBackup = { name: fname, count: Object.keys(data.entries || {}).length };
+        if (st) st.textContent = uiL("Đã sao lưu " + Object.keys(data.entries || {}).length + " mục.", "Backed up " + Object.keys(data.entries || {}).length + " record(s).");
+      } catch (e) {
+        if (st) st.textContent = uiL("Không sao lưu được: ", "Backup failed: ") + (e.message || e);
+      }
+    });
+    q("#deviceRestoreFile").addEventListener("change", async () => {
+      const inp = q("#deviceRestoreFile"), st = q("#deviceBackupStatus");
+      const file = inp.files && inp.files[0]; inp.value = "";
+      if (!file) return;
+      try {
+        const bundle = JSON.parse(await file.text());
+        const n = await Platform.importBackup(bundle);
+        if (st) st.textContent = uiL("Đã khôi phục " + n + " mục. Đang tải lại…", "Restored " + n + " record(s). Reloading…");
+        await loadSaved();
+      } catch (e) {
+        if (st) st.textContent = uiL("Tệp khôi phục không hợp lệ.", "Invalid backup file.");
+      }
+    });
+  }
   el.walkBtn.addEventListener("click", () => { if (selRun) openWalk(selRun); });
   el.pathBtn.addEventListener("click", () => { if (selRun) buildPathNow(selRun); });
   el.form.addEventListener("submit", (e) => { e.preventDefault(); onBuild(); });
@@ -472,15 +508,18 @@
   }
   (async () => {
     el.runBtn.disabled = true;
-    const hasClaude = !!(window.claude && window.claude.use);
     const saved = loadSaved().catch(() => {});
-    try { sample = hasClaude ? withRetry(await window.claude.use("sample")) : null; } catch (e) { sample = null; }
-    try { mcp = hasClaude ? await window.claude.use("mcp") : null; } catch (e) { mcp = null; }
-    try { downloads = hasClaude ? await window.claude.use("downloads") : null; } catch (e) { downloads = null; }
+    try { await Platform.init(); } catch (e) {}
+    sample = Platform.sample ? withRetry(Platform.sample) : null;
+    mcp = Platform.search || null;
+    downloads = Platform.download || null;
     if (!sample) {
       el.runBtn.disabled = true;
       setWebStatus("webStatusNeedsClaude");
-      setStatus("Open this page on claude.ai to solve problems with Claude. The example below still works.");
+      const brand = Platform.brand || "Claude";
+      setStatus(Platform.name === "claude"
+        ? "Open this page on claude.ai to solve problems with Claude. The example below still works."
+        : ("Connect to " + brand + " to solve problems. The example below still works."));
       document.querySelectorAll('[data-act="check"], [data-act="more"], .sect-btn, [data-act="gen"]').forEach((b) => (b.hidden = true));
       await saved;
       return;
@@ -497,16 +536,14 @@
     document.querySelectorAll('[data-act="check"], [data-act="more"], [data-act="gen"]').forEach((b) => (b.hidden = false));
     el.runBtn.disabled = false;
 
-    if (!mcp) {
+    if (!Platform.search || !Platform.search.available) {
       webReady = false;
       setWebStatus("webStatusUnavailable", true);
     } else {
       try {
-        const lt = await mcp.listTools(SEARCH_SERVER);
-        const srv = (lt.servers || []).find((s) => s.server === SEARCH_SERVER);
-        if (!srv) { webReady = false; setWebStatus("webStatusMissing", true); }
-        else if (srv.authStatus === "needs_reauth") { webReady = false; setWebStatus("webStatusReauth", true); }
-        else { webReady = true; setWebStatus("webStatusReady", false); }
+        const st = await Platform.search.status();
+        webReady = !!(st && st.ready);
+        setWebStatus((st && st.key) || "webStatusReady", !!(st && st.err));
       } catch (e) {
         webReady = true;
         setWebStatus("webStatusMaybe");
