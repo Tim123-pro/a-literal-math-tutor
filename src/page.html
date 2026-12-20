@@ -34,6 +34,7 @@
 <div class="wrap store-alert" id="storeAlert" role="alert" hidden><span></span><button type="button" class="textbtn" aria-label="Dismiss" onclick="this.parentNode.hidden = true">×</button></div>
 
 <main class="wrap" id="page-solve">
+  <!--gemini-only-->
   <section class="card" id="firstRunCard" hidden aria-label="Welcome setup">
     <h2 id="frTitle" style="margin:0 0 6px;font-size:1.1rem;">Welcome to Math Path Tutor ({{brand}})</h2>
     <p class="hint-text" id="frSubtitle" style="margin:0 0 12px;">Pick your language, what you have learnt, and how solutions should be written. You can change these anytime in Settings.</p>
@@ -67,6 +68,7 @@
       <button type="button" class="ghost small" id="frSkipBtn">Skip for now</button>
     </div>
   </section>
+  <!--/gemini-only-->
 
   <form class="card ask" id="form" novalidate>
     <fieldset class="modes" id="modeSel">
@@ -198,12 +200,12 @@
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text" data-i18n="setAccountHint">{{setAccountHint}}</p>
-      <div class="card" id="geminiAboutBox" hidden>
+      <!--gemini-only--><div class="card" id="geminiAboutBox" hidden>
         <strong id="geminiAboutTitle">About this {{brand}} build</strong>
         <p class="footnote" id="geminiAboutModel" style="margin:4px 0 0;"></p>
         <p class="footnote" id="geminiAboutEngines" style="margin:4px 0 0;"></p>
         <p class="footnote" id="geminiAboutQuota" style="margin:4px 0 0;"></p>
-      </div>
+      </div><!--/gemini-only-->
       <div id="deviceBackupBar" hidden>
         <div class="coach-actions">
           <button type="button" class="ghost small" id="deviceBackupBtn">Backup all (JSON)</button>

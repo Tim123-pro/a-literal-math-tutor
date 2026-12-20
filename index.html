@@ -917,39 +917,6 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
 <div class="wrap store-alert" id="storeAlert" role="alert" hidden><span></span><button type="button" class="textbtn" aria-label="Dismiss" onclick="this.parentNode.hidden = true">×</button></div>
 
 <main class="wrap" id="page-solve">
-  <section class="card" id="firstRunCard" hidden aria-label="Welcome setup">
-    <h2 id="frTitle" style="margin:0 0 6px;font-size:1.1rem;">Welcome to Math Path Tutor (Claude)</h2>
-    <p class="hint-text" id="frSubtitle" style="margin:0 0 12px;">Pick your language, what you have learnt, and how solutions should be written. You can change these anytime in Settings.</p>
-    <div class="field inline" style="margin-bottom:8px;">
-      <label for="frLang" id="frLangLbl">Language</label>
-      <select id="frLang">
-        <option value="en">English</option>
-        <option value="vi">Tiếng Việt</option>
-      </select>
-    </div>
-    <div class="field inline" style="margin-bottom:8px;">
-      <label for="frPresent" id="frPresentLbl">How to write solutions</label>
-      <select id="frPresent">
-        <option value="key" id="frPresentKey">Grade-10 entrance exam answer key</option>
-        <option value="detail" id="frPresentDetail">Detailed explanation</option>
-      </select>
-    </div>
-    <div class="field" style="margin-bottom:10px;">
-      <label for="frBg" id="frBgLbl">Grade / curriculum ("What I've learnt")</label>
-      <div class="chips" id="frBgChips" style="margin-bottom:6px;">
-        <button type="button" class="chip">Lớp 9 (Việt Nam)</button>
-        <button type="button" class="chip">Lớp 10 (Việt Nam)</button>
-        <button type="button" class="chip">Lớp 11–12 (Việt Nam)</button>
-        <button type="button" class="chip">AP Calculus BC</button>
-        <button type="button" class="chip">Olympiad training</button>
-      </div>
-      <textarea id="frBg" rows="2" placeholder="E.g. Lớp 9 ở Việt Nam, vững phương trình bậc hai và Vi-ét..."></textarea>
-    </div>
-    <div class="coach-actions">
-      <button type="button" class="primary small" id="frSaveBtn">Save &amp; start</button>
-      <button type="button" class="ghost small" id="frSkipBtn">Skip for now</button>
-    </div>
-  </section>
 
   <form class="card ask" id="form" novalidate>
     <fieldset class="modes" id="modeSel">
@@ -1081,12 +1048,6 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text" data-i18n="setAccountHint">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
-      <div class="card" id="geminiAboutBox" hidden>
-        <strong id="geminiAboutTitle">About this Claude build</strong>
-        <p class="footnote" id="geminiAboutModel" style="margin:4px 0 0;"></p>
-        <p class="footnote" id="geminiAboutEngines" style="margin:4px 0 0;"></p>
-        <p class="footnote" id="geminiAboutQuota" style="margin:4px 0 0;"></p>
-      </div>
       <div id="deviceBackupBar" hidden>
         <div class="coach-actions">
           <button type="button" class="ghost small" id="deviceBackupBtn">Backup all (JSON)</button>
@@ -22682,9 +22643,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (qt && typeof qt.callsRemaining === "number") {
       const tokPart = typeof qt.tokensRemaining === "number" ? (" · " + k(qt.tokensRemaining) + "/" + k(qt.tokensCap || 0) + " tokens") : "";
       const usdPart = typeof qt.costRemainingUsd === "number" ? (" · " + fmtUsd(qt.costRemainingUsd) + "/" + fmtUsd(qt.costCapUsd || 0)) : "";
-      quotaPart = uiVi()
-        ? (" Hạn mức hôm nay còn lại: " + qt.callsRemaining + "/" + (qt.callsCap || 0) + " lượt" + tokPart + usdPart + ".")
-        : (" Today's cap left: " + qt.callsRemaining + "/" + (qt.callsCap || 0) + " calls" + tokPart + usdPart + ".");
+      quotaPart = " Today's cap left: " + qt.callsRemaining + "/" + (qt.callsCap || 0) + " calls" + tokPart + usdPart + ".";   // same language as the rest of this line
     }
     line.textContent = (R.reused ? "Reused from History: no new " + brand + " usage. " : "") +
       (u && u.calls ? (R.reused ? "The first solve used about " : brand + " usage for this problem: about ") + k(u.tin) + " tokens in, " + k(u.tout) + " out, " + u.calls + " call" + (u.calls > 1 ? "s" : "") + costPart + "." : "") +
@@ -32894,7 +32853,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       ? "Chạy bằng chính tài khoản Claude của bạn. Nếu gói của bạn không có mô hình đã chọn, mô hình gần nhất sẽ trả lời và trang sẽ báo cho bạn biết. Một lượt giải mất vài phút vì mọi lời giải đều được kiểm chứng và mọi định lý đều được xây dựng từng bước."
       : "Chạy qua máy chủ Gemini API có giới hạn dùng hằng ngày. Các máy chứng minh toán học chạy ngay trong trình duyệt và kiểm chứng lời giải độc lập với Gemini. Một lượt giải mất vài phút vì mọi lời giải đều được kiểm chứng và mọi định lý đều được xây dựng từng bước.",
     webStatusChecking: "Đang kiểm tra trình kết nối tìm kiếm web…",
-    webStatusNeedsClaude: "Cần kết nối với " + BRAND + ".",
+    webStatusNeedsClaude: Platform.name === "claude" ? "Cần mở trên Claude." : "Cần kết nối với máy chủ " + BRAND + ".",
     webStatusUnavailable: "Tìm kiếm web không khả dụng trong chế độ xem này. Lời giải vẫn được kiểm tra hai lần.",
     webStatusMissing: Platform.name === "claude" ? "Thêm Parallel Search trong Cài đặt claude.ai → Connectors để bật tính năng này." : "Tìm kiếm web chưa được bật trên máy chủ Gemini.",
     webStatusReauth: Platform.name === "claude" ? "Kết nối lại Parallel Search trong Cài đặt claude.ai → Connectors." : "Cần kết nối lại tìm kiếm web trên máy chủ Gemini.",

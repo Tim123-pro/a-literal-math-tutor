@@ -658,7 +658,7 @@
       ? "Chạy bằng chính tài khoản Claude của bạn. Nếu gói của bạn không có mô hình đã chọn, mô hình gần nhất sẽ trả lời và trang sẽ báo cho bạn biết. Một lượt giải mất vài phút vì mọi lời giải đều được kiểm chứng và mọi định lý đều được xây dựng từng bước."
       : "Chạy qua máy chủ Gemini API có giới hạn dùng hằng ngày. Các máy chứng minh toán học chạy ngay trong trình duyệt và kiểm chứng lời giải độc lập với Gemini. Một lượt giải mất vài phút vì mọi lời giải đều được kiểm chứng và mọi định lý đều được xây dựng từng bước.",
     webStatusChecking: "Đang kiểm tra trình kết nối tìm kiếm web…",
-    webStatusNeedsClaude: "Cần kết nối với " + BRAND + ".",
+    webStatusNeedsClaude: Platform.name === "claude" ? "Cần mở trên Claude." : "Cần kết nối với máy chủ " + BRAND + ".",
     webStatusUnavailable: "Tìm kiếm web không khả dụng trong chế độ xem này. Lời giải vẫn được kiểm tra hai lần.",
     webStatusMissing: Platform.name === "claude" ? "Thêm Parallel Search trong Cài đặt claude.ai → Connectors để bật tính năng này." : "Tìm kiếm web chưa được bật trên máy chủ Gemini.",
     webStatusReauth: Platform.name === "claude" ? "Kết nối lại Parallel Search trong Cài đặt claude.ai → Connectors." : "Cần kết nối lại tìm kiếm web trên máy chủ Gemini.",

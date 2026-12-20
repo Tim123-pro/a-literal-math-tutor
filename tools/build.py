@@ -130,6 +130,11 @@ def build(provider="claude"):
         models_json = "null"
 
     out = out.replace("{{provider-head}}", spec.get("head", ""))
+    # Gemini-only markup (first-run screen, About note) is left out of the Claude build entirely
+    if provider == "claude":
+        out = re.sub(r"[ \t]*<!--gemini-only-->.*?<!--/gemini-only-->\n?", "", out, flags=re.S)
+    else:
+        out = out.replace("<!--gemini-only-->", "").replace("<!--/gemini-only-->", "")
     out = out.replace("{{brand}}", spec.get("brand", "Claude"))
     out = out.replace("{{setSaveUsageDesc}}", spec.get("save_usage_desc", ""))
     out = out.replace("{{setAccountHint}}", spec.get("account_hint", ""))

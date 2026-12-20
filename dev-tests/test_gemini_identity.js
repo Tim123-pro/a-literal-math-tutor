@@ -276,7 +276,7 @@ async function main() {
       })`);
       ok("Usage line reports Gemini tokens, calls, ≈ $ cost, and today's cap left",
         postSolve.usageLine.includes("Gemini usage") && postSolve.usageLine.includes("≈ $") &&
-        /(Today's cap left|Hạn mức hôm nay còn lại)/.test(postSolve.usageLine) &&
+        /(Today's cap left|Today.s cap left)/.test(postSolve.usageLine) &&
         postSolve.usageLine.includes("/500"),
         postSolve.usageLine);
       ok("Settings About note shows X-Gemini-Model-Used and engine independence",

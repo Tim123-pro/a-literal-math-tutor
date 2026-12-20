@@ -797,9 +797,7 @@
     if (qt && typeof qt.callsRemaining === "number") {
       const tokPart = typeof qt.tokensRemaining === "number" ? (" · " + k(qt.tokensRemaining) + "/" + k(qt.tokensCap || 0) + " tokens") : "";
       const usdPart = typeof qt.costRemainingUsd === "number" ? (" · " + fmtUsd(qt.costRemainingUsd) + "/" + fmtUsd(qt.costCapUsd || 0)) : "";
-      quotaPart = uiVi()
-        ? (" Hạn mức hôm nay còn lại: " + qt.callsRemaining + "/" + (qt.callsCap || 0) + " lượt" + tokPart + usdPart + ".")
-        : (" Today's cap left: " + qt.callsRemaining + "/" + (qt.callsCap || 0) + " calls" + tokPart + usdPart + ".");
+      quotaPart = " Today's cap left: " + qt.callsRemaining + "/" + (qt.callsCap || 0) + " calls" + tokPart + usdPart + ".";   // same language as the rest of this line
     }
     line.textContent = (R.reused ? "Reused from History: no new " + brand + " usage. " : "") +
       (u && u.calls ? (R.reused ? "The first solve used about " : brand + " usage for this problem: about ") + k(u.tin) + " tokens in, " + k(u.tout) + " out, " + u.calls + " call" + (u.calls > 1 ? "s" : "") + costPart + "." : "") +
