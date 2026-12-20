@@ -1,0 +1,220 @@
+#!/usr/bin/env node
+// Tests for Job 20: Route B Gemini server endpoints, Google Search grounding,
+// rate limiting, daily cap, request size cap, MIME types, path traversal, no prompt logging, and secret-leak grep.
+const fs = require("fs");
+const http = require("http");
+const path = require("path");
+const { createServer } = require("../gemini/server/server");
+
+const ROOT = path.join(__dirname, "..");
+const FAKE_SECRET = "TEST_SECRET_KEY_DO_NOT_LEAK_987654321";
+const PROMPT_MARKER = "SECRET_PROMPT_MARKER_XYZ_42";
+
+let failed = 0;
+function ok(label, cond, detail = "") {
+  console.log((cond ? "ok   " : "FAIL ") + label + (detail ? " — " + detail : ""));
+  if (!cond) failed++;
+}
+
+async function run() {
+  let upstreamReqs = [];
+  const serverLogs = [];
+
+  // Fake Gemini upstream API server
+  const fakeUpstream = http.createServer((req, res) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      let body = {};
+      try { body = raw ? JSON.parse(raw) : {}; } catch {}
+      upstreamReqs.push({ url: req.url, headers: req.headers, body });
+
+      if (req.url.startsWith("/v1beta/models?")) {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({
+          models: [
+            { name: "models/gemini-2.5-pro", inputTokenLimit: 1048576 },
+            { name: "models/gemini-2.5-flash", inputTokenLimit: 1048576 },
+            { name: "models/gemini-2.5-flash-lite", inputTokenLimit: 1048576 }
+          ]
+        }));
+      }
+
+      // Google Search grounding request
+      if (Array.isArray(body.tools) && body.tools.some((t) => t.google_search)) {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({
+          candidates: [{
+            content: { parts: [{ text: "Power of a point theorem states PA*PB = PC*PD." }] },
+            groundingMetadata: {
+              groundingChunks: [
+                { web: { uri: "https://math.example.org/power-of-point", title: "Power of a Point" } }
+              ],
+              groundingSupports: [
+                { segment: { text: "For chords intersecting at P, PA*PB = PC*PD." }, groundingChunkIndices: [0] }
+              ]
+            }
+          }],
+          usageMetadata: { promptTokenCount: 30, candidatesTokenCount: 25 }
+        }));
+      }
+
+      const txt = (body.contents && body.contents[0] && body.contents[0].parts && body.contents[0].parts[0] && body.contents[0].parts[0].text) || "";
+      if (txt.includes("LEAK_ERROR_TEST")) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: { message: "Upstream failed with key " + FAKE_SECRET } }));
+      }
+
+      if (req.url.includes(":streamGenerateContent")) {
+        res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8" });
+        res.write("data: " + JSON.stringify({ candidates: [{ content: { parts: [{ text: "Stream " }] } }] }) + "\n\n");
+        res.write("data: " + JSON.stringify({ candidates: [{ content: { parts: [{ text: "OK" }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 15, candidatesTokenCount: 5 } }) + "\n\n");
+        return res.end();
+      }
+
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: "Generated OK" }] }, finishReason: "STOP" }],
+        usageMetadata: { promptTokenCount: 25, candidatesTokenCount: 10 }
+      }));
+    });
+  });
+
+  await new Promise((r) => fakeUpstream.listen(0, "127.0.0.1", r));
+  const upPort = fakeUpstream.address().port;
+
+  const srv = createServer({
+    repoRoot: ROOT,
+    geminiBaseUrl: `http://127.0.0.1:${upPort}`,
+    apiKey: FAKE_SECRET,
+    rateLimitRpm: 10,
+    dailyCallCap: 20,
+    dailyTokenCap: 100000,
+    maxBodyBytes: 4096,
+    log: (line) => serverLogs.push(line)
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const port = srv.address().port;
+  const base = `http://127.0.0.1:${port}`;
+
+  const allResponses = [];
+  const fetchText = async (url, init) => {
+    const r = await fetch(url, init);
+    const t = await r.text();
+    allResponses.push(t);
+    return { status: r.status, headers: r.headers, text: t };
+  };
+
+  try {
+    // 1. Static files, MIME types, and path traversal guard
+    const home = await fetchText(base + "/");
+    ok("GET / serves gemini/index.html (200)", home.status === 200 && home.text.includes("gemini-api"));
+    const lock = await fetchText(base + "/pyodide/pyodide-lock.json");
+    ok("GET /pyodide/pyodide-lock.json serves with application/json", lock.status === 200 && (lock.headers.get("content-type") || "").includes("application/json"));
+    const trav = await fetchText(base + "/pyodide/..%2F..%2Fpackage.json");
+    ok("path traversal outside allowed dirs is blocked", trav.status === 403 || trav.status === 404, `status=${trav.status}`);
+
+    // 2. /api/models validates against live models.list
+    const mods = await fetchText(base + "/api/models");
+    const modsJson = JSON.parse(mods.text);
+    ok("GET /api/models checks live models.list and returns quota", mods.status === 200 && modsJson.checked === true && modsJson.roles.best.available === true && modsJson.quota.callsCap === 20);
+
+    // 3. /api/generate sends key via header ONLY (not URL) and tracks usage
+    const gen = await fetchText(base + "/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "gemini-2.5-flash", contents: [{ role: "user", parts: [{ text: PROMPT_MARKER }] }] })
+    });
+    const lastUp = upstreamReqs[upstreamReqs.length - 1];
+    ok("POST /api/generate succeeds and passes API key only in x-goog-api-key header",
+      gen.status === 200 && lastUp.headers["x-goog-api-key"] === FAKE_SECRET && !lastUp.url.includes(FAKE_SECRET));
+
+    // 4. /api/stream proxies SSE chunks and meters tokens
+    const st = await fetchText(base + "/api/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "gemini-2.5-flash", contents: [{ role: "user", parts: [{ text: "stream please" }] }] })
+    });
+    ok("POST /api/stream returns SSE stream", st.status === 200 && st.text.includes("Stream ") && st.text.includes("OK"));
+
+    // 5. /api/search returns grounded {title, url, snippet}
+    const sr = await fetchText(base + "/api/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ objective: "power of a point", queries: ["power of a point theorem"] })
+    });
+    const srJson = JSON.parse(sr.text);
+    ok("POST /api/search returns grounded {title, url, snippet}",
+      sr.status === 200 && srJson.results.length === 1 && srJson.results[0].url === "https://math.example.org/power-of-point" && srJson.results[0].snippet.includes("PA*PB"));
+
+    // 6. Request size cap (413)
+    const big = await fetchText(base + "/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "gemini-2.5-flash", contents: [{ role: "user", parts: [{ text: "A".repeat(6000) }] }] })
+    });
+    ok("oversized request rejected with HTTP 413 prompt_too_large", big.status === 413 && big.text.includes("prompt_too_large"));
+
+    // 7. Secret scrubbing on upstream error
+    const leak = await fetchText(base + "/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "gemini-2.5-flash", contents: [{ role: "user", parts: [{ text: "LEAK_ERROR_TEST" }] }] })
+    });
+    ok("upstream error echoing secret key is scrubbed to [REDACTED]", leak.status === 500 && !leak.text.includes(FAKE_SECRET) && leak.text.includes("[REDACTED]"));
+
+    // 8. Daily call cap & per-IP rate limit checks (dedicated small-cap server)
+    const capSrv = createServer({
+      repoRoot: ROOT,
+      geminiBaseUrl: `http://127.0.0.1:${upPort}`,
+      apiKey: FAKE_SECRET,
+      rateLimitRpm: 2,
+      dailyCallCap: 5,
+      log: () => {}
+    });
+    await new Promise((r) => capSrv.listen(0, "127.0.0.1", r));
+    const capBase = `http://127.0.0.1:${capSrv.address().port}`;
+    try {
+      const pBody = JSON.stringify({ model: "gemini-2.5-flash", contents: [{ role: "user", parts: [{ text: "hi" }] }] });
+      await fetchText(capBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: pBody });
+      await fetchText(capBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: pBody });
+      const rpmHit = await fetchText(capBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: pBody });
+      ok("per-IP rate limit triggers HTTP 429 with Retry-After", rpmHit.status === 429 && rpmHit.headers.get("retry-after") != null && !JSON.parse(rpmHit.text).daily);
+    } finally { capSrv.close(); }
+
+    const daySrv = createServer({
+      repoRoot: ROOT,
+      geminiBaseUrl: `http://127.0.0.1:${upPort}`,
+      apiKey: FAKE_SECRET,
+      rateLimitRpm: 50,
+      dailyCallCap: 1,
+      log: () => {}
+    });
+    await new Promise((r) => daySrv.listen(0, "127.0.0.1", r));
+    const dayBase = `http://127.0.0.1:${daySrv.address().port}`;
+    try {
+      const pBody = JSON.stringify({ model: "gemini-2.5-flash", contents: [{ role: "user", parts: [{ text: "hi" }] }] });
+      await fetchText(dayBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: pBody });
+      const dayHit = await fetchText(dayBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: pBody });
+      const dj = JSON.parse(dayHit.text);
+      ok("daily call cap triggers HTTP 429 with daily=true and clear reset message", dayHit.status === 429 && dj.daily === true && dj.code === "daily_cap" && dj.message.includes("Resets at"));
+    } finally { daySrv.close(); }
+
+    // 9. Strict secret-leak & no-prompt-logging audit across ALL responses, gemini/index.html, and server logs
+    const builtHtml = fs.readFileSync(path.join(ROOT, "gemini", "index.html"), "utf8");
+    const keyLeaked = builtHtml.includes(FAKE_SECRET) || allResponses.some((t) => t.includes(FAKE_SECRET)) || serverLogs.some((l) => l.includes(FAKE_SECRET));
+    const promptLogged = serverLogs.some((l) => l.includes(PROMPT_MARKER));
+    ok("GEMINI_API_KEY never appears in gemini/index.html, any HTTP response, or any server log", !keyLeaked);
+    ok("user prompts are never logged by the server", !promptLogged);
+
+  } finally {
+    srv.close();
+    fakeUpstream.close();
+  }
+
+  console.log(failed ? `${failed} FAILED` : "ALL PASS");
+  process.exit(failed ? 1 : 0);
+}
+
+run();

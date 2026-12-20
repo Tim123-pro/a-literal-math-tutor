@@ -1047,6 +1047,12 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text" data-i18n="setAccountHint">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
+      <div class="coach-actions" id="deviceBackupBar" hidden>
+        <button type="button" class="ghost small" id="deviceBackupBtn">Backup all (JSON)</button>
+        <label class="ghost small filebtn" for="deviceRestoreFile" id="deviceRestoreLbl">Restore (JSON)…</label>
+        <input type="file" id="deviceRestoreFile" accept="application/json,.json" hidden>
+        <span class="footnote" id="deviceBackupStatus" role="status" aria-live="polite"></span>
+      </div>
       <p class="footnote" id="appVersion">Math Path Tutor 2.16.0</p>
     </div>
 
@@ -20344,6 +20350,139 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       }
     };
 
+    // IndexedDB storage behind the exact Store db/user contract (250 KB per-record cap + full JSON backup/restore)
+    const IDB_NAME = "mpt-gemini-v1";
+    const IDB_STORE = "docs";
+    const MAX_REC_BYTES = 250000;
+    let _idbP = null;
+
+    function openIdb() {
+      if (typeof indexedDB === "undefined") return Promise.resolve(null);
+      if (_idbP) return _idbP;
+      _idbP = new Promise((resolve, reject) => {
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        } catch (e) { resolve(null); }
+      }).catch(() => null);
+      return _idbP;
+    }
+
+    function idbTx(db, mode, fn) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, mode);
+        const st = tx.objectStore(IDB_STORE);
+        let val;
+        try { val = fn(st); } catch (e) { return reject(e); }
+        if (val && typeof val.onsuccess !== "undefined") {
+          val.onsuccess = () => resolve(val.result);
+          val.onerror = () => reject(val.error);
+        } else {
+          tx.oncomplete = () => resolve(val);
+          tx.onerror = () => reject(tx.error);
+        }
+      });
+    }
+
+    function idbAllKeys(db) {
+      return idbTx(db, "readonly", (st) => st.getAllKeys());
+    }
+
+    function makeIdbAdapter(idb) {
+      function docRef(fullPath) {
+        return {
+          async get() {
+            const v = await idbTx(idb, "readonly", (st) => st.get(fullPath));
+            return v === undefined ? { exists: false, data: () => undefined } : { exists: true, data: () => v };
+          },
+          async set(obj) {
+            const clean = JSON.parse(JSON.stringify(obj));
+            const bytes = new TextEncoder().encode(JSON.stringify(clean)).length;
+            if (bytes > MAX_REC_BYTES) throw Object.assign(new Error("Record exceeds 250 KB"), { code: "invalid_argument" });
+            await idbTx(idb, "readwrite", (st) => st.put(clean, fullPath));
+          },
+          async delete() {
+            await idbTx(idb, "readwrite", (st) => st.delete(fullPath));
+          },
+          collection(colName) {
+            return colRef(fullPath + "/" + colName);
+          }
+        };
+      }
+      function colRef(prefix, opts) {
+        const qOpts = opts || {};
+        return {
+          doc(id) { return docRef(prefix + "/" + String(id)); },
+          orderBy(field, dir) { return colRef(prefix, Object.assign({}, qOpts, { orderBy: field, dir: dir || "asc" })); },
+          limit(n) { return colRef(prefix, Object.assign({}, qOpts, { limit: Number(n) || 500 })); },
+          async get() {
+            const keys = (await idbAllKeys(idb)) || [];
+            const p = prefix + "/";
+            const matched = keys.filter((k) => typeof k === "string" && k.startsWith(p) && k.indexOf("/", p.length) === -1);
+            const docs = [];
+            for (const k of matched) {
+              const v = await idbTx(idb, "readonly", (st) => st.get(k));
+              if (v !== undefined) docs.push({ id: k.slice(p.length), _val: v, data: () => v });
+            }
+            if (qOpts.orderBy) {
+              const f = qOpts.orderBy, mult = qOpts.dir === "desc" ? -1 : 1;
+              docs.sort((a, b) => {
+                const av = a._val && a._val[f] != null ? a._val[f] : 0;
+                const bv = b._val && b._val[f] != null ? b._val[f] : 0;
+                return av < bv ? -mult : av > bv ? mult : 0;
+              });
+            }
+            const lim = qOpts.limit ? docs.slice(0, qOpts.limit) : docs;
+            return { docs: lim.map((d) => ({ id: d.id, data: d.data })) };
+          }
+        };
+      }
+      return { doc: docRef };
+    }
+
+    async function exportBackup() {
+      const idb = await openIdb();
+      const entries = {};
+      if (idb) {
+        const keys = (await idbAllKeys(idb)) || [];
+        for (const k of keys) {
+          const v = await idbTx(idb, "readonly", (st) => st.get(k));
+          if (v !== undefined) entries[k] = v;
+        }
+      }
+      return {
+        kind: "mpt-device-backup",
+        version: 1,
+        provider: "gemini-api",
+        exportedAt: new Date().toISOString(),
+        entries
+      };
+    }
+
+    async function importBackup(bundle) {
+      if (!bundle || bundle.kind !== "mpt-device-backup" || !bundle.entries || typeof bundle.entries !== "object") {
+        throw new Error("Invalid backup file");
+      }
+      const idb = await openIdb();
+      if (!idb) throw new Error("IndexedDB unavailable");
+      const keys = Object.keys(bundle.entries);
+      let count = 0;
+      for (const k of keys) {
+        const v = bundle.entries[k];
+        if (typeof k !== "string" || !k.startsWith("data/users/")) continue;
+        const clean = JSON.parse(JSON.stringify(v));
+        if (new TextEncoder().encode(JSON.stringify(clean)).length > MAX_REC_BYTES) continue;
+        await idbTx(idb, "readwrite", (st) => st.put(clean, k));
+        count++;
+      }
+      return count;
+    }
+
     const platform = {
       name: "gemini-api",
       brand: "Gemini",
@@ -20366,7 +20505,21 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       search: searchAdapter,
       download: downloadAdapter,
       limits: limitsFn,
-      async initStorage() { return { db: platform.db, user: platform.user }; },
+      exportBackup,
+      importBackup,
+      async initStorage() {
+        if (!platform.db) {
+          const idb = await openIdb();
+          if (idb) {
+            platform.db = makeIdbAdapter(idb);
+            platform.user = {
+              async id() { return "local-device"; },
+              async can() { return true; }
+            };
+          }
+        }
+        return { db: platform.db, user: platform.user };
+      },
       async init() {
         await limitsFn();
         return platform;
@@ -33229,6 +33382,42 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   });
   if (q("#hwMinutes")) q("#hwMinutes").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.minutes = Number(q("#hwMinutes").value) || 20; });
   if (q("#hwDueDate")) q("#hwDueDate").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.dueDate = q("#hwDueDate").value; });
+  if (typeof Platform !== "undefined" && Platform && typeof Platform.exportBackup === "function" && q("#deviceBackupBar")) {
+    q("#deviceBackupBar").hidden = false;
+    const syncBackupLabels = () => {
+      const vi = uiVi();
+      if (q("#deviceBackupBtn")) q("#deviceBackupBtn").textContent = vi ? "Sao lưu toàn bộ (JSON)" : "Backup all (JSON)";
+      if (q("#deviceRestoreLbl")) q("#deviceRestoreLbl").textContent = vi ? "Khôi phục (JSON)…" : "Restore (JSON)…";
+    };
+    syncBackupLabels();
+    if (el.lang) el.lang.addEventListener("change", syncBackupLabels);
+    q("#deviceBackupBtn").addEventListener("click", async () => {
+      const st = q("#deviceBackupStatus");
+      try {
+        const data = await Platform.exportBackup();
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+        const fname = "math-path-tutor-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+        if (Platform.download) await Platform.download.save({ filename: fname, data: blob });
+        window.__lastDeviceBackup = { name: fname, count: Object.keys(data.entries || {}).length };
+        if (st) st.textContent = uiL("Đã sao lưu " + Object.keys(data.entries || {}).length + " mục.", "Backed up " + Object.keys(data.entries || {}).length + " record(s).");
+      } catch (e) {
+        if (st) st.textContent = uiL("Không sao lưu được: ", "Backup failed: ") + (e.message || e);
+      }
+    });
+    q("#deviceRestoreFile").addEventListener("change", async () => {
+      const inp = q("#deviceRestoreFile"), st = q("#deviceBackupStatus");
+      const file = inp.files && inp.files[0]; inp.value = "";
+      if (!file) return;
+      try {
+        const bundle = JSON.parse(await file.text());
+        const n = await Platform.importBackup(bundle);
+        if (st) st.textContent = uiL("Đã khôi phục " + n + " mục. Đang tải lại…", "Restored " + n + " record(s). Reloading…");
+        await loadSaved();
+      } catch (e) {
+        if (st) st.textContent = uiL("Tệp khôi phục không hợp lệ.", "Invalid backup file.");
+      }
+    });
+  }
   el.walkBtn.addEventListener("click", () => { if (selRun) openWalk(selRun); });
   el.pathBtn.addEventListener("click", () => { if (selRun) buildPathNow(selRun); });
   el.form.addEventListener("submit", (e) => { e.preventDefault(); onBuild(); });

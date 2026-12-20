@@ -168,6 +168,42 @@
   });
   if (q("#hwMinutes")) q("#hwMinutes").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.minutes = Number(q("#hwMinutes").value) || 20; });
   if (q("#hwDueDate")) q("#hwDueDate").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.dueDate = q("#hwDueDate").value; });
+  if (typeof Platform !== "undefined" && Platform && typeof Platform.exportBackup === "function" && q("#deviceBackupBar")) {
+    q("#deviceBackupBar").hidden = false;
+    const syncBackupLabels = () => {
+      const vi = uiVi();
+      if (q("#deviceBackupBtn")) q("#deviceBackupBtn").textContent = vi ? "Sao lưu toàn bộ (JSON)" : "Backup all (JSON)";
+      if (q("#deviceRestoreLbl")) q("#deviceRestoreLbl").textContent = vi ? "Khôi phục (JSON)…" : "Restore (JSON)…";
+    };
+    syncBackupLabels();
+    if (el.lang) el.lang.addEventListener("change", syncBackupLabels);
+    q("#deviceBackupBtn").addEventListener("click", async () => {
+      const st = q("#deviceBackupStatus");
+      try {
+        const data = await Platform.exportBackup();
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+        const fname = "math-path-tutor-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+        if (Platform.download) await Platform.download.save({ filename: fname, data: blob });
+        window.__lastDeviceBackup = { name: fname, count: Object.keys(data.entries || {}).length };
+        if (st) st.textContent = uiL("Đã sao lưu " + Object.keys(data.entries || {}).length + " mục.", "Backed up " + Object.keys(data.entries || {}).length + " record(s).");
+      } catch (e) {
+        if (st) st.textContent = uiL("Không sao lưu được: ", "Backup failed: ") + (e.message || e);
+      }
+    });
+    q("#deviceRestoreFile").addEventListener("change", async () => {
+      const inp = q("#deviceRestoreFile"), st = q("#deviceBackupStatus");
+      const file = inp.files && inp.files[0]; inp.value = "";
+      if (!file) return;
+      try {
+        const bundle = JSON.parse(await file.text());
+        const n = await Platform.importBackup(bundle);
+        if (st) st.textContent = uiL("Đã khôi phục " + n + " mục. Đang tải lại…", "Restored " + n + " record(s). Reloading…");
+        await loadSaved();
+      } catch (e) {
+        if (st) st.textContent = uiL("Tệp khôi phục không hợp lệ.", "Invalid backup file.");
+      }
+    });
+  }
   el.walkBtn.addEventListener("click", () => { if (selRun) openWalk(selRun); });
   el.pathBtn.addEventListener("click", () => { if (selRun) buildPathNow(selRun); });
   el.form.addEventListener("submit", (e) => { e.preventDefault(); onBuild(); });

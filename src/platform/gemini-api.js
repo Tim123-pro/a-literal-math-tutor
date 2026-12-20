@@ -429,6 +429,139 @@
       }
     };
 
+    // IndexedDB storage behind the exact Store db/user contract (250 KB per-record cap + full JSON backup/restore)
+    const IDB_NAME = "mpt-gemini-v1";
+    const IDB_STORE = "docs";
+    const MAX_REC_BYTES = 250000;
+    let _idbP = null;
+
+    function openIdb() {
+      if (typeof indexedDB === "undefined") return Promise.resolve(null);
+      if (_idbP) return _idbP;
+      _idbP = new Promise((resolve, reject) => {
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        } catch (e) { resolve(null); }
+      }).catch(() => null);
+      return _idbP;
+    }
+
+    function idbTx(db, mode, fn) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, mode);
+        const st = tx.objectStore(IDB_STORE);
+        let val;
+        try { val = fn(st); } catch (e) { return reject(e); }
+        if (val && typeof val.onsuccess !== "undefined") {
+          val.onsuccess = () => resolve(val.result);
+          val.onerror = () => reject(val.error);
+        } else {
+          tx.oncomplete = () => resolve(val);
+          tx.onerror = () => reject(tx.error);
+        }
+      });
+    }
+
+    function idbAllKeys(db) {
+      return idbTx(db, "readonly", (st) => st.getAllKeys());
+    }
+
+    function makeIdbAdapter(idb) {
+      function docRef(fullPath) {
+        return {
+          async get() {
+            const v = await idbTx(idb, "readonly", (st) => st.get(fullPath));
+            return v === undefined ? { exists: false, data: () => undefined } : { exists: true, data: () => v };
+          },
+          async set(obj) {
+            const clean = JSON.parse(JSON.stringify(obj));
+            const bytes = new TextEncoder().encode(JSON.stringify(clean)).length;
+            if (bytes > MAX_REC_BYTES) throw Object.assign(new Error("Record exceeds 250 KB"), { code: "invalid_argument" });
+            await idbTx(idb, "readwrite", (st) => st.put(clean, fullPath));
+          },
+          async delete() {
+            await idbTx(idb, "readwrite", (st) => st.delete(fullPath));
+          },
+          collection(colName) {
+            return colRef(fullPath + "/" + colName);
+          }
+        };
+      }
+      function colRef(prefix, opts) {
+        const qOpts = opts || {};
+        return {
+          doc(id) { return docRef(prefix + "/" + String(id)); },
+          orderBy(field, dir) { return colRef(prefix, Object.assign({}, qOpts, { orderBy: field, dir: dir || "asc" })); },
+          limit(n) { return colRef(prefix, Object.assign({}, qOpts, { limit: Number(n) || 500 })); },
+          async get() {
+            const keys = (await idbAllKeys(idb)) || [];
+            const p = prefix + "/";
+            const matched = keys.filter((k) => typeof k === "string" && k.startsWith(p) && k.indexOf("/", p.length) === -1);
+            const docs = [];
+            for (const k of matched) {
+              const v = await idbTx(idb, "readonly", (st) => st.get(k));
+              if (v !== undefined) docs.push({ id: k.slice(p.length), _val: v, data: () => v });
+            }
+            if (qOpts.orderBy) {
+              const f = qOpts.orderBy, mult = qOpts.dir === "desc" ? -1 : 1;
+              docs.sort((a, b) => {
+                const av = a._val && a._val[f] != null ? a._val[f] : 0;
+                const bv = b._val && b._val[f] != null ? b._val[f] : 0;
+                return av < bv ? -mult : av > bv ? mult : 0;
+              });
+            }
+            const lim = qOpts.limit ? docs.slice(0, qOpts.limit) : docs;
+            return { docs: lim.map((d) => ({ id: d.id, data: d.data })) };
+          }
+        };
+      }
+      return { doc: docRef };
+    }
+
+    async function exportBackup() {
+      const idb = await openIdb();
+      const entries = {};
+      if (idb) {
+        const keys = (await idbAllKeys(idb)) || [];
+        for (const k of keys) {
+          const v = await idbTx(idb, "readonly", (st) => st.get(k));
+          if (v !== undefined) entries[k] = v;
+        }
+      }
+      return {
+        kind: "mpt-device-backup",
+        version: 1,
+        provider: "gemini-api",
+        exportedAt: new Date().toISOString(),
+        entries
+      };
+    }
+
+    async function importBackup(bundle) {
+      if (!bundle || bundle.kind !== "mpt-device-backup" || !bundle.entries || typeof bundle.entries !== "object") {
+        throw new Error("Invalid backup file");
+      }
+      const idb = await openIdb();
+      if (!idb) throw new Error("IndexedDB unavailable");
+      const keys = Object.keys(bundle.entries);
+      let count = 0;
+      for (const k of keys) {
+        const v = bundle.entries[k];
+        if (typeof k !== "string" || !k.startsWith("data/users/")) continue;
+        const clean = JSON.parse(JSON.stringify(v));
+        if (new TextEncoder().encode(JSON.stringify(clean)).length > MAX_REC_BYTES) continue;
+        await idbTx(idb, "readwrite", (st) => st.put(clean, k));
+        count++;
+      }
+      return count;
+    }
+
     const platform = {
       name: "gemini-api",
       brand: "Gemini",
@@ -451,7 +584,21 @@
       search: searchAdapter,
       download: downloadAdapter,
       limits: limitsFn,
-      async initStorage() { return { db: platform.db, user: platform.user }; },
+      exportBackup,
+      importBackup,
+      async initStorage() {
+        if (!platform.db) {
+          const idb = await openIdb();
+          if (idb) {
+            platform.db = makeIdbAdapter(idb);
+            platform.user = {
+              async id() { return "local-device"; },
+              async can() { return true; }
+            };
+          }
+        }
+        return { db: platform.db, user: platform.user };
+      },
       async init() {
         await limitsFn();
         return platform;
