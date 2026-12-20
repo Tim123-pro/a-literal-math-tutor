@@ -782,19 +782,21 @@
     const u = R && R.usage;
     if (!R || ((!u || (!u.calls && !u.saved)) && !R.reused)) { line.textContent = ""; return; }
     const k = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n));
-    line.textContent = (R.reused ? "Reused from History: no new Claude usage. " : "") +
-      (u && u.calls ? (R.reused ? "The first solve used about " : "Claude usage for this problem: about ") + k(u.tin) + " tokens in, " + k(u.tout) + " out, " + u.calls + " call" + (u.calls > 1 ? "s" : "") + "." : "") +
+    const brand = Platform.brand || "Claude";
+    line.textContent = (R.reused ? "Reused from History: no new " + brand + " usage. " : "") +
+      (u && u.calls ? (R.reused ? "The first solve used about " : brand + " usage for this problem: about ") + k(u.tin) + " tokens in, " + k(u.tout) + " out, " + u.calls + " call" + (u.calls > 1 ? "s" : "") + "." : "") +
       (u && u.saved ? " Saved by the engines and routing: about " + u.saved + " call" + (u.saved > 1 ? "s" : "") + "." : "");
   }
   function setStatus(text, isError) { el.status.textContent = text || ""; el.status.classList.toggle("error", !!isError); }
   function errorCopy(e) {
+    const brand = Platform.brand || "Claude";
     switch (e && e.code) {
-      case "not_granted": return "Claude wasn't allowed to run for this page. Reload and choose Allow to use it.";
+      case "not_granted": return brand + " wasn't allowed to run for this page. Reload and choose Allow to use it.";
       case "sampling_disabled": case "capability_disabled": case "not_declared": case "capability_removed":
-        return "Claude isn't available for this account here.";
+        return brand + " isn't available for this account here.";
       case "rate_limited": return "You've reached a usage limit. Wait a while, then press Build my path again.";
-      case "session_expired": return "Your Claude session expired. Sign in again, then retry.";
-      case "refused": return "Claude declined this request. Try rewording the problem.";
+      case "session_expired": return "Your " + brand + " session expired. Sign in again, then retry.";
+      case "refused": return brand + " declined this request. Try rewording the problem.";
       case "image_rejected": return "That image couldn't be used. Try a JPG or PNG under 20 MB.";
       case "images_unavailable": return "Photos can't be sent from this view. Type the problem instead.";
       case "prompt_too_large": return "The problem or background is too long. Shorten it and try again.";

@@ -472,15 +472,18 @@
   }
   (async () => {
     el.runBtn.disabled = true;
-    const hasClaude = !!(window.claude && window.claude.use);
     const saved = loadSaved().catch(() => {});
-    try { sample = hasClaude ? withRetry(await window.claude.use("sample")) : null; } catch (e) { sample = null; }
-    try { mcp = hasClaude ? await window.claude.use("mcp") : null; } catch (e) { mcp = null; }
-    try { downloads = hasClaude ? await window.claude.use("downloads") : null; } catch (e) { downloads = null; }
+    try { await Platform.init(); } catch (e) {}
+    sample = Platform.sample ? withRetry(Platform.sample) : null;
+    mcp = Platform.search || null;
+    downloads = Platform.download || null;
     if (!sample) {
       el.runBtn.disabled = true;
       setWebStatus("webStatusNeedsClaude");
-      setStatus("Open this page on claude.ai to solve problems with Claude. The example below still works.");
+      const brand = Platform.brand || "Claude";
+      setStatus(Platform.name === "claude"
+        ? "Open this page on claude.ai to solve problems with Claude. The example below still works."
+        : ("Connect to " + brand + " to solve problems. The example below still works."));
       document.querySelectorAll('[data-act="check"], [data-act="more"], .sect-btn, [data-act="gen"]').forEach((b) => (b.hidden = true));
       await saved;
       return;
@@ -497,16 +500,14 @@
     document.querySelectorAll('[data-act="check"], [data-act="more"], [data-act="gen"]').forEach((b) => (b.hidden = false));
     el.runBtn.disabled = false;
 
-    if (!mcp) {
+    if (!Platform.search || !Platform.search.available) {
       webReady = false;
       setWebStatus("webStatusUnavailable", true);
     } else {
       try {
-        const lt = await mcp.listTools(SEARCH_SERVER);
-        const srv = (lt.servers || []).find((s) => s.server === SEARCH_SERVER);
-        if (!srv) { webReady = false; setWebStatus("webStatusMissing", true); }
-        else if (srv.authStatus === "needs_reauth") { webReady = false; setWebStatus("webStatusReauth", true); }
-        else { webReady = true; setWebStatus("webStatusReady", false); }
+        const st = await Platform.search.status();
+        webReady = !!(st && st.ready);
+        setWebStatus((st && st.key) || "webStatusReady", !!(st && st.err));
       } catch (e) {
         webReady = true;
         setWebStatus("webStatusMaybe");

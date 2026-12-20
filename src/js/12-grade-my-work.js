@@ -101,7 +101,15 @@
   }
   function parseJsonTag(text, name) {
     const raw = tag(text, name) || "";
-    try { return JSON.parse(raw.replace(/^```(?:json)?|```$/g, "").trim()); } catch (e) { return null; }
+    if (!raw) return null;
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    try { return JSON.parse(cleaned); } catch (e) {}
+    // Accept surrounding prose inside the tag without inventing or altering JSON fields
+    const iObj = cleaned.indexOf("{"), jObj = cleaned.lastIndexOf("}");
+    const iArr = cleaned.indexOf("["), jArr = cleaned.lastIndexOf("]");
+    const trySlice = (i, j) => { if (i >= 0 && j > i) { try { return JSON.parse(cleaned.slice(i, j + 1)); } catch (e) {} } return null; };
+    if (iArr >= 0 && (iObj < 0 || iArr < iObj)) return trySlice(iArr, jArr) || trySlice(iObj, jObj);
+    return trySlice(iObj, jObj) || trySlice(iArr, jArr);
   }
   // Marks as the grader wrote them: 0.75, "0.75", "0,75" (Vietnamese decimal comma), "0,75đ". "0,75" used to read
   // as 0, so a part written that way lost its marks.
