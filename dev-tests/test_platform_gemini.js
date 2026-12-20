@@ -333,7 +333,7 @@ async function run() {
     console.log(`SCHEMA_METRICS tags=${TEST_KEYS.length} parse_fail_before=${failBefore}/${TEST_KEYS.length} (${Math.round(100 * failBefore / TEST_KEYS.length)}%) parse_fail_after=${failAfter}/${TEST_KEYS.length} (${Math.round(100 * failAfter / TEST_KEYS.length)}%)`);
     ok("structured output reduces parse failure rate from 100% -> 0% across all 13 schemas", failBefore === TEST_KEYS.length && failAfter === 0);
 
-    // Verify Claude adapter strips opts.schema cleanly (Rule 2)
+    // Verify Claude adapter strips Gemini-only opts (schema, __deep, __deepMain) cleanly (Rule 2)
     let claudeSeenOpts = null;
     const origWin = global.window;
     global.window = {
@@ -343,9 +343,65 @@ async function run() {
     };
     const Cl2 = loadAdapter(claudeSrc, null);
     await Cl2.init();
-    await Cl2.sample("hi", { effort: "low", schema: SCHEMAS.result });
+    await Cl2.sample("hi", { effort: "high", schema: SCHEMAS.result, __deep: true, __deepMain: true });
     global.window = origWin;
-    ok("claude adapter strips opts.schema before forwarding to window.claude", claudeSeenOpts && !("schema" in claudeSeenOpts) && claudeSeenOpts.effort === "low");
+    ok("claude adapter strips opts.schema, __deep, and __deepMain before forwarding to window.claude",
+      claudeSeenOpts && !("schema" in claudeSeenOpts) && !("__deep" in claudeSeenOpts) && !("__deepMain" in claudeSeenOpts) && claudeSeenOpts.effort === "high");
+
+    // 13. Job 31: Strongest available menu, user-picked model for main calls, light model for small jobs, max thinking for Deep
+    const j31Reqs = [];
+    const j31MenuSrv = http.createServer((req, res) => {
+      const chunks = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {};
+        j31Reqs.push({ url: req.url, body });
+        if (req.url === "/api/models") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          return res.end(JSON.stringify({
+            roles: {
+              best: { id: "gemini-3.1-pro-preview", name: "Gemini 3.1 Pro Preview", thinkingMode: "level", maxThinkingLevel: "high", inputTokenLimit: 1048576 },
+              default: { id: "gemini-3-flash", name: "Gemini 3 Flash", thinkingMode: "level", maxThinkingLevel: "high", inputTokenLimit: 1048576 },
+              quick: { id: "gemini-3.1-flash-lite", name: "Gemini 3.1 Flash-Lite", thinkingMode: "level", maxThinkingLevel: "high", inputTokenLimit: 1048576 }
+            },
+            strongest: { id: "gemini-3.1-pro-preview", name: "Gemini 3.1 Pro Preview", upgraded: true, notice: "đã chuyển sang gemini-3.1-pro-preview (mới hơn)" },
+            availableModels: [
+              { id: "gemini-3.1-pro-preview", name: "Gemini 3.1 Pro Preview", family: "pro", tier: "complex", thinkingMode: "level", maxThinkingLevel: "high", note: "Strongest Pro", noteVi: "Pro mạnh nhất" },
+              { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", family: "pro", tier: "complex", thinkingMode: "budget", maxThinkingBudget: 24576, note: "2.5 Pro", noteVi: "2.5 Pro" },
+              { id: "gemini-3-flash", name: "Gemini 3 Flash", family: "flash", tier: "default", thinkingMode: "level", maxThinkingLevel: "high", note: "Fast Flash", noteVi: "Flash nhanh" }
+            ],
+            inputTokenLimit: 1048576
+          }));
+        }
+        res.writeHead(200, { "Content-Type": "application/json", "X-Gemini-Model-Used": body.model === "strongest" ? "gemini-3.1-pro-preview" : body.model });
+        res.end(JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "OK" }] }, finishReason: "STOP" }],
+          usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 }
+        }));
+      });
+    });
+    await new Promise((r) => j31MenuSrv.listen(0, "127.0.0.1", r));
+    try {
+      const p31 = loadAdapter(geminiApiSrc, Object.assign({ apiBase: `http://127.0.0.1:${j31MenuSrv.address().port}` }, modelsCfg));
+      await p31.limits();
+      ok("Job 31: defaultModel is 'strongest' and Platform.models lists Strongest first + live allowed models",
+        p31.defaultModel === "strongest" && p31.models[0].id === "strongest" &&
+        p31.models[0].nameVi.includes("Mạnh nhất hiện có") &&
+        p31.models.map((m) => m.id).join(",") === "strongest,gemini-3.1-pro-preview,gemini-2.5-pro,gemini-3-flash");
+
+      // User picks gemini-2.5-pro for main Deep call + lightModel stays cheaper Flash for small jobs
+      await p31.sample("Main problem", { model: "gemini-2.5-pro", effort: "high", __deep: true, __deepMain: true });
+      const mainCall = j31Reqs[j31Reqs.length - 1];
+      await p31.sample("Small helper", Object.assign({}, p31.lightModel, { effort: "low" }));
+      const lightCall = j31Reqs[j31Reqs.length - 1];
+      ok("Job 31: user-picked Pro model handles main Deep call with maxThinking (24576), while lightModel routes small jobs to cheaper Flash",
+        p31.isBigModel("gemini-2.5-pro") === true && p31.isBigModel("gemini-3-flash") === false &&
+        mainCall.body.model === "gemini-2.5-pro" && mainCall.body.maxThinking === true && mainCall.body.deepMainSolve === true &&
+        mainCall.body.generationConfig.thinkingConfig.thinkingBudget === 24576 &&
+        lightCall.body.model === "gemini-3-flash" && !lightCall.body.maxThinking);
+    } finally {
+      j31MenuSrv.close();
+    }
 
   } finally {
     server.close();

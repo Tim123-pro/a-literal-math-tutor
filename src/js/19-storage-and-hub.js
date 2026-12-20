@@ -707,7 +707,8 @@
     if (av) av.textContent = "Math Path Tutor " + APP_VERSION + " · " + (uiVi() ? "Máy tính toán làm việc cùng Claude" : "Engines working with Claude");
     if (el.settingsToggle && el.settings) el.settingsToggle.textContent = el.settings.hidden ? uiL("Cài đặt", "Settings") : uiL("Ẩn cài đặt", "Hide settings");
     if (el.webStatus) setWebStatus(webStatusKey);
-    if (el.modelHint) { const m = modelInfo(); el.modelHint.textContent = uiVi() && MODEL_NOTE_VI[m.id] ? MODEL_NOTE_VI[m.id] : m.note; }
+    if (typeof renderModelChoice === "function") renderModelChoice();
+    else if (el.modelHint) { const m = modelInfo(); el.modelHint.textContent = uiVi() && (m.noteVi || MODEL_NOTE_VI[m.id]) ? (m.noteVi || MODEL_NOTE_VI[m.id]) : m.note; }
     document.querySelectorAll("[data-i18n-ph]").forEach((n) => uiSet(n, "placeholder", n.dataset.i18nPh));
     document.querySelectorAll("[data-i18n-aria]").forEach((n) => uiSet(n, "aria-label", n.dataset.i18nAria));
     document.querySelectorAll("[data-i18n-title]").forEach((n) => uiSet(n, "title", n.dataset.i18nTitle));   // e.g. the modes' notes (a tooltip, no line)

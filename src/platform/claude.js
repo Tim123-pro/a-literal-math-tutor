@@ -55,11 +55,13 @@
           try {
             const rawSample = hasClaude ? await window.claude.use("sample") : null;
             if (rawSample) {
-              // Strip Gemini-only opts.schema so Claude receives the exact same options object
+              // Strip Gemini-only opts (schema, __deep, __deepMain) so Claude receives the exact same options object
               const wrapped = (input, opts) => {
-                if (opts && Object.prototype.hasOwnProperty.call(opts, "schema")) {
+                if (opts && (Object.prototype.hasOwnProperty.call(opts, "schema") || Object.prototype.hasOwnProperty.call(opts, "__deep") || Object.prototype.hasOwnProperty.call(opts, "__deepMain"))) {
                   const clean = Object.assign({}, opts);
                   delete clean.schema;
+                  delete clean.__deep;
+                  delete clean.__deepMain;
                   return rawSample(input, clean);
                 }
                 return rawSample(input, opts);
