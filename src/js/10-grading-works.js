@@ -869,7 +869,7 @@
       const twice = !!(GW.ws.settings && GW.ws.settings.double);
       st.stage = twice ? gwL("Đang chấm hai lần độc lập…", "Grading twice, independently…") : gwL("Đang chấm…", "Grading…"); gwRender();
       const prompt = gwGradePrompt(test, st);
-      const one = () => sample(prompt, modelOptsFor(R0, { effort: "medium", cache: false }))
+      const one = () => sample(prompt, modelOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.gw_grade }))
         .then((res) => { const g = parseJsonTag(res.text, "grade"); if (!g || !Array.isArray(g.questions)) return null; const said = g.addressed_to_grader; const n = gwNormalise(test, g); n.addressed_to_grader = said; return n; })
         .catch((e) => { if (e && isPermanent(e.code)) throw e; return null; });
       const got = (await Promise.all(twice ? [one(), one()] : [one()])).filter(Boolean);
@@ -883,7 +883,7 @@
         // the marks are on screen meanwhile; the Keep / Use buttons wait (st.busy) until the adjudicator answers
         st.stage = gwL("Trọng tài đang xem " + disputes.length + " ý lệch nhau…", "Adjudicating " + disputes.length + " part(s) that differ…"); gwRender();
         try {
-          const res = await sample(gwAdjudicatePrompt(test, st, disputes), modelOptsFor(R0, { effort: "medium", cache: false }));
+          const res = await sample(gwAdjudicatePrompt(test, st, disputes), modelOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.adjudicate }));
           const v = parseJsonTag(res.text, "adjudicate");
           if (v) gwApplyAdjudication(st.result, v);
         } catch (e) { if (e && isPermanent(e.code)) st.result.double.adjFailed = true; }
@@ -925,7 +925,7 @@
       const gradedTranscriptKey = gwGradeTranscriptKey(st);
       const R0 = gwR(test, st);
       const before = st.result.total;
-      const res = await sample(gwFeedbackPrompt(test, st, fb), modelOptsFor(R0, { effort: "medium", cache: false }));
+      const res = await sample(gwFeedbackPrompt(test, st, fb), modelOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.gw_grade }));
       const g = parseJsonTag(res.text, "grade");
       if (!g || !Array.isArray(g.questions)) throw { code: "bad_output" };
       st.history = (st.history || []).concat([{ at: Date.now(), feedback: fb, before, after: null }]);
@@ -938,7 +938,7 @@
       gwCalibAdd(P.calib || (P.calib = { n: 0, mean: 0 }), before, st.result.total, Number(st.result.max) || gwTotalMax(test));
       if (remember) {
         st.stage = gwL("Đang ghi nhớ cách chấm của cô…", "Learning from your feedback…"); gwRender();
-        const rr = await sample(gwRulePrompt(fb, before, st.result.total, P), lightOptsFor(R0, { effort: "medium", cache: false }));
+        const rr = await sample(gwRulePrompt(fb, before, st.result.total, P), lightOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.rules }));
         const rules = parseJsonTag(rr.text, "rules");
         (Array.isArray(rules) ? rules : []).filter((x) => typeof x === "string" && x.trim()).slice(0, 4).forEach((text) => P.rules.push({ text: text.trim(), source: "feedback", at: Date.now() }));
       }
@@ -995,7 +995,7 @@
       if (notes.trim()) notes.split("\n").map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean).forEach((x) => rulesNew.push(x));
       let all = P.rules.map((r) => r.text).concat(rulesNew);
       if (all.length > 20) {
-        const mr = await sample(gwMergeRulesPrompt(all), lightOptsFor(R0, { effort: "medium", cache: false }));
+        const mr = await sample(gwMergeRulesPrompt(all), lightOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.rules }));
         const merged = parseJsonTag(mr.text, "rules");
         if (Array.isArray(merged) && merged.length) all = merged;
         P.rules = all.map((t) => ({ text: t, source: "merged", at: Date.now() }));

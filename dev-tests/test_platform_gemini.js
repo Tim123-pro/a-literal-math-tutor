@@ -168,6 +168,36 @@ async function run() {
         return res.end();
       }
 
+      // Job 25 structured output check: broken JSON when no responseSchema, valid JSON when responseSchema is sent
+      if (firstText.startsWith("SCHEMA_TEST:")) {
+        const tagKey = firstText.slice("SCHEMA_TEST:".length).trim();
+        const gc = body.generationConfig || {};
+        const hasSchema = gc.responseMimeType === "application/json" && gc.responseSchema && typeof gc.responseSchema === "object";
+        const VALID_BY_KEY = {
+          gw_grade: { questions: [{ q: "1", parts: [{ part: "", awarded: 2, max: 2 }] }], summary: "OK" },
+          student_grade: { parts: [{ part: "1", score: 10, max: 10 }], summary: "OK" },
+          result: { score: 1, verdict: "correct", feedback: "Good" },
+          practice: { levels: [{ level: "know", items: [{ q: "2+2?" }] }] },
+          rules: ["Check domain first"],
+          adjudicate: { parts: [{ q: "1", part: "", pick: "first", why: "Matches key" }] },
+          rubric: { total: 10, parts: [{ part: "1", marks: 10, items: [{ id: "a1", marks: 10, idea: "Solve" }] }] },
+          steps: [{ say: "x = 2", check: "alg" }],
+          lesson: { method: "AM-GM", why: "w", statement: "s", proof: "p", recognise: "r", examples: [{ q: "q", answer: "1", solution: "s" }], mistakes: "m", mini_check: [{ q: "q" }] },
+          homework: { items: [{ q: "2x=4", answer: "2", solution: "x=2" }] },
+          tags: ["domain_condition"],
+          hints: ["Step 1", "Step 2", "Step 3"],
+          explain: { good: true, feedback: "Clear" }
+        };
+        res.writeHead(200, { "Content-Type": "application/json" });
+        const replyText = hasSchema
+          ? JSON.stringify(VALID_BY_KEY[tagKey] || { ok: true })
+          : `<${tagKey}>{ "broken": true, trailing_comma: , \\bad }</${tagKey}>`;
+        return res.end(JSON.stringify({
+          candidates: [{ content: { parts: [{ text: replyText }] }, finishReason: "STOP" }],
+          usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 15 }
+        }));
+      }
+
       // Default plain answer (verifies thought filtering + image inlineData echo)
       const hasImg = (body.contents[0].parts || []).some((p) => p.inlineData && p.inlineData.mimeType === "image/png");
       res.writeHead(200, { "Content-Type": "application/json" });
@@ -287,6 +317,35 @@ async function run() {
     const fencedTag = "Intro\n<answer>\n```\nx = 3\n```\n</answer>\nOutro";
     ok("tag() unwraps fenced content cleanly", tag(fencedTag, "answer") === "x = 3" && lastTag(fencedTag, "answer") === "x = 3");
     ok("parseJsonTag remains strict on malformed JSON (returns null)", parseJsonTag("<grade>{not valid json</grade>", "grade") === null);
+
+    // 12. Job 25: Structured output schemas before vs after (fake Gemini returns broken JSON without schema, valid JSON with schema)
+    const schemasSrc = fs.readFileSync(path.join(ROOT, "src/js/00-schemas.js"), "utf8");
+    const SCHEMAS = new Function(schemasSrc + "\nreturn SCHEMAS;")();
+    const TEST_KEYS = ["gw_grade", "student_grade", "result", "practice", "rules", "adjudicate", "rubric", "steps", "lesson", "homework", "tags", "hints", "explain"];
+    let failBefore = 0, failAfter = 0;
+    for (const k of TEST_KEYS) {
+      const sc = SCHEMAS[k];
+      const rBefore = await P.sample("SCHEMA_TEST:" + k, {});
+      if (!parseJsonTag(rBefore.text, sc.tag)) failBefore++;
+      const rAfter = await P.sample("SCHEMA_TEST:" + k, { schema: sc });
+      if (!parseJsonTag(rAfter.text, sc.tag)) failAfter++;
+    }
+    console.log(`SCHEMA_METRICS tags=${TEST_KEYS.length} parse_fail_before=${failBefore}/${TEST_KEYS.length} (${Math.round(100 * failBefore / TEST_KEYS.length)}%) parse_fail_after=${failAfter}/${TEST_KEYS.length} (${Math.round(100 * failAfter / TEST_KEYS.length)}%)`);
+    ok("structured output reduces parse failure rate from 100% -> 0% across all 13 schemas", failBefore === TEST_KEYS.length && failAfter === 0);
+
+    // Verify Claude adapter strips opts.schema cleanly (Rule 2)
+    let claudeSeenOpts = null;
+    const origWin = global.window;
+    global.window = {
+      claude: {
+        use: async (cap) => cap === "sample" ? Object.assign(async (_in, opts) => { claudeSeenOpts = opts; return { text: "ok" }; }, { limits: async () => ({}) }) : null
+      }
+    };
+    const Cl2 = loadAdapter(claudeSrc, null);
+    await Cl2.init();
+    await Cl2.sample("hi", { effort: "low", schema: SCHEMAS.result });
+    global.window = origWin;
+    ok("claude adapter strips opts.schema before forwarding to window.claude", claudeSeenOpts && !("schema" in claudeSeenOpts) && claudeSeenOpts.effort === "low");
 
   } finally {
     server.close();

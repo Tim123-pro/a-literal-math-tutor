@@ -1047,11 +1047,31 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <ol class="stlist" id="selfTestList" hidden></ol>
       </div>
       <p class="hint-text" data-i18n="setAccountHint">Runs on your own Claude account. If your plan doesn't include the model you pick, the closest one answers and the page tells you. A run takes several minutes because every solution is checked and every theorem is built step by step.</p>
-      <div class="coach-actions" id="deviceBackupBar" hidden>
-        <button type="button" class="ghost small" id="deviceBackupBtn">Backup all (JSON)</button>
-        <label class="ghost small filebtn" for="deviceRestoreFile" id="deviceRestoreLbl">Restore (JSON)…</label>
-        <input type="file" id="deviceRestoreFile" accept="application/json,.json" hidden>
-        <span class="footnote" id="deviceBackupStatus" role="status" aria-live="polite"></span>
+      <div id="deviceBackupBar" hidden>
+        <div class="coach-actions">
+          <button type="button" class="ghost small" id="deviceBackupBtn">Backup all (JSON)</button>
+          <label class="ghost small filebtn" for="deviceRestoreFile" id="deviceRestoreLbl">Restore (JSON)…</label>
+          <input type="file" id="deviceRestoreFile" accept="application/json,.json" hidden>
+          <span class="footnote" id="deviceBackupStatus" role="status" aria-live="polite"></span>
+        </div>
+        <div class="mbar-row" id="deviceStorageMeter" hidden>
+          <span class="mbar"><span class="mbar-fill" id="deviceStorageFill"></span></span>
+          <span id="deviceStorageText"></span>
+          <span class="badge" id="devicePersistBadge" hidden></span>
+        </div>
+        <p class="footnote" id="deviceStorageWarn" style="color:var(--bad)" hidden></p>
+        <div class="coach-actions" id="deviceBackupReminder" hidden>
+          <span class="badge fixed" id="deviceBackupRemText"></span>
+          <button type="button" class="ghost small" id="deviceBackupRemBtn">Backup now</button>
+        </div>
+        <div class="card" id="deviceRestoreConfirm" hidden>
+          <p class="footnote" id="deviceRestorePrompt"></p>
+          <div class="coach-actions">
+            <button type="button" class="small" id="deviceRestoreOverwrite">Overwrite &amp; restore</button>
+            <button type="button" class="ghost small" id="deviceRestoreAddOnly">Add only new</button>
+            <button type="button" class="ghost small" id="deviceRestoreCancel">Cancel</button>
+          </div>
+        </div>
       </div>
       <p class="footnote" id="appVersion">Math Path Tutor 2.16.0</p>
     </div>
@@ -19973,7 +19993,25 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         if (_initP) return _initP;
         _initP = (async () => {
           const hasClaude = !!(typeof window !== "undefined" && window.claude && window.claude.use);
-          try { _sample = hasClaude ? await window.claude.use("sample") : null; } catch (e) { _sample = null; }
+          try {
+            const rawSample = hasClaude ? await window.claude.use("sample") : null;
+            if (rawSample) {
+              // Strip Gemini-only opts.schema so Claude receives the exact same options object
+              const wrapped = (input, opts) => {
+                if (opts && Object.prototype.hasOwnProperty.call(opts, "schema")) {
+                  const clean = Object.assign({}, opts);
+                  delete clean.schema;
+                  return rawSample(input, clean);
+                }
+                return rawSample(input, opts);
+              };
+              Object.keys(rawSample).forEach((k) => { wrapped[k] = typeof rawSample[k] === "function" ? rawSample[k].bind(rawSample) : rawSample[k]; });
+              ["json", "limits"].forEach((k) => { if (typeof rawSample[k] === "function") wrapped[k] = rawSample[k].bind(rawSample); });
+              _sample = wrapped;
+            } else {
+              _sample = null;
+            }
+          } catch (e) { _sample = null; }
           try { _mcp = hasClaude ? await window.claude.use("mcp") : null; } catch (e) { _mcp = null; }
           try { _downloads = hasClaude ? await window.claude.use("downloads") : null; } catch (e) { _downloads = null; }
           platform.sample = _sample;
@@ -20005,6 +20043,403 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
 
   const Platform = createPlatform(PLATFORM_MODELS_CONFIG);
+  // ---------- structured output schemas for JSON-in-tag replies (Job 25) ----------
+  // Passed via `opts.schema` to `sample(prompt, opts)`:
+  //   - Ignored/stripped by `src/platform/claude.js` (zero change to Claude build).
+  //   - Sent as `responseMimeType: "application/json"` + `responseSchema` by `src/platform/gemini-api.js`,
+  //     which wraps the returned valid JSON back into `<tag>...</tag>` transparently so callers stay unchanged.
+  const SCHEMA_ENGINE_TASK = {
+    type: "object",
+    nullable: true,
+    properties: {
+      kind: { type: "string" },
+      part: { type: "string" },
+      vars: { type: "array", items: { type: "string" } },
+      goal: { type: "string" },
+      equations: { type: "array", items: { type: "string" } },
+      given: { type: "array", items: { type: "string" } },
+      sense: { type: "string" },
+      want: { type: "string" },
+      param: { type: "string" },
+      claim: { type: "string" },
+      plain: { type: "string" }
+    }
+  };
+
+  const SCHEMA_PRACTICE_ITEM = {
+    type: "object",
+    properties: {
+      type: { type: "string" },
+      level: { type: "string" },
+      q: { type: "string" },
+      choices: { type: "array", items: { type: "string" } },
+      answer: { type: "string" },
+      why: { type: "string" },
+      marks: { type: "number" },
+      hints: { type: "array", items: { type: "string" } },
+      solution: { type: "string" },
+      guide: {
+        type: "array",
+        items: { type: "object", properties: { point: { type: "string" }, marks: { type: "number" } }, required: ["point", "marks"] }
+      },
+      engine: SCHEMA_ENGINE_TASK
+    },
+    required: ["q"]
+  };
+
+  const SCHEMAS = {
+    // 1. Grading Works paper grade (`10-grading-works.js`: 2 call sites)
+    gw_grade: {
+      tag: "grade",
+      schema: {
+        type: "object",
+        properties: {
+          addressed_to_grader: { type: "array", items: { type: "string" } },
+          questions: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                q: { type: "string" },
+                parts: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      part: { type: "string" },
+                      awarded: { type: "number" },
+                      max: { type: "number" },
+                      basis: { type: "string" },
+                      route: { type: "string" },
+                      reaches_goal: { type: "boolean" },
+                      corrected: { type: "string" },
+                      items: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            point: { type: "string" },
+                            awarded: { type: "number" },
+                            max: { type: "number" },
+                            where: { type: "string" },
+                            comment: { type: "string" }
+                          },
+                          required: ["awarded", "max"]
+                        }
+                      },
+                      mistakes: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            kind: { type: "string" },
+                            where: { type: "string" },
+                            what: { type: "string" }
+                          },
+                          required: ["what"]
+                        }
+                      }
+                    },
+                    required: ["part", "awarded"]
+                  }
+                }
+              },
+              required: ["q", "parts"]
+            }
+          },
+          summary: { type: "string" }
+        },
+        required: ["questions"]
+      }
+    },
+
+    // 2. Grade my work student grade (`12-grade-my-work.js`: 1 call site)
+    student_grade: {
+      tag: "grade",
+      schema: {
+        type: "object",
+        properties: {
+          parts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                part: { type: "string" },
+                max: { type: "number" },
+                score: { type: "number" },
+                direction: { type: "string" },
+                method: { type: "string" },
+                items: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      max: { type: "number" },
+                      awarded: { type: "number" },
+                      where: { type: "string" },
+                      comment: { type: "string" }
+                    },
+                    required: ["awarded", "max"]
+                  }
+                }
+              },
+              required: ["part", "score"]
+            }
+          },
+          errors: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                where: { type: "string" },
+                severity: { type: "string" },
+                what: { type: "string" },
+                fix: { type: "string" }
+              },
+              required: ["what"]
+            }
+          },
+          wordy: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                where: { type: "string" },
+                original: { type: "string" },
+                concise: { type: "string" }
+              }
+            }
+          },
+          summary: { type: "string" }
+        },
+        required: ["parts", "summary"]
+      }
+    },
+
+    // 3. Practice / lesson mini-check / homework item grading (`11-practice.js`, `23-lessons.js`, `25-homework.js`: 3 call sites)
+    result: {
+      tag: "result",
+      schema: {
+        type: "object",
+        properties: {
+          score: { type: "number" },
+          verdict: { type: "string", enum: ["correct", "partial", "wrong"] },
+          final_answer: { type: "string" },
+          feedback: { type: "string" },
+          missing: { type: "array", items: { type: "string" } },
+          wrong_line: { type: "string" },
+          fix: { type: "string" },
+          next_step: { type: "string" }
+        },
+        required: ["score", "verdict", "feedback"]
+      }
+    },
+
+    // 4. Practice set generation (`11-practice.js`: 1 call site)
+    practice: {
+      tag: "practice",
+      schema: {
+        type: "object",
+        properties: {
+          levels: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                level: { type: "string" },
+                items: { type: "array", items: SCHEMA_PRACTICE_ITEM }
+              },
+              required: ["level", "items"]
+            }
+          }
+        },
+        required: ["levels"]
+      }
+    },
+
+    // 4b. Practice item repair (`11-practice.js`: 1 call site)
+    practice_repair: {
+      tag: "practice",
+      schema: {
+        type: "object",
+        properties: {
+          items: { type: "array", items: SCHEMA_PRACTICE_ITEM }
+        },
+        required: ["items"]
+      }
+    },
+
+    // 5. Teacher grading rules list (`10-grading-works.js`: 2 call sites)
+    rules: {
+      tag: "rules",
+      schema: {
+        type: "array",
+        items: { type: "string" }
+      }
+    },
+
+    // 6. Double-grading adjudicator (`10-grading-works.js`: 1 call site)
+    adjudicate: {
+      tag: "adjudicate",
+      schema: {
+        type: "object",
+        properties: {
+          parts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                q: { type: "string" },
+                part: { type: "string" },
+                pick: { type: "string", enum: ["first", "second", "unsure"] },
+                why: { type: "string" }
+              },
+              required: ["q", "part", "pick", "why"]
+            }
+          }
+        },
+        required: ["parts"]
+      }
+    },
+
+    // 7. Mark scheme / rubric (`12-grade-my-work.js`: 1 call site)
+    rubric: {
+      tag: "rubric",
+      schema: {
+        type: "object",
+        properties: {
+          total: { type: "number" },
+          parts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                part: { type: "string" },
+                marks: { type: "number" },
+                items: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      marks: { type: "number" },
+                      idea: { type: "string" }
+                    },
+                    required: ["id", "marks", "idea"]
+                  }
+                }
+              },
+              required: ["part", "marks", "items"]
+            }
+          }
+        },
+        required: ["total", "parts"]
+      }
+    },
+
+    // 8. Step-by-step claim breakdown (`15-step-check.js`: called on every Normal/Deep/Grade/Lesson run when !wantFigure)
+    steps: {
+      tag: "steps",
+      schema: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            part: { type: "string" },
+            say: { type: "string" },
+            check: { type: "string", enum: ["geo", "alg", "none"] },
+            pred: { type: "string" },
+            task: SCHEMA_ENGINE_TASK
+          },
+          required: ["say", "check"]
+        }
+      }
+    },
+
+    // 9. Personalized 7-section lesson (`23-lessons.js`: 1 call site)
+    lesson: {
+      tag: "lesson",
+      schema: {
+        type: "object",
+        properties: {
+          method: { type: "string" },
+          prereqs: { type: "array", items: { type: "string" } },
+          why: { type: "string" },
+          statement: { type: "string" },
+          statement_engine: SCHEMA_ENGINE_TASK,
+          proof: { type: "string" },
+          recognise: { type: "string" },
+          examples: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                level: { type: "string" },
+                q: { type: "string" },
+                answer: { type: "string" },
+                solution: { type: "string" },
+                engine: SCHEMA_ENGINE_TASK
+              },
+              required: ["q", "answer", "solution"]
+            }
+          },
+          mistakes: { type: "string" },
+          mini_check: { type: "array", items: SCHEMA_PRACTICE_ITEM }
+        },
+        required: ["method", "why", "statement", "proof", "recognise", "examples", "mistakes", "mini_check"]
+      }
+    },
+
+    // 10. Batched homework generation (`25-homework.js`: 1 call site)
+    homework: {
+      tag: "homework",
+      schema: {
+        type: "object",
+        properties: {
+          items: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                slot: { type: "number" },
+                level: { type: "string" },
+                marks: { type: "number" },
+                q: { type: "string" },
+                hints: { type: "array", items: { type: "string" } },
+                answer: { type: "string" },
+                solution: { type: "string" },
+                engine: SCHEMA_ENGINE_TASK
+              },
+              required: ["q", "answer", "solution"]
+            }
+          }
+        },
+        required: ["items"]
+      }
+    },
+
+    // Bonus lightweight JSON callers (`24-mistakes.js`, `26-homework-hints.js`)
+    tags: {
+      tag: "tags",
+      schema: { type: "array", items: { type: "string" } }
+    },
+    hints: {
+      tag: "hints",
+      schema: { type: "array", items: { type: "string" } }
+    },
+    explain: {
+      tag: "explain",
+      schema: {
+        type: "object",
+        properties: {
+          good: { type: "boolean" },
+          feedback: { type: "string" }
+        },
+        required: ["good", "feedback"]
+      }
+    }
+  };
   // ---------- model choice ----------
   const APP_VERSION = "2.19.0";   // shown in Settings; see CHANGELOG.md (2.19.0: personalized lessons, learner model, homework, mistake drills, teacher assignments)
   const MODELS = Platform.models;
@@ -22142,7 +22577,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 
   // Every Claude call goes through this. An empty answer (usually all the budget went on thinking)
   // is retried with less effort; a dropped connection is retried once after a short wait.
-  const NO_RETRY = ["cancelled", "not_granted", "sampling_disabled", "capability_disabled", "not_declared", "capability_removed", "rate_limited", "session_expired", "refused", "image_rejected", "images_unavailable", "prompt_too_large", "tools_unavailable"];
+  const NO_RETRY = ["cancelled", "not_granted", "sampling_disabled", "capability_disabled", "not_declared", "capability_removed", "rate_limited", "session_expired", "refused", "image_rejected", "images_unavailable", "prompt_too_large", "tools_unavailable", "offline"];
   const LOWER = { max: "high", xhigh: "high", high: "medium", medium: "low", low: "low" };
   // Calls made outside a run (the Grading works page) report their usage to a sink registered under their id.
   const USAGE_SINKS = new Map();
@@ -22207,6 +22642,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       case "image_rejected": return "That image couldn't be used. Try a JPG or PNG under 20 MB.";
       case "images_unavailable": return "Photos can't be sent from this view. Type the problem instead.";
       case "prompt_too_large": return "The problem or background is too long. Shorten it and try again.";
+      case "offline": return (typeof uiVi === "function" && uiVi())
+        ? "Cần mạng để hỏi " + brand + " (bài đã lưu và engine kiểm chứng vẫn hoạt động ngoại tuyến)."
+        : brand + " needs an internet connection (saved pages and local engines still work offline).";
       case "empty_completion": return "Claude thought for a long time but didn't write an answer, even after two more tries with less effort. Press Build my path to try again; a lighter model (Settings) or Fast mode often gets through.";
       default: return "Couldn't reach Claude. What finished is kept; press Build my path to try again.";
     }
@@ -22220,6 +22658,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       case "not_in_manifest": case "approval_required": case "not_granted": return "Web search wasn't allowed for this page, so the solution was found without it.";
       case "blocked_by_policy": return "Your organization blocks this search tool, so the solution was found without it.";
       case "server_unavailable": return "The search service didn't answer, so the solution was found without it.";
+      case "offline": return (typeof uiVi === "function" && uiVi()) ? "Đang ngoại tuyến nên không tìm kiếm web được." : "You are offline, so web search isn't available.";
       default: return "Web search failed, so the solution was found without it.";
     }
   }
@@ -25604,11 +26043,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "let py = null, OWN = null, CACHE = null, geoP = null, algP = null, total = 0, fromCache = 0;",
     "const realFetch = self.fetch.bind(self);",
     "const note = (m) => self.postMessage(Object.assign({ note: true, bytes: total, cached: fromCache }, m));",
-    "const CACHE_NAME = 'mpt-engine-pyodide-0.29.5';",
-    "// files of an older Pyodide are never used again: free the space they take",
-    "async function openCache() { try { CACHE = await caches.open(CACHE_NAME); (await caches.keys()).forEach((k) => { if (k.startsWith('mpt-engine-pyodide-') && k !== CACHE_NAME) caches.delete(k); }); } catch (e) { CACHE = null; } }",
+    "let CACHE_NAME = 'mpt-engine-pyodide-0.29.5';",
+    "// files of an older Pyodide (or older app version when sharing the PWA cache) are never used again: free the space they take",
+    "async function openCache(name) { if (name) CACHE_NAME = name; try { CACHE = await caches.open(CACHE_NAME); const isApp = CACHE_NAME.startsWith('mpt-app-v'); (await caches.keys()).forEach((k) => { if ((k.startsWith('mpt-engine-pyodide-') || (isApp && k.startsWith('mpt-app-v'))) && k !== CACHE_NAME) caches.delete(k); }); } catch (e) { CACHE = null; } }",
     "async function fetchOwn(url, o) {",
-    "  if (CACHE && !/pyodide-lock\\.json$/.test(url)) { try { const hit = await CACHE.match(url); if (hit) { const n = Number(hit.headers.get('content-length') || 0); total += n; fromCache += n; note({}); return hit; } } catch (e) {} }",
+    "  const cacheLock = CACHE_NAME.startsWith('mpt-app-v');",
+    "  if (CACHE && (cacheLock || !/pyodide-lock\\.json$/.test(url))) { try { const hit = await CACHE.match(url); if (hit) { const n = Number(hit.headers.get('content-length') || 0); total += n; fromCache += n; note({}); return hit; } } catch (e) {} }",
     "  let lastErr = null;",
     "  for (let attempt = 0; attempt < 3; attempt++) {",
     "    const ac = new AbortController(); let last = Date.now(), got = 0;",
@@ -25619,7 +26059,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "      const reader = r.body.getReader(); const chunks = [];",
     "      for (;;) { const x = await reader.read(); if (x.done) break; chunks.push(x.value); got += x.value.length; total += x.value.length; last = Date.now(); if (chunks.length % 16 === 0) note({}); }",
     "      clearInterval(watch); note({});",
-    "      const type = /\\.(whl|zip)\\.wasm$/.test(url) ? 'application/octet-stream' : /\\.wasm$/.test(url) ? 'application/wasm' : /\\.json$/.test(url) ? 'application/json' : (r.headers.get('content-type') || 'application/octet-stream');",
+    "      const type = /\\.(whl|zip)\\.wasm$/.test(url) ? 'application/octet-stream' : /\\.wasm$/.test(url) ? 'application/wasm' : /\\.json$/.test(url) ? 'application/json' : /\\.js$/.test(url) ? 'application/javascript' : (r.headers.get('content-type') || 'application/octet-stream');",
     "      const blob = new Blob(chunks, { type });",
     "      const resp = new Response(blob, { status: 200, headers: { 'Content-Type': type, 'Content-Length': String(blob.size) } });",
     "      if (CACHE) { try { await CACHE.put(url, resp.clone()); } catch (e) {} }",
@@ -25627,6 +26067,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "    } catch (err) { clearInterval(watch); total -= got; lastErr = err; note({ retry: url.split('/').pop() }); }",
     "  }",
     "  throw new Error('download stalled: ' + url.split('/').pop() + ' (' + String((lastErr && lastErr.message) || lastErr) + ')');",
+    "}",
+    "async function loadCachedScript(url) {",
+    "  const r = await fetchOwn(url);",
+    "  if (!r.ok) throw new Error(url.split('/').pop() + ' did not download (' + r.status + ')');",
+    "  const blobUrl = URL.createObjectURL(new Blob([await r.text()], { type: 'application/javascript' }));",
+    "  try { importScripts(blobUrl); } finally { URL.revokeObjectURL(blobUrl); }",
     "}",
     "// The artifact review refuses archives, so the page ships none: each archive Pyodide asks for (the standard",
     "// library zip, the numpy and SymPy wheels) is rebuilt here from its text files (one JSON bundle) and its",
@@ -25669,14 +26115,19 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "  return new Response(blob, { status: 200, headers: { 'Content-Type': 'application/zip', 'Content-Length': String(blob.size) } });",
     "}",
     "self.fetch = (u, o) => { const s = typeof u === 'string' ? u : (u && u.url) || String(u); if (OWN && s.startsWith(OWN)) return /\\.(whl|zip)$/.test(s) ? rebuildArchive(s, o) : fetchOwn(s, o); return realFetch(u, o); };",
-    "async function initGeo(files, bases) {",
-    "  await openCache();",
+    "async function initGeo(files, bases, cacheName) {",
+    "  await openCache(cacheName);",
     "  const errs = [];",
     "  for (const base of bases) {",
     "    OWN = base.indexOf('cdn.jsdelivr') >= 0 ? null : base;",
     "    try {",
     "      note({ step: 'python' });",
-    "      importScripts(base + 'pyodide.js');",
+    "      if (OWN && CACHE && CACHE_NAME.startsWith('mpt-app-v')) {",
+    "        if (typeof loadPyodide !== 'function') await loadCachedScript(base + 'pyodide.js');",
+    "        if (typeof _createPyodideModule !== 'function') await loadCachedScript(base + 'pyodide.asm.js');",
+    "      } else {",
+    "        importScripts(base + 'pyodide.js');",
+    "      }",
     "      py = await loadPyodide({ indexURL: base });",
     "      note({ step: 'numpy' });",
     "      const nerr = []; await py.loadPackage(['numpy'], { errorCallback: (m) => nerr.push(String(m)) });",
@@ -25698,10 +26149,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     "  py.runPython('import alg_runner');",
     "}",
     "self.onmessage = async (e) => {",
-    "  const { id, type, stage, files, bases, module, job } = e.data;",
+    "  const { id, type, stage, files, bases, cacheName, module, job } = e.data;",
     "  try {",
     "    if (type === 'init') {",
-    "      geoP = geoP || initGeo(files, bases); await geoP;",
+    "      geoP = geoP || initGeo(files, bases, cacheName); await geoP;",
     "      if (stage === 'alg') { algP = algP || initAlg().catch((er) => { algP = null; throw er; }); await algP; }",
     "      self.postMessage({ id, ok: true, cached: fromCache, bytes: total }); return;",
     "    }",
@@ -25777,7 +26228,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         this.stageState[stage] = "loading"; showEngineLoad();
         const payload = {};
         GEO_FILES.concat(ALG_FILES).forEach((f) => { payload[f] = q('script[data-pyfile="' + f + '"]').textContent; });
-        const p = this.call({ type: "init", stage, files: payload, bases: pyodideBases() }, STALL_MS, stage)
+        const cacheName = (typeof Platform !== "undefined" && Platform && Platform.cachePrefix && typeof APP_VERSION === "string") ? (Platform.cachePrefix + APP_VERSION) : "";
+        const p = this.call({ type: "init", stage, files: payload, bases: pyodideBases(), cacheName }, STALL_MS, stage)
           .then(() => { this.stageState[stage] = "ready"; showEngineLoad(); })
           .catch((e) => {
             if (this.stageState[stage] !== "failed") {
@@ -27177,7 +27629,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const twice = !!(GW.ws.settings && GW.ws.settings.double);
       st.stage = twice ? gwL("Đang chấm hai lần độc lập…", "Grading twice, independently…") : gwL("Đang chấm…", "Grading…"); gwRender();
       const prompt = gwGradePrompt(test, st);
-      const one = () => sample(prompt, modelOptsFor(R0, { effort: "medium", cache: false }))
+      const one = () => sample(prompt, modelOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.gw_grade }))
         .then((res) => { const g = parseJsonTag(res.text, "grade"); if (!g || !Array.isArray(g.questions)) return null; const said = g.addressed_to_grader; const n = gwNormalise(test, g); n.addressed_to_grader = said; return n; })
         .catch((e) => { if (e && isPermanent(e.code)) throw e; return null; });
       const got = (await Promise.all(twice ? [one(), one()] : [one()])).filter(Boolean);
@@ -27191,7 +27643,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         // the marks are on screen meanwhile; the Keep / Use buttons wait (st.busy) until the adjudicator answers
         st.stage = gwL("Trọng tài đang xem " + disputes.length + " ý lệch nhau…", "Adjudicating " + disputes.length + " part(s) that differ…"); gwRender();
         try {
-          const res = await sample(gwAdjudicatePrompt(test, st, disputes), modelOptsFor(R0, { effort: "medium", cache: false }));
+          const res = await sample(gwAdjudicatePrompt(test, st, disputes), modelOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.adjudicate }));
           const v = parseJsonTag(res.text, "adjudicate");
           if (v) gwApplyAdjudication(st.result, v);
         } catch (e) { if (e && isPermanent(e.code)) st.result.double.adjFailed = true; }
@@ -27233,7 +27685,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const gradedTranscriptKey = gwGradeTranscriptKey(st);
       const R0 = gwR(test, st);
       const before = st.result.total;
-      const res = await sample(gwFeedbackPrompt(test, st, fb), modelOptsFor(R0, { effort: "medium", cache: false }));
+      const res = await sample(gwFeedbackPrompt(test, st, fb), modelOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.gw_grade }));
       const g = parseJsonTag(res.text, "grade");
       if (!g || !Array.isArray(g.questions)) throw { code: "bad_output" };
       st.history = (st.history || []).concat([{ at: Date.now(), feedback: fb, before, after: null }]);
@@ -27246,7 +27698,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       gwCalibAdd(P.calib || (P.calib = { n: 0, mean: 0 }), before, st.result.total, Number(st.result.max) || gwTotalMax(test));
       if (remember) {
         st.stage = gwL("Đang ghi nhớ cách chấm của cô…", "Learning from your feedback…"); gwRender();
-        const rr = await sample(gwRulePrompt(fb, before, st.result.total, P), lightOptsFor(R0, { effort: "medium", cache: false }));
+        const rr = await sample(gwRulePrompt(fb, before, st.result.total, P), lightOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.rules }));
         const rules = parseJsonTag(rr.text, "rules");
         (Array.isArray(rules) ? rules : []).filter((x) => typeof x === "string" && x.trim()).slice(0, 4).forEach((text) => P.rules.push({ text: text.trim(), source: "feedback", at: Date.now() }));
       }
@@ -27303,7 +27755,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (notes.trim()) notes.split("\n").map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean).forEach((x) => rulesNew.push(x));
       let all = P.rules.map((r) => r.text).concat(rulesNew);
       if (all.length > 20) {
-        const mr = await sample(gwMergeRulesPrompt(all), lightOptsFor(R0, { effort: "medium", cache: false }));
+        const mr = await sample(gwMergeRulesPrompt(all), lightOptsFor(R0, { effort: "medium", cache: false, schema: SCHEMAS.rules }));
         const merged = parseJsonTag(mr.text, "rules");
         if (Array.isArray(merged) && merged.length) all = merged;
         P.rules = all.map((t) => ({ text: t, source: "merged", at: Date.now() }));
@@ -28186,7 +28638,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (P.busy || !R.solutionFinal) return;
     P.busy = "make"; P.error = ""; renderPractice(R);
     try {
-      const res = await sample(practicePrompt(R.ctx), modelOptsFor(R, { effort: "medium", cache: false }));
+      const res = await sample(practicePrompt(R.ctx), modelOptsFor(R, { effort: "medium", cache: false, schema: SCHEMAS.practice }));
       const set = parseJsonTag(res.text, "practice");
       if (!set || !Array.isArray(set.levels)) throw { code: "bad_output" };
       // check every computable answer key (free-response AND computational MCQ) with the engine;
@@ -28231,7 +28683,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
             "",
             "Write in " + R.ctx.lang + ". OUTPUT only: <practice>{\"items\": [ ... same item JSON schema, one per rejected item in order ... ]}</practice>"
           ].join("\n");
-          const fixRes = await sample(fixPrompt, lightOptsFor(R, { effort: "medium", cache: false }));
+          const fixRes = await sample(fixPrompt, lightOptsFor(R, { effort: "medium", cache: false, schema: SCHEMAS.practice_repair }));
           const fixed = parseJsonTag(fixRes.text, "practice");
           if (fixed && Array.isArray(fixed.items)) {
             const repls = fixed.items.slice(0, wrongList.length).filter((x) => x && typeof x === "object");
@@ -28264,7 +28716,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (A.busy || (!String(A.text || "").trim() && !files.length)) return;
     A.busy = true; renderPractice(R);
     try {
-      const opts = files.length ? modelOptsFor(R, { effort: "low", images: files, cache: false }) : lightOptsFor(R, { effort: "medium", cache: false });
+      const opts = files.length ? modelOptsFor(R, { effort: "low", images: files, cache: false, schema: SCHEMAS.result }) : lightOptsFor(R, { effort: "medium", cache: false, schema: SCHEMAS.result });
       const res = await sample(practiceGradePrompt(R.ctx, item, String(A.text || "").trim()), opts);
       const g = parseJsonTag(res.text, "result");
       if (!g) throw { code: "bad_output" };
@@ -28800,7 +29252,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       G.transcript = numbered;
       const needRubric = !G.rubric || markNum(G.rubric.total) !== max;
       G.busy = needRubric ? "rubric" : "check"; renderGrade(R);
-      const rubricJob = needRubric ? sample(rubricPrompt(R.ctx, max), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false })).then((res) => {
+      const rubricJob = needRubric ? sample(rubricPrompt(R.ctx, max), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false, schema: SCHEMAS.rubric })).then((res) => {
         const rb = parseJsonTag(res.text, "rubric");
         if (!rb || !Array.isArray(rb.parts) || !rb.parts.length) throw { code: "bad_output" };
         rb.total = max;
@@ -28811,7 +29263,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const [rb, steps] = await Promise.all([rubricJob, stepsJob]);
       G.rubric = rb; G.max = max; G.steps = steps;
       G.busy = "grade"; renderGrade(R);
-      const res2 = await sample(gradePrompt(R.ctx, G), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false }));
+      const res2 = await sample(gradePrompt(R.ctx, G), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false, schema: SCHEMAS.student_grade }));
       const gr = parseJsonTag(res2.text, "grade");
       if (!gr || !Array.isArray(gr.parts)) throw { code: "bad_output" };
       G.result = normaliseGrade(gr, G.rubric);
@@ -29939,7 +30391,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const wantFigure = !fig && looksGeometric(ctx);
     let steps;
     try {
-      const res = await (ask || sample)(stepsPrompt(ctx, solution, fig ? Object.keys(fig.coords) : [], wantFigure, student), lightOptsFor(R, { effort: "medium", signal, cache: false }));
+      const res = await (ask || sample)(stepsPrompt(ctx, solution, fig ? Object.keys(fig.coords) : [], wantFigure, student), lightOptsFor(R, Object.assign({ effort: "medium", signal, cache: false }, !wantFigure ? { schema: SCHEMAS.steps } : {})));
       steps = parseSteps(res.text);
       if (wantFigure) {
         const fx = tag(res.text, "figure");
@@ -31757,8 +32209,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         this.warn("Your Claude account can't save here, so history is saved in this browser only.");
         return true;
       }
-      // a refused record (too large, or the account is full) is reported; saving carries on for everything else
-      if (e && e.code === "quota_exceeded") this.warn(STORE_FULL_ACCOUNT);
+      // a refused record (too large, or storage is full) is reported; saving carries on for everything else
+      if (e && e.code === "quota_exceeded") this.warn(Platform.name === "claude" ? STORE_FULL_ACCOUNT : STORE_FULL_BROWSER);
       else if (e && e.code === "invalid_argument") this.warn(STORE_TOO_LARGE);
       return false;
     },
@@ -31949,6 +32401,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   function storeText(msg) {
     const VI = {
       "Saved to your Claude account, visible only to you.": "Đã lưu vào tài khoản Claude của bạn, chỉ bạn xem được.",
+      "Saved on this device (IndexedDB), visible only to you.": "Đã lưu trên thiết bị này (IndexedDB), chỉ bạn xem được.",
       "Saved in this browser only.": "Chỉ lưu trong trình duyệt này.",
       "History can't be saved in this view.": "Không lưu được lịch sử ở chế độ xem này.",
       "Your Claude account can't save here, so history is saved in this browser only.": "Tài khoản Claude không lưu được ở đây, nên lịch sử chỉ lưu trong trình duyệt này.",
@@ -32860,14 +33313,119 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   if (q("#hwDueDate")) q("#hwDueDate").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.dueDate = q("#hwDueDate").value; });
   if (typeof Platform !== "undefined" && Platform && typeof Platform.exportBackup === "function" && q("#deviceBackupBar")) {
     q("#deviceBackupBar").hidden = false;
+    let pendingRestore = null;
+    let lastStorageStat = null;
+    const fmtBytes = (b) => {
+      if (b == null || !isFinite(b)) return "?";
+      if (b < 1024) return b + " B";
+      if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+      if (b < 1073741824) return (b / 1048576).toFixed(1) + " MB";
+      return (b / 1073741824).toFixed(2) + " GB";
+    };
+    const fmtBackupDate = (iso) => {
+      if (!iso) return uiL("không rõ ngày", "unknown date");
+      try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso);
+        return d.toLocaleString(uiVi() ? "vi-VN" : "en-US", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+      } catch (e) { return String(iso); }
+    };
+    const renderRestoreConfirm = () => {
+      const box = q("#deviceRestoreConfirm"), pr = q("#deviceRestorePrompt");
+      if (!box) return;
+      if (!pendingRestore) { box.hidden = true; return; }
+      const { info } = pendingRestore;
+      const dt = fmtBackupDate(info.exportedAt);
+      if (pr) {
+        pr.textContent = uiVi()
+          ? "Bản sao lưu ngày " + dt + ": Khôi phục sẽ ghi đè " + info.overwriteCount + " mục trùng tên, thêm " + info.newCount + " mục mới. Tiếp tục?"
+          : "Backup from " + dt + ": Restore will overwrite " + info.overwriteCount + " existing record(s) and add " + info.newCount + " new record(s). Continue?";
+      }
+      box.hidden = false;
+    };
+    const renderStorageMeter = (st) => {
+      lastStorageStat = st || lastStorageStat;
+      const row = q("#deviceStorageMeter"), fill = q("#deviceStorageFill"), txt = q("#deviceStorageText");
+      const badge = q("#devicePersistBadge"), warn = q("#deviceStorageWarn");
+      if (!row || !lastStorageStat) return;
+      const s = lastStorageStat;
+      if (s.usage != null && s.quota != null) {
+        row.hidden = false;
+        const pct = s.pct != null ? s.pct : 0;
+        if (fill) {
+          fill.style.width = Math.min(100, Math.max(pct > 0 ? 2 : 0, pct)) + "%";
+          fill.className = "mbar-fill " + (s.highUsage ? "low" : pct >= 50 ? "mid" : "good");
+        }
+        if (txt) {
+          txt.textContent = uiVi()
+            ? "Dung lượng đã dùng: " + fmtBytes(s.usage) + " / " + fmtBytes(s.quota) + " (" + pct + "%)"
+            : "Storage used: " + fmtBytes(s.usage) + " / " + fmtBytes(s.quota) + " (" + pct + "%)";
+        }
+      } else if (s.persisted != null) {
+        row.hidden = false;
+        if (txt) txt.textContent = uiVi() ? "Bộ nhớ trên thiết bị" : "Device storage";
+      }
+      if (badge) {
+        if (s.persisted === true) {
+          badge.hidden = false;
+          badge.className = "badge ok";
+          badge.textContent = uiVi() ? "Lưu bền vững: đã cấp" : "Persistent storage: granted";
+        } else if (s.persisted === false) {
+          badge.hidden = false;
+          badge.className = "badge fixed";
+          badge.textContent = uiVi() ? "Lưu bền vững: chưa cấp" : "Persistent storage: not granted";
+        } else {
+          badge.hidden = true;
+        }
+      }
+      if (warn) {
+        if (s.highUsage) {
+          warn.hidden = false;
+          warn.textContent = uiVi()
+            ? "Cảnh báo: bộ nhớ đã dùng trên 80%. Nên sao lưu và xóa bớt bài cũ để tránh mất dữ liệu."
+            : "Warning: storage usage is above 80%. Back up your data and delete old items to avoid data loss.";
+        } else {
+          warn.hidden = true;
+          warn.textContent = "";
+        }
+      }
+    };
+    const refreshStorageMeter = async (requestPersist) => {
+      if (typeof Platform.storageStatus !== "function") return;
+      try { renderStorageMeter(await Platform.storageStatus({ requestPersist: !!requestPersist })); } catch (e) {}
+    };
+    const refreshBackupReminder = () => {
+      const box = q("#deviceBackupReminder"), txt = q("#deviceBackupRemText");
+      if (!box || typeof Platform.backupReminderStatus !== "function") return;
+      const r = Platform.backupReminderStatus();
+      if (!r || !r.needed) { box.hidden = true; return; }
+      const detail = r.overdueWrites
+        ? uiL(r.writesSinceBackup + " mục mới chưa sao lưu", r.writesSinceBackup + " new record(s) since last backup")
+        : uiL(r.daysSince + " ngày chưa sao lưu", r.daysSince + " day(s) without a backup");
+      if (txt) txt.textContent = uiL("Nên sao lưu dữ liệu (" + detail + ")", "Time to back up your data (" + detail + ")");
+      box.hidden = false;
+    };
     const syncBackupLabels = () => {
       const vi = uiVi();
       if (q("#deviceBackupBtn")) q("#deviceBackupBtn").textContent = vi ? "Sao lưu toàn bộ (JSON)" : "Backup all (JSON)";
       if (q("#deviceRestoreLbl")) q("#deviceRestoreLbl").textContent = vi ? "Khôi phục (JSON)…" : "Restore (JSON)…";
+      if (q("#deviceBackupRemBtn")) q("#deviceBackupRemBtn").textContent = vi ? "Sao lưu ngay" : "Backup now";
+      if (q("#deviceRestoreOverwrite")) q("#deviceRestoreOverwrite").textContent = vi ? "Ghi đè & khôi phục" : "Overwrite & restore";
+      if (q("#deviceRestoreAddOnly")) q("#deviceRestoreAddOnly").textContent = vi ? "Chỉ thêm mục mới" : "Add only new";
+      if (q("#deviceRestoreCancel")) q("#deviceRestoreCancel").textContent = vi ? "Hủy" : "Cancel";
+      renderRestoreConfirm();
+      renderStorageMeter();
+      refreshBackupReminder();
     };
     syncBackupLabels();
     if (el.lang) el.lang.addEventListener("change", syncBackupLabels);
-    q("#deviceBackupBtn").addEventListener("click", async () => {
+    if (typeof Platform.onStorageChange === "function") {
+      Platform.onStorageChange(() => { refreshBackupReminder(); refreshStorageMeter(false); });
+    }
+    if (q("#settingsToggle")) q("#settingsToggle").addEventListener("click", () => { refreshStorageMeter(false); refreshBackupReminder(); });
+    refreshStorageMeter(true);
+    refreshBackupReminder();
+    const runExportBackup = async () => {
       const st = q("#deviceBackupStatus");
       try {
         const data = await Platform.exportBackup();
@@ -32876,9 +33434,48 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         if (Platform.download) await Platform.download.save({ filename: fname, data: blob });
         window.__lastDeviceBackup = { name: fname, count: Object.keys(data.entries || {}).length };
         if (st) st.textContent = uiL("Đã sao lưu " + Object.keys(data.entries || {}).length + " mục.", "Backed up " + Object.keys(data.entries || {}).length + " record(s).");
+        refreshBackupReminder();
       } catch (e) {
         if (st) st.textContent = uiL("Không sao lưu được: ", "Backup failed: ") + (e.message || e);
       }
+    };
+    q("#deviceBackupBtn").addEventListener("click", runExportBackup);
+    if (q("#deviceBackupRemBtn")) q("#deviceBackupRemBtn").addEventListener("click", runExportBackup);
+    const applyPendingRestore = async (mode) => {
+      const st = q("#deviceBackupStatus");
+      if (!pendingRestore) return;
+      const { bundle } = pendingRestore;
+      pendingRestore = null;
+      renderRestoreConfirm();
+      try {
+        const res = await Platform.importBackup(bundle, { mode });
+        const n = typeof res === "number" ? res : (res && res.count) || 0;
+        if (mode === "add_only" && res && typeof res === "object") {
+          if (st) st.textContent = uiL("Đã thêm " + res.added + " mục mới (giữ nguyên " + res.skippedExisting + " mục đã có). Đang tải lại…", "Added " + res.added + " new record(s) (kept " + res.skippedExisting + " existing). Reloading…");
+        } else if (res && typeof res === "object") {
+          if (st) st.textContent = uiL("Đã khôi phục " + n + " mục (ghi đè " + res.overwritten + ", thêm mới " + res.added + "). Đang tải lại…", "Restored " + n + " record(s) (overwrote " + res.overwritten + ", added " + res.added + "). Reloading…");
+        } else {
+          if (st) st.textContent = uiL("Đã khôi phục " + n + " mục. Đang tải lại…", "Restored " + n + " record(s). Reloading…");
+        }
+        await loadSaved();
+        refreshStorageMeter(false);
+        refreshBackupReminder();
+      } catch (e) {
+        if (e && e.code === "quota_exceeded") {
+          Store.warn(STORE_FULL_BROWSER);
+          if (st) st.textContent = storeText(STORE_FULL_BROWSER);
+        } else {
+          if (st) st.textContent = uiL("Không khôi phục được: ", "Restore failed: ") + (e.message || e);
+        }
+      }
+    };
+    if (q("#deviceRestoreOverwrite")) q("#deviceRestoreOverwrite").addEventListener("click", () => applyPendingRestore("overwrite"));
+    if (q("#deviceRestoreAddOnly")) q("#deviceRestoreAddOnly").addEventListener("click", () => applyPendingRestore("add_only"));
+    if (q("#deviceRestoreCancel")) q("#deviceRestoreCancel").addEventListener("click", () => {
+      pendingRestore = null;
+      renderRestoreConfirm();
+      const st = q("#deviceBackupStatus");
+      if (st) st.textContent = uiL("Đã hủy khôi phục.", "Restore cancelled.");
     });
     q("#deviceRestoreFile").addEventListener("change", async () => {
       const inp = q("#deviceRestoreFile"), st = q("#deviceBackupStatus");
@@ -32886,10 +33483,20 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (!file) return;
       try {
         const bundle = JSON.parse(await file.text());
-        const n = await Platform.importBackup(bundle);
-        if (st) st.textContent = uiL("Đã khôi phục " + n + " mục. Đang tải lại…", "Restored " + n + " record(s). Reloading…");
-        await loadSaved();
+        if (typeof Platform.inspectBackup === "function") {
+          const info = await Platform.inspectBackup(bundle);
+          pendingRestore = { bundle, info };
+          renderRestoreConfirm();
+          if (st) st.textContent = "";
+        } else {
+          const res = await Platform.importBackup(bundle);
+          const n = typeof res === "number" ? res : (res && res.count) || 0;
+          if (st) st.textContent = uiL("Đã khôi phục " + n + " mục. Đang tải lại…", "Restored " + n + " record(s). Reloading…");
+          await loadSaved();
+        }
       } catch (e) {
+        pendingRestore = null;
+        renderRestoreConfirm();
         if (st) st.textContent = uiL("Tệp khôi phục không hợp lệ.", "Invalid backup file.");
       }
     });
@@ -33964,7 +34571,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       this.renderHubSection();
       const t0 = Date.now();
       try {
-        const opts = R ? modelOptsFor(R, { effort: "medium", cache: false }) : lightOpts({ effort: "medium", cache: false });
+        const opts = R ? modelOptsFor(R, { effort: "medium", cache: false, schema: SCHEMAS.lesson }) : lightOpts({ effort: "medium", cache: false, schema: SCHEMAS.lesson });
         const res = await sample(this.lessonPrompt(name, R, lang), opts);
         const parsed = parseJsonTag(res.text, "lesson");
         if (!parsed || !parsed.statement) throw { code: "bad_output" };
@@ -34297,7 +34904,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
                 } else if (sample) {
                   go.disabled = true;
                   try {
-                    const res = await sample(practiceGradePrompt({ lang: ls.lang }, it, ta.value.trim()), lightOpts({ effort: "low", cache: false }));
+                    const res = await sample(practiceGradePrompt({ lang: ls.lang }, it, ta.value.trim()), lightOpts({ effort: "low", cache: false, schema: SCHEMAS.result }));
                     const g = parseJsonTag(res.text, "result");
                     A.result = g || { score: 0, verdict: "wrong", feedback: "" };
                   } catch (e) { A.result = { score: 0, verdict: "wrong", feedback: "" }; }
@@ -34805,7 +35412,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           'OUTPUT only JSON inside <tags>...</tags>: <tags>["tag1", "tag2", ...]</tags>'
         ].join("\n");
         try {
-          const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false }) : {};
+          const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.tags : undefined }) : {};
           const res = await caller(prompt, opts);
           const rawText = (res && res.text) || String(res || "");
           const arr = typeof parseJsonTag === "function" ? parseJsonTag(rawText, "tags") : (() => {
@@ -35552,7 +36159,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
             '<homework>{"items": [{"slot": 1, "level": "understand|apply|hard|know", "marks": 1, "q": "...", "hints": ["Direction hint", "Key step hint", "Nearly done hint"], "answer": "exact final answer", "solution": "complete solution using only known methods", "engine": {"kind": "equation|evaluate|extremum|prove|system|integer", "vars": [...], "goal": "SymPy expression", "given": []} or null, "template": {"q_template": "...", "solution_template": "...", "params": {"a": {"range": [1, 12], "type": "int"}}, "task": {...}} or null}]}</homework>'
           ].join("\n");
           try {
-            const optsC = typeof lightOpts === "function" ? lightOpts({ effort: "medium", cache: false }) : {};
+            const optsC = typeof lightOpts === "function" ? lightOpts({ effort: "medium", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.homework : undefined }) : {};
             const res = await caller(prompt, optsC);
             const parsed = typeof parseJsonTag === "function" ? parseJsonTag(res.text, "homework") : null;
             const genItems = parsed && Array.isArray(parsed.items) ? parsed.items : [];
@@ -35679,7 +36286,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         } else {
           const caller = (opts && opts.askFn) || (typeof sample !== "undefined" ? sample : null);
           if (caller && typeof practiceGradePrompt === "function") {
-            const res = await caller(practiceGradePrompt({ lang: set.lang || (vi ? "Vietnamese" : "English") }, it, text), lightOpts({ effort: "low", cache: false }));
+            const res = await caller(practiceGradePrompt({ lang: set.lang || (vi ? "Vietnamese" : "English") }, it, text), lightOpts({ effort: "low", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.result : undefined }));
             g = typeof parseJsonTag === "function" ? parseJsonTag(res.text, "result") : null;
           }
           if (!g) {
@@ -35999,7 +36606,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           'OUTPUT only JSON inside <hints>...</hints>: <hints>["step 1", "step 2", "step 3"]</hints>'
         ].join("\n");
         try {
-          const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false }) : {};
+          const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.hints : undefined }) : {};
           const res = await caller(prompt, opts);
           const raw = (res && res.text) || String(res || "");
           const arr = typeof parseJsonTag === "function" ? parseJsonTag(raw, "hints") : (() => {
@@ -36117,7 +36724,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
             'OUTPUT only JSON inside <explain>...</explain>: <explain>{"good": true|false, "feedback": "one short sentence"}</explain>'
           ].join("\n");
           try {
-            const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false }) : {};
+            const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.explain : undefined }) : {};
             const res = await caller(prompt, opts);
             const raw = (res && res.text) || String(res || "");
             g = typeof parseJsonTag === "function" ? parseJsonTag(raw, "explain") : (() => {

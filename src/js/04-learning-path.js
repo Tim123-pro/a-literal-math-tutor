@@ -735,7 +735,7 @@
 
   // Every Claude call goes through this. An empty answer (usually all the budget went on thinking)
   // is retried with less effort; a dropped connection is retried once after a short wait.
-  const NO_RETRY = ["cancelled", "not_granted", "sampling_disabled", "capability_disabled", "not_declared", "capability_removed", "rate_limited", "session_expired", "refused", "image_rejected", "images_unavailable", "prompt_too_large", "tools_unavailable"];
+  const NO_RETRY = ["cancelled", "not_granted", "sampling_disabled", "capability_disabled", "not_declared", "capability_removed", "rate_limited", "session_expired", "refused", "image_rejected", "images_unavailable", "prompt_too_large", "tools_unavailable", "offline"];
   const LOWER = { max: "high", xhigh: "high", high: "medium", medium: "low", low: "low" };
   // Calls made outside a run (the Grading works page) report their usage to a sink registered under their id.
   const USAGE_SINKS = new Map();
@@ -800,6 +800,9 @@
       case "image_rejected": return "That image couldn't be used. Try a JPG or PNG under 20 MB.";
       case "images_unavailable": return "Photos can't be sent from this view. Type the problem instead.";
       case "prompt_too_large": return "The problem or background is too long. Shorten it and try again.";
+      case "offline": return (typeof uiVi === "function" && uiVi())
+        ? "Cần mạng để hỏi " + brand + " (bài đã lưu và engine kiểm chứng vẫn hoạt động ngoại tuyến)."
+        : brand + " needs an internet connection (saved pages and local engines still work offline).";
       case "empty_completion": return "Claude thought for a long time but didn't write an answer, even after two more tries with less effort. Press Build my path to try again; a lighter model (Settings) or Fast mode often gets through.";
       default: return "Couldn't reach Claude. What finished is kept; press Build my path to try again.";
     }
@@ -813,6 +816,7 @@
       case "not_in_manifest": case "approval_required": case "not_granted": return "Web search wasn't allowed for this page, so the solution was found without it.";
       case "blocked_by_policy": return "Your organization blocks this search tool, so the solution was found without it.";
       case "server_unavailable": return "The search service didn't answer, so the solution was found without it.";
+      case "offline": return (typeof uiVi === "function" && uiVi()) ? "Đang ngoại tuyến nên không tìm kiếm web được." : "You are offline, so web search isn't available.";
       default: return "Web search failed, so the solution was found without it.";
     }
   }

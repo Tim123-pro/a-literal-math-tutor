@@ -36,8 +36,8 @@
         this.warn("Your Claude account can't save here, so history is saved in this browser only.");
         return true;
       }
-      // a refused record (too large, or the account is full) is reported; saving carries on for everything else
-      if (e && e.code === "quota_exceeded") this.warn(STORE_FULL_ACCOUNT);
+      // a refused record (too large, or storage is full) is reported; saving carries on for everything else
+      if (e && e.code === "quota_exceeded") this.warn(Platform.name === "claude" ? STORE_FULL_ACCOUNT : STORE_FULL_BROWSER);
       else if (e && e.code === "invalid_argument") this.warn(STORE_TOO_LARGE);
       return false;
     },
@@ -228,6 +228,7 @@
   function storeText(msg) {
     const VI = {
       "Saved to your Claude account, visible only to you.": "Đã lưu vào tài khoản Claude của bạn, chỉ bạn xem được.",
+      "Saved on this device (IndexedDB), visible only to you.": "Đã lưu trên thiết bị này (IndexedDB), chỉ bạn xem được.",
       "Saved in this browser only.": "Chỉ lưu trong trình duyệt này.",
       "History can't be saved in this view.": "Không lưu được lịch sử ở chế độ xem này.",
       "Your Claude account can't save here, so history is saved in this browser only.": "Tài khoản Claude không lưu được ở đây, nên lịch sử chỉ lưu trong trình duyệt này.",

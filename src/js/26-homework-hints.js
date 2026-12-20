@@ -17,7 +17,7 @@
           'OUTPUT only JSON inside <hints>...</hints>: <hints>["step 1", "step 2", "step 3"]</hints>'
         ].join("\n");
         try {
-          const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false }) : {};
+          const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.hints : undefined }) : {};
           const res = await caller(prompt, opts);
           const raw = (res && res.text) || String(res || "");
           const arr = typeof parseJsonTag === "function" ? parseJsonTag(raw, "hints") : (() => {
@@ -135,7 +135,7 @@
             'OUTPUT only JSON inside <explain>...</explain>: <explain>{"good": true|false, "feedback": "one short sentence"}</explain>'
           ].join("\n");
           try {
-            const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false }) : {};
+            const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.explain : undefined }) : {};
             const res = await caller(prompt, opts);
             const raw = (res && res.text) || String(res || "");
             g = typeof parseJsonTag === "function" ? parseJsonTag(raw, "explain") : (() => {

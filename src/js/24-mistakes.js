@@ -461,7 +461,7 @@
           'OUTPUT only JSON inside <tags>...</tags>: <tags>["tag1", "tag2", ...]</tags>'
         ].join("\n");
         try {
-          const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false }) : {};
+          const opts = typeof lightOpts === "function" ? lightOpts({ effort: "low", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.tags : undefined }) : {};
           const res = await caller(prompt, opts);
           const rawText = (res && res.text) || String(res || "");
           const arr = typeof parseJsonTag === "function" ? parseJsonTag(rawText, "tags") : (() => {

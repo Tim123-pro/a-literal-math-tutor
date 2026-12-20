@@ -408,7 +408,7 @@
             '<homework>{"items": [{"slot": 1, "level": "understand|apply|hard|know", "marks": 1, "q": "...", "hints": ["Direction hint", "Key step hint", "Nearly done hint"], "answer": "exact final answer", "solution": "complete solution using only known methods", "engine": {"kind": "equation|evaluate|extremum|prove|system|integer", "vars": [...], "goal": "SymPy expression", "given": []} or null, "template": {"q_template": "...", "solution_template": "...", "params": {"a": {"range": [1, 12], "type": "int"}}, "task": {...}} or null}]}</homework>'
           ].join("\n");
           try {
-            const optsC = typeof lightOpts === "function" ? lightOpts({ effort: "medium", cache: false }) : {};
+            const optsC = typeof lightOpts === "function" ? lightOpts({ effort: "medium", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.homework : undefined }) : {};
             const res = await caller(prompt, optsC);
             const parsed = typeof parseJsonTag === "function" ? parseJsonTag(res.text, "homework") : null;
             const genItems = parsed && Array.isArray(parsed.items) ? parsed.items : [];
@@ -535,7 +535,7 @@
         } else {
           const caller = (opts && opts.askFn) || (typeof sample !== "undefined" ? sample : null);
           if (caller && typeof practiceGradePrompt === "function") {
-            const res = await caller(practiceGradePrompt({ lang: set.lang || (vi ? "Vietnamese" : "English") }, it, text), lightOpts({ effort: "low", cache: false }));
+            const res = await caller(practiceGradePrompt({ lang: set.lang || (vi ? "Vietnamese" : "English") }, it, text), lightOpts({ effort: "low", cache: false, schema: typeof SCHEMAS !== "undefined" ? SCHEMAS.result : undefined }));
             g = typeof parseJsonTag === "function" ? parseJsonTag(res.text, "result") : null;
           }
           if (!g) {

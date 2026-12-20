@@ -222,7 +222,7 @@
       G.transcript = numbered;
       const needRubric = !G.rubric || markNum(G.rubric.total) !== max;
       G.busy = needRubric ? "rubric" : "check"; renderGrade(R);
-      const rubricJob = needRubric ? sample(rubricPrompt(R.ctx, max), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false })).then((res) => {
+      const rubricJob = needRubric ? sample(rubricPrompt(R.ctx, max), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false, schema: SCHEMAS.rubric })).then((res) => {
         const rb = parseJsonTag(res.text, "rubric");
         if (!rb || !Array.isArray(rb.parts) || !rb.parts.length) throw { code: "bad_output" };
         rb.total = max;
@@ -233,7 +233,7 @@
       const [rb, steps] = await Promise.all([rubricJob, stepsJob]);
       G.rubric = rb; G.max = max; G.steps = steps;
       G.busy = "grade"; renderGrade(R);
-      const res2 = await sample(gradePrompt(R.ctx, G), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false }));
+      const res2 = await sample(gradePrompt(R.ctx, G), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false, schema: SCHEMAS.student_grade }));
       const gr = parseJsonTag(res2.text, "grade");
       if (!gr || !Array.isArray(gr.parts)) throw { code: "bad_output" };
       G.result = normaliseGrade(gr, G.rubric);

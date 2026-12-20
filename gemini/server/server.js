@@ -14,6 +14,7 @@
  * - Request body size cap (MAX_BODY_BYTES, default 12 MB).
  * - Never logs prompts or request bodies.
  */
+const crypto = require("crypto");
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
@@ -28,6 +29,7 @@ const MIME_TYPES = {
   ".mjs": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".wasm": "application/wasm",
   ".py": "text/plain; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
@@ -65,19 +67,82 @@ function createServer(opts = {}) {
   const rateLimitRpm = Number(opts.rateLimitRpm || process.env.RATE_LIMIT_RPM || 30);
   const dailyCallCap = Number(opts.dailyCallCap || process.env.DAILY_CALL_CAP || 500);
   const dailyTokenCap = Number(opts.dailyTokenCap || process.env.DAILY_TOKEN_CAP || 2000000);
+  const dailyCostCapUsd = Number(opts.dailyCostCapUsd != null ? opts.dailyCostCapUsd : (process.env.DAILY_COST_CAP_USD != null ? process.env.DAILY_COST_CAP_USD : 5.0));
+  const deviceDailyCallCap = Number(opts.deviceDailyCallCap != null ? opts.deviceDailyCallCap : (process.env.DEVICE_DAILY_CALL_CAP != null ? process.env.DEVICE_DAILY_CALL_CAP : 60));
+  const deviceDailyCostCapUsd = Number(opts.deviceDailyCostCapUsd != null ? opts.deviceDailyCostCapUsd : (process.env.DEVICE_DAILY_COST_CAP_USD != null ? process.env.DEVICE_DAILY_COST_CAP_USD : 0.75));
+  const allowedOrigins = (opts.allowedOrigins || (process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(",") : []))
+    .map((x) => String(x || "").trim().replace(/\/+$/, "").toLowerCase()).filter(Boolean);
+  const countersFile = opts.countersFile || process.env.COUNTERS_FILE || "";
+  const countersBucket = opts.countersBucket || process.env.COUNTERS_BUCKET || "";
   const maxBodyBytes = Number(opts.maxBodyBytes || process.env.MAX_BODY_BYTES || 12 * 1024 * 1024);
   const logFn = opts.log || ((line) => process.stdout.write(line + "\n"));
 
   const modelsCfg = JSON.parse(fs.readFileSync(opts.modelsPath || DEFAULT_MODELS_PATH, "utf8"));
+  const pricingTable = modelsCfg.pricingPerMillionUsd || {};
+  const roleCaps = modelsCfg.roleCaps || {
+    best: { maxOutputTokens: 16384, maxThinkingBudget: 16384, maxThinkingLevel: "high" },
+    default: { maxOutputTokens: 8192, maxThinkingBudget: 8192, maxThinkingLevel: "medium" },
+    quick: { maxOutputTokens: 4096, maxThinkingBudget: 2048, maxThinkingLevel: "low" }
+  };
+  const LEVEL_ORDER = ["minimal", "low", "medium", "high"];
   const validatedModels = {
     checked: false,
     roles: JSON.parse(JSON.stringify(modelsCfg.roles || {})),
     inputTokenLimit: (modelsCfg.roles && modelsCfg.roles.best && modelsCfg.roles.best.inputTokenLimit) || 1048576
   };
 
-  // Rate limiting & daily quota state
+  // Rate limiting & daily quota state (with optional disk / GCS persistence)
   const ipHits = new Map(); // ip -> number[] timestamps in last 60s
-  const daily = { day: utcDayKey(), calls: 0, tokens: 0 };
+  const deviceHits = new Map(); // did -> number[] timestamps in last 60s
+  const daily = { day: utcDayKey(), calls: 0, tokens: 0, costUsd: 0, devices: {} };
+
+  function loadPersistedCounters() {
+    if (!countersFile) return;
+    try {
+      if (!fs.existsSync(countersFile)) return;
+      const saved = JSON.parse(fs.readFileSync(countersFile, "utf8"));
+      if (saved && saved.day === utcDayKey()) {
+        daily.day = saved.day;
+        daily.calls = Number(saved.calls || 0);
+        daily.tokens = Number(saved.tokens || 0);
+        daily.costUsd = Number(saved.costUsd || 0);
+        daily.devices = (saved.devices && typeof saved.devices === "object") ? saved.devices : {};
+      }
+    } catch (e) {}
+  }
+  loadPersistedCounters();
+
+  let persistTimer = null;
+  function saveCountersSoon() {
+    if (!countersFile && !countersBucket) return;
+    if (countersFile) {
+      try {
+        const tmp = countersFile + ".tmp";
+        fs.mkdirSync(path.dirname(countersFile), { recursive: true });
+        fs.writeFileSync(tmp, JSON.stringify(daily), "utf8");
+        fs.renameSync(tmp, countersFile);
+      } catch (e) {}
+    }
+    if (countersBucket && !persistTimer) {
+      persistTimer = setTimeout(async () => {
+        persistTimer = null;
+        try {
+          const tokRes = await fetch("http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token", {
+            headers: { "Metadata-Flavor": "Google" }
+          });
+          if (!tokRes.ok) return;
+          const { access_token } = await tokRes.json();
+          const objName = encodeURIComponent(`mpt-counters-${daily.day}.json`);
+          await fetch(`https://storage.googleapis.com/upload/storage/v1/b/${encodeURIComponent(countersBucket)}/o?uploadType=media&name=${objName}`, {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + access_token, "Content-Type": "application/json" },
+            body: JSON.stringify(daily)
+          });
+        } catch (e) {}
+      }, 2000);
+      if (persistTimer.unref) persistTimer.unref();
+    }
+  }
 
   function rollDailyIfNeeded() {
     const today = utcDayKey();
@@ -85,12 +150,17 @@ function createServer(opts = {}) {
       daily.day = today;
       daily.calls = 0;
       daily.tokens = 0;
+      daily.costUsd = 0;
+      daily.devices = {};
+      saveCountersSoon();
     }
   }
 
-  function quotaInfo() {
+  function roundUsd(x) { return Math.round(Math.max(0, Number(x) || 0) * 10000) / 10000; }
+
+  function quotaInfo(did) {
     rollDailyIfNeeded();
-    return {
+    const q = {
       day: daily.day,
       callsUsed: daily.calls,
       callsCap: dailyCallCap,
@@ -98,8 +168,56 @@ function createServer(opts = {}) {
       tokensUsed: daily.tokens,
       tokensCap: dailyTokenCap,
       tokensRemaining: Math.max(0, dailyTokenCap - daily.tokens),
+      costUsedUsd: roundUsd(daily.costUsd),
+      costCapUsd: roundUsd(dailyCostCapUsd),
+      costRemainingUsd: roundUsd(Math.max(0, dailyCostCapUsd - daily.costUsd)),
       resetAt: nextUtcMidnightIso()
     };
+    if (did && daily.devices[did]) {
+      const ds = daily.devices[did];
+      q.device = {
+        callsUsed: ds.calls,
+        callsCap: deviceDailyCallCap,
+        costUsedUsd: roundUsd(ds.costUsd),
+        costCapUsd: roundUsd(deviceDailyCostCapUsd)
+      };
+    }
+    return q;
+  }
+
+  function parseCookie(header, name) {
+    const raw = String(header || "");
+    const parts = raw.split(";");
+    for (const p of parts) {
+      const idx = p.indexOf("=");
+      if (idx > 0 && p.slice(0, idx).trim() === name) return decodeURIComponent(p.slice(idx + 1).trim());
+    }
+    return "";
+  }
+
+  function resolveDeviceId(req, res) {
+    const hdr = String(req.headers["x-device-id"] || "").trim();
+    const cookieId = parseCookie(req.headers.cookie, "mpt_did");
+    const candidate = hdr || cookieId;
+    if (candidate && /^[a-zA-Z0-9_-]{8,64}$/.test(candidate)) return candidate;
+    const fresh = crypto.randomBytes(12).toString("hex");
+    res.setHeader("Set-Cookie", `mpt_did=${fresh}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`);
+    return fresh;
+  }
+
+  function checkSameOrigin(req, res) {
+    const origin = String(req.headers.origin || "").trim().replace(/\/+$/, "").toLowerCase();
+    if (!origin) return true;
+    const host = String(req.headers.host || "").trim().toLowerCase();
+    let originHost = "";
+    try { originHost = new URL(origin).host.toLowerCase(); } catch (e) { originHost = ""; }
+    if (host && originHost === host) return true;
+    if (allowedOrigins.includes(origin)) return true;
+    sendJson(res, 403, {
+      code: "origin_not_allowed",
+      message: "Cross-origin API requests are not allowed by this server."
+    });
+    return false;
   }
 
   // The client's address for the per-IP limit. X-Forwarded-For's FIRST entry is written by the client and can be
@@ -115,14 +233,24 @@ function createServer(opts = {}) {
     return (req.socket && req.socket.remoteAddress) || "unknown";
   }
 
-  function checkProtections(req, res) {
+  function checkProtections(req, res, did) {
     rollDailyIfNeeded();
-    if (daily.calls >= dailyCallCap || daily.tokens >= dailyTokenCap) {
+    if (daily.calls >= dailyCallCap || daily.tokens >= dailyTokenCap || daily.costUsd >= dailyCostCapUsd) {
       sendJson(res, 429, {
         code: "daily_cap",
         daily: true,
-        message: "Daily Gemini usage cap reached (" + daily.calls + "/" + dailyCallCap + " calls, " + daily.tokens + "/" + dailyTokenCap + " tokens). Resets at " + nextUtcMidnightIso() + ".",
-        quota: quotaInfo()
+        message: "Daily Gemini usage cap reached ($" + roundUsd(daily.costUsd) + "/$" + roundUsd(dailyCostCapUsd) + ", " + daily.calls + "/" + dailyCallCap + " calls). Resets at " + nextUtcMidnightIso() + ".",
+        quota: quotaInfo(did)
+      });
+      return false;
+    }
+    const dev = daily.devices[did] || (daily.devices[did] = { calls: 0, tokens: 0, costUsd: 0 });
+    if (dev.calls >= deviceDailyCallCap || dev.costUsd >= deviceDailyCostCapUsd) {
+      sendJson(res, 429, {
+        code: "device_daily_cap",
+        daily: true,
+        message: "Your device's daily fair-share limit has been reached (" + dev.calls + "/" + deviceDailyCallCap + " calls, $" + roundUsd(dev.costUsd) + "/$" + roundUsd(deviceDailyCostCapUsd) + "). Resets at " + nextUtcMidnightIso() + ".",
+        quota: quotaInfo(did)
       });
       return false;
     }
@@ -138,8 +266,20 @@ function createServer(opts = {}) {
       });
       return false;
     }
+    const dList = (deviceHits.get(did) || []).filter((ts) => now - ts < 60000);
+    if (dList.length >= rateLimitRpm) {
+      res.setHeader("Retry-After", "10");
+      sendJson(res, 429, {
+        code: "rate_limit_rpm",
+        daily: false,
+        message: "Too many requests from this device (" + rateLimitRpm + "/min). Please wait a moment and try again."
+      });
+      return false;
+    }
     list.push(now);
     ipHits.set(ip, list);
+    dList.push(now);
+    deviceHits.set(did, dList);
     return true;
   }
 
@@ -178,14 +318,45 @@ function createServer(opts = {}) {
     });
   }
 
-  function recordUsage(meta) {
+  function recordUsage(meta, modelId, did) {
     if (!meta || typeof meta !== "object") return;
     rollDailyIfNeeded();
-    const add = Number(meta.promptTokenCount || 0) + Number(meta.candidatesTokenCount || 0) + Number(meta.thoughtsTokenCount || 0);
+    const pin = Number(meta.promptTokenCount || 0);
+    const pout = Number(meta.candidatesTokenCount || 0) + Number(meta.thoughtsTokenCount || 0);
+    const add = pin + pout;
+    const price = pricingTable[modelId] || pricingTable.default || { input: 1.25, output: 10.0 };
+    const cost = (pin / 1e6) * Number(price.input || 0) + (pout / 1e6) * Number(price.output || 0);
     if (add > 0) daily.tokens += add;
+    if (cost > 0) daily.costUsd += cost;
+    if (did) {
+      const dev = daily.devices[did] || (daily.devices[did] = { calls: 0, tokens: 0, costUsd: 0 });
+      if (add > 0) dev.tokens += add;
+      if (cost > 0) dev.costUsd += cost;
+    }
+    saveCountersSoon();
   }
 
-  // Rule 7: validate configured model IDs against live `models.list` on startup
+  const unavailableModels = new Set();
+
+  function rolePrefs(role) {
+    const spec = validatedModels.roles && validatedModels.roles[role];
+    if (!spec) return [];
+    if (Array.isArray(spec.preferences) && spec.preferences.length) return spec.preferences;
+    return [{ id: spec.id, name: spec.name, thinkingMode: spec.thinkingMode || "budget", inputTokenLimit: spec.inputTokenLimit || 1048576 }];
+  }
+
+  function applyRoleChoice(role, pref, liveMeta, reason) {
+    const spec = validatedModels.roles[role];
+    if (!spec || !pref) return;
+    spec.id = pref.id;
+    spec.name = pref.name || pref.id;
+    spec.thinkingMode = pref.thinkingMode || (/gemini-(?:[3-9]|\d{2})/i.test(pref.id) ? "level" : "budget");
+    spec.inputTokenLimit = (liveMeta && Number(liveMeta.inputTokenLimit) > 0) ? Number(liveMeta.inputTokenLimit) : (pref.inputTokenLimit || spec.inputTokenLimit || 1048576);
+    spec.available = true;
+    spec.reason = reason;
+  }
+
+  // Rule 7 + Job 26: pick the first live model in each role's ordered preference list from `models.list`
   async function validateLiveModels() {
     const key = getApiKey();
     if (!key) return validatedModels;
@@ -204,15 +375,26 @@ function createServer(opts = {}) {
       let maxIn = validatedModels.inputTokenLimit;
       Object.keys(validatedModels.roles).forEach((role) => {
         const spec = validatedModels.roles[role];
-        const live = byId.get(spec.id);
-        if (live) {
-          spec.available = true;
-          if (Number(live.inputTokenLimit) > 0) {
-            spec.inputTokenLimit = Number(live.inputTokenLimit);
-            maxIn = Math.max(maxIn, spec.inputTokenLimit);
+        const prefs = rolePrefs(role);
+        const skipped = [];
+        let picked = null;
+        for (let i = 0; i < prefs.length; i++) {
+          const p = prefs[i];
+          if (!p || !p.id) continue;
+          if (!unavailableModels.has(p.id) && byId.has(p.id)) {
+            const reason = skipped.length
+              ? ("preferred [" + skipped.join(", ") + "] not in models.list; fell back to #" + (i + 1) + " (" + p.id + ")")
+              : ("matched preferred #1 (" + p.id + ") in models.list");
+            applyRoleChoice(role, p, byId.get(p.id), reason);
+            picked = p;
+            maxIn = Math.max(maxIn, spec.inputTokenLimit || 0);
+            break;
           }
-        } else {
+          skipped.push(p.id);
+        }
+        if (!picked) {
           spec.available = false;
+          spec.reason = "none of configured preferences [" + skipped.join(", ") + "] found in models.list; keeping " + spec.id;
         }
       });
       validatedModels.inputTokenLimit = maxIn;
@@ -223,16 +405,82 @@ function createServer(opts = {}) {
     return validatedModels;
   }
 
-  // Only the models configured in gemini/models.json (best / default / quick) may be called with the owner's key:
-  // any other id (an expensive or image/video model) is refused, never forwarded. "" means the best role.
-  function allowedModelId(requested) {
+  // Allowlist = union of all configured role preference lists (plus role names). Anything else -> 400 model_not_allowed.
+  function resolveAllowedModel(requested) {
     const id = String(requested || "").trim();
     const roles = validatedModels.roles || {};
-    if (!id) return roles.best && roles.best.id;
+    if (!id) {
+      return roles.best ? { role: "best", id: roles.best.id, spec: roles.best } : null;
+    }
+    if (roles[id]) {
+      return { role: id, id: roles[id].id, spec: roles[id] };
+    }
     for (const r of Object.keys(roles)) {
-      if (roles[r] && (roles[r].id === id || r === id)) return roles[r].id;
+      const prefs = rolePrefs(r);
+      const hit = prefs.find((p) => p && p.id === id);
+      if (hit) {
+        if (unavailableModels.has(id) && roles[r] && !unavailableModels.has(roles[r].id)) {
+          return { role: r, id: roles[r].id, spec: roles[r] };
+        }
+        return { role: r, id: hit.id, spec: hit };
+      }
     }
     return null;
+  }
+
+  // Only Google's own "this model doesn't exist / is retired" answer counts (any other 404, e.g. a wrong path or the
+  // replay proxy's "needs a fresh recording", must not demote the role's model for every user until a restart).
+  function isModelGoneError(status, errText, modelId) {
+    if (status !== 404 && status !== 400) return false;
+    let e = null;
+    try { const j = JSON.parse(String(errText || "")); e = j && j.error; } catch (x) { return false; }
+    if (!e || typeof e !== "object") return false;
+    const msg = String(e.message || "");
+    const aboutModel = /\bmodels?\b/i.test(msg) || (modelId && msg.includes(modelId));
+    if (status === 404) return !!aboutModel;
+    return aboutModel && /not found|deprecated|no longer available|not supported for generateContent/i.test(msg);
+  }
+
+  function nextFallbackModel(role, failedId) {
+    if (failedId) unavailableModels.add(failedId);
+    const prefs = rolePrefs(role);
+    const next = prefs.find((p) => p && p.id && p.id !== failedId && !unavailableModels.has(p.id));
+    if (!next) return null;
+    applyRoleChoice(role, next, null, "mid-run fallback after " + failedId + " returned not found/deprecated");
+    return next;
+  }
+
+  function adaptPayloadForModel(payload, spec, role) {
+    const out = Object.assign({}, payload);
+    const caps = (role && roleCaps[role]) || roleCaps.default || { maxOutputTokens: 8192, maxThinkingBudget: 8192, maxThinkingLevel: "medium" };
+    const gc = Object.assign({}, out.generationConfig || {});
+    // Server-side per-role cap on maxOutputTokens
+    if (gc.maxOutputTokens == null || Number(gc.maxOutputTokens) > caps.maxOutputTokens) {
+      gc.maxOutputTokens = caps.maxOutputTokens;
+    }
+    if (gc.thinkingConfig && spec) {
+      const tc = Object.assign({}, gc.thinkingConfig);
+      if (spec.thinkingMode === "budget" && tc.thinkingLevel && tc.thinkingBudget == null) {
+        const budgets = modelsCfg.thinkingBudgets || { low: 1024, medium: 4096, high: 8192 };
+        tc.thinkingBudget = budgets[String(tc.thinkingLevel).toLowerCase()] || 4096;
+        delete tc.thinkingLevel;
+      } else if (spec.thinkingMode === "level" && tc.thinkingBudget != null && !tc.thinkingLevel) {
+        tc.thinkingLevel = tc.thinkingBudget <= 1500 ? "low" : (tc.thinkingBudget <= 5000 ? "medium" : "high");
+        delete tc.thinkingBudget;
+      }
+      // Server-side per-role cap on thinkingBudget / thinkingLevel
+      if (tc.thinkingBudget != null && Number(tc.thinkingBudget) > caps.maxThinkingBudget) {
+        tc.thinkingBudget = caps.maxThinkingBudget;
+      }
+      if (tc.thinkingLevel && caps.maxThinkingLevel) {
+        const reqIdx = LEVEL_ORDER.indexOf(String(tc.thinkingLevel).toLowerCase());
+        const capIdx = LEVEL_ORDER.indexOf(String(caps.maxThinkingLevel).toLowerCase());
+        if (reqIdx > capIdx && capIdx >= 0) tc.thinkingLevel = caps.maxThinkingLevel;
+      }
+      gc.thinkingConfig = tc;
+    }
+    out.generationConfig = gc;
+    return out;
   }
 
   function extractGroundingResults(data) {
@@ -283,6 +531,8 @@ function createServer(opts = {}) {
     let rel = null;
     if (pathname === "/" || pathname === "/index.html") {
       rel = path.join("gemini", "index.html");
+    } else if (pathname === "/sw.js" || pathname === "/manifest.webmanifest" || pathname === "/icon.svg") {
+      rel = path.join("gemini", pathname.slice(1));
     } else if (pathname.startsWith("/pyodide/")) {
       rel = pathname.slice(1);
     } else if (pathname.startsWith("/engine-src/")) {
@@ -337,13 +587,18 @@ function createServer(opts = {}) {
       return sendJson(res, 200, { ok: true, provider: "gemini-api" });
     }
 
+    if (pathname.startsWith("/api/")) {
+      if (!checkSameOrigin(req, res)) return;
+    }
+
     if (req.method === "GET" && pathname === "/api/models") {
       if (!validatedModels.checked) await validateLiveModels();
+      const did = resolveDeviceId(req, res);
       return sendJson(res, 200, {
         roles: validatedModels.roles,
         inputTokenLimit: validatedModels.inputTokenLimit,
         checked: validatedModels.checked,
-        quota: quotaInfo()
+        quota: quotaInfo(did)
       });
     }
 
@@ -352,7 +607,8 @@ function createServer(opts = {}) {
       if (!key) {
         return sendJson(res, 503, { code: "not_granted", message: "Server GEMINI_API_KEY is not configured." });
       }
-      if (!checkProtections(req, res)) return;
+      const did = resolveDeviceId(req, res);
+      if (!checkProtections(req, res, did)) return;
 
       let body;
       try { body = await readJsonBody(req); }
@@ -360,6 +616,9 @@ function createServer(opts = {}) {
 
       rollDailyIfNeeded();
       daily.calls += 1;
+      const devRec = daily.devices[did] || (daily.devices[did] = { calls: 0, tokens: 0, costUsd: 0 });
+      devRec.calls += 1;
+      saveCountersSoon();
 
       try {
         if (pathname === "/api/search") {
@@ -388,27 +647,39 @@ function createServer(opts = {}) {
               message: scrubSecret((data && data.error && data.error.message) || ("Gemini Search HTTP " + up.status), key)
             });
           }
-          recordUsage(data && data.usageMetadata);
+          recordUsage(data && data.usageMetadata, searchModel, did);
           return sendJson(res, 200, { results: extractGroundingResults(data) });
         }
 
-        const model = allowedModelId(body.model);
-        if (!model) {
+        const resolved = resolveAllowedModel(body.model);
+        if (!resolved) {
           return sendJson(res, 400, { code: "model_not_allowed", message: "This server only serves the models configured in gemini/models.json." });
         }
-        const upstreamPayload = { contents: body.contents || [] };
-        if (body.generationConfig && Object.keys(body.generationConfig).length) upstreamPayload.generationConfig = body.generationConfig;
-        if (Array.isArray(body.tools) && body.tools.length) upstreamPayload.tools = body.tools;
-        if (body.systemInstruction) upstreamPayload.systemInstruction = body.systemInstruction;
+        let activeModel = resolved.id;
+        let activeSpec = resolved.spec;
+        let fallbackUsed = null;
+        const basePayload = { contents: body.contents || [] };
+        if (body.generationConfig && Object.keys(body.generationConfig).length) basePayload.generationConfig = body.generationConfig;
+        if (Array.isArray(body.tools) && body.tools.length) basePayload.tools = body.tools;
+        if (body.systemInstruction) basePayload.systemInstruction = body.systemInstruction;
 
         if (pathname === "/api/generate") {
-          const up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-            body: JSON.stringify(upstreamPayload)
-          });
-          const text = await up.text();
-          const cleanText = scrubSecret(text, key);
+          let up, cleanText;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const payload = adaptPayloadForModel(basePayload, activeSpec, resolved.role);
+            up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(activeModel)}:generateContent`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+              body: JSON.stringify(payload)
+            });
+            cleanText = scrubSecret(await up.text(), key);
+            if (up.ok) break;
+            if (attempt === 0 && isModelGoneError(up.status, cleanText, activeModel)) {
+              const fb = nextFallbackModel(resolved.role, activeModel);
+              if (fb) { activeModel = fb.id; activeSpec = fb; fallbackUsed = fb.id; continue; }
+            }
+            break;
+          }
           if (!up.ok) {
             let errObj;
             try { errObj = JSON.parse(cleanText); } catch { errObj = { message: cleanText }; }
@@ -416,29 +687,43 @@ function createServer(opts = {}) {
           }
           let parsed;
           try { parsed = JSON.parse(cleanText); } catch { parsed = {}; }
-          recordUsage(parsed && parsed.usageMetadata);
-          res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+          recordUsage(parsed && parsed.usageMetadata, activeModel, did);
+          const hdrs = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+          if (fallbackUsed) hdrs["X-Gemini-Model-Fallback"] = fallbackUsed;
+          res.writeHead(200, hdrs);
           return res.end(cleanText);
         }
 
-        // POST /api/stream -> SSE proxy
-        const up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify(upstreamPayload)
-        });
+        // POST /api/stream -> SSE proxy (with 1 mid-run fallback retry on 404/deprecated)
+        let up, errTxt = "";
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const payload = adaptPayloadForModel(basePayload, activeSpec, resolved.role);
+          up = await fetch(`${geminiBase}/v1beta/models/${encodeURIComponent(activeModel)}:streamGenerateContent?alt=sse`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+            body: JSON.stringify(payload)
+          });
+          if (up.ok) break;
+          errTxt = scrubSecret(await up.text(), key);
+          if (attempt === 0 && isModelGoneError(up.status, errTxt, activeModel)) {
+            const fb = nextFallbackModel(resolved.role, activeModel);
+            if (fb) { activeModel = fb.id; activeSpec = fb; fallbackUsed = fb.id; continue; }
+          }
+          break;
+        }
         if (!up.ok) {
-          const errTxt = scrubSecret(await up.text(), key);
           let errObj;
           try { errObj = JSON.parse(errTxt); } catch { errObj = { message: errTxt }; }
           return sendJson(res, up.status, errObj);
         }
 
-        res.writeHead(200, {
+        const sseHdrs = {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache",
           "Connection": "keep-alive"
-        });
+        };
+        if (fallbackUsed) sseHdrs["X-Gemini-Model-Fallback"] = fallbackUsed;
+        res.writeHead(200, sseHdrs);
         const reader = up.body.getReader();
         const dec = new TextDecoder();
         let sseBuf = "", lastUsage = null;
@@ -463,7 +748,7 @@ function createServer(opts = {}) {
             }
           }
         }
-        if (lastUsage) recordUsage(lastUsage);
+        if (lastUsage) recordUsage(lastUsage, activeModel, did);
         return res.end();
       } catch (e) {
         return sendJson(res, 502, {

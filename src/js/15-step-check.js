@@ -191,7 +191,7 @@
     const wantFigure = !fig && looksGeometric(ctx);
     let steps;
     try {
-      const res = await (ask || sample)(stepsPrompt(ctx, solution, fig ? Object.keys(fig.coords) : [], wantFigure, student), lightOptsFor(R, { effort: "medium", signal, cache: false }));
+      const res = await (ask || sample)(stepsPrompt(ctx, solution, fig ? Object.keys(fig.coords) : [], wantFigure, student), lightOptsFor(R, Object.assign({ effort: "medium", signal, cache: false }, !wantFigure ? { schema: SCHEMAS.steps } : {})));
       steps = parseSteps(res.text);
       if (wantFigure) {
         const fx = tag(res.text, "figure");

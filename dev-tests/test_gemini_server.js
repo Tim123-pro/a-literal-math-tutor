@@ -60,6 +60,22 @@ async function run() {
         }));
       }
 
+      if (req.url.includes("gemini-3.5-pro:") || req.url.includes("gemini-3-pro:")) {
+        const txt0 = (body.contents && body.contents[0] && body.contents[0].parts && body.contents[0].parts[0] && body.contents[0].parts[0].text) || "";
+        if (txt0.includes("SIMULATE_404_35") && req.url.includes("gemini-3.5-pro:")) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          return res.end(JSON.stringify({ error: { message: "models/gemini-3.5-pro is not found for API version v1beta" } }));
+        }
+        if (txt0.includes("SIMULATE_PLAIN_404")) {
+          res.writeHead(404, { "Content-Type": "text/plain" });
+          return res.end("Not Found");
+        }
+        if (txt0.includes("SIMULATE_404_30") && req.url.includes("gemini-3-pro:")) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          return res.end(JSON.stringify({ error: { message: "models/gemini-3-pro is deprecated" } }));
+        }
+      }
+
       const txt = (body.contents && body.contents[0] && body.contents[0].parts && body.contents[0].parts[0] && body.contents[0].parts[0].text) || "";
       if (txt.includes("LEAK_ERROR_TEST")) {
         res.writeHead(500, { "Content-Type": "application/json" });
@@ -115,10 +131,12 @@ async function run() {
     const trav = await fetchText(base + "/pyodide/..%2F..%2Fpackage.json");
     ok("path traversal outside allowed dirs is blocked", trav.status === 403 || trav.status === 404, `status=${trav.status}`);
 
-    // 2. /api/models validates against live models.list
+    // 2. /api/models validates against live models.list (newest 3.x missing -> picks 2.5 fallback and explains why)
     const mods = await fetchText(base + "/api/models");
     const modsJson = JSON.parse(mods.text);
-    ok("GET /api/models checks live models.list and returns quota", mods.status === 200 && modsJson.checked === true && modsJson.roles.best.available === true && modsJson.quota.callsCap === 20);
+    ok("GET /api/models checks live models.list and falls back when newest preferred ids are missing",
+      mods.status === 200 && modsJson.checked === true && modsJson.roles.best.id === "gemini-2.5-pro" && /fell back/i.test(modsJson.roles.best.reason || "") && modsJson.quota.callsCap === 20,
+      modsJson.roles.best.reason);
 
     // 3. /api/generate sends key via header ONLY (not URL) and tracks usage
     const gen = await fetchText(base + "/api/generate", {
@@ -193,6 +211,60 @@ async function run() {
     const role = await fetchText(base + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "gemini-2.5-flash-lite", contents: [{ role: "user", parts: [{ text: "hi" }] }] }) });
     ok("a configured role model is served", role.status === 200, `status=${role.status}`);
 
+    // 8b. Job 26: mid-run 404 retries ONCE on next preference in that role, marks failed model unavailable, adapts thinkingConfig
+    const fbSrv = createServer({
+      repoRoot: ROOT,
+      geminiBaseUrl: `http://127.0.0.1:${upPort}`,
+      apiKey: FAKE_SECRET,
+      rateLimitRpm: 50,
+      dailyCallCap: 50,
+      log: () => {}
+    });
+    await new Promise((r) => fbSrv.listen(0, "127.0.0.1", r));
+    const fbBase = `http://127.0.0.1:${fbSrv.address().port}`;
+    try {
+      // a 404 that isn't Google's "model not found" (wrong path, a proxy, the replay harness) must not switch models
+      const plain = await fetchText(fbBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "gemini-3.5-pro", contents: [{ role: "user", parts: [{ text: "SIMULATE_PLAIN_404" }] }] }) });
+      const modsAfter = JSON.parse((await fetchText(fbBase + "/api/models")).text);
+      ok("a plain 404 is passed on and does NOT switch the role's model", plain.status !== 200 && !plain.headers.get("x-gemini-model-fallback") && JSON.stringify(modsAfter).includes("gemini-3.5-pro"), `status=${plain.status}`);
+      const r404 = await fetchText(fbBase + "/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "gemini-3.5-pro",
+          contents: [{ role: "user", parts: [{ text: "SIMULATE_404_35" }] }],
+          generationConfig: { thinkingConfig: { thinkingLevel: "high" } }
+        })
+      });
+      ok("mid-run 404 on gemini-3.5-pro retries once on gemini-3-pro and succeeds",
+        r404.status === 200 && r404.headers.get("x-gemini-model-fallback") === "gemini-3-pro");
+
+      // Second call requesting deprecated gemini-3.5-pro skips straight to gemini-3-pro without another 404
+      const nBefore = upstreamReqs.length;
+      const rSkip = await fetchText(fbBase + "/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "gemini-3.5-pro", contents: [{ role: "user", parts: [{ text: "SIMULATE_404_35" }] }] })
+      });
+      ok("marked-unavailable model routes directly to fallback on next call (1 upstream req)",
+        rSkip.status === 200 && upstreamReqs.length - nBefore === 1);
+
+      // Fallback from level-mode gemini-3-pro -> budget-mode gemini-2.5-pro translates thinkingLevel -> thinkingBudget
+      const rAdapt = await fetchText(fbBase + "/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "gemini-3-pro",
+          contents: [{ role: "user", parts: [{ text: "SIMULATE_404_30" }] }],
+          generationConfig: { thinkingConfig: { thinkingLevel: "high" } }
+        })
+      });
+      const lastAdapted = upstreamReqs[upstreamReqs.length - 1];
+      ok("fallback from 3.x to 2.5 translates thinkingLevel -> thinkingBudget",
+        rAdapt.status === 200 && rAdapt.headers.get("x-gemini-model-fallback") === "gemini-2.5-pro" && lastAdapted.body.generationConfig.thinkingConfig.thinkingBudget === 8192);
+    } finally { fbSrv.close(); }
+
     const daySrv = createServer({
       repoRoot: ROOT,
       geminiBaseUrl: `http://127.0.0.1:${upPort}`,
@@ -210,6 +282,98 @@ async function run() {
       const dj = JSON.parse(dayHit.text);
       ok("daily call cap triggers HTTP 429 with daily=true and clear reset message", dayHit.status === 429 && dj.daily === true && dj.code === "daily_cap" && dj.message.includes("Resets at"));
     } finally { daySrv.close(); }
+
+    // 8c. Job 27: USD cost cap, per-role request clamping, per-device fair share, same-origin 403, persistent counters
+    const os = require("os");
+    const cFile = path.join(os.tmpdir(), "mpt-counters-test-" + Date.now() + ".json");
+    const guardSrv = createServer({
+      repoRoot: ROOT,
+      geminiBaseUrl: `http://127.0.0.1:${upPort}`,
+      apiKey: FAKE_SECRET,
+      rateLimitRpm: 50,
+      dailyCallCap: 50,
+      dailyCostCapUsd: 0.0001, // tiny cap to verify USD spend triggers 429
+      deviceDailyCallCap: 2,
+      countersFile: cFile,
+      log: () => {}
+    });
+    await new Promise((r) => guardSrv.listen(0, "127.0.0.1", r));
+    const gBase = `http://127.0.0.1:${guardSrv.address().port}`;
+    try {
+      // Cross-origin -> 403; same-origin -> 200
+      const badOrig = await fetchText(gBase + "/api/models", { headers: { Origin: "https://evil-site.example" } });
+      ok("cross-origin request to /api/* is rejected with 403 origin_not_allowed", badOrig.status === 403 && badOrig.text.includes("origin_not_allowed"));
+      const goodOrig = await fetchText(gBase + "/api/models", { headers: { Origin: gBase } });
+      const gmJson = JSON.parse(goodOrig.text);
+      ok("same-origin /api/models succeeds and reports USD cost quota", goodOrig.status === 200 && gmJson.quota.costCapUsd === 0.0001);
+
+      // Per-role clamping: quick role clamps maxOutputTokens & thinkingBudget
+      const clampRes = await fetchText(gBase + "/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Device-Id": "device_alpha_001" },
+        body: JSON.stringify({
+          model: "gemini-2.5-flash-lite",
+          contents: [{ role: "user", parts: [{ text: "clamp test" }] }],
+          generationConfig: { maxOutputTokens: 999999, thinkingConfig: { thinkingBudget: 999999 } }
+        })
+      });
+      const clampedUp = upstreamReqs[upstreamReqs.length - 1];
+      ok("server clamps maxOutputTokens and thinkingBudget by role (quick <= 4096 / 2048)",
+        clampRes.status === 200 && clampedUp.body.generationConfig.maxOutputTokens === 4096 && clampedUp.body.generationConfig.thinkingConfig.thinkingBudget === 2048);
+
+      // Trigger USD cost cap using Pro model (25 in + 10 out tokens at $1.25/$10 per 1M = $0.00013125 > $0.0001!)
+      await fetchText(gBase + "/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Device-Id": "device_alpha_001" },
+        body: JSON.stringify({ model: "gemini-2.5-pro", contents: [{ role: "user", parts: [{ text: "spend" }] }] })
+      });
+      const costHit = await fetchText(gBase + "/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Device-Id": "device_beta_002" },
+        body: JSON.stringify({ model: "gemini-2.5-flash", contents: [{ role: "user", parts: [{ text: "after cap" }] }] })
+      });
+      ok("DAILY_COST_CAP_USD triggers HTTP 429 daily_cap with USD message",
+        costHit.status === 429 && JSON.parse(costHit.text).code === "daily_cap" && costHit.text.includes("$"));
+    } finally { guardSrv.close(); }
+
+    // Counters survive restart when COUNTERS_FILE is set
+    const restartSrv = createServer({
+      repoRoot: ROOT,
+      geminiBaseUrl: `http://127.0.0.1:${upPort}`,
+      apiKey: FAKE_SECRET,
+      countersFile: cFile,
+      log: () => {}
+    });
+    await new Promise((r) => restartSrv.listen(0, "127.0.0.1", r));
+    try {
+      const mAfter = JSON.parse((await fetchText(`http://127.0.0.1:${restartSrv.address().port}/api/models`)).text);
+      ok("counters persist across server restart via COUNTERS_FILE", mAfter.quota.callsUsed === 2 && mAfter.quota.costUsedUsd > 0, JSON.stringify(mAfter.quota));
+    } finally {
+      restartSrv.close();
+      try { fs.unlinkSync(cFile); } catch {}
+    }
+
+    // Per-device fair share: Device A hits cap while Device B still succeeds
+    const fairSrv = createServer({
+      repoRoot: ROOT,
+      geminiBaseUrl: `http://127.0.0.1:${upPort}`,
+      apiKey: FAKE_SECRET,
+      rateLimitRpm: 50,
+      dailyCallCap: 50,
+      dailyCostCapUsd: 10,
+      deviceDailyCallCap: 1,
+      log: () => {}
+    });
+    await new Promise((r) => fairSrv.listen(0, "127.0.0.1", r));
+    const fBase = `http://127.0.0.1:${fairSrv.address().port}`;
+    try {
+      const b1 = JSON.stringify({ model: "gemini-2.5-flash", contents: [{ role: "user", parts: [{ text: "dev" }] }] });
+      await fetchText(fBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json", "X-Device-Id": "device_heavy_01" }, body: b1 });
+      const devBlocked = await fetchText(fBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json", "X-Device-Id": "device_heavy_01" }, body: b1 });
+      const devOther = await fetchText(fBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json", "X-Device-Id": "device_fresh_02" }, body: b1 });
+      ok("per-device fair share blocks heavy device (429) while another device still succeeds (200)",
+        devBlocked.status === 429 && JSON.parse(devBlocked.text).code === "device_daily_cap" && devOther.status === 200);
+    } finally { fairSrv.close(); }
 
     // 9. Strict secret-leak & no-prompt-logging audit across ALL responses, gemini/index.html, and server logs
     const builtHtml = fs.readFileSync(path.join(ROOT, "gemini", "index.html"), "utf8");

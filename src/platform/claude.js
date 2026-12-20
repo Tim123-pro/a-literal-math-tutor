@@ -52,7 +52,25 @@
         if (_initP) return _initP;
         _initP = (async () => {
           const hasClaude = !!(typeof window !== "undefined" && window.claude && window.claude.use);
-          try { _sample = hasClaude ? await window.claude.use("sample") : null; } catch (e) { _sample = null; }
+          try {
+            const rawSample = hasClaude ? await window.claude.use("sample") : null;
+            if (rawSample) {
+              // Strip Gemini-only opts.schema so Claude receives the exact same options object
+              const wrapped = (input, opts) => {
+                if (opts && Object.prototype.hasOwnProperty.call(opts, "schema")) {
+                  const clean = Object.assign({}, opts);
+                  delete clean.schema;
+                  return rawSample(input, clean);
+                }
+                return rawSample(input, opts);
+              };
+              Object.keys(rawSample).forEach((k) => { wrapped[k] = typeof rawSample[k] === "function" ? rawSample[k].bind(rawSample) : rawSample[k]; });
+              ["json", "limits"].forEach((k) => { if (typeof rawSample[k] === "function") wrapped[k] = rawSample[k].bind(rawSample); });
+              _sample = wrapped;
+            } else {
+              _sample = null;
+            }
+          } catch (e) { _sample = null; }
           try { _mcp = hasClaude ? await window.claude.use("mcp") : null; } catch (e) { _mcp = null; }
           try { _downloads = hasClaude ? await window.claude.use("downloads") : null; } catch (e) { _downloads = null; }
           platform.sample = _sample;
