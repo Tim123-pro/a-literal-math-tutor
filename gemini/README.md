@@ -71,7 +71,13 @@ gcloud run deploy math-path-tutor-gemini \
 | `PORT` | `8080` | HTTP listening port. |
 | `DAILY_CALL_CAP` | `500` | Maximum total Gemini API calls per UTC day across all users. |
 | `DAILY_TOKEN_CAP` | `2000000` | Maximum total Gemini tokens per UTC day across all users. |
-| `RATE_LIMIT_RPM` | `30` | Maximum requests per minute per client IP. |
+| `DAILY_COST_CAP_USD` | `5.0` | Maximum total estimated USD spend per UTC day (computed from `pricingPerMillionUsd` in `gemini/models.json`). |
+| `DEVICE_DAILY_CALL_CAP` | `60` | Fair-share max calls per anonymous device per UTC day. |
+| `DEVICE_DAILY_COST_CAP_USD` | `0.75` | Fair-share max USD spend per anonymous device per UTC day. |
+| `RATE_LIMIT_RPM` | `30` | Maximum requests per minute per client IP and per device. |
+| `ALLOWED_ORIGINS` | *(same host)* | Comma-separated extra origins allowed to call `/api/*`; all other cross-origin browser requests get `403`. |
+| `COUNTERS_FILE` | *(empty)* | Optional JSON file path so today's counters survive server restarts. |
+| `COUNTERS_BUCKET` | *(empty)* | Optional Cloud Storage bucket name for persisting today's counters on Cloud Run. |
 | `TRUST_PROXY_HOPS` | `1` on Cloud Run, else `0` | How many proxies in front of the server append to `X-Forwarded-For`. The client's address is taken that many entries from the END (the first entry is written by the client and can be faked). Set `0` when the server is reached directly. |
 | `MAX_BODY_BYTES` | `12582912` (12 MB) | Maximum request body size (protects against huge uploads). |
 
