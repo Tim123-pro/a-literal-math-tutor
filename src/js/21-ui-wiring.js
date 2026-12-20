@@ -170,14 +170,119 @@
   if (q("#hwDueDate")) q("#hwDueDate").addEventListener("change", () => { if (typeof Homework !== "undefined" && Homework) Homework.dueDate = q("#hwDueDate").value; });
   if (typeof Platform !== "undefined" && Platform && typeof Platform.exportBackup === "function" && q("#deviceBackupBar")) {
     q("#deviceBackupBar").hidden = false;
+    let pendingRestore = null;
+    let lastStorageStat = null;
+    const fmtBytes = (b) => {
+      if (b == null || !isFinite(b)) return "?";
+      if (b < 1024) return b + " B";
+      if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+      if (b < 1073741824) return (b / 1048576).toFixed(1) + " MB";
+      return (b / 1073741824).toFixed(2) + " GB";
+    };
+    const fmtBackupDate = (iso) => {
+      if (!iso) return uiL("không rõ ngày", "unknown date");
+      try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso);
+        return d.toLocaleString(uiVi() ? "vi-VN" : "en-US", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+      } catch (e) { return String(iso); }
+    };
+    const renderRestoreConfirm = () => {
+      const box = q("#deviceRestoreConfirm"), pr = q("#deviceRestorePrompt");
+      if (!box) return;
+      if (!pendingRestore) { box.hidden = true; return; }
+      const { info } = pendingRestore;
+      const dt = fmtBackupDate(info.exportedAt);
+      if (pr) {
+        pr.textContent = uiVi()
+          ? "Bản sao lưu ngày " + dt + ": Khôi phục sẽ ghi đè " + info.overwriteCount + " mục trùng tên, thêm " + info.newCount + " mục mới. Tiếp tục?"
+          : "Backup from " + dt + ": Restore will overwrite " + info.overwriteCount + " existing record(s) and add " + info.newCount + " new record(s). Continue?";
+      }
+      box.hidden = false;
+    };
+    const renderStorageMeter = (st) => {
+      lastStorageStat = st || lastStorageStat;
+      const row = q("#deviceStorageMeter"), fill = q("#deviceStorageFill"), txt = q("#deviceStorageText");
+      const badge = q("#devicePersistBadge"), warn = q("#deviceStorageWarn");
+      if (!row || !lastStorageStat) return;
+      const s = lastStorageStat;
+      if (s.usage != null && s.quota != null) {
+        row.hidden = false;
+        const pct = s.pct != null ? s.pct : 0;
+        if (fill) {
+          fill.style.width = Math.min(100, Math.max(pct > 0 ? 2 : 0, pct)) + "%";
+          fill.className = "mbar-fill " + (s.highUsage ? "low" : pct >= 50 ? "mid" : "good");
+        }
+        if (txt) {
+          txt.textContent = uiVi()
+            ? "Dung lượng đã dùng: " + fmtBytes(s.usage) + " / " + fmtBytes(s.quota) + " (" + pct + "%)"
+            : "Storage used: " + fmtBytes(s.usage) + " / " + fmtBytes(s.quota) + " (" + pct + "%)";
+        }
+      } else if (s.persisted != null) {
+        row.hidden = false;
+        if (txt) txt.textContent = uiVi() ? "Bộ nhớ trên thiết bị" : "Device storage";
+      }
+      if (badge) {
+        if (s.persisted === true) {
+          badge.hidden = false;
+          badge.className = "badge ok";
+          badge.textContent = uiVi() ? "Lưu bền vững: đã cấp" : "Persistent storage: granted";
+        } else if (s.persisted === false) {
+          badge.hidden = false;
+          badge.className = "badge fixed";
+          badge.textContent = uiVi() ? "Lưu bền vững: chưa cấp" : "Persistent storage: not granted";
+        } else {
+          badge.hidden = true;
+        }
+      }
+      if (warn) {
+        if (s.highUsage) {
+          warn.hidden = false;
+          warn.textContent = uiVi()
+            ? "Cảnh báo: bộ nhớ đã dùng trên 80%. Nên sao lưu và xóa bớt bài cũ để tránh mất dữ liệu."
+            : "Warning: storage usage is above 80%. Back up your data and delete old items to avoid data loss.";
+        } else {
+          warn.hidden = true;
+          warn.textContent = "";
+        }
+      }
+    };
+    const refreshStorageMeter = async (requestPersist) => {
+      if (typeof Platform.storageStatus !== "function") return;
+      try { renderStorageMeter(await Platform.storageStatus({ requestPersist: !!requestPersist })); } catch (e) {}
+    };
+    const refreshBackupReminder = () => {
+      const box = q("#deviceBackupReminder"), txt = q("#deviceBackupRemText");
+      if (!box || typeof Platform.backupReminderStatus !== "function") return;
+      const r = Platform.backupReminderStatus();
+      if (!r || !r.needed) { box.hidden = true; return; }
+      const detail = r.overdueWrites
+        ? uiL(r.writesSinceBackup + " mục mới chưa sao lưu", r.writesSinceBackup + " new record(s) since last backup")
+        : uiL(r.daysSince + " ngày chưa sao lưu", r.daysSince + " day(s) without a backup");
+      if (txt) txt.textContent = uiL("Nên sao lưu dữ liệu (" + detail + ")", "Time to back up your data (" + detail + ")");
+      box.hidden = false;
+    };
     const syncBackupLabels = () => {
       const vi = uiVi();
       if (q("#deviceBackupBtn")) q("#deviceBackupBtn").textContent = vi ? "Sao lưu toàn bộ (JSON)" : "Backup all (JSON)";
       if (q("#deviceRestoreLbl")) q("#deviceRestoreLbl").textContent = vi ? "Khôi phục (JSON)…" : "Restore (JSON)…";
+      if (q("#deviceBackupRemBtn")) q("#deviceBackupRemBtn").textContent = vi ? "Sao lưu ngay" : "Backup now";
+      if (q("#deviceRestoreOverwrite")) q("#deviceRestoreOverwrite").textContent = vi ? "Ghi đè & khôi phục" : "Overwrite & restore";
+      if (q("#deviceRestoreAddOnly")) q("#deviceRestoreAddOnly").textContent = vi ? "Chỉ thêm mục mới" : "Add only new";
+      if (q("#deviceRestoreCancel")) q("#deviceRestoreCancel").textContent = vi ? "Hủy" : "Cancel";
+      renderRestoreConfirm();
+      renderStorageMeter();
+      refreshBackupReminder();
     };
     syncBackupLabels();
     if (el.lang) el.lang.addEventListener("change", syncBackupLabels);
-    q("#deviceBackupBtn").addEventListener("click", async () => {
+    if (typeof Platform.onStorageChange === "function") {
+      Platform.onStorageChange(() => { refreshBackupReminder(); refreshStorageMeter(false); });
+    }
+    if (q("#settingsToggle")) q("#settingsToggle").addEventListener("click", () => { refreshStorageMeter(false); refreshBackupReminder(); });
+    refreshStorageMeter(true);
+    refreshBackupReminder();
+    const runExportBackup = async () => {
       const st = q("#deviceBackupStatus");
       try {
         const data = await Platform.exportBackup();
@@ -186,9 +291,48 @@
         if (Platform.download) await Platform.download.save({ filename: fname, data: blob });
         window.__lastDeviceBackup = { name: fname, count: Object.keys(data.entries || {}).length };
         if (st) st.textContent = uiL("Đã sao lưu " + Object.keys(data.entries || {}).length + " mục.", "Backed up " + Object.keys(data.entries || {}).length + " record(s).");
+        refreshBackupReminder();
       } catch (e) {
         if (st) st.textContent = uiL("Không sao lưu được: ", "Backup failed: ") + (e.message || e);
       }
+    };
+    q("#deviceBackupBtn").addEventListener("click", runExportBackup);
+    if (q("#deviceBackupRemBtn")) q("#deviceBackupRemBtn").addEventListener("click", runExportBackup);
+    const applyPendingRestore = async (mode) => {
+      const st = q("#deviceBackupStatus");
+      if (!pendingRestore) return;
+      const { bundle } = pendingRestore;
+      pendingRestore = null;
+      renderRestoreConfirm();
+      try {
+        const res = await Platform.importBackup(bundle, { mode });
+        const n = typeof res === "number" ? res : (res && res.count) || 0;
+        if (mode === "add_only" && res && typeof res === "object") {
+          if (st) st.textContent = uiL("Đã thêm " + res.added + " mục mới (giữ nguyên " + res.skippedExisting + " mục đã có). Đang tải lại…", "Added " + res.added + " new record(s) (kept " + res.skippedExisting + " existing). Reloading…");
+        } else if (res && typeof res === "object") {
+          if (st) st.textContent = uiL("Đã khôi phục " + n + " mục (ghi đè " + res.overwritten + ", thêm mới " + res.added + "). Đang tải lại…", "Restored " + n + " record(s) (overwrote " + res.overwritten + ", added " + res.added + "). Reloading…");
+        } else {
+          if (st) st.textContent = uiL("Đã khôi phục " + n + " mục. Đang tải lại…", "Restored " + n + " record(s). Reloading…");
+        }
+        await loadSaved();
+        refreshStorageMeter(false);
+        refreshBackupReminder();
+      } catch (e) {
+        if (e && e.code === "quota_exceeded") {
+          Store.warn(STORE_FULL_BROWSER);
+          if (st) st.textContent = storeText(STORE_FULL_BROWSER);
+        } else {
+          if (st) st.textContent = uiL("Không khôi phục được: ", "Restore failed: ") + (e.message || e);
+        }
+      }
+    };
+    if (q("#deviceRestoreOverwrite")) q("#deviceRestoreOverwrite").addEventListener("click", () => applyPendingRestore("overwrite"));
+    if (q("#deviceRestoreAddOnly")) q("#deviceRestoreAddOnly").addEventListener("click", () => applyPendingRestore("add_only"));
+    if (q("#deviceRestoreCancel")) q("#deviceRestoreCancel").addEventListener("click", () => {
+      pendingRestore = null;
+      renderRestoreConfirm();
+      const st = q("#deviceBackupStatus");
+      if (st) st.textContent = uiL("Đã hủy khôi phục.", "Restore cancelled.");
     });
     q("#deviceRestoreFile").addEventListener("change", async () => {
       const inp = q("#deviceRestoreFile"), st = q("#deviceBackupStatus");
@@ -196,10 +340,20 @@
       if (!file) return;
       try {
         const bundle = JSON.parse(await file.text());
-        const n = await Platform.importBackup(bundle);
-        if (st) st.textContent = uiL("Đã khôi phục " + n + " mục. Đang tải lại…", "Restored " + n + " record(s). Reloading…");
-        await loadSaved();
+        if (typeof Platform.inspectBackup === "function") {
+          const info = await Platform.inspectBackup(bundle);
+          pendingRestore = { bundle, info };
+          renderRestoreConfirm();
+          if (st) st.textContent = "";
+        } else {
+          const res = await Platform.importBackup(bundle);
+          const n = typeof res === "number" ? res : (res && res.count) || 0;
+          if (st) st.textContent = uiL("Đã khôi phục " + n + " mục. Đang tải lại…", "Restored " + n + " record(s). Reloading…");
+          await loadSaved();
+        }
       } catch (e) {
+        pendingRestore = null;
+        renderRestoreConfirm();
         if (st) st.textContent = uiL("Tệp khôi phục không hợp lệ.", "Invalid backup file.");
       }
     });
