@@ -66,6 +66,10 @@ async function run() {
           res.writeHead(404, { "Content-Type": "application/json" });
           return res.end(JSON.stringify({ error: { message: "models/gemini-3.5-pro is not found for API version v1beta" } }));
         }
+        if (txt0.includes("SIMULATE_PLAIN_404")) {
+          res.writeHead(404, { "Content-Type": "text/plain" });
+          return res.end("Not Found");
+        }
         if (txt0.includes("SIMULATE_404_30") && req.url.includes("gemini-3-pro:")) {
           res.writeHead(404, { "Content-Type": "application/json" });
           return res.end(JSON.stringify({ error: { message: "models/gemini-3-pro is deprecated" } }));
@@ -219,6 +223,11 @@ async function run() {
     await new Promise((r) => fbSrv.listen(0, "127.0.0.1", r));
     const fbBase = `http://127.0.0.1:${fbSrv.address().port}`;
     try {
+      // a 404 that isn't Google's "model not found" (wrong path, a proxy, the replay harness) must not switch models
+      const plain = await fetchText(fbBase + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "gemini-3.5-pro", contents: [{ role: "user", parts: [{ text: "SIMULATE_PLAIN_404" }] }] }) });
+      const modsAfter = JSON.parse((await fetchText(fbBase + "/api/models")).text);
+      ok("a plain 404 is passed on and does NOT switch the role's model", plain.status !== 200 && !plain.headers.get("x-gemini-model-fallback") && JSON.stringify(modsAfter).includes("gemini-3.5-pro"), `status=${plain.status}`);
       const r404 = await fetchText(fbBase + "/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

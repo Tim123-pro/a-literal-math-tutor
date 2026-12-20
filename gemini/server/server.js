@@ -428,9 +428,17 @@ function createServer(opts = {}) {
     return null;
   }
 
-  function isModelGoneError(status, errText) {
-    if (status === 404) return true;
-    return status === 400 && /not found|deprecated|no longer available|not supported for generateContent/i.test(String(errText || ""));
+  // Only Google's own "this model doesn't exist / is retired" answer counts (any other 404, e.g. a wrong path or the
+  // replay proxy's "needs a fresh recording", must not demote the role's model for every user until a restart).
+  function isModelGoneError(status, errText, modelId) {
+    if (status !== 404 && status !== 400) return false;
+    let e = null;
+    try { const j = JSON.parse(String(errText || "")); e = j && j.error; } catch (x) { return false; }
+    if (!e || typeof e !== "object") return false;
+    const msg = String(e.message || "");
+    const aboutModel = /\bmodels?\b/i.test(msg) || (modelId && msg.includes(modelId));
+    if (status === 404) return !!aboutModel;
+    return aboutModel && /not found|deprecated|no longer available|not supported for generateContent/i.test(msg);
   }
 
   function nextFallbackModel(role, failedId) {
@@ -666,7 +674,7 @@ function createServer(opts = {}) {
             });
             cleanText = scrubSecret(await up.text(), key);
             if (up.ok) break;
-            if (attempt === 0 && isModelGoneError(up.status, cleanText)) {
+            if (attempt === 0 && isModelGoneError(up.status, cleanText, activeModel)) {
               const fb = nextFallbackModel(resolved.role, activeModel);
               if (fb) { activeModel = fb.id; activeSpec = fb; fallbackUsed = fb.id; continue; }
             }
@@ -697,7 +705,7 @@ function createServer(opts = {}) {
           });
           if (up.ok) break;
           errTxt = scrubSecret(await up.text(), key);
-          if (attempt === 0 && isModelGoneError(up.status, errTxt)) {
+          if (attempt === 0 && isModelGoneError(up.status, errTxt, activeModel)) {
             const fb = nextFallbackModel(resolved.role, activeModel);
             if (fb) { activeModel = fb.id; activeSpec = fb; fallbackUsed = fb.id; continue; }
           }
