@@ -835,6 +835,9 @@
       case "blocked_by_policy": return "Your organization blocks this search tool, so the solution was found without it.";
       case "server_unavailable": return "The search service didn't answer, so the solution was found without it.";
       case "offline": return (typeof uiVi === "function" && uiVi()) ? "Đang ngoại tuyến nên không tìm kiếm web được." : "You are offline, so web search isn't available.";
+      //<gemini>
+      case "search_not_free": return uiL("Key miễn phí của Google không có tìm kiếm web, nên lời giải được tìm mà không dùng web.", "Google's free keys don't include web search, so the solution was found without it.");
+      //</gemini>
       default: return "Web search failed, so the solution was found without it.";
     }
   }

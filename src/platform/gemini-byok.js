@@ -14,8 +14,7 @@
     const BYOK_KEY_STORAGE = "mpt-byok-gemini-key";
     const BYOK_BUDGET_STORAGE = "mpt-byok-daily-budget";
     const BYOK_SPEND_STORAGE = "mpt-byok-daily-spend";
-    const LEVEL_ORDER = ["minimal", "low", "medium", "high", "xhigh"];
-    const NON_TEXT_RE = /(imagen|veo|video|image|tts|audio|live|embedding|aqa|robotics|computer-use|learnlm|gemma)/i;
+    const BYOK_LEARNT_STORAGE = "mpt-byok-models-today";   // what this key can't use today (never the key itself)
 
     const googleBase = ((cfg && cfg.googleApiBase) || DEFAULT_GOOGLE_BASE).replace(/\/+$/, "");
     const rawFetch = (cfg && typeof cfg.fetch === "function") ? cfg.fetch : ((u, o) => fetch(u, o));
@@ -26,19 +25,20 @@
       : () => (typeof window !== "undefined" && typeof window.__CANVAS_API_KEY === "string" ? window.__CANVAS_API_KEY : "");
 
     const modelsCfg = cfg || {};
-    const pricingTable = modelsCfg.pricingPerMillionUsd || {};
-    const allowedFamilies = new Set(
-      (Array.isArray(modelsCfg.allowedFamilies) && modelsCfg.allowedFamilies.length
-        ? modelsCfg.allowedFamilies
-        : ["pro", "flash", "flash-lite"]
-      ).map((f) => String(f || "").toLowerCase())
-    );
-    const strengthList = Array.isArray(modelsCfg.strength) ? modelsCfg.strength : [];
-    const roleCaps = modelsCfg.roleCaps || {
-      best: { maxOutputTokens: 16384, maxThinkingBudget: 24576, maxThinkingLevel: "xhigh" },
-      default: { maxOutputTokens: 8192, maxThinkingBudget: 8192, maxThinkingLevel: "medium" },
-      quick: { maxOutputTokens: 4096, maxThinkingBudget: 2048, maxThinkingLevel: "low" }
-    };
+    // Which models exist, how strong they are, which one answers and what a refusal means: gemini-models.js
+    const catalog = GeminiModels.createCatalog(modelsCfg, { now: nowFn, sleep: cfg && cfg.sleep });
+    let learntText = "";
+    function saveLearnt() {
+      const t = JSON.stringify(catalog.exportLearnt());
+      if (!kvStore || t === learntText) return;
+      learntText = t;
+      try { kvStore.setItem(BYOK_LEARNT_STORAGE, t); } catch (e) {}
+    }
+    function forgetLearnt() {
+      catalog.forgetLearnt(); learntText = "";
+      if (kvStore) { try { kvStore.removeItem(BYOK_LEARNT_STORAGE); } catch (e) {} }
+    }
+    if (kvStore) { try { catalog.importLearnt(JSON.parse(kvStore.getItem(BYOK_LEARNT_STORAGE) || "null")); } catch (e) {} }
 
     // ---------- Key storage, masking & scrubbing ----------
     let memKey = null;
@@ -74,9 +74,7 @@
           else kvStore.removeItem(BYOK_KEY_STORAGE);
         } catch (e) {}
       }
-      // Clear cached models so next limits() fetches live models with the new key
-      liveState.checked = false;
-      unavailableModels.clear();
+      forgetLearnt();   // a new key (or the same one, now with billing on) is asked afresh
     }
 
     function forgetStoredKey() {
@@ -84,8 +82,7 @@
       if (kvStore) {
         try { kvStore.removeItem(BYOK_KEY_STORAGE); } catch (e) {}
       }
-      liveState.checked = false;
-      unavailableModels.clear();
+      forgetLearnt();
     }
 
     function maskApiKey(k) {
@@ -162,16 +159,6 @@
       }
     }
 
-    function getModelPrice(modelId) {
-      if (!modelId || modelId === "default") return null;
-      if (!Object.prototype.hasOwnProperty.call(pricingTable, modelId)) return null;
-      const p = pricingTable[modelId];
-      if (!p || typeof p !== "object") return null;
-      if (typeof p.input !== "number" || !isFinite(p.input) || p.input < 0) return null;
-      if (typeof p.output !== "number" || !isFinite(p.output) || p.output < 0) return null;
-      return p;
-    }
-
     function checkDailyLimit() {
       const b = readBudget();
       const s = readSpend();
@@ -194,275 +181,12 @@
         const pin = Number(meta.promptTokenCount || 0);
         const pout = Number(meta.candidatesTokenCount || 0) + Number(meta.thoughtsTokenCount || 0);
         s.tokens += pin + pout;
-        const p = getModelPrice(modelId);
-        if (p) {
-          const inRate = (pin > 200000 && typeof p.inputLong === "number") ? p.inputLong : p.input;
-          const outRate = (pin > 200000 && typeof p.outputLong === "number") ? p.outputLong : p.output;
-          s.costUsd = Math.round((s.costUsd + (pin / 1e6) * inRate + (pout / 1e6) * outRate) * 1e6) / 1e6;
-        }
+        // a free key isn't billed, so it doesn't use up the student's own $ limit
+        if (!catalog.isFreeKey()) s.costUsd = Math.round((s.costUsd + catalog.cost(modelId, pin, pout)) * 1e6) / 1e6;
       }
       writeSpend(s);
       notifyByokUi();
       return s;
-    }
-
-    // ---------- Model ranking, allowlist & fallback (Job 31 logic on client) ----------
-    function parseGeminiModelId(id) {
-      const s = String(id || "").toLowerCase().trim();
-      const vm = s.match(/^gemini-(\d+)(?:\.(\d+))?/);
-      const major = vm ? Number(vm[1]) : 0;
-      const minor = vm && vm[2] != null ? Number(vm[2]) : 0;
-      let family = null;
-      if (/deep[-_]?think/.test(s)) family = "deep-think";
-      else if (/\bultra\b|-ultra/.test(s)) family = "ultra";
-      else if (/flash[-_]?lite/.test(s)) family = "flash-lite";
-      else if (/\bflash\b|-flash/.test(s)) family = "flash";
-      else if (/\bpro\b|-pro/.test(s)) family = "pro";
-      const isPreview = /(preview|exp)/.test(s);
-      const thinkingMode = major >= 3 ? "level" : "budget";
-      const tier = family === "flash-lite" ? "quick" : (family === "flash" ? "default" : "complex");
-      const role = tier === "quick" ? "quick" : (tier === "default" ? "default" : "best");
-      return { major, minor, family, isPreview, thinkingMode, tier, role };
-    }
-
-    function prettyModelName(id, liveMeta) {
-      if (liveMeta && liveMeta.displayName) return String(liveMeta.displayName);
-      return String(id || "").split("-").map((w) => (w === "lite" ? "Lite" : w ? (w[0].toUpperCase() + w.slice(1)) : "")).join(" ").replace(/Flash Lite/g, "Flash-Lite");
-    }
-
-    function defaultModelNotes(family) {
-      if (family === "deep-think" || family === "ultra" || family === "pro") {
-        return { note: "Careful reasoning. Recommended for hard problems and Deep mode.", noteVi: "Suy luận cẩn thận. Khuyên dùng cho bài khó và chế độ Sâu." };
-      }
-      if (family === "flash-lite") {
-        return { note: "Fastest and lowest cost for light helper steps.", noteVi: "Nhanh nhất và tiết kiệm nhất cho các bước nhẹ." };
-      }
-      return { note: "Faster and balanced. Good for most school problems.", noteVi: "Nhanh và cân bằng. Phù hợp với đa số bài tập ở trường." };
-    }
-
-    const strengthFamilyOrder = [];
-    const strengthById = new Map();
-    strengthList.forEach((entry, idx) => {
-      if (!entry || typeof entry !== "object") return;
-      if (entry.family) {
-        const f = String(entry.family).toLowerCase();
-        if (!strengthFamilyOrder.includes(f)) strengthFamilyOrder.push(f);
-      }
-      if (entry.id) strengthById.set(entry.id, { idx, entry });
-    });
-    ["deep-think", "ultra", "pro", "flash", "flash-lite"].forEach((f) => {
-      if (!strengthFamilyOrder.includes(f)) strengthFamilyOrder.push(f);
-    });
-
-    function familyRank(f) {
-      const idx = strengthFamilyOrder.indexOf(String(f || "").toLowerCase());
-      return idx >= 0 ? idx : 999;
-    }
-
-    function compareStrength(a, b) {
-      const fa = familyRank(a.family), fb = familyRank(b.family);
-      if (fa !== fb) return fa - fb;
-      if ((b.major || 0) !== (a.major || 0)) return (b.major || 0) - (a.major || 0);
-      if ((b.minor || 0) !== (a.minor || 0)) return (b.minor || 0) - (a.minor || 0);
-      if (!!a.isPreview !== !!b.isPreview) return a.isPreview ? 1 : -1;
-      const ea = strengthById.get(a.id), eb = strengthById.get(b.id);
-      const ia = ea ? ea.idx : 9999, ib = eb ? eb.idx : 9999;
-      if (ia !== ib) return ia - ib;
-      return String(a.id).localeCompare(String(b.id));
-    }
-
-    const unavailableModels = new Set();
-    const liveState = {
-      checked: false,
-      roles: JSON.parse(JSON.stringify(modelsCfg.roles || {
-        best: { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", tier: "complex", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576 },
-        default: { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", tier: "default", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576 },
-        quick: { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite", tier: "quick", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576 }
-      })),
-      availableModels: [],
-      strongest: null,
-      inputTokenLimit: 1048576
-    };
-
-    function rolePrefs(role) {
-      const sp = liveState.roles && liveState.roles[role];
-      if (!sp) return [];
-      return Array.isArray(sp.preferences) && sp.preferences.length ? sp.preferences : [sp];
-    }
-
-    function buildInitialAvailable() {
-      const seen = new Set(), out = [];
-      ["best", "default", "quick"].forEach((r) => {
-        const sp = liveState.roles[r];
-        if (!sp || !sp.id || seen.has(sp.id)) return;
-        const p = parseGeminiModelId(sp.id);
-        const price = getModelPrice(sp.id);
-        if (!price || !p.family || !allowedFamilies.has(p.family)) return;
-        seen.add(sp.id);
-        const notes = defaultModelNotes(p.family);
-        out.push({
-          id: sp.id, name: sp.name || prettyModelName(sp.id), family: p.family,
-          major: p.major, minor: p.minor, isPreview: p.isPreview, tier: sp.tier || p.tier, role: r,
-          thinkingMode: sp.thinkingMode || p.thinkingMode,
-          maxThinkingBudget: sp.maxThinkingBudget || (p.thinkingMode === "budget" ? 24576 : undefined),
-          maxThinkingLevel: sp.maxThinkingLevel || (p.thinkingMode === "level" ? "high" : undefined),
-          inputTokenLimit: sp.inputTokenLimit || 1048576,
-          note: sp.note || notes.note, noteVi: sp.noteVi || notes.noteVi, price
-        });
-      });
-      return out.sort(compareStrength);
-    }
-    liveState.availableModels = buildInitialAvailable();
-    liveState.strongest = { id: liveState.roles.best.id, name: liveState.roles.best.name, upgraded: false, notice: "" };
-
-    function applyRoleChoice(role, pref, liveMeta, reason) {
-      const sp = liveState.roles[role];
-      if (!sp || !pref) return;
-      const p = parseGeminiModelId(pref.id);
-      sp.id = pref.id;
-      sp.name = pref.name || prettyModelName(pref.id, liveMeta);
-      sp.family = pref.family || p.family || sp.family;
-      sp.thinkingMode = pref.thinkingMode || p.thinkingMode || "budget";
-      sp.maxThinkingBudget = pref.maxThinkingBudget != null ? pref.maxThinkingBudget : (sp.thinkingMode === "budget" ? 24576 : undefined);
-      sp.maxThinkingLevel = pref.maxThinkingLevel != null ? pref.maxThinkingLevel : (sp.thinkingMode === "level" ? "high" : undefined);
-      sp.inputTokenLimit = (liveMeta && Number(liveMeta.inputTokenLimit) > 0) ? Number(liveMeta.inputTokenLimit) : (pref.inputTokenLimit || sp.inputTokenLimit || 1048576);
-      sp.available = true;
-      sp.reason = reason;
-    }
-
-    function resolveTargetModel(requested) {
-      const id = String(requested || "").trim();
-      if (!id || id === "strongest" || id === "best") {
-        return { role: "best", id: liveState.roles.best.id, spec: liveState.roles.best, viaStrongest: true };
-      }
-      if (liveState.roles[id]) {
-        return { role: id, id: liveState.roles[id].id, spec: liveState.roles[id], viaStrongest: false };
-      }
-      const liveHit = liveState.availableModels.find((m) => m && m.id === id);
-      if (liveHit) {
-        const r = liveHit.role || "best";
-        if (unavailableModels.has(id) && liveState.roles[r] && !unavailableModels.has(liveState.roles[r].id)) {
-          return { role: r, id: liveState.roles[r].id, spec: liveState.roles[r], viaStrongest: false };
-        }
-        return { role: r, id: liveHit.id, spec: liveHit, viaStrongest: false };
-      }
-      for (const r of ["best", "default", "quick"]) {
-        const hit = rolePrefs(r).find((p) => p && p.id === id);
-        if (hit) {
-          if (unavailableModels.has(id) && liveState.roles[r] && !unavailableModels.has(liveState.roles[r].id)) {
-            return { role: r, id: liveState.roles[r].id, spec: liveState.roles[r], viaStrongest: false };
-          }
-          return { role: r, id: hit.id, spec: hit, viaStrongest: false };
-        }
-      }
-      const p = parseGeminiModelId(id);
-      return { role: p.role, id, spec: { id, thinkingMode: p.thinkingMode, maxThinkingBudget: 24576, maxThinkingLevel: "high" }, viaStrongest: false };
-    }
-
-    function isModelGoneError(status, errText, modelId) {
-      if (status !== 404 && status !== 400) return false;
-      let e = null;
-      try { const j = JSON.parse(String(errText || "")); e = j && j.error; } catch (x) { return false; }
-      if (!e || typeof e !== "object") return false;
-      const msg = String(e.message || "");
-      const aboutModel = /\bmodels?\b/i.test(msg) || (modelId && msg.includes(modelId));
-      if (status === 404) return !!aboutModel;
-      return aboutModel && /not found|deprecated|no longer available|not supported for generateContent/i.test(msg);
-    }
-
-    function nextFallbackModel(role, failedId, viaStrongest) {
-      if (failedId) unavailableModels.add(failedId);
-      liveState.availableModels = liveState.availableModels.filter((m) => m && !unavailableModels.has(m.id));
-      let next = null;
-      if (viaStrongest || role === "best") {
-        next = liveState.availableModels.find((m) => m && m.id !== failedId && !unavailableModels.has(m.id));
-      } else {
-        const fam = role === "quick" ? "flash-lite" : "flash";
-        next = liveState.availableModels.find((m) => m && m.family === fam && m.id !== failedId && !unavailableModels.has(m.id));
-      }
-      if (!next) {
-        next = rolePrefs(role).find((p) => p && p.id && p.id !== failedId && !unavailableModels.has(p.id));
-      }
-      if (!next) return null;
-      applyRoleChoice(role, next, null, "mid-run fallback after " + failedId);
-      if (role === "best") {
-        liveState.strongest = { id: next.id, name: next.name || prettyModelName(next.id), upgraded: false, notice: "" };
-      }
-      return next;
-    }
-
-    function adaptPayloadForModel(body, spec, role) {
-      const out = { contents: body.contents || [] };
-      if (Array.isArray(body.tools) && body.tools.length) out.tools = body.tools;
-      if (body.systemInstruction) out.systemInstruction = body.systemInstruction;
-      const caps = (role && roleCaps[role]) || roleCaps.default || { maxOutputTokens: 8192, maxThinkingBudget: 8192, maxThinkingLevel: "medium" };
-      const gc = Object.assign({}, body.generationConfig || {});
-      const specMode = (spec && spec.thinkingMode) || "budget";
-      const modelMaxBudget = (spec && Number(spec.maxThinkingBudget) > 0) ? Number(spec.maxThinkingBudget) : 24576;
-      const modelMaxLevel = (spec && spec.maxThinkingLevel) ? String(spec.maxThinkingLevel).toLowerCase() : "high";
-      if (body.maxThinking) {
-        const tc = Object.assign({ includeThoughts: false }, gc.thinkingConfig || {});
-        if (specMode === "level") { tc.thinkingLevel = modelMaxLevel; delete tc.thinkingBudget; }
-        else { tc.thinkingBudget = modelMaxBudget; delete tc.thinkingLevel; }
-        gc.thinkingConfig = tc;
-      }
-      if (gc.thinkingConfig) {
-        const tc = Object.assign({}, gc.thinkingConfig);
-        if (specMode === "budget" && tc.thinkingLevel && tc.thinkingBudget == null) {
-          const budgets = modelsCfg.thinkingBudgets || { low: 1024, medium: 4096, high: 8192, xhigh: 16384, max: 24576 };
-          tc.thinkingBudget = budgets[String(tc.thinkingLevel).toLowerCase()] || 4096;
-          delete tc.thinkingLevel;
-        } else if (specMode === "level" && tc.thinkingBudget != null && !tc.thinkingLevel) {
-          tc.thinkingLevel = tc.thinkingBudget <= 1500 ? "low" : (tc.thinkingBudget <= 5000 ? "medium" : "high");
-          delete tc.thinkingBudget;
-        }
-        if (tc.thinkingBudget != null) {
-          tc.thinkingBudget = Math.min(Number(tc.thinkingBudget), Math.min(caps.maxThinkingBudget, modelMaxBudget));
-          delete tc.thinkingLevel;
-        }
-        if (tc.thinkingLevel) {
-          const reqIdx = LEVEL_ORDER.indexOf(String(tc.thinkingLevel).toLowerCase());
-          const capIdx = Math.min(
-            caps.maxThinkingLevel ? LEVEL_ORDER.indexOf(String(caps.maxThinkingLevel).toLowerCase()) : LEVEL_ORDER.length - 1,
-            LEVEL_ORDER.indexOf(modelMaxLevel) >= 0 ? LEVEL_ORDER.indexOf(modelMaxLevel) : LEVEL_ORDER.length - 1
-          );
-          if (reqIdx > capIdx && capIdx >= 0) tc.thinkingLevel = LEVEL_ORDER[capIdx];
-          delete tc.thinkingBudget;
-        }
-        delete tc.deepThink;
-        gc.thinkingConfig = tc;
-      }
-      if (Object.keys(gc).length) out.generationConfig = gc;
-      return out;
-    }
-
-    function extractGroundingResults(data) {
-      const out = [], seen = new Set();
-      const cand = data && Array.isArray(data.candidates) && data.candidates[0];
-      const gm = cand && cand.groundingMetadata;
-      const chunks = (gm && Array.isArray(gm.groundingChunks)) ? gm.groundingChunks : [];
-      const supports = (gm && Array.isArray(gm.groundingSupports)) ? gm.groundingSupports : [];
-      const snippetsByIdx = new Map();
-      supports.forEach((sup) => {
-        const seg = sup && sup.segment && sup.segment.text ? String(sup.segment.text).trim() : "";
-        (sup && Array.isArray(sup.groundingChunkIndices) ? sup.groundingChunkIndices : []).forEach((idx) => {
-          if (seg && !snippetsByIdx.has(idx)) snippetsByIdx.set(idx, seg);
-        });
-      });
-      chunks.forEach((ch, idx) => {
-        const web = ch && ch.web;
-        if (!web || !web.uri || seen.has(web.uri)) return;
-        seen.add(web.uri);
-        out.push({ title: String(web.title || web.uri), url: String(web.uri), snippet: snippetsByIdx.get(idx) || "" });
-      });
-      const candText = ((cand && cand.content && cand.content.parts) || [])
-        .filter((p) => p && !p.thought && typeof p.text === "string").map((p) => p.text).join("\n");
-      if (!out.length && candText) {
-        const urls = [...new Set(candText.match(/https?:\/\/[^\s)"'\]]+/g) || [])].slice(0, 8);
-        urls.forEach((u) => out.push({ title: u, url: u, snippet: candText.slice(0, 400) }));
-        if (!out.length) out.push({ title: "Gemini Search Summary", url: "", snippet: candText.slice(0, 1200) });
-      }
-      return out.slice(0, 8);
     }
 
     function jsonResp(status, obj, extraHeaders) {
@@ -482,68 +206,28 @@
     }
 
     async function refreshLiveModels(key) {
-      if (!key) return liveState;
+      if (!key) return;
       try {
-        const resp = await rawFetch(googleUrl("/v1beta/models?pageSize=200"), {
-          method: "GET",
-          headers: { "x-goog-api-key": key }
-        });
-        if (!resp.ok) return liveState;
+        const resp = await rawFetch(googleUrl("/v1beta/models?pageSize=200"), { method: "GET", headers: { "x-goog-api-key": key } });
+        if (!resp.ok) return;
         const data = await resp.json();
-        const liveList = Array.isArray(data && data.models) ? data.models : [];
-        const byId = new Map();
-        const eligible = [];
-        liveList.forEach((m) => {
-          const id = String(m.name || "").replace(/^models\//, "");
-          if (!id || NON_TEXT_RE.test(id)) return;
-          if (Array.isArray(m.supportedGenerationMethods) && !m.supportedGenerationMethods.includes("generateContent")) return;
-          byId.set(id, m);
-          const p = parseGeminiModelId(id);
-          if (!p.family || !allowedFamilies.has(p.family)) return;
-          const price = getModelPrice(id);
-          if (!price) return;
-          const stEntry = strengthById.get(id) && strengthById.get(id).entry;
-          let prefEntry = null;
-          ["best", "default", "quick"].forEach((r) => {
-            if (!prefEntry) prefEntry = rolePrefs(r).find((x) => x && x.id === id) || null;
-          });
-          const notes = defaultModelNotes(p.family);
-          const tm = (stEntry && stEntry.thinkingMode) || (prefEntry && prefEntry.thinkingMode) || p.thinkingMode;
-          eligible.push({
-            id, name: (prefEntry && prefEntry.name) || prettyModelName(id, m),
-            family: p.family, major: p.major, minor: p.minor, isPreview: p.isPreview,
-            tier: (stEntry && stEntry.tier) || p.tier, role: p.role, thinkingMode: tm,
-            maxThinkingBudget: tm === "budget" ? ((stEntry && stEntry.maxThinkingBudget) || (prefEntry && prefEntry.maxThinkingBudget) || 24576) : undefined,
-            maxThinkingLevel: tm === "level" ? ((stEntry && stEntry.maxThinkingLevel) || (prefEntry && prefEntry.maxThinkingLevel) || "high") : undefined,
-            inputTokenLimit: (Number(m.inputTokenLimit) > 0) ? Number(m.inputTokenLimit) : ((prefEntry && prefEntry.inputTokenLimit) || 1048576),
-            note: (prefEntry && prefEntry.note) || notes.note,
-            noteVi: (prefEntry && prefEntry.noteVi) || notes.noteVi,
-            price
-          });
-        });
-        eligible.sort(compareStrength);
-        if (eligible.length) {
-          liveState.availableModels = eligible;
-          const top = eligible.find((c) => !unavailableModels.has(c.id));
-          if (top) {
-            const prefIds = new Set(rolePrefs("best").map((x) => x && x.id).filter(Boolean));
-            const isNewer = !prefIds.has(top.id);
-            const notice = isNewer ? ("đã chuyển sang " + top.id + " (mới hơn)") : "";
-            applyRoleChoice("best", top, byId.get(top.id), notice || ("matched " + top.id));
-            liveState.strongest = { id: top.id, name: top.name, upgraded: isNewer, notice };
-            liveState.inputTokenLimit = Math.max(liveState.inputTokenLimit, top.inputTokenLimit || 0);
-          }
-          [["default", "flash"], ["quick", "flash-lite"]].forEach(([role, fam]) => {
-            const famTop = eligible.find((c) => c.family === fam && !unavailableModels.has(c.id));
-            if (famTop) {
-              applyRoleChoice(role, famTop, byId.get(famTop.id), "matched " + famTop.id);
-              liveState.inputTokenLimit = Math.max(liveState.inputTokenLimit, famTop.inputTokenLimit || 0);
-            }
-          });
-        }
-        liveState.checked = true;
+        catalog.setLive(data && data.models);
       } catch (e) {}
-      return liveState;
+    }
+    function askGoogle(key, id, method, payload, signal) {
+      return rawFetch(googleUrl("/v1beta/models/" + encodeURIComponent(id) + ":" + method), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify(payload),
+        signal
+      });
+    }
+    function rejectedKey(status) {
+      notifyByokUi({ kind: "invalid_key", status });
+      return jsonResp(429, {
+        code: "rate_limited", daily: true, byokReason: "invalid_key",
+        message: "Your Gemini API key was rejected (" + status + "). Add a valid key in Settings (aistudio.google.com/apikey)."
+      });
     }
 
     async function byokFetch(url, init) {
@@ -553,14 +237,16 @@
       // 1. /api/models -> live models.list if key present, else configured defaults
       if (uStr.endsWith("/api/models")) {
         const key = getActiveKey();
-        if (key && !liveState.checked) await refreshLiveModels(key);
+        if (key && !catalog.state.checked) await refreshLiveModels(key);
         return jsonResp(200, {
-          roles: liveState.roles,
-          availableModels: liveState.availableModels,
-          strongest: liveState.strongest,
-          pricingPerMillionUsd: pricingTable,
-          inputTokenLimit: liveState.inputTokenLimit,
-          checked: liveState.checked
+          roles: catalog.state.roles,
+          availableModels: catalog.offered(),
+          strongest: catalog.state.strongest,
+          freeKey: catalog.isFreeKey(),
+          searchOff: catalog.searchOff(),
+          pricingPerMillionUsd: modelsCfg.pricingPerMillionUsd || {},
+          inputTokenLimit: catalog.state.inputTokenLimit,
+          checked: catalog.state.checked
         });
       }
 
@@ -591,93 +277,52 @@
       let body = {};
       try { body = opts.body ? JSON.parse(opts.body) : {}; } catch (e) { body = {}; }
 
-      // 2. /api/search -> direct Google Search grounding via default Flash model
+      // 2. /api/search -> Google Search grounding
       if (uStr.endsWith("/api/search")) {
-        const searchModel = (liveState.roles.default && liveState.roles.default.id) || "gemini-2.5-flash";
-        const objective = String(body.objective || "").slice(0, 800);
-        const queries = Array.isArray(body.queries) ? body.queries.slice(0, 4).map((q) => String(q).slice(0, 200)) : [];
-        const prompt = [
-          "Search the web for mathematical references, theorems, or facts relevant to:",
-          objective,
-          queries.length ? ("Queries: " + queries.join("; ")) : "",
-          "Summarize the relevant mathematical facts concisely and cite the sources."
-        ].filter(Boolean).join("\n");
-
-        const up = await rawFetch(googleUrl("/v1beta/models/" + encodeURIComponent(searchModel) + ":generateContent"), {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            tools: [{ google_search: {} }]
-          }),
-          signal: opts.signal
-        });
-        const txt = scrubKey(await up.text());
-        if (!up.ok) {
-          if (up.status === 401 || up.status === 403) {
-            notifyByokUi({ kind: "invalid_key", status: up.status });
-            return jsonResp(429, { code: "rate_limited", daily: true, byokReason: "invalid_key", message: "Your Gemini API key was rejected (" + up.status + "). Add a valid key in Settings (aistudio.google.com/apikey)." });
-          }
-          let errObj; try { errObj = JSON.parse(txt); } catch (e) { errObj = { message: txt }; }
-          return jsonResp(up.status, errObj);
+        const found = await GeminiModels.runSearch(catalog, body, (id, payload) => askGoogle(key, id, "generateContent", payload, opts.signal), { scrub: scrubKey });
+        saveLearnt();
+        if (found.off) return jsonResp(200, { results: [], off: true });
+        if (!found.results) {
+          if (found.status === 401 || found.status === 403) return rejectedKey(found.status);
+          let errObj; try { errObj = JSON.parse(found.errText); } catch (e) { errObj = { message: found.errText }; }
+          return jsonResp(found.status, errObj);
         }
-        let data = {}; try { data = JSON.parse(txt); } catch (e) {}
-        recordSpend(data && data.usageMetadata, searchModel);
-        return jsonResp(200, { results: extractGroundingResults(data) });
+        recordSpend(found.data && found.data.usageMetadata, found.modelId);
+        return jsonResp(200, { results: found.results });
       }
 
-      // 3. /api/generate and /api/stream -> direct Google generateContent / streamGenerateContent
+      // 3. /api/generate and /api/stream -> generateContent / streamGenerateContent
       const isStream = uStr.endsWith("/api/stream");
-      const resolved = resolveTargetModel(body.model);
-      let activeModel = resolved.id;
-      let activeSpec = resolved.spec;
-      let fallbackUsed = null;
-
-      let up = null, errText = "";
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const payload = adaptPayloadForModel(body, activeSpec, resolved.role);
-        const suffix = isStream ? ":streamGenerateContent?alt=sse" : ":generateContent";
-        up = await rawFetch(googleUrl("/v1beta/models/" + encodeURIComponent(activeModel) + suffix), {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify(payload),
-          signal: opts.signal
-        });
-        if (up.ok) break;
-        errText = scrubKey(await up.text());
-        if (attempt === 0 && isModelGoneError(up.status, errText, activeModel)) {
-          const fb = nextFallbackModel(resolved.role, activeModel, resolved.viaStrongest);
-          if (fb) { activeModel = fb.id; activeSpec = fb; fallbackUsed = fb.id; continue; }
-        }
-        break;
-      }
-
+      const meta = { maxThinking: !!body.maxThinking, deepMainSolve: !!body.deepMainSolve };
+      const base = { contents: body.contents || [] };
+      if (Array.isArray(body.tools) && body.tools.length) base.tools = body.tools;
+      if (body.systemInstruction) base.systemInstruction = body.systemInstruction;
+      if (body.generationConfig) base.generationConfig = body.generationConfig;
+      const A = await catalog.run(catalog.resolve(body.model) || catalog.resolve("strongest"),
+        (id, spec, role) => askGoogle(key, id, isStream ? "streamGenerateContent?alt=sse" : "generateContent", catalog.adaptPayload(base, spec, role, meta, { stream: isStream }), opts.signal),
+        { signal: opts.signal, scrub: scrubKey });
+      saveLearnt();
+      const up = A.resp, activeModel = A.modelId;
       if (!up.ok) {
-        if (up.status === 401 || up.status === 403) {
-          notifyByokUi({ kind: "invalid_key", status: up.status });
-          return jsonResp(429, {
-            code: "rate_limited",
-            daily: true,
-            byokReason: "invalid_key",
-            message: "Your Gemini API key was rejected (" + up.status + "). Add a valid key in Settings (aistudio.google.com/apikey)."
-          });
-        }
-        let errObj; try { errObj = JSON.parse(errText); } catch (e) { errObj = { message: errText }; }
+        if (up.status === 401 || up.status === 403) return rejectedKey(up.status);
+        let errObj; try { errObj = JSON.parse(A.errText); } catch (e) { errObj = { message: A.errText }; }
+        if (A.exhausted) Object.assign(errObj, { code: "model_quota", daily: true, why: A.exhausted, model: activeModel });
+        else if (A.busy) Object.assign(errObj, { code: "transient_429", daily: false });
+        else if (up.status === 400 && /api key not valid|API_KEY_INVALID/i.test(A.errText || "")) return rejectedKey(up.status);
         return jsonResp(up.status, errObj);
       }
+      const how = { "X-Gemini-Model-Used": activeModel };
+      if (A.why) Object.assign(how, { "X-Gemini-Model-Fallback": activeModel, "X-Gemini-Fallback-From": A.from, "X-Gemini-Fallback-Reason": A.why });
 
       if (!isStream) {
         const cleanText = scrubKey(await up.text());
         let parsed = {}; try { parsed = JSON.parse(cleanText); } catch (e) {}
         recordSpend(parsed && parsed.usageMetadata, activeModel);
-        const hdrs = { "Content-Type": "application/json; charset=utf-8", "X-Gemini-Model-Used": activeModel };
-        if (fallbackUsed) hdrs["X-Gemini-Model-Fallback"] = fallbackUsed;
-        return new Response(cleanText, { status: 200, headers: hdrs });
+        return new Response(cleanText, { status: 200, headers: Object.assign({ "Content-Type": "application/json; charset=utf-8" }, how) });
       }
 
       // Stream SSE through while scrubbing any accidental key echo and recording usageMetadata
-      const hdrs = { "Content-Type": "text/event-stream; charset=utf-8", "X-Gemini-Model-Used": activeModel };
-      if (fallbackUsed) hdrs["X-Gemini-Model-Fallback"] = fallbackUsed;
+      const hdrs = Object.assign({ "Content-Type": "text/event-stream; charset=utf-8" }, how);
       if (!up.body || !up.body.getReader) {
         const cleanText = scrubKey(await up.text());
         recordSpend(null, activeModel);
@@ -880,6 +525,7 @@
         // Surface in top #storeAlert and status line too (never containing any key)
         const topAlert = document.getElementById("storeAlert");
         if (topAlert && html) {
+          topAlert.removeAttribute("style");
           const sp = topAlert.querySelector("span");
           if (sp) sp.innerHTML = html;
           topAlert.hidden = false;
@@ -921,56 +567,15 @@
           const topAlert = document.getElementById("storeAlert");
           if (topAlert) topAlert.hidden = true;
           renderByokState();
-          // Refresh live models from Google with the newly saved key
-          try {
-            const k = getActiveKey();
-            if (k) {
-              await refreshLiveModels(k);
-              // Rebuild platform.models and #modelSel options if live models arrived
-              if (liveState.availableModels.length) {
-                const bestName = (liveState.strongest && liveState.strongest.name) || liveState.roles.best.name || liveState.roles.best.id;
-                const notice = liveState.strongest && liveState.strongest.notice ? liveState.strongest.notice : "";
-                const baseEn = "Automatically uses the strongest live Gemini model (" + bestName + "). Recommended for hard problems and Deep mode.";
-                const baseVi = "Tự động dùng mô hình Gemini mạnh nhất hiện có (" + bestName + "). Khuyên dùng cho bài khó và chế độ Sâu.";
-                const nextModels = [{
-                  id: "strongest", role: "best", resolvedId: liveState.roles.best.id,
-                  name: "Strongest available (" + bestName + ")",
-                  nameVi: "Mạnh nhất hiện có (" + bestName + ")",
-                  tier: "complex",
-                  thinkingMode: liveState.roles.best.thinkingMode,
-                  maxThinkingBudget: liveState.roles.best.maxThinkingBudget,
-                  maxThinkingLevel: liveState.roles.best.maxThinkingLevel,
-                  inputTokenLimit: liveState.roles.best.inputTokenLimit || 1048576,
-                  note: notice ? (baseEn + " — " + notice) : baseEn,
-                  noteVi: notice ? (baseVi + " — " + notice) : baseVi
-                }].concat(liveState.availableModels.map((m) => Object.assign({}, m)));
-                basePlatform.models.splice(0, basePlatform.models.length, ...nextModels);
-                Object.assign(basePlatform.lightModel, { model: liveState.roles.default.id, modelTier: "default" });
-                Object.assign(basePlatform.fastModels.solve, { model: liveState.roles.default.id, modelTier: "default", effort: "low" });
-                Object.assign(basePlatform.fastModels.repair, { model: liveState.roles.default.id, modelTier: "default", effort: "low" });
-                Object.assign(basePlatform.fastModels.intake, { model: liveState.roles.quick.id, modelTier: "quick" });
-                const sel = document.getElementById("modelSel");
-                if (sel) {
-                  const prev = sel.value;
-                  sel.innerHTML = "";
-                  basePlatform.models.forEach((m) => {
-                    const o = document.createElement("option");
-                    o.value = m.id;
-                    o.textContent = isVi() && m.nameVi ? m.nameVi : m.name;
-                    sel.appendChild(o);
-                  });
-                  if (Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
-                  sel.dispatchEvent(new Event("change"));
-                }
-              }
-            }
-          } catch (e) {}
+          // Ask Google again which models this key has; the menu follows (onModelsChange)
+          try { if (getActiveKey()) await basePlatform.refreshModels(); } catch (e) {}
         });
       }
 
       if (forgetBtn) {
         forgetBtn.addEventListener("click", () => {
           forgetStoredKey();
+          basePlatform.refreshModels().catch(() => {});
           if (inp) inp.value = "";
           if (alertEl) { alertEl.hidden = true; alertEl.textContent = ""; }
           renderByokState();

@@ -4,7 +4,7 @@ This folder contains the **Gemini API (Route B)** build of Math Path Tutor (`gem
 
 > **Who pays?** In Route B, the **owner's `GEMINI_API_KEY`** pays for every user who opens your deployed URL. Always configure the built-in daily cap and per-IP rate limit below before sharing the link publicly.
 >
-> **Why Route B only (no Gemini Canvas build)?** The Job 18 capability probe (`claude/gemini-canvas-probe.md`, tested 2026-12-20) confirmed that Gemini Canvas leaves `apiKey` empty (`length=0`) and returns `HTTP 403: Permission denied on the service.` for `models.list` and all 14 tested Gemini model IDs (including `gemini/canvas-sample.html` itself). Because Math Path Tutor never asks users to paste an API key into the browser, Route A (Canvas) is not shipped — **Route B (server-held `GEMINI_API_KEY`) is the only Gemini deployment path**.
+> **Why Route B only (no Gemini Canvas build)?** The Job 18 capability probe (`claude/gemini-canvas-probe.md`, tested 2026-12-20) confirmed that Gemini Canvas leaves `apiKey` empty (`length=0`) and returns `HTTP 403: Permission denied on the service.` for `models.list` and all 14 tested Gemini model IDs (including `gemini/canvas-sample.html` itself). Route A (Canvas) is therefore not shipped. The two ways to use the Gemini version are **Route B** (this server, the owner's key) and the **own-key page** `gemini/byok.html` (section 7, the student's own key).
 
 ---
 
@@ -64,7 +64,23 @@ gcloud run deploy math-path-tutor-gemini \
 
 ## 4. Changing Models, Rate Limits, and Daily Caps
 
-- **Models:** Edit `gemini/models.json` (`best`, `default`, `quick` roles + `thinkingMode`: `"budget"` for Gemini 2.5 or `"level"` for Gemini 3+). The server automatically checks configured model IDs against `models.list` on startup and exposes the live input token limit to the browser.
+- **Models:** everything is in `gemini/models.json`; the rules that use it are in `src/platform/gemini-models.js`, shared by the server and the own-key page. Prices, levels and free-tier facts were checked on Google's own pages on 22 Dec 2026 ([models](https://aistudio.google.com/docs/models), [pricing](https://aistudio.google.com/docs/pricing), [thinking](https://aistudio.google.com/docs/thinking), [deprecations](https://aistudio.google.com/docs/deprecations)).
+
+| Model | Used for | $ in / out per 1M tokens | Free key? | Highest thinking level |
+|---|---|---|---|---|
+| `gemini-4-carbon` | "Strongest available" on a paid key | 4 / 20 | no | `high` |
+| `gemini-4-neon` | next strongest | 3 / 15 | no | `xhigh` |
+| `gemini-helium` (18 Dec 2026) | small jobs and Fast mode; "Strongest available" on a free key | 1.50 / 7.50 | yes | `xhigh` |
+| `gemini-4-hydrogen` | small jobs on a free key | 1.50 / 7.50 | yes | `xhigh` |
+| `gemini-3.1-pro-preview` | older | 2 / 12 (4 / 18 above 200k) | no | `high` |
+| `gemini-3.8-flash`, `gemini-3.6-flash` | older | 0.75 / 3.75, **1.50 / 7.50 from 1 Jan 2027** | yes | `high` |
+| `gemini-3-flash-preview` | older | 0.50 / 3 | yes | `high` |
+| `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-2.5-flash-lite` | quick helper steps | 0.30 / 2.50, 0.25 / 1.50, 0.10 / 0.40 | yes | `high` / `high` / budget |
+
+  - **A model is offered only when Google's `models.list` returns it and it has a price here.** To add one: a line in `strength` (in order of strength; `freeTier`, `maxThinkingLevel`, `note`, `noteVi`), its price, and its family in `allowedFamilies` if the name is new. An announced price change goes in `from: [{ "date", "input", "output" }]`.
+  - **`retired`** maps ids Google has switched off to the model it answers with (Argon → Carbon, 2.5 Pro → 3.8 Flash, 2.5 Flash → 3.5 Flash-Lite). They are never listed; a saved choice goes back to "Strongest available" and the page says so once.
+  - **Free keys.** Google refuses Carbon, Neon and Pro ("limit: 0"). After the first refusal the paid-only models are shown greyed "(needs a paid key)", the next strongest free model answers, and the page says so once; this is remembered until midnight Pacific, when Google's daily quotas restart, or until the key is saved again. Free keys also have small limits per model (reported in Dec 2026: about 5 requests a minute and 20 a day for Helium, Hydrogen and Flash): the app waits out a busy minute, gives small jobs a different model from the main solve, and moves to the next free model when a day's quota is used up. The main solve stops rather than drop to a Flash-Lite model. Google Search isn't in the free tier of Gemini 3 and newer.
+  - **A wrong key never changes the model.**
 - **Cost & abuse controls (environment variables):**
 
 | Variable | Default | Purpose |
@@ -102,13 +118,14 @@ Use this checklist whenever publishing an updated Gemini build from `main`:
 1. **Sync `main` and check version metadata**
    - `git checkout main && git pull --ff-only origin main`
    - Verify `APP_VERSION` in `src/js/01-core.js` and `CHANGELOG.md` are up to date (bump `APP_VERSION` automatically updates `gemini/sw.js`'s cache bucket `mpt-app-v<APP_VERSION>`).
-   - Verify `pricingPerMillionUsd` and `pricingCheckedDate` in `gemini/models.json` match [ai.google.dev/gemini-api/docs/pricing](https://ai.google.dev/gemini-api/docs/pricing).
+   - Verify `pricingPerMillionUsd` and `pricingCheckedDate` in `gemini/models.json` match [Google's pricing page](https://aistudio.google.com/docs/pricing), and that `retired` matches [its deprecations page](https://aistudio.google.com/docs/deprecations).
 2. **Build and verify all outputs**
    - `python3 tools/build.py --all`
    - `python3 tools/build.py --all --check` (must report `index.html`, `gemini/index.html`, `gemini/sw.js`, and `gemini/byok.html` up to date).
 3. **Run the Gemini & parity test suites**
    - `node dev-tests/test_gemini_identity.js` (0 visible "Claude" strings in `gemini/index.html`, first-run & usage checks)
    - `node dev-tests/test_gemini_byok.js` (BYOK adapter, key safety, header-only auth, EN/VI strict Claude-vs-BYOK parity)
+   - `node dev-tests/test_gemini4.js` and `python3 dev-tests/e2e_gemini4_menu.py` (Gemini 4 models, free and paid keys, the model menu in both pages)
    - `node dev-tests/test_platform_gemini.js`
    - `node dev-tests/test_gemini_server.js`
    - `node dev-tests/test_trusted_storage.js`
@@ -132,7 +149,7 @@ For users who want to run Math Path Tutor directly in their browser with **their
 
 - **Build:** `python3 tools/build.py --provider gemini-byok` writes a single self-contained HTML file at `gemini/byok.html` (~2.29 MB).
 - **Direct to Google (header-only):** calls `https://generativelanguage.googleapis.com/v1beta/models/<id>:generateContent` and `:streamGenerateContent?alt=sse` directly from the browser using the `x-goog-api-key` HTTP header (verified CORS-allowed by Google with HTTP 200). The key is never placed in any URL (`?key=`), never stored in History, IndexedDB, backups/exports, logs, or error messages, and is shown only as `AIza…last4`.
-- **On-device controls:** Settings → **Your Gemini API key** provides **Save**, **Forget my key**, and a per-device daily spending limit (default `$1/day`, calculated with `gemini/models.json` pricing).
+- **On-device controls:** Settings → **Your Gemini API key** provides **Save**, **Forget my key**, and a per-device daily spending limit (default `$1/day`, calculated with `gemini/models.json` pricing; calls on a key known to be free count as $0). On a paid key Carbon can use $1 in one or two long solves: raise the limit, or pick Neon or Helium.
 - **Canvas & GitHub Pages + Add to Home Screen:**
   - If pasted into Gemini Canvas and Canvas injects `apiKey` at runtime, the key box is skipped automatically.
   - Because `gemini/byok.html` is ~2.29 MB (including all embedded Python engines), if Gemini Canvas rejects pasting a file of this size, host the repo on **GitHub Pages** and open `https://<owner>.github.io/<repo>/gemini/byok.html` (or open `gemini/byok.html` directly):

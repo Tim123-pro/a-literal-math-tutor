@@ -1066,7 +1066,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
       <label class="toggle" for="saveUsage">
         <input type="checkbox" id="saveUsage" checked>
         <span><span data-i18n="setSaveUsage">Save usage on small jobs</span>
-          <small data-i18n="setSaveUsageDesc">When you pick Strongest available or a Pro model, small jobs (reading your background, extra practice, grading your answers, listing proof steps for the engine) go to the faster Flash model. Solving and checking always use your chosen model; planning does too, except after a Fast-mode solve. Fast mode itself always uses Flash with low effort.</small>
+          <small data-i18n="setSaveUsageDesc">When you pick Strongest available, Carbon, Neon or a Pro model, small jobs (reading your background, extra practice, grading your answers, listing proof steps for the engine) go to a fast model (Helium, Hydrogen or Flash). Solving and checking always use your chosen model; planning does too, except after a Fast-mode solve. Fast mode itself always uses the fast model with low effort.</small>
         </span>
       </label>
       <div class="selftest">
@@ -19940,8 +19940,507 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   //     download: Object | null,    // { save({ filename, data }) }
   //     limits: Function            // () => Promise<{ maxPromptBytes, images, tools, modelTiers }>
   //   }
-  const PLATFORM_MODELS_CONFIG = {"source": "https://ai.google.dev/gemini-api/docs/models", "pricingSource": "https://ai.google.dev/gemini-api/docs/pricing", "pricingCheckedDate": "2026-12-20", "allowedFamilies": ["pro", "flash", "flash-lite"], "deepThinkEnabled": false, "strength": [{"family": "deep-think", "tier": "complex"}, {"family": "ultra", "tier": "complex"}, {"id": "gemini-3.1-pro-preview", "family": "pro", "tier": "complex", "thinkingMode": "level", "maxThinkingLevel": "high"}, {"id": "gemini-3-pro", "family": "pro", "tier": "complex", "thinkingMode": "level", "maxThinkingLevel": "high"}, {"id": "gemini-3-pro-preview", "family": "pro", "tier": "complex", "thinkingMode": "level", "maxThinkingLevel": "high"}, {"family": "pro", "tier": "complex"}, {"id": "gemini-2.5-pro", "family": "pro", "tier": "complex", "thinkingMode": "budget", "maxThinkingBudget": 24576}, {"id": "gemini-3.8-flash", "family": "flash", "tier": "default", "thinkingMode": "level", "maxThinkingLevel": "high"}, {"id": "gemini-3-flash", "family": "flash", "tier": "default", "thinkingMode": "level", "maxThinkingLevel": "high"}, {"id": "gemini-3-flash-preview", "family": "flash", "tier": "default", "thinkingMode": "level", "maxThinkingLevel": "high"}, {"family": "flash", "tier": "default"}, {"id": "gemini-2.5-flash", "family": "flash", "tier": "default", "thinkingMode": "budget", "maxThinkingBudget": 24576}, {"id": "gemini-3.1-flash-lite", "family": "flash-lite", "tier": "quick", "thinkingMode": "level", "maxThinkingLevel": "high"}, {"id": "gemini-3.1-flash-lite-preview", "family": "flash-lite", "tier": "quick", "thinkingMode": "level", "maxThinkingLevel": "high"}, {"family": "flash-lite", "tier": "quick"}, {"id": "gemini-2.5-flash-lite", "family": "flash-lite", "tier": "quick", "thinkingMode": "budget", "maxThinkingBudget": 24576}], "roles": {"best": {"id": "gemini-2.5-pro", "name": "Gemini 2.5 Pro", "tier": "complex", "thinkingMode": "budget", "maxThinkingBudget": 24576, "inputTokenLimit": 1048576, "note": "Careful reasoning. Recommended for hard problems and Deep mode.", "preferences": [{"id": "gemini-3.1-pro-preview", "name": "Gemini 3.1 Pro Preview", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576}, {"id": "gemini-3-pro", "name": "Gemini 3 Pro", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576}, {"id": "gemini-3-pro-preview", "name": "Gemini 3 Pro Preview", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576}, {"id": "gemini-2.5-pro", "name": "Gemini 2.5 Pro", "thinkingMode": "budget", "maxThinkingBudget": 24576, "inputTokenLimit": 1048576}]}, "default": {"id": "gemini-2.5-flash", "name": "Gemini 2.5 Flash", "tier": "default", "thinkingMode": "budget", "maxThinkingBudget": 24576, "inputTokenLimit": 1048576, "note": "Faster and balanced. Good for most school problems.", "preferences": [{"id": "gemini-3.8-flash", "name": "Gemini 3.8 Flash", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576}, {"id": "gemini-3-flash", "name": "Gemini 3 Flash", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576}, {"id": "gemini-3-flash-preview", "name": "Gemini 3 Flash Preview", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576}, {"id": "gemini-2.5-flash", "name": "Gemini 2.5 Flash", "thinkingMode": "budget", "maxThinkingBudget": 24576, "inputTokenLimit": 1048576}]}, "quick": {"id": "gemini-2.5-flash-lite", "name": "Gemini 2.5 Flash-Lite", "tier": "quick", "thinkingMode": "budget", "maxThinkingBudget": 24576, "inputTokenLimit": 1048576, "note": "Fastest and lowest cost for light helper steps.", "preferences": [{"id": "gemini-3.1-flash-lite", "name": "Gemini 3.1 Flash-Lite", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576}, {"id": "gemini-3.1-flash-lite-preview", "name": "Gemini 3.1 Flash-Lite Preview", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576}, {"id": "gemini-2.5-flash-lite", "name": "Gemini 2.5 Flash-Lite", "thinkingMode": "budget", "maxThinkingBudget": 24576, "inputTokenLimit": 1048576}]}}, "thinkingBudgets": {"low": 1024, "medium": 4096, "high": 8192, "xhigh": 16384, "max": 24576}, "thinkingLevels": {"low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "xhigh"}, "pricingPerMillionUsd": {"gemini-3.1-pro-preview": {"input": 2.0, "output": 12.0, "inputLong": 4.0, "outputLong": 18.0}, "gemini-3-pro": {"input": 2.0, "output": 12.0, "inputLong": 4.0, "outputLong": 18.0}, "gemini-3-pro-preview": {"input": 2.0, "output": 12.0, "inputLong": 4.0, "outputLong": 18.0}, "gemini-2.5-pro": {"input": 1.25, "output": 10.0, "inputLong": 2.5, "outputLong": 15.0}, "gemini-3.8-flash": {"input": 0.75, "output": 3.75}, "gemini-3-flash": {"input": 0.5, "output": 3.0}, "gemini-3-flash-preview": {"input": 0.5, "output": 3.0}, "gemini-2.5-flash": {"input": 0.3, "output": 2.5}, "gemini-3.1-flash-lite": {"input": 0.25, "output": 1.5}, "gemini-3.1-flash-lite-preview": {"input": 0.25, "output": 1.5}, "gemini-2.5-flash-lite": {"input": 0.1, "output": 0.4}}, "roleCaps": {"best": {"maxOutputTokens": 16384, "maxThinkingBudget": 24576, "maxThinkingLevel": "xhigh"}, "default": {"maxOutputTokens": 8192, "maxThinkingBudget": 8192, "maxThinkingLevel": "medium"}, "quick": {"maxOutputTokens": 4096, "maxThinkingBudget": 2048, "maxThinkingLevel": "low"}}};
-    const createGeminiApiPlatform = (fetch) => {
+  const PLATFORM_MODELS_CONFIG = {"source": "https://aistudio.google.com/docs/models", "pricingSource": "https://aistudio.google.com/docs/pricing", "pricingCheckedDate": "2026-12-22", "allowedFamilies": ["carbon", "neon", "helium", "hydrogen", "pro", "flash", "flash-lite"], "deepThinkEnabled": false, "strength": [{"family": "deep-think", "tier": "complex"}, {"family": "ultra", "tier": "complex"}, {"id": "gemini-4-carbon", "name": "Gemini 4 Carbon", "family": "carbon", "tier": "complex", "thinkingMode": "level", "maxThinkingLevel": "high", "syncOutputTokens": 32768, "inputTokenLimit": 1048576, "freeTier": false, "note": "Strongest reasoning. Best for the hardest problems and Deep mode. Paid key only.", "noteVi": "Suy luận mạnh nhất. Hợp nhất với bài rất khó và chế độ Sâu. Chỉ dùng được với key trả phí."}, {"id": "gemini-4-neon", "name": "Gemini 4 Neon", "family": "neon", "tier": "complex", "thinkingMode": "level", "maxThinkingLevel": "xhigh", "inputTokenLimit": 1048576, "freeTier": false, "note": "Almost as strong as Carbon, faster and cheaper. Paid key only.", "noteVi": "Mạnh gần bằng Carbon, nhanh hơn và rẻ hơn. Chỉ dùng được với key trả phí."}, {"id": "gemini-helium", "name": "Gemini Helium", "family": "helium", "tier": "default", "thinkingMode": "level", "maxThinkingLevel": "xhigh", "inputTokenLimit": 1048576, "freeTier": true, "note": "The newest fast model; works on free keys. Good for most problems.", "noteVi": "Mô hình nhanh mới nhất; dùng được với key miễn phí. Hợp với đa số bài."}, {"id": "gemini-4-hydrogen", "name": "Gemini 4 Hydrogen", "family": "hydrogen", "tier": "default", "thinkingMode": "level", "maxThinkingLevel": "xhigh", "inputTokenLimit": 1048576, "freeTier": true, "note": "Fast and cheap; works on free keys. Good for everyday problems.", "noteVi": "Nhanh và rẻ; dùng được với key miễn phí. Hợp với bài tập hằng ngày."}, {"id": "gemini-3.1-pro-preview", "name": "Gemini 3.1 Pro Preview", "family": "pro", "tier": "complex", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576, "freeTier": false, "note": "The earlier Pro model. Paid key only.", "noteVi": "Dòng Pro đời trước. Chỉ dùng được với key trả phí."}, {"family": "pro", "tier": "complex"}, {"id": "gemini-3.8-flash", "name": "Gemini 3.8 Flash", "family": "flash", "tier": "default", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576, "freeTier": true, "note": "An earlier fast model; works on free keys.", "noteVi": "Mô hình nhanh đời trước; dùng được với key miễn phí."}, {"id": "gemini-3.6-flash", "name": "Gemini 3.6 Flash", "family": "flash", "tier": "default", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576, "freeTier": true, "note": "An earlier fast model; works on free keys.", "noteVi": "Mô hình nhanh đời trước; dùng được với key miễn phí."}, {"id": "gemini-3-flash-preview", "name": "Gemini 3 Flash Preview", "family": "flash", "tier": "default", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576, "freeTier": true, "note": "An earlier fast model; works on free keys.", "noteVi": "Mô hình nhanh đời trước; dùng được với key miễn phí."}, {"family": "flash", "tier": "default"}, {"id": "gemini-3.5-flash-lite", "name": "Gemini 3.5 Flash-Lite", "family": "flash-lite", "tier": "quick", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576, "freeTier": true, "note": "Fastest and cheapest, but makes more mistakes on hard problems.", "noteVi": "Nhanh nhất và rẻ nhất, nhưng dễ sai hơn với bài khó."}, {"id": "gemini-3.1-flash-lite", "name": "Gemini 3.1 Flash-Lite", "family": "flash-lite", "tier": "quick", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576, "freeTier": true, "note": "Fast and cheap, but makes more mistakes on hard problems.", "noteVi": "Nhanh và rẻ, nhưng dễ sai hơn với bài khó."}, {"id": "gemini-2.5-flash-lite", "name": "Gemini 2.5 Flash-Lite", "family": "flash-lite", "tier": "quick", "thinkingMode": "budget", "maxThinkingBudget": 24576, "inputTokenLimit": 1048576, "freeTier": true, "note": "Fast and cheap, but makes more mistakes on hard problems.", "noteVi": "Nhanh và rẻ, nhưng dễ sai hơn với bài khó."}, {"family": "flash-lite", "tier": "quick"}], "retired": {"gemini-4-argon": "gemini-4-carbon", "gemini-3.7-flash": "gemini-3.8-flash", "gemini-3.5-flash": "gemini-3.6-flash", "gemini-3-pro": "gemini-3.1-pro-preview", "gemini-3-pro-preview": "gemini-3.1-pro-preview", "gemini-3-flash": "gemini-3-flash-preview", "gemini-3.1-flash-lite-preview": "gemini-3.1-flash-lite", "gemini-2.5-pro": "gemini-3.8-flash", "gemini-2.5-flash": "gemini-3.5-flash-lite"}, "roles": {"best": {"id": "gemini-4-carbon", "name": "Gemini 4 Carbon", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576, "note": "Strongest reasoning. Best for the hardest problems and Deep mode. Paid key only.", "noteVi": "Suy luận mạnh nhất. Hợp nhất với bài rất khó và chế độ Sâu. Chỉ dùng được với key trả phí.", "syncOutputTokens": 32768, "tier": "complex", "preferences": ["gemini-4-carbon", "gemini-4-neon", "gemini-helium", "gemini-4-hydrogen", "gemini-3.1-pro-preview", "gemini-3.8-flash"]}, "default": {"id": "gemini-helium", "name": "Gemini Helium", "thinkingMode": "level", "maxThinkingLevel": "xhigh", "inputTokenLimit": 1048576, "note": "The newest fast model; works on free keys. Good for most problems.", "noteVi": "Mô hình nhanh mới nhất; dùng được với key miễn phí. Hợp với đa số bài.", "tier": "default", "preferences": ["gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview"]}, "quick": {"id": "gemini-3.5-flash-lite", "name": "Gemini 3.5 Flash-Lite", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576, "note": "Fastest and cheapest, but makes more mistakes on hard problems.", "noteVi": "Nhanh nhất và rẻ nhất, nhưng dễ sai hơn với bài khó.", "tier": "quick", "preferences": ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]}}, "thinkingBudgets": {"low": 1024, "medium": 4096, "high": 8192, "xhigh": 16384, "max": 24576}, "thinkingLevels": {"low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "xhigh"}, "pricingPerMillionUsd": {"gemini-4-carbon": {"input": 4, "output": 20}, "gemini-4-neon": {"input": 3, "output": 15}, "gemini-helium": {"input": 1.5, "output": 7.5}, "gemini-4-hydrogen": {"input": 1.5, "output": 7.5}, "gemini-3.1-pro-preview": {"input": 2, "output": 12, "inputLong": 4, "outputLong": 18}, "gemini-3.8-flash": {"input": 0.75, "output": 3.75, "from": [{"date": "2027-01-01", "input": 1.5, "output": 7.5}]}, "gemini-3.6-flash": {"input": 0.75, "output": 3.75, "from": [{"date": "2027-01-01", "input": 1.5, "output": 7.5}]}, "gemini-3-flash-preview": {"input": 0.5, "output": 3}, "gemini-3.5-flash-lite": {"input": 0.3, "output": 2.5}, "gemini-3.1-flash-lite": {"input": 0.25, "output": 1.5}, "gemini-2.5-flash-lite": {"input": 0.1, "output": 0.4}}, "roleCaps": {"best": {"maxOutputTokens": 65536, "maxThinkingBudget": 24576, "maxThinkingLevel": "xhigh"}, "default": {"maxOutputTokens": 32768, "maxThinkingBudget": 8192, "maxThinkingLevel": "high"}, "quick": {"maxOutputTokens": 16384, "maxThinkingBudget": 2048, "maxThinkingLevel": "low"}}};
+    // ---------- Gemini models: ONE catalogue, shared by the Route B server and the own-key page ----------
+  // gemini/server/server.js requires this file; tools/build.py embeds it in the Gemini builds (never in the Claude
+  // build). It owns: which models exist and are offered, how strong they are, which one answers, what each accepts
+  // (thinking levels, output limits), what a refusal from Google means, and which model answers instead.
+  const GeminiModels = (function () {
+    const LEVELS = ["minimal", "low", "medium", "high", "xhigh"];
+    const NON_TEXT_RE = /(imagen|veo|video|image|tts|audio|live|embedding|aqa|robotics|computer-use|learnlm|gemma|transcribe|decision|banana|omni|genie|lyria)/i;
+    // Gemini 4 names carry an element instead of pro/flash; newer ones carry no number at all ("gemini-helium").
+    const ELEMENTS = { carbon: "complex", neon: "complex", helium: "default", hydrogen: "default", argon: "complex" };
+    const FAMILY_ORDER = ["deep-think", "ultra", "carbon", "neon", "helium", "hydrogen", "pro", "flash", "flash-lite"];
+    const DEFAULT_CAPS = {
+      best: { maxOutputTokens: 65536, maxThinkingBudget: 24576, maxThinkingLevel: "xhigh" },
+      default: { maxOutputTokens: 32768, maxThinkingBudget: 8192, maxThinkingLevel: "high" },
+      quick: { maxOutputTokens: 16384, maxThinkingBudget: 2048, maxThinkingLevel: "low" }
+    };
+    const DEFAULT_BUDGETS = { low: 1024, medium: 4096, high: 8192, xhigh: 16384, max: 24576 };
+    const ROLES = ["best", "default", "quick"];
+    const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+
+    function parseModelId(id) {
+      const s = String(id || "").toLowerCase().trim();
+      const vm = s.match(/^gemini-(\d+)(?:\.(\d+))?/);
+      let major = vm ? Number(vm[1]) : 0;
+      const minor = vm && vm[2] != null ? Number(vm[2]) : 0;
+      const el = s.match(/(?:^|-)(carbon|neon|helium|hydrogen|argon)(?:-|$)/);
+      let family = null;
+      if (el) { family = el[1]; if (!vm) major = 4; }
+      else if (/deep[-_]?think/.test(s)) family = "deep-think";
+      else if (/\bultra\b|-ultra/.test(s)) family = "ultra";
+      else if (/flash[-_]?lite/.test(s)) family = "flash-lite";
+      else if (/\bflash\b|-flash/.test(s)) family = "flash";
+      else if (/\bpro\b|-pro/.test(s)) family = "pro";
+      const tier = el ? ELEMENTS[family] : family === "flash-lite" ? "quick" : family === "flash" ? "default" : "complex";
+      return {
+        major, minor, family, tier,
+        isPreview: /(preview|exp)/.test(s),
+        thinkingMode: major >= 3 ? "level" : "budget",
+        role: tier === "quick" ? "quick" : tier === "default" ? "default" : "best"
+      };
+    }
+
+    function prettyModelName(id, live) {
+      if (live && live.displayName) return String(live.displayName);
+      return String(id || "").split("-").map((w) => (w ? w[0].toUpperCase() + w.slice(1) : "")).join(" ").replace(/Flash Lite/g, "Flash-Lite");
+    }
+
+    function defaultNotes(tier) {
+      if (tier === "complex") return { note: "Careful reasoning. Recommended for hard problems and Deep mode.", noteVi: "Suy luận cẩn thận. Khuyên dùng cho bài khó và chế độ Sâu." };
+      if (tier === "quick") return { note: "Fastest and lowest cost for light helper steps.", noteVi: "Nhanh nhất và tiết kiệm nhất cho các bước nhẹ." };
+      return { note: "Faster and balanced. Good for most school problems.", noteVi: "Nhanh và cân bằng. Phù hợp với đa số bài tập ở trường." };
+    }
+
+    // The price in force at `now` (a price can carry `from: [{ date, input, output }]` for an announced change).
+    function priceAt(table, id, now) {
+      if (!id || id === "default" || !own(table, id)) return null;
+      let p = table[id];
+      const good = (x) => !!x && typeof x === "object" && typeof x.input === "number" && isFinite(x.input) && x.input >= 0 && typeof x.output === "number" && isFinite(x.output) && x.output >= 0;
+      if (!good(p)) return null;
+      const day = new Date(now == null ? Date.now() : now).toISOString().slice(0, 10);
+      (Array.isArray(p.from) ? p.from : []).forEach((c) => { if (good(c) && String(c.date) <= day) p = c; });
+      return p;
+    }
+    function costUsd(price, tin, tout) {
+      if (!price) return 0;
+      const long = tin > 200000;
+      return (tin / 1e6) * (long && typeof price.inputLong === "number" ? price.inputLong : price.input) +
+        (tout / 1e6) * (long && typeof price.outputLong === "number" ? price.outputLong : price.output);
+    }
+
+    // Google's daily quotas restart at midnight Pacific time.
+    function pacificDay(now) {
+      const d = new Date(now == null ? Date.now() : now);
+      try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(d); }
+      catch (e) { return new Date(d.getTime() - 8 * 3600000).toISOString().slice(0, 10); }
+    }
+
+    function retryDelayMs(raw) {
+      const m = String(raw || "").match(/"retryDelay"\s*:\s*"([\d.]+)s"/) || null;
+      if (m) return Math.round(Number(m[1]) * 1000);
+      const t = String(raw || "").match(/retry in\s+(?:([\d.]+)h)?(?:([\d.]+)m(?!s))?(?:([\d.]+)(ms|s))?/i);
+      if (!t || (!t[1] && !t[2] && !t[3])) return null;
+      return Math.round(Number(t[1] || 0) * 3600000 + Number(t[2] || 0) * 60000 + (t[4] === "ms" ? Number(t[3] || 0) : Number(t[3] || 0) * 1000));
+    }
+
+    // What a failed answer from Google means for the model that was asked:
+    //   gone   - the model doesn't exist any more
+    //   free   - the key is on the free tier and this model isn't ("limit: 0")
+    //   day    - today's quota for this model is used up
+    //   minute - too many requests this minute: wait and ask the SAME model again
+    //   level  - this model doesn't accept the thinking level that was sent
+    //   null   - anything else (a wrong key above all): never a reason to change models
+    function classifyError(status, text, modelId) {
+      const raw = String(text || "");
+      let e = null;
+      try { const j = JSON.parse(raw); e = (Array.isArray(j) ? j[0] : j); e = e && e.error; } catch (x) { return { kind: null }; }
+      if (!e || typeof e !== "object") return { kind: null };
+      const msg = String(e.message || "");
+      const aboutModel = /\bmodels?\b/i.test(msg) || (!!modelId && msg.includes(modelId));
+      if (status === 404) return { kind: aboutModel ? "gone" : null };
+      if (status === 400 && /thinking[\s_]?level/i.test(msg) && /unsupported|not supported|invalid|unknown/i.test(msg)) return { kind: "level" };
+      if (status === 400 && aboutModel && /not found|deprecated|no longer available|not supported for generateContent/i.test(msg)) return { kind: "gone" };
+      if ((status === 400 || status === 403) && modelId && msg.includes(modelId) && /free[\s_-]?tier/i.test(msg)) return { kind: "free" };
+      if (status !== 429) return { kind: null };
+      const limits = [];
+      let ids = msg;
+      (Array.isArray(e.details) ? e.details : []).forEach((d) => (d && Array.isArray(d.violations) ? d.violations : []).forEach((v) => {
+        ids += " " + (v.quotaId || "") + " " + (v.quotaMetric || "");
+        const n = v.limit != null ? v.limit : v.quotaValue;
+        if (n != null && isFinite(Number(n))) limits.push(Number(n));
+      }));
+      (msg.match(/limit:\s*(\d+)/gi) || []).forEach((x) => limits.push(Number(x.replace(/\D+/g, ""))));
+      if (limits.includes(0)) return { kind: "free", freeKey: /free_?tier/i.test(ids) };
+      const wait = retryDelayMs(raw);
+      const freeKey = /free_?tier/i.test(ids);
+      if (/per\s?day/i.test(ids) || (wait != null && wait > 15 * 60000)) return { kind: "day", freeKey };
+      if (/per\s?minute/i.test(ids) || wait != null) {
+        const rpm = /requests?[\s_]?per[\s_]?minute|requestsPerMinute/i.test(ids) && limits.length ? Math.min.apply(null, limits) : 0;
+        return { kind: "minute", freeKey, retryAfterMs: Math.min(65000, (wait == null ? 20000 : wait) + 400), rpm };
+      }
+      return { kind: null };
+    }
+
+    function createCatalog(cfg, options) {
+      const C = cfg || {}, O = options || {};
+      const nowFn = typeof O.now === "function" ? O.now : () => Date.now();
+      const deepThink = !!O.deepThinkEnabled;
+      const pricing = C.pricingPerMillionUsd || {};
+      const retired = C.retired || {};
+      const caps = C.roleCaps || DEFAULT_CAPS;
+      const budgets = C.thinkingBudgets || DEFAULT_BUDGETS;
+      const strength = (Array.isArray(C.strength) ? C.strength : []).filter((x) => x && typeof x === "object");
+      const allowed = new Set((Array.isArray(C.allowedFamilies) && C.allowedFamilies.length ? C.allowedFamilies : ["pro", "flash", "flash-lite"]).map((f) => String(f || "").toLowerCase()));
+      const order = [];
+      const byId = new Map();
+      strength.forEach((x, idx) => {
+        const f = String(x.family || "").toLowerCase();
+        if (f && !order.includes(f)) order.push(f);
+        if (x.id) byId.set(x.id, { idx, entry: x });
+      });
+      FAMILY_ORDER.forEach((f) => { if (!order.includes(f)) order.push(f); });
+
+      const price = (id) => priceAt(pricing, id, nowFn());
+      const famRank = (f) => { const i = order.indexOf(String(f || "").toLowerCase()); return i >= 0 ? i : 999; };
+      function compareStrength(a, b) {
+        const fa = famRank(a.family), fb = famRank(b.family);
+        if (fa !== fb) return fa - fb;
+        if ((b.major || 0) !== (a.major || 0)) return (b.major || 0) - (a.major || 0);
+        if ((b.minor || 0) !== (a.minor || 0)) return (b.minor || 0) - (a.minor || 0);
+        if (!!a.isPreview !== !!b.isPreview) return a.isPreview ? 1 : -1;
+        const ia = byId.has(a.id) ? byId.get(a.id).idx : 9999, ib = byId.has(b.id) ? byId.get(b.id).idx : 9999;
+        return ia !== ib ? ia - ib : String(a.id).localeCompare(String(b.id));
+      }
+
+      const state = {
+        checked: false,
+        roles: JSON.parse(JSON.stringify(C.roles || {})),
+        list: [],                 // offered models, strongest first
+        strongest: null,
+        inputTokenLimit: 1048576
+      };
+      // What was learnt about THIS key today. `blocked` never holds "minute" (that one is waited out).
+      const learnt = { day: pacificDay(nowFn()), freeKey: false, blocked: {}, levels: {}, rpm: {}, searchOff: false };
+      const gone = new Set();
+      const starts = {};          // model -> start times in the last minute, for keys with a small per-minute limit
+
+      function prefs(role) {
+        const sp = state.roles[role];
+        if (!sp) return [];
+        const arr = Array.isArray(sp.preferences) && sp.preferences.length ? sp.preferences : [sp];
+        return arr.map((p) => (typeof p === "string" ? Object.assign({ id: p }, byId.has(p) ? byId.get(p).entry : {}) : p)).filter((p) => p && p.id);
+      }
+      function prefEntry(id) {
+        for (const r of ROLES) { const hit = prefs(r).find((p) => p.id === id); if (hit) return hit; }
+        const role = ROLES.map((r) => state.roles[r]).find((sp) => sp && sp.id === id);
+        return role || null;
+      }
+
+      function describe(id, live) {
+        if (!id || NON_TEXT_RE.test(id) || own(retired, id)) return null;
+        if (live && Array.isArray(live.supportedGenerationMethods) && !live.supportedGenerationMethods.includes("generateContent")) return null;
+        const p = parseModelId(id);
+        if (!p.family || !allowed.has(p.family)) return null;
+        const pr = price(id);
+        if (!pr) return null;     // a model with no price is never offered or called
+        const st = byId.has(id) ? byId.get(id).entry : {}, pe = prefEntry(id) || {};
+        const pick = (k) => (st[k] != null ? st[k] : pe[k]);
+        const tier = st.tier || p.tier, notes = defaultNotes(tier);
+        const mode = pick("thinkingMode") || p.thinkingMode;
+        const liveLv = live && Array.isArray(live.supportedThinkingLevels) ? live.supportedThinkingLevels.map((x) => String(x).toLowerCase()) : null;
+        const liveMax = liveLv && liveLv.length ? LEVELS.slice().reverse().find((l) => liveLv.includes(l)) : (live && live.maxThinkingLevel ? String(live.maxThinkingLevel).toLowerCase() : null);
+        const level = mode === "level" ? (learnt.levels[id] || liveMax || pick("maxThinkingLevel") || "high") : undefined;
+        const out = {
+          id, name: st.name || pe.name || prettyModelName(id, live), family: p.family, major: p.major, minor: p.minor, isPreview: p.isPreview,
+          tier, role: tier === "quick" ? "quick" : tier === "default" ? "default" : "best", thinkingMode: mode,
+          maxThinkingBudget: mode === "budget" ? ((live && Number(live.maxThinkingBudget) > 0 && Number(live.maxThinkingBudget)) || pick("maxThinkingBudget") || 24576) : undefined,
+          maxThinkingLevel: level,
+          supportsDeepThink: !!((live && live.supportsDeepThink) || pick("supportsDeepThink") || p.family === "deep-think"),
+          inputTokenLimit: live && Number(live.inputTokenLimit) > 0 ? Number(live.inputTokenLimit) : (pick("inputTokenLimit") || 1048576),
+          note: st.note || pe.note || notes.note, noteVi: st.noteVi || pe.noteVi || notes.noteVi, price: pr
+        };
+        if (live && Number(live.outputTokenLimit) > 0) out.outputTokenLimit = Number(live.outputTokenLimit);
+        if (pick("syncOutputTokens")) out.syncOutputTokens = pick("syncOutputTokens");
+        if (st.freeTier != null) out.freeTier = !!st.freeTier;
+        if (p.major < 4 && byId.size && strength.some((x) => /^(carbon|neon|helium|hydrogen)$/.test(x.family || ""))) out.older = true;
+        return out;
+      }
+
+      function rollDay() {
+        const d = pacificDay(nowFn());
+        if (learnt.day !== d) Object.assign(learnt, { day: d, freeKey: false, blocked: {}, rpm: {}, searchOff: false });
+      }
+      // why a model can't be used right now: "gone", "free", "day" or null
+      function blockedWhy(m) {
+        rollDay();
+        const id = typeof m === "string" ? m : m.id;
+        if (gone.has(id)) return "gone";
+        if (learnt.blocked[id]) return learnt.blocked[id];
+        const st = byId.has(id) ? byId.get(id).entry : null;
+        return learnt.freeKey && st && st.freeTier === false ? "free" : null;
+      }
+      const usable = () => state.list.filter((m) => !blockedWhy(m));
+
+      function applyRole(role, m, reason) {
+        const sp = state.roles[role] || (state.roles[role] = {});
+        const keep = { preferences: sp.preferences, note: sp.note, noteVi: sp.noteVi };
+        ["id", "name", "family", "thinkingMode", "maxThinkingBudget", "maxThinkingLevel", "supportsDeepThink", "inputTokenLimit", "syncOutputTokens"].forEach((k) => { sp[k] = m[k]; });
+        sp.tier = role === "best" ? "complex" : role;
+        Object.assign(sp, keep, { available: true, reason });
+      }
+      // Which model plays each part, from the models that can be used right now.
+      function assignRoles() {
+        const ok = usable();
+        ROLES.forEach((role) => {
+          const sp = state.roles[role];
+          if (!sp) return;
+          const order_ = prefs(role).map((p) => p.id);
+          let m = null;
+          if (role === "best") m = ok[0];
+          else if (role === "quick") m = ok.find((x) => x.tier === "quick");
+          else {
+            const fast = ok.filter((x) => x.tier === "default");
+            // A free key has a small daily quota PER MODEL: the small jobs take another model than the main solve,
+            // so they don't use up its quota.
+            m = learnt.freeKey && fast.length > 1 && ok[0] && fast[0].id === ok[0].id ? fast[1] : fast[0];
+          }
+          if (!m && state.checked && role !== "best") m = role === "quick" ? ok.find((x) => x.tier === "default") : ok.find((x) => x.tier === "quick");
+          if (!m) {
+            sp.available = false;
+            sp.reason = "none of the configured models [" + order_.join(", ") + "] can be used; keeping " + sp.id;
+            return;
+          }
+          const at = order_.indexOf(m.id), newer = at < 0 && byId.size > 0 && !byId.has(m.id);
+          const reason = newer ? "đã chuyển sang " + m.id + " (mới hơn)"
+            : at > 0 ? "preferred [" + order_.slice(0, at).join(", ") + "] not available; fell back to #" + (at + 1) + " (" + m.id + ")"
+            : "matched " + m.id;
+          applyRole(role, m, reason);
+          if (role === "best") state.strongest = { id: m.id, name: m.name, upgraded: newer, notice: newer ? reason : "", noticeEn: newer ? "switched to " + m.id + " (newer)" : "", reason };
+        });
+        const best = state.roles.best;
+        if (!state.strongest && best) state.strongest = { id: best.id, name: best.name || prettyModelName(best.id), upgraded: false, notice: "", noticeEn: "", reason: "configured" };
+        state.inputTokenLimit = Math.max.apply(null, ROLES.map((r) => (state.roles[r] && state.roles[r].inputTokenLimit) || 0).concat(state.checked ? [0] : [1048576])) || 1048576;
+      }
+
+      function fromConfig() {
+        const ids = [];
+        ROLES.forEach((r) => { const sp = state.roles[r]; if (sp && sp.id) ids.push(sp.id); });
+        strength.forEach((x) => { if (x.id && x.name) ids.push(x.id); });   // named entries are menu entries
+        state.list = Array.from(new Set(ids)).map((id) => describe(id, null)).filter(Boolean).sort(compareStrength);
+        assignRoles();
+      }
+      // `models.list` answered: only what it returns AND has a price is offered.
+      function setLive(models) {
+        const list = [];
+        (Array.isArray(models) ? models : []).forEach((m) => {
+          const d = describe(String((m && m.name) || "").replace(/^models\//, ""), m);
+          if (d && !list.some((x) => x.id === d.id)) list.push(d);
+        });
+        state.checked = true;
+        if (list.length) { state.list = list.sort(compareStrength); assignRoles(); }
+        return state;
+      }
+      fromConfig();
+
+      function specOf(id) {
+        const hit = state.list.find((m) => m.id === id);
+        if (hit) return hit;
+        const p = prefEntry(id), d = parseModelId(id);
+        return Object.assign({ id, name: prettyModelName(id), family: d.family, major: d.major, minor: d.minor, isPreview: d.isPreview, tier: d.tier, thinkingMode: d.thinkingMode, maxThinkingBudget: 24576, maxThinkingLevel: "high" }, p || {});
+      }
+
+      // The model that answers when `id` can't: the next weaker one, else the nearest that can.
+      // The main solve never drops to a "quick" model just because today's quota ran out (accuracy first).
+      function nextAfter(id, role, why) {
+        let ok = usable().filter((m) => m.id !== id);
+        if (role !== "best" && ok.some((m) => m.tier !== "complex")) ok = ok.filter((m) => m.tier !== "complex");
+        if (role === "best" && why !== "gone") ok = ok.filter((m) => m.tier !== "quick");
+        if (!ok.length) {
+          const p = prefs(role).find((x) => x.id !== id && !blockedWhy(x) && price(x.id) && !(role === "best" && why !== "gone" && parseModelId(x.id).tier === "quick"));
+          return p ? specOf(p.id) : null;
+        }
+        const me = specOf(id);
+        return ok.find((m) => compareStrength(me, m) < 0) || ok[ok.length - 1];
+      }
+
+      // -> { id, spec, role, viaStrongest, asked, why } ("why" when another model answers for the one asked), or null (not allowed)
+      function resolve(requested) {
+        rollDay();
+        let id = String(requested || "").trim();
+        const R = state.roles;
+        const out = (role, spec, extra) => Object.assign({ role, id: spec.id, spec, viaStrongest: false, asked: id, why: null }, extra || {});
+        if (!id || id === "strongest" || id === "best") {
+          if (!R.best) return null;
+          assignRoles();
+          const why = blockedWhy(R.best.id);
+          const nx = why ? nextAfter(R.best.id, "best", why) : null;
+          return out("best", nx || specOf(R.best.id), { viaStrongest: true, asked: "strongest", exhausted: !!why && !nx ? why : null });
+        }
+        if (own(R, id)) return out(id, specOf(R[id].id));
+        if (own(retired, id)) id = retired[id];   // Google answers old ids with their replacement; so does the app
+        if (!price(id)) return null;
+        const hit = state.list.find((m) => m.id === id) || (gone.has(id) ? specOf(id) : null) || (prefEntry(id) && allowed.has(parseModelId(id).family) ? specOf(id) : null);
+        if (!hit) return null;
+        const role = hit.role || parseModelId(id).role;
+        const why = blockedWhy(id);
+        if (!why) return out(role, hit);
+        const nx = nextAfter(id, role, why);
+        return out(role, nx || hit, nx ? { why } : { exhausted: why });
+      }
+
+      // Learn from a refusal. Returns the classification; "level" and "minute" mean "ask the same model again".
+      function learn(status, text, id) {
+        rollDay();
+        const c = classifyError(status, text, id);
+        if (c.freeKey && !learnt.freeKey && c.kind) learnt.freeKey = true;
+        if (c.kind === "gone") { gone.add(id); state.list = state.list.filter((m) => m.id !== id); }
+        else if (c.kind === "free" || c.kind === "day") learnt.blocked[id] = c.kind;
+        else if (c.kind === "minute" && c.rpm > 0 && c.rpm <= 15) learnt.rpm[id] = c.rpm;
+        else if (c.kind === "level") {
+          const spec = specOf(id), cur = LEVELS.indexOf(String(spec.maxThinkingLevel || "high"));
+          learnt.levels[id] = LEVELS[Math.max(1, cur - 1)];
+          state.list.forEach((m) => { if (m.id === id) m.maxThinkingLevel = learnt.levels[id]; });
+          if (cur <= 1) c.kind = null;
+        }
+        if (c.kind && c.kind !== "minute") assignRoles();
+        return c;
+      }
+
+      function adaptPayload(payload, spec, role, meta, how) {
+        const M = meta || {}, H = how || {};
+        const out = Object.assign({}, payload);
+        // A Deep-mode solve is a main solve whichever model does it, so it gets the main solve's limits.
+        const cap = (M.maxThinking && caps.best) || (role && caps[role]) || caps.default || DEFAULT_CAPS.default;
+        const gc = Object.assign({}, out.generationConfig || {});
+        if (H.capOutput && (gc.maxOutputTokens == null || Number(gc.maxOutputTokens) > cap.maxOutputTokens)) gc.maxOutputTokens = cap.maxOutputTokens;
+        if (gc.maxOutputTokens != null && !H.stream && spec && spec.syncOutputTokens) gc.maxOutputTokens = Math.min(Number(gc.maxOutputTokens), spec.syncOutputTokens);
+        const mode = (spec && spec.thinkingMode) || "budget";
+        const maxBudget = spec && Number(spec.maxThinkingBudget) > 0 ? Number(spec.maxThinkingBudget) : 24576;
+        const maxLevel = String((spec && (learnt.levels[spec.id] || spec.maxThinkingLevel)) || "high").toLowerCase();
+        if (M.maxThinking) {
+          const tc = Object.assign({ includeThoughts: false }, gc.thinkingConfig || {});
+          if (mode === "level") { tc.thinkingLevel = maxLevel; delete tc.thinkingBudget; } else { tc.thinkingBudget = maxBudget; delete tc.thinkingLevel; }
+          gc.thinkingConfig = tc;
+        }
+        if (gc.thinkingConfig) {
+          const tc = Object.assign({}, gc.thinkingConfig);
+          if (mode === "budget") {
+            if (tc.thinkingLevel && tc.thinkingBudget == null) tc.thinkingBudget = budgets[String(tc.thinkingLevel).toLowerCase()] || 4096;
+            delete tc.thinkingLevel;
+            if (tc.thinkingBudget != null) tc.thinkingBudget = Math.min(Number(tc.thinkingBudget), cap.maxThinkingBudget, maxBudget);
+          } else {
+            // Gemini 4 refuses a request that carries a thinking budget next to a level: send the level alone.
+            if (tc.thinkingBudget != null && !tc.thinkingLevel) tc.thinkingLevel = tc.thinkingBudget <= 1500 ? "low" : tc.thinkingBudget <= 5000 ? "medium" : "high";
+            delete tc.thinkingBudget;
+            if (tc.thinkingLevel) {
+              const at = (l, d) => { const i = LEVELS.indexOf(String(l || "").toLowerCase()); return i >= 0 ? i : d; };
+              const lim = Math.min(at(cap.maxThinkingLevel, LEVELS.length - 1), at(maxLevel, LEVELS.length - 1));
+              if (at(tc.thinkingLevel, 0) > lim) tc.thinkingLevel = LEVELS[lim];
+            }
+          }
+          if (M.deepMainSolve && deepThink && spec && spec.supportsDeepThink) tc.deepThink = true; else delete tc.deepThink;
+          gc.thinkingConfig = tc;
+        }
+        if (Object.keys(gc).length) out.generationConfig = gc; else delete out.generationConfig;
+        return out;
+      }
+
+      const wait = (ms, signal) => new Promise((res, rej) => {
+        if (signal && signal.aborted) return rej(Object.assign(new Error("Request aborted"), { name: "AbortError" }));
+        const t = setTimeout(() => { if (signal && signal.removeEventListener) signal.removeEventListener("abort", stop); res(); }, ms);
+        function stop() { clearTimeout(t); rej(Object.assign(new Error("Request aborted"), { name: "AbortError" })); }
+        if (signal && signal.addEventListener) signal.addEventListener("abort", stop, { once: true });
+      });
+      const sleep = typeof O.sleep === "function" ? O.sleep : wait;
+      // Once Google has said "N requests a minute" for a model, later requests wait their turn instead of failing
+      // (a failed request can count against the free daily quota too).
+      async function takeTurn(id, signal) {
+        for (;;) {
+          rollDay();
+          const now = nowFn(), a = (starts[id] = (starts[id] || []).filter((t) => now - t < 60000));
+          const rpm = learnt.rpm[id];
+          if (!rpm || a.length < rpm) { a.push(now); return; }
+          await sleep(Math.max(250, 60000 - (now - a[0]) + 250), signal);
+        }
+      }
+
+      // Ask Google, and deal with refusals: another model when this one can't be used, a wait when it is only busy.
+      // send(modelId, spec, role) -> a fetch Response. Resolves to { resp, errText, modelId, spec, role, asked, why, exhausted }.
+      async function run(requested, send, opts) {
+        const signal = opts && opts.signal, scrub = (opts && opts.scrub) || ((x) => x);
+        const r = typeof requested === "object" ? requested : resolve(requested);
+        let id = r.id, spec = r.spec, why = r.why, waits = 0, levels = 0;
+        const first = r.id;
+        for (let switches = 0; ;) {
+          await takeTurn(id, signal);
+          const resp = await send(id, spec, r.role);
+          if (resp.ok) return { resp, modelId: id, spec, role: r.role, asked: why ? r.asked : null, from: why ? (r.why ? r.asked : first) : null, why };
+          const errText = scrub(await resp.text());
+          const c = learn(resp.status, errText, id);
+          if (c.kind === "minute" && waits < 4) { waits++; await sleep(c.retryAfterMs, signal); continue; }
+          if (c.kind === "level" && levels < 3) { levels++; spec = specOf(id); continue; }
+          if ((c.kind === "gone" || c.kind === "free" || c.kind === "day") && switches < 8) {
+            const nx = nextAfter(id, r.role, c.kind);
+            if (nx) { switches++; why = why === "free" ? why : c.kind; id = nx.id; spec = nx; continue; }
+            return { resp, errText, modelId: id, spec, role: r.role, exhausted: c.kind };
+          }
+          return { resp, errText, modelId: id, spec, role: r.role, busy: c.kind === "minute" };
+        }
+      }
+
+      return {
+        state, price, compareStrength, setLive, resolve, learn, nextAfter, adaptPayload, run, specOf, blockedWhy,
+        cost: (id, tin, tout) => costUsd(price(id), tin, tout),
+        isFreeKey: () => { rollDay(); return learnt.freeKey; },
+        searchOff: () => { rollDay(); return learnt.searchOff; },
+        setSearchOff() { rollDay(); learnt.searchOff = true; },
+        has: (id) => state.list.some((m) => m.id === id),
+        // What the pages show: every offered model, with why it can't be used right now (if so).
+        offered: () => state.list.filter((m) => !gone.has(m.id)).map((m) => { const w = blockedWhy(m); return Object.assign({}, m, w ? { locked: w } : {}); }),
+        forgetLearnt() { gone.clear(); Object.assign(learnt, { day: pacificDay(nowFn()), freeKey: false, blocked: {}, levels: {}, rpm: {}, searchOff: false }); Object.keys(starts).forEach((k) => delete starts[k]); fromConfig(); state.checked = false; },
+        exportLearnt: () => JSON.parse(JSON.stringify(learnt)),
+        importLearnt(x) {
+          if (!x || typeof x !== "object" || x.day !== pacificDay(nowFn())) return;
+          ["blocked", "levels", "rpm"].forEach((k) => { if (x[k] && typeof x[k] === "object") learnt[k] = Object.assign({}, x[k]); });
+          learnt.freeKey = !!x.freeKey; learnt.searchOff = !!x.searchOff;
+          state.list.forEach((m) => { if (learnt.levels[m.id]) m.maxThinkingLevel = learnt.levels[m.id]; });
+          assignRoles();
+        }
+      };
+    }
+
+    // Google Search grounding -> [{ title, url, snippet }]
+    function groundingResults(data) {
+      const out = [], seen = new Set();
+      const cand = data && Array.isArray(data.candidates) && data.candidates[0];
+      const gm = cand && cand.groundingMetadata;
+      const snippets = new Map();
+      (gm && Array.isArray(gm.groundingSupports) ? gm.groundingSupports : []).forEach((sup) => {
+        const seg = sup && sup.segment && sup.segment.text ? String(sup.segment.text).trim() : "";
+        (sup && Array.isArray(sup.groundingChunkIndices) ? sup.groundingChunkIndices : []).forEach((i) => { if (seg && !snippets.has(i)) snippets.set(i, seg); });
+      });
+      (gm && Array.isArray(gm.groundingChunks) ? gm.groundingChunks : []).forEach((ch, i) => {
+        const web = ch && ch.web;
+        if (!web || !web.uri || seen.has(web.uri)) return;
+        seen.add(web.uri);
+        out.push({ title: String(web.title || web.uri), url: String(web.uri), snippet: snippets.get(i) || "" });
+      });
+      const text = ((cand && cand.content && cand.content.parts) || []).filter((p) => p && !p.thought && typeof p.text === "string").map((p) => p.text).join("\n");
+      if (!out.length && text) {
+        Array.from(new Set(text.match(/https?:\/\/[^\s)"'\]]+/g) || [])).slice(0, 8).forEach((u) => out.push({ title: u, url: u, snippet: text.slice(0, 400) }));
+        if (!out.length) out.push({ title: "Gemini Search Summary", url: "", snippet: text.slice(0, 1200) });
+      }
+      return out.slice(0, 8);
+    }
+    // One web search. Free keys have no Google Search on Gemini 3 and newer; the one older model that has it is tried
+    // once, and after that the page is told search is off (and isn't asked again today).
+    async function runSearch(catalog, body, send, opts) {
+      const b = body || {}, scrub = (opts && opts.scrub) || ((x) => x);
+      if (catalog.searchOff()) return { off: true };
+      const queries = Array.isArray(b.queries) ? b.queries.slice(0, 4).map((x) => String(x).slice(0, 200)) : [];
+      const prompt = ["Search the web for mathematical references, theorems, or facts relevant to:", String(b.objective || "").slice(0, 800),
+        queries.length ? "Queries: " + queries.join("; ") : "", "Summarize the relevant mathematical facts concisely and cite the sources."].filter(Boolean).join("\n");
+      const payload = { contents: [{ role: "user", parts: [{ text: prompt }] }], tools: [{ google_search: {} }] };
+      const main = catalog.resolve("default"), OLD = "gemini-2.5-flash-lite";
+      const tries = [main.id].concat(catalog.has(OLD) && main.id !== OLD ? [OLD] : []);
+      for (let i = 0; i < tries.length; i++) {
+        const resp = await send(tries[i], payload);
+        const text = scrub(await resp.text());
+        if (resp.ok) { let data = {}; try { data = JSON.parse(text); } catch (e) {} return { modelId: tries[i], data, results: groundingResults(data) }; }
+        const c = classifyError(resp.status, text, tries[i]);
+        const refused = c.kind === "free" || (i > 0 && c.kind === "gone");
+        if (!refused) return { status: resp.status, errText: text, modelId: tries[i] };
+      }
+      catalog.setSearchOff();
+      return { off: true };
+    }
+
+    return { LEVELS, NON_TEXT_RE, parseModelId, prettyModelName, defaultNotes, priceAt, costUsd, pacificDay, classifyError, createCatalog, groundingResults, runSearch };
+  })();
+  if (typeof module === "object" && module && module.exports) module.exports = GeminiModels;
+  const createGeminiApiPlatform = (fetch) => {
   // ---------- Gemini API (Route B) platform adapter (Job 19) ----------
   function createPlatform(cfg) {
     const MAX_TOOL_ROUNDS = 7;
@@ -19950,14 +20449,14 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 
     const baseRoles = (cfg && cfg.roles) || {};
     const roleMap = {
-      best: Object.assign({ id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", tier: "complex", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576, note: "Careful reasoning. Recommended for hard problems and Deep mode.", noteVi: "Suy luận cẩn thận. Khuyên dùng cho bài khó và chế độ Sâu." }, baseRoles.best || {}),
-      default: Object.assign({ id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", tier: "default", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576, note: "Faster and balanced. Good for most school problems.", noteVi: "Nhanh và cân bằng. Phù hợp với đa số bài tập ở trường." }, baseRoles.default || {}),
-      quick: Object.assign({ id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite", tier: "quick", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576, note: "Fastest and lowest cost for light helper steps.", noteVi: "Nhanh nhất và tiết kiệm nhất cho các bước nhẹ." }, baseRoles.quick || {})
+      best: Object.assign({ id: "gemini-4-carbon", name: "Gemini 4 Carbon", tier: "complex", thinkingMode: "level", maxThinkingLevel: "high", inputTokenLimit: 1048576, note: "Careful reasoning. Recommended for hard problems and Deep mode.", noteVi: "Suy luận cẩn thận. Khuyên dùng cho bài khó và chế độ Sâu." }, baseRoles.best || {}),
+      default: Object.assign({ id: "gemini-helium", name: "Gemini Helium", tier: "default", thinkingMode: "level", maxThinkingLevel: "xhigh", inputTokenLimit: 1048576, note: "Faster and balanced. Good for most school problems.", noteVi: "Nhanh và cân bằng. Phù hợp với đa số bài tập ở trường." }, baseRoles.default || {}),
+      quick: Object.assign({ id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite", tier: "quick", thinkingMode: "level", maxThinkingLevel: "high", inputTokenLimit: 1048576, note: "Fastest and lowest cost for light helper steps.", noteVi: "Nhanh nhất và tiết kiệm nhất cho các bước nhẹ." }, baseRoles.quick || {})
     };
     let availableModels = [
-      Object.assign({ role: "best", family: "pro" }, roleMap.best),
-      Object.assign({ role: "default", family: "flash" }, roleMap.default),
-      Object.assign({ role: "quick", family: "flash-lite" }, roleMap.quick)
+      Object.assign({ role: "best" }, roleMap.best),
+      Object.assign({ role: "default" }, roleMap.default),
+      Object.assign({ role: "quick" }, roleMap.quick)
     ];
     let strongestInfo = { id: roleMap.best.id, name: roleMap.best.name, upgraded: false, notice: "", reason: "" };
     let pricingTable = Object.assign({}, (cfg && cfg.pricingPerMillionUsd) || {});
@@ -19968,11 +20467,34 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       }
     }
     function estimateCostUsd(modelId, tin, tout) {
-      const p = pricingTable && pricingTable[modelId];
-      if (!p || typeof p.input !== "number" || typeof p.output !== "number") return 0;
-      const inRate = (tin > 200000 && typeof p.inputLong === "number") ? p.inputLong : p.input;
-      const outRate = (tin > 200000 && typeof p.outputLong === "number") ? p.outputLong : p.output;
-      return (tin / 1e6) * inRate + (tout / 1e6) * outRate;
+      return GeminiModels.costUsd(GeminiModels.priceAt(pricingTable, modelId, Date.now()), tin, tout);
+    }
+    // ---------- which model answered for which (told once a day), and today's locked models ----------
+    const modelListeners = [], noticeListeners = [];
+    const TOLD_KEY = "mpt-gemini-told";
+    const nameOf = (id) => { const m = availableModels.find((x) => x.id === id) || ((cfg && cfg.strength) || []).find((x) => x.id === id); return (m && m.name) || GeminiModels.prettyModelName(id); };
+    function resetsAt() {   // Google's daily quotas restart at midnight Pacific: say when that is on this device's clock
+      const day = GeminiModels.pacificDay(Date.now());
+      let t = Math.ceil(Date.now() / 3600000) * 3600000;
+      for (let i = 0; i < 30 && GeminiModels.pacificDay(t) === day; i++) t += 3600000;
+      const d = new Date(t);
+      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    }
+    function modelNotice(why, from, to) {
+      const a = nameOf(from), b = nameOf(to);
+      if (why === "free") return { why, en: "This key is on Google's free tier, which doesn't include " + a + ", so " + b + " answered.", vi: "Key này thuộc gói miễn phí của Google, không dùng được " + a + ", nên " + b + " đã trả lời." };
+      if (why === "day") return { why, en: "Today's free uses of " + a + " are used up, so " + b + " answered. They come back at " + resetsAt() + ".", vi: "Hôm nay đã hết lượt dùng " + a + ", nên " + b + " đã trả lời. Lượt mới có lại lúc " + resetsAt() + "." };
+      return { why, en: a + " isn't available any more, so " + b + " answered.", vi: a + " không còn dùng được nữa, nên " + b + " đã trả lời." };
+    }
+    function tellOnce(key, notice) {
+      const day = GeminiModels.pacificDay(Date.now());
+      let told = null;
+      try { told = JSON.parse(localStorage.getItem(TOLD_KEY) || "null"); } catch (e) {}
+      if (!told || told.day !== day) told = platform.told && platform.told.day === day ? platform.told : { day, keys: [] };
+      if (told.keys.includes(key)) return;
+      told.keys.push(key); platform.told = told;
+      try { localStorage.setItem(TOLD_KEY, JSON.stringify(told)); } catch (e) {}
+      noticeListeners.forEach((fn) => { try { fn(notice); } catch (e) {} });
     }
     const thinkingBudgets = Object.assign({ low: 1024, medium: 4096, high: 8192, xhigh: 16384, max: 24576 }, (cfg && cfg.thinkingBudgets) || {});
     const thinkingLevels = Object.assign({ low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "xhigh" }, (cfg && cfg.thinkingLevels) || {});
@@ -19986,6 +20508,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     function strongestEntry() {
       const bestName = (strongestInfo && strongestInfo.name) || roleMap.best.name || roleMap.best.id;
       const notice = strongestInfo && strongestInfo.notice ? strongestInfo.notice : "";
+      const noticeEn = notice ? (strongestInfo.noticeEn || notice) : "";
       const baseEn = "Automatically uses the strongest live Gemini model (" + bestName + "). Recommended for hard problems and Deep mode.";
       const baseVi = "Tự động dùng mô hình Gemini mạnh nhất hiện có (" + bestName + "). Khuyên dùng cho bài khó và chế độ Sâu.";
       return {
@@ -20000,7 +20523,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         maxThinkingLevel: roleMap.best.maxThinkingLevel,
         supportsDeepThink: !!roleMap.best.supportsDeepThink,
         inputTokenLimit: roleMap.best.inputTokenLimit || 1048576,
-        note: notice ? (baseEn + " — " + notice) : baseEn,
+        note: noticeEn ? (baseEn + " — " + noticeEn) : baseEn,
         noteVi: notice ? (baseVi + " — " + notice) : baseVi
       };
     }
@@ -20012,7 +20535,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       src.forEach((m) => {
         if (!m || !m.id || seen.has(m.id)) return;
         seen.add(m.id);
-        out.push(Object.assign({}, m));
+        const x = Object.assign({}, m);
+        if (m.locked && m.id !== roleMap.best.id) {
+          const nm = roleMap.best.name;
+          x.note = m.locked === "free" ? "Needs a paid key. With this key, " + nm + " answers instead." : "Today's free uses are used up (new ones at " + resetsAt() + "). Until then, " + nm + " answers instead.";
+          x.noteVi = m.locked === "free" ? "Cần key trả phí. Với key này, " + nm + " sẽ trả lời thay." : "Hôm nay đã hết lượt miễn phí (có lại lúc " + resetsAt() + "). Từ giờ tới đó, " + nm + " sẽ trả lời thay.";
+        }
+        out.push(x);
       });
       return out;
     }
@@ -20029,8 +20558,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           if (hit.id === "strongest") return Object.assign({}, roleMap.best, { requestModel: "strongest" });
           return Object.assign({}, hit, { requestModel: hit.id });
         }
-        // Unknown explicit id: infer thinkingMode from id (3.x+ uses level, 2.5 uses budget)
-        const mode = /gemini-(?:[3-9]|\d{2})/i.test(o.model) ? "level" : "budget";
+        // Unknown explicit id: Gemini 3 and newer take a thinking level, 2.5 a budget
+        const mode = GeminiModels.parseModelId(o.model).thinkingMode;
         return { id: o.model, requestModel: o.model, name: o.model, tier: o.modelTier || "default", thinkingMode: mode, maxThinkingBudget: mode === "budget" ? 24576 : undefined, maxThinkingLevel: mode === "level" ? "high" : undefined, inputTokenLimit: 1048576 };
       }
       if (o.modelTier === "quick") return Object.assign({}, roleMap.quick, { requestModel: roleMap.quick.id });
@@ -20158,9 +20687,16 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (status === 413 || /prompt.*too.*large|too many tokens|exceeds.*token/i.test(String(msg))) {
         return Object.assign(new Error(String(msg)), { code: "prompt_too_large" });
       }
+      if (status === 429 && body && body.code === "model_quota") {
+        const free = body.why === "free";
+        noticeListeners.forEach((fn) => { try { fn(free
+          ? { why: "stop", en: "This key's plan doesn't include any model that can solve this. Use a key with billing turned on.", vi: "Gói của key này không có mô hình nào giải được bài. Hãy dùng key đã bật thanh toán." }
+          : { why: "stop", en: "Today's free uses of every solving model are used up. They come back at " + resetsAt() + ".", vi: "Hôm nay đã hết lượt miễn phí của mọi mô hình giải bài. Lượt mới có lại lúc " + resetsAt() + "." }); } catch (e) {} });
+        return Object.assign(new Error(String(msg)), { code: "rate_limited", retryable: false });
+      }
       if (status === 429) {
-        const isDaily = body && (body.daily === true || body.code === "daily_cap" || body.code === "rate_limited") ||
-          /daily|per day|quota.*exceeded|daily_cap/i.test(String(msg) + " " + codeStr);
+        const isDaily = !(body && body.daily === false) && body && (body.daily === true || body.code === "daily_cap" || body.code === "rate_limited") ||
+          (!(body && body.daily === false) && !/per minute/i.test(String(msg)) && /daily|per day|quota.*exceeded|daily_cap/i.test(String(msg) + " " + codeStr));
         return Object.assign(new Error(String(msg)), {
           code: isDaily ? "rate_limited" : "transient_429",
           retryable: !isDaily
@@ -20221,6 +20757,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const callCostHdr = resp.headers && typeof resp.headers.get === "function" ? resp.headers.get("x-gemini-call-cost-usd") : null;
       const quotaHdr = resp.headers && typeof resp.headers.get === "function" ? resp.headers.get("x-gemini-quota") : null;
       if (modelUsed) platform.lastModelUsed = modelUsed;
+      const hdr = (k) => (resp.headers && typeof resp.headers.get === "function" ? resp.headers.get(k) : null);
+      const why = hdr("x-gemini-fallback-reason");
+      if (why && modelUsed) {
+        const from = hdr("x-gemini-fallback-from") || "";
+        tellOnce(why + ":" + (why === "free" ? "" : from), modelNotice(why, from, modelUsed));
+        refreshModels().catch(() => {});   // the menu shows which models this key can't use today
+      }
       if (quotaHdr) {
         try { platform.lastQuota = JSON.parse(quotaHdr); } catch (e) {}
       }
@@ -20391,7 +20934,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
             text: finalText,
             usage: { input_tokens: usageAcc.input_tokens, output_tokens: usageAcc.output_tokens, cost_usd: totalCostUsd },
             model: lastModelUsed || modelSpec.id,
-            modelApplied: true
+            // the model that answered; false when it isn't the one that was picked
+            modelApplied: modelSpec.requestModel === "strongest" || lastModelUsed === modelSpec.id ? (lastModelUsed || modelSpec.id) : false
           };
         }
 
@@ -20416,49 +20960,41 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     }
 
     let _limitsCache = null;
+    function takeModels(data) {
+      if (!data) return;
+      if (data.roles) ["best", "default", "quick"].forEach((r) => { if (data.roles[r]) Object.assign(roleMap[r], data.roles[r]); });
+      strongestInfo = Object.assign({}, strongestInfo, data.strongest || { id: roleMap.best.id, name: roleMap.best.name });
+      if (Array.isArray(data.availableModels) && data.availableModels.length) availableModels = data.availableModels.map((m) => Object.assign({}, m));
+      else availableModels = ["best", "default", "quick"].map((r) => Object.assign({ role: r }, roleMap[r]));
+      if (data.pricingPerMillionUsd && typeof data.pricingPerMillionUsd === "object") pricingTable = Object.assign({}, pricingTable, data.pricingPerMillionUsd);
+      if (data.quota && typeof data.quota === "object") platform.lastQuota = data.quota;
+      platform.freeKey = !!data.freeKey;
+      platform.modelsChecked = !!data.checked;
+      searchAdapter.off = !!data.searchOff;
+      if (data.roles || data.availableModels) {
+        platform.models.splice(0, platform.models.length, ...allModels());
+        platform.defaultModel = "strongest";
+        Object.assign(platform.lightModel, { model: roleMap.default.id, modelTier: "default" });
+        Object.assign(platform.fastModels.solve, { model: roleMap.default.id, modelTier: "default", effort: "low" });
+        Object.assign(platform.fastModels.repair, { model: roleMap.default.id, modelTier: "default", effort: "low" });
+        Object.assign(platform.fastModels.intake, { model: roleMap.quick.id, modelTier: "quick" });
+        modelListeners.forEach((fn) => { try { fn(); } catch (e) {} });
+      }
+      notifyUsage();
+    }
+    async function refreshModels() {
+      const resp = await fetch(apiBase() + "/api/models");
+      if (!resp || !resp.ok) return null;
+      const data = await resp.json();
+      takeModels(data);
+      return data;
+    }
     async function limitsFn() {
       if (_limitsCache) return _limitsCache;
       let maxInTokens = roleMap.best.inputTokenLimit || 1048576;
       try {
-        const resp = await fetch(apiBase() + "/api/models");
-        if (resp && resp.ok) {
-          const data = await resp.json();
-          if (data && data.roles) {
-            ["best", "default", "quick"].forEach((r) => {
-              if (data.roles[r]) Object.assign(roleMap[r], data.roles[r]);
-            });
-          }
-          if (data && data.strongest) {
-            strongestInfo = Object.assign({}, strongestInfo, data.strongest);
-          } else {
-            strongestInfo = Object.assign({}, strongestInfo, { id: roleMap.best.id, name: roleMap.best.name });
-          }
-          if (data && Array.isArray(data.availableModels) && data.availableModels.length) {
-            availableModels = data.availableModels.map((m) => Object.assign({}, m));
-          } else {
-            availableModels = [
-              Object.assign({ role: "best" }, roleMap.best),
-              Object.assign({ role: "default" }, roleMap.default),
-              Object.assign({ role: "quick" }, roleMap.quick)
-            ];
-          }
-          if (data && data.pricingPerMillionUsd && typeof data.pricingPerMillionUsd === "object") {
-            pricingTable = Object.assign({}, pricingTable, data.pricingPerMillionUsd);
-          }
-          if (data && data.quota && typeof data.quota === "object") {
-            platform.lastQuota = data.quota;
-          }
-          if (data && (data.roles || data.availableModels)) {
-            platform.models.splice(0, platform.models.length, ...allModels());
-            platform.defaultModel = "strongest";
-            Object.assign(platform.lightModel, { model: roleMap.default.id, modelTier: "default" });
-            Object.assign(platform.fastModels.solve, { model: roleMap.default.id, modelTier: "default", effort: "low" });
-            Object.assign(platform.fastModels.repair, { model: roleMap.default.id, modelTier: "default", effort: "low" });
-            Object.assign(platform.fastModels.intake, { model: roleMap.quick.id, modelTier: "quick" });
-          }
-          notifyUsage();
-          if (data && Number(data.inputTokenLimit) > 0) maxInTokens = Number(data.inputTokenLimit);
-        }
+        const data = await refreshModels();
+        if (data && Number(data.inputTokenLimit) > 0) maxInTokens = Number(data.inputTokenLimit);
       } catch (e) {}
       _limitsCache = {
         maxPromptBytes: Math.floor(maxInTokens * 3),
@@ -20479,6 +21015,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       async call(input, opts) {
         const signal = opts && opts.signal;
         if (isBrowserOffline()) throw { code: "offline" };
+        if (searchAdapter.off) throw { code: "search_not_free" };
         let resp;
         try {
           resp = await fetch(apiBase() + "/api/search", {
@@ -20497,6 +21034,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         }
         if (!resp.ok) throw mapHttpError(resp.status, await resp.json().catch(() => ({})));
         const data = await resp.json();
+        if (data && data.off) { searchAdapter.off = true; throw { code: "search_not_free" }; }
         const list = Array.isArray(data && data.results) ? data.results : [];
         return {
           payload: {
@@ -20829,19 +21367,24 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         repair: { model: roleMap.default.id, modelTier: "default", effort: "low" },
         intake: { model: roleMap.quick.id, modelTier: "quick" }
       },
+      modelsChecked: false,
+      freeKey: false,
+      retired: (cfg && cfg.retired) || {},
+      // "Save usage" sends the small jobs of these to the fast model
       isBigModel(id) {
-        return id === "strongest" || id === "best" || id === roleMap.best.id || /pro|ultra|deep[-_]?think/i.test(id || "");
+        if (id === "strongest" || id === "best") return true;
+        const m = availableModels.find((x) => x.id === id);
+        return ((m && m.tier) || GeminiModels.parseModelId(id).tier) === "complex";
       },
       answeredBy(m, res) {
-        if (m && m.id === "strongest") {
-          const usedId = (res && res.model) || roleMap.best.id;
-          const usedSpec = availableModels.find((x) => x.id === usedId);
-          const nm = (usedSpec && usedSpec.name) || roleMap.best.name || usedId || "Gemini";
-          return "Answered by " + nm;
-        }
-        const nm = (m && m.name) || "Gemini";
-        return res && res.modelApplied !== false ? "Answered by " + nm : nm + " wasn't available, so the closest Gemini model answered";
+        const used = (res && res.model) || "";
+        if (!m || m.id === "strongest") return "Answered by " + (used ? nameOf(used) : roleMap.best.name || "Gemini");
+        if (used && used !== m.id && res.modelApplied === false) return m.name + " wasn't available, so " + nameOf(used) + " answered";
+        return res && res.modelApplied !== false ? "Answered by " + m.name : m.name + " wasn't available, so the closest Gemini model answered";
       },
+      refreshModels,
+      onModelsChange(fn) { if (typeof fn === "function") modelListeners.push(fn); },
+      onModelNotice(fn) { if (typeof fn === "function") noticeListeners.push(fn); },
       sample: sampleFn,
       db: null,
       user: null,
@@ -20904,8 +21447,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const BYOK_KEY_STORAGE = "mpt-byok-gemini-key";
     const BYOK_BUDGET_STORAGE = "mpt-byok-daily-budget";
     const BYOK_SPEND_STORAGE = "mpt-byok-daily-spend";
-    const LEVEL_ORDER = ["minimal", "low", "medium", "high", "xhigh"];
-    const NON_TEXT_RE = /(imagen|veo|video|image|tts|audio|live|embedding|aqa|robotics|computer-use|learnlm|gemma)/i;
+    const BYOK_LEARNT_STORAGE = "mpt-byok-models-today";   // what this key can't use today (never the key itself)
 
     const googleBase = ((cfg && cfg.googleApiBase) || DEFAULT_GOOGLE_BASE).replace(/\/+$/, "");
     const rawFetch = (cfg && typeof cfg.fetch === "function") ? cfg.fetch : ((u, o) => fetch(u, o));
@@ -20916,19 +21458,20 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       : () => (typeof window !== "undefined" && typeof window.__CANVAS_API_KEY === "string" ? window.__CANVAS_API_KEY : "");
 
     const modelsCfg = cfg || {};
-    const pricingTable = modelsCfg.pricingPerMillionUsd || {};
-    const allowedFamilies = new Set(
-      (Array.isArray(modelsCfg.allowedFamilies) && modelsCfg.allowedFamilies.length
-        ? modelsCfg.allowedFamilies
-        : ["pro", "flash", "flash-lite"]
-      ).map((f) => String(f || "").toLowerCase())
-    );
-    const strengthList = Array.isArray(modelsCfg.strength) ? modelsCfg.strength : [];
-    const roleCaps = modelsCfg.roleCaps || {
-      best: { maxOutputTokens: 16384, maxThinkingBudget: 24576, maxThinkingLevel: "xhigh" },
-      default: { maxOutputTokens: 8192, maxThinkingBudget: 8192, maxThinkingLevel: "medium" },
-      quick: { maxOutputTokens: 4096, maxThinkingBudget: 2048, maxThinkingLevel: "low" }
-    };
+    // Which models exist, how strong they are, which one answers and what a refusal means: gemini-models.js
+    const catalog = GeminiModels.createCatalog(modelsCfg, { now: nowFn, sleep: cfg && cfg.sleep });
+    let learntText = "";
+    function saveLearnt() {
+      const t = JSON.stringify(catalog.exportLearnt());
+      if (!kvStore || t === learntText) return;
+      learntText = t;
+      try { kvStore.setItem(BYOK_LEARNT_STORAGE, t); } catch (e) {}
+    }
+    function forgetLearnt() {
+      catalog.forgetLearnt(); learntText = "";
+      if (kvStore) { try { kvStore.removeItem(BYOK_LEARNT_STORAGE); } catch (e) {} }
+    }
+    if (kvStore) { try { catalog.importLearnt(JSON.parse(kvStore.getItem(BYOK_LEARNT_STORAGE) || "null")); } catch (e) {} }
 
     // ---------- Key storage, masking & scrubbing ----------
     let memKey = null;
@@ -20964,9 +21507,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           else kvStore.removeItem(BYOK_KEY_STORAGE);
         } catch (e) {}
       }
-      // Clear cached models so next limits() fetches live models with the new key
-      liveState.checked = false;
-      unavailableModels.clear();
+      forgetLearnt();   // a new key (or the same one, now with billing on) is asked afresh
     }
 
     function forgetStoredKey() {
@@ -20974,8 +21515,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (kvStore) {
         try { kvStore.removeItem(BYOK_KEY_STORAGE); } catch (e) {}
       }
-      liveState.checked = false;
-      unavailableModels.clear();
+      forgetLearnt();
     }
 
     function maskApiKey(k) {
@@ -21052,16 +21592,6 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       }
     }
 
-    function getModelPrice(modelId) {
-      if (!modelId || modelId === "default") return null;
-      if (!Object.prototype.hasOwnProperty.call(pricingTable, modelId)) return null;
-      const p = pricingTable[modelId];
-      if (!p || typeof p !== "object") return null;
-      if (typeof p.input !== "number" || !isFinite(p.input) || p.input < 0) return null;
-      if (typeof p.output !== "number" || !isFinite(p.output) || p.output < 0) return null;
-      return p;
-    }
-
     function checkDailyLimit() {
       const b = readBudget();
       const s = readSpend();
@@ -21084,275 +21614,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         const pin = Number(meta.promptTokenCount || 0);
         const pout = Number(meta.candidatesTokenCount || 0) + Number(meta.thoughtsTokenCount || 0);
         s.tokens += pin + pout;
-        const p = getModelPrice(modelId);
-        if (p) {
-          const inRate = (pin > 200000 && typeof p.inputLong === "number") ? p.inputLong : p.input;
-          const outRate = (pin > 200000 && typeof p.outputLong === "number") ? p.outputLong : p.output;
-          s.costUsd = Math.round((s.costUsd + (pin / 1e6) * inRate + (pout / 1e6) * outRate) * 1e6) / 1e6;
-        }
+        // a free key isn't billed, so it doesn't use up the student's own $ limit
+        if (!catalog.isFreeKey()) s.costUsd = Math.round((s.costUsd + catalog.cost(modelId, pin, pout)) * 1e6) / 1e6;
       }
       writeSpend(s);
       notifyByokUi();
       return s;
-    }
-
-    // ---------- Model ranking, allowlist & fallback (Job 31 logic on client) ----------
-    function parseGeminiModelId(id) {
-      const s = String(id || "").toLowerCase().trim();
-      const vm = s.match(/^gemini-(\d+)(?:\.(\d+))?/);
-      const major = vm ? Number(vm[1]) : 0;
-      const minor = vm && vm[2] != null ? Number(vm[2]) : 0;
-      let family = null;
-      if (/deep[-_]?think/.test(s)) family = "deep-think";
-      else if (/\bultra\b|-ultra/.test(s)) family = "ultra";
-      else if (/flash[-_]?lite/.test(s)) family = "flash-lite";
-      else if (/\bflash\b|-flash/.test(s)) family = "flash";
-      else if (/\bpro\b|-pro/.test(s)) family = "pro";
-      const isPreview = /(preview|exp)/.test(s);
-      const thinkingMode = major >= 3 ? "level" : "budget";
-      const tier = family === "flash-lite" ? "quick" : (family === "flash" ? "default" : "complex");
-      const role = tier === "quick" ? "quick" : (tier === "default" ? "default" : "best");
-      return { major, minor, family, isPreview, thinkingMode, tier, role };
-    }
-
-    function prettyModelName(id, liveMeta) {
-      if (liveMeta && liveMeta.displayName) return String(liveMeta.displayName);
-      return String(id || "").split("-").map((w) => (w === "lite" ? "Lite" : w ? (w[0].toUpperCase() + w.slice(1)) : "")).join(" ").replace(/Flash Lite/g, "Flash-Lite");
-    }
-
-    function defaultModelNotes(family) {
-      if (family === "deep-think" || family === "ultra" || family === "pro") {
-        return { note: "Careful reasoning. Recommended for hard problems and Deep mode.", noteVi: "Suy luận cẩn thận. Khuyên dùng cho bài khó và chế độ Sâu." };
-      }
-      if (family === "flash-lite") {
-        return { note: "Fastest and lowest cost for light helper steps.", noteVi: "Nhanh nhất và tiết kiệm nhất cho các bước nhẹ." };
-      }
-      return { note: "Faster and balanced. Good for most school problems.", noteVi: "Nhanh và cân bằng. Phù hợp với đa số bài tập ở trường." };
-    }
-
-    const strengthFamilyOrder = [];
-    const strengthById = new Map();
-    strengthList.forEach((entry, idx) => {
-      if (!entry || typeof entry !== "object") return;
-      if (entry.family) {
-        const f = String(entry.family).toLowerCase();
-        if (!strengthFamilyOrder.includes(f)) strengthFamilyOrder.push(f);
-      }
-      if (entry.id) strengthById.set(entry.id, { idx, entry });
-    });
-    ["deep-think", "ultra", "pro", "flash", "flash-lite"].forEach((f) => {
-      if (!strengthFamilyOrder.includes(f)) strengthFamilyOrder.push(f);
-    });
-
-    function familyRank(f) {
-      const idx = strengthFamilyOrder.indexOf(String(f || "").toLowerCase());
-      return idx >= 0 ? idx : 999;
-    }
-
-    function compareStrength(a, b) {
-      const fa = familyRank(a.family), fb = familyRank(b.family);
-      if (fa !== fb) return fa - fb;
-      if ((b.major || 0) !== (a.major || 0)) return (b.major || 0) - (a.major || 0);
-      if ((b.minor || 0) !== (a.minor || 0)) return (b.minor || 0) - (a.minor || 0);
-      if (!!a.isPreview !== !!b.isPreview) return a.isPreview ? 1 : -1;
-      const ea = strengthById.get(a.id), eb = strengthById.get(b.id);
-      const ia = ea ? ea.idx : 9999, ib = eb ? eb.idx : 9999;
-      if (ia !== ib) return ia - ib;
-      return String(a.id).localeCompare(String(b.id));
-    }
-
-    const unavailableModels = new Set();
-    const liveState = {
-      checked: false,
-      roles: JSON.parse(JSON.stringify(modelsCfg.roles || {
-        best: { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", tier: "complex", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576 },
-        default: { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", tier: "default", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576 },
-        quick: { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite", tier: "quick", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576 }
-      })),
-      availableModels: [],
-      strongest: null,
-      inputTokenLimit: 1048576
-    };
-
-    function rolePrefs(role) {
-      const sp = liveState.roles && liveState.roles[role];
-      if (!sp) return [];
-      return Array.isArray(sp.preferences) && sp.preferences.length ? sp.preferences : [sp];
-    }
-
-    function buildInitialAvailable() {
-      const seen = new Set(), out = [];
-      ["best", "default", "quick"].forEach((r) => {
-        const sp = liveState.roles[r];
-        if (!sp || !sp.id || seen.has(sp.id)) return;
-        const p = parseGeminiModelId(sp.id);
-        const price = getModelPrice(sp.id);
-        if (!price || !p.family || !allowedFamilies.has(p.family)) return;
-        seen.add(sp.id);
-        const notes = defaultModelNotes(p.family);
-        out.push({
-          id: sp.id, name: sp.name || prettyModelName(sp.id), family: p.family,
-          major: p.major, minor: p.minor, isPreview: p.isPreview, tier: sp.tier || p.tier, role: r,
-          thinkingMode: sp.thinkingMode || p.thinkingMode,
-          maxThinkingBudget: sp.maxThinkingBudget || (p.thinkingMode === "budget" ? 24576 : undefined),
-          maxThinkingLevel: sp.maxThinkingLevel || (p.thinkingMode === "level" ? "high" : undefined),
-          inputTokenLimit: sp.inputTokenLimit || 1048576,
-          note: sp.note || notes.note, noteVi: sp.noteVi || notes.noteVi, price
-        });
-      });
-      return out.sort(compareStrength);
-    }
-    liveState.availableModels = buildInitialAvailable();
-    liveState.strongest = { id: liveState.roles.best.id, name: liveState.roles.best.name, upgraded: false, notice: "" };
-
-    function applyRoleChoice(role, pref, liveMeta, reason) {
-      const sp = liveState.roles[role];
-      if (!sp || !pref) return;
-      const p = parseGeminiModelId(pref.id);
-      sp.id = pref.id;
-      sp.name = pref.name || prettyModelName(pref.id, liveMeta);
-      sp.family = pref.family || p.family || sp.family;
-      sp.thinkingMode = pref.thinkingMode || p.thinkingMode || "budget";
-      sp.maxThinkingBudget = pref.maxThinkingBudget != null ? pref.maxThinkingBudget : (sp.thinkingMode === "budget" ? 24576 : undefined);
-      sp.maxThinkingLevel = pref.maxThinkingLevel != null ? pref.maxThinkingLevel : (sp.thinkingMode === "level" ? "high" : undefined);
-      sp.inputTokenLimit = (liveMeta && Number(liveMeta.inputTokenLimit) > 0) ? Number(liveMeta.inputTokenLimit) : (pref.inputTokenLimit || sp.inputTokenLimit || 1048576);
-      sp.available = true;
-      sp.reason = reason;
-    }
-
-    function resolveTargetModel(requested) {
-      const id = String(requested || "").trim();
-      if (!id || id === "strongest" || id === "best") {
-        return { role: "best", id: liveState.roles.best.id, spec: liveState.roles.best, viaStrongest: true };
-      }
-      if (liveState.roles[id]) {
-        return { role: id, id: liveState.roles[id].id, spec: liveState.roles[id], viaStrongest: false };
-      }
-      const liveHit = liveState.availableModels.find((m) => m && m.id === id);
-      if (liveHit) {
-        const r = liveHit.role || "best";
-        if (unavailableModels.has(id) && liveState.roles[r] && !unavailableModels.has(liveState.roles[r].id)) {
-          return { role: r, id: liveState.roles[r].id, spec: liveState.roles[r], viaStrongest: false };
-        }
-        return { role: r, id: liveHit.id, spec: liveHit, viaStrongest: false };
-      }
-      for (const r of ["best", "default", "quick"]) {
-        const hit = rolePrefs(r).find((p) => p && p.id === id);
-        if (hit) {
-          if (unavailableModels.has(id) && liveState.roles[r] && !unavailableModels.has(liveState.roles[r].id)) {
-            return { role: r, id: liveState.roles[r].id, spec: liveState.roles[r], viaStrongest: false };
-          }
-          return { role: r, id: hit.id, spec: hit, viaStrongest: false };
-        }
-      }
-      const p = parseGeminiModelId(id);
-      return { role: p.role, id, spec: { id, thinkingMode: p.thinkingMode, maxThinkingBudget: 24576, maxThinkingLevel: "high" }, viaStrongest: false };
-    }
-
-    function isModelGoneError(status, errText, modelId) {
-      if (status !== 404 && status !== 400) return false;
-      let e = null;
-      try { const j = JSON.parse(String(errText || "")); e = j && j.error; } catch (x) { return false; }
-      if (!e || typeof e !== "object") return false;
-      const msg = String(e.message || "");
-      const aboutModel = /\bmodels?\b/i.test(msg) || (modelId && msg.includes(modelId));
-      if (status === 404) return !!aboutModel;
-      return aboutModel && /not found|deprecated|no longer available|not supported for generateContent/i.test(msg);
-    }
-
-    function nextFallbackModel(role, failedId, viaStrongest) {
-      if (failedId) unavailableModels.add(failedId);
-      liveState.availableModels = liveState.availableModels.filter((m) => m && !unavailableModels.has(m.id));
-      let next = null;
-      if (viaStrongest || role === "best") {
-        next = liveState.availableModels.find((m) => m && m.id !== failedId && !unavailableModels.has(m.id));
-      } else {
-        const fam = role === "quick" ? "flash-lite" : "flash";
-        next = liveState.availableModels.find((m) => m && m.family === fam && m.id !== failedId && !unavailableModels.has(m.id));
-      }
-      if (!next) {
-        next = rolePrefs(role).find((p) => p && p.id && p.id !== failedId && !unavailableModels.has(p.id));
-      }
-      if (!next) return null;
-      applyRoleChoice(role, next, null, "mid-run fallback after " + failedId);
-      if (role === "best") {
-        liveState.strongest = { id: next.id, name: next.name || prettyModelName(next.id), upgraded: false, notice: "" };
-      }
-      return next;
-    }
-
-    function adaptPayloadForModel(body, spec, role) {
-      const out = { contents: body.contents || [] };
-      if (Array.isArray(body.tools) && body.tools.length) out.tools = body.tools;
-      if (body.systemInstruction) out.systemInstruction = body.systemInstruction;
-      const caps = (role && roleCaps[role]) || roleCaps.default || { maxOutputTokens: 8192, maxThinkingBudget: 8192, maxThinkingLevel: "medium" };
-      const gc = Object.assign({}, body.generationConfig || {});
-      const specMode = (spec && spec.thinkingMode) || "budget";
-      const modelMaxBudget = (spec && Number(spec.maxThinkingBudget) > 0) ? Number(spec.maxThinkingBudget) : 24576;
-      const modelMaxLevel = (spec && spec.maxThinkingLevel) ? String(spec.maxThinkingLevel).toLowerCase() : "high";
-      if (body.maxThinking) {
-        const tc = Object.assign({ includeThoughts: false }, gc.thinkingConfig || {});
-        if (specMode === "level") { tc.thinkingLevel = modelMaxLevel; delete tc.thinkingBudget; }
-        else { tc.thinkingBudget = modelMaxBudget; delete tc.thinkingLevel; }
-        gc.thinkingConfig = tc;
-      }
-      if (gc.thinkingConfig) {
-        const tc = Object.assign({}, gc.thinkingConfig);
-        if (specMode === "budget" && tc.thinkingLevel && tc.thinkingBudget == null) {
-          const budgets = modelsCfg.thinkingBudgets || { low: 1024, medium: 4096, high: 8192, xhigh: 16384, max: 24576 };
-          tc.thinkingBudget = budgets[String(tc.thinkingLevel).toLowerCase()] || 4096;
-          delete tc.thinkingLevel;
-        } else if (specMode === "level" && tc.thinkingBudget != null && !tc.thinkingLevel) {
-          tc.thinkingLevel = tc.thinkingBudget <= 1500 ? "low" : (tc.thinkingBudget <= 5000 ? "medium" : "high");
-          delete tc.thinkingBudget;
-        }
-        if (tc.thinkingBudget != null) {
-          tc.thinkingBudget = Math.min(Number(tc.thinkingBudget), Math.min(caps.maxThinkingBudget, modelMaxBudget));
-          delete tc.thinkingLevel;
-        }
-        if (tc.thinkingLevel) {
-          const reqIdx = LEVEL_ORDER.indexOf(String(tc.thinkingLevel).toLowerCase());
-          const capIdx = Math.min(
-            caps.maxThinkingLevel ? LEVEL_ORDER.indexOf(String(caps.maxThinkingLevel).toLowerCase()) : LEVEL_ORDER.length - 1,
-            LEVEL_ORDER.indexOf(modelMaxLevel) >= 0 ? LEVEL_ORDER.indexOf(modelMaxLevel) : LEVEL_ORDER.length - 1
-          );
-          if (reqIdx > capIdx && capIdx >= 0) tc.thinkingLevel = LEVEL_ORDER[capIdx];
-          delete tc.thinkingBudget;
-        }
-        delete tc.deepThink;
-        gc.thinkingConfig = tc;
-      }
-      if (Object.keys(gc).length) out.generationConfig = gc;
-      return out;
-    }
-
-    function extractGroundingResults(data) {
-      const out = [], seen = new Set();
-      const cand = data && Array.isArray(data.candidates) && data.candidates[0];
-      const gm = cand && cand.groundingMetadata;
-      const chunks = (gm && Array.isArray(gm.groundingChunks)) ? gm.groundingChunks : [];
-      const supports = (gm && Array.isArray(gm.groundingSupports)) ? gm.groundingSupports : [];
-      const snippetsByIdx = new Map();
-      supports.forEach((sup) => {
-        const seg = sup && sup.segment && sup.segment.text ? String(sup.segment.text).trim() : "";
-        (sup && Array.isArray(sup.groundingChunkIndices) ? sup.groundingChunkIndices : []).forEach((idx) => {
-          if (seg && !snippetsByIdx.has(idx)) snippetsByIdx.set(idx, seg);
-        });
-      });
-      chunks.forEach((ch, idx) => {
-        const web = ch && ch.web;
-        if (!web || !web.uri || seen.has(web.uri)) return;
-        seen.add(web.uri);
-        out.push({ title: String(web.title || web.uri), url: String(web.uri), snippet: snippetsByIdx.get(idx) || "" });
-      });
-      const candText = ((cand && cand.content && cand.content.parts) || [])
-        .filter((p) => p && !p.thought && typeof p.text === "string").map((p) => p.text).join("\n");
-      if (!out.length && candText) {
-        const urls = [...new Set(candText.match(/https?:\/\/[^\s)"'\]]+/g) || [])].slice(0, 8);
-        urls.forEach((u) => out.push({ title: u, url: u, snippet: candText.slice(0, 400) }));
-        if (!out.length) out.push({ title: "Gemini Search Summary", url: "", snippet: candText.slice(0, 1200) });
-      }
-      return out.slice(0, 8);
     }
 
     function jsonResp(status, obj, extraHeaders) {
@@ -21372,68 +21639,28 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     }
 
     async function refreshLiveModels(key) {
-      if (!key) return liveState;
+      if (!key) return;
       try {
-        const resp = await rawFetch(googleUrl("/v1beta/models?pageSize=200"), {
-          method: "GET",
-          headers: { "x-goog-api-key": key }
-        });
-        if (!resp.ok) return liveState;
+        const resp = await rawFetch(googleUrl("/v1beta/models?pageSize=200"), { method: "GET", headers: { "x-goog-api-key": key } });
+        if (!resp.ok) return;
         const data = await resp.json();
-        const liveList = Array.isArray(data && data.models) ? data.models : [];
-        const byId = new Map();
-        const eligible = [];
-        liveList.forEach((m) => {
-          const id = String(m.name || "").replace(/^models\//, "");
-          if (!id || NON_TEXT_RE.test(id)) return;
-          if (Array.isArray(m.supportedGenerationMethods) && !m.supportedGenerationMethods.includes("generateContent")) return;
-          byId.set(id, m);
-          const p = parseGeminiModelId(id);
-          if (!p.family || !allowedFamilies.has(p.family)) return;
-          const price = getModelPrice(id);
-          if (!price) return;
-          const stEntry = strengthById.get(id) && strengthById.get(id).entry;
-          let prefEntry = null;
-          ["best", "default", "quick"].forEach((r) => {
-            if (!prefEntry) prefEntry = rolePrefs(r).find((x) => x && x.id === id) || null;
-          });
-          const notes = defaultModelNotes(p.family);
-          const tm = (stEntry && stEntry.thinkingMode) || (prefEntry && prefEntry.thinkingMode) || p.thinkingMode;
-          eligible.push({
-            id, name: (prefEntry && prefEntry.name) || prettyModelName(id, m),
-            family: p.family, major: p.major, minor: p.minor, isPreview: p.isPreview,
-            tier: (stEntry && stEntry.tier) || p.tier, role: p.role, thinkingMode: tm,
-            maxThinkingBudget: tm === "budget" ? ((stEntry && stEntry.maxThinkingBudget) || (prefEntry && prefEntry.maxThinkingBudget) || 24576) : undefined,
-            maxThinkingLevel: tm === "level" ? ((stEntry && stEntry.maxThinkingLevel) || (prefEntry && prefEntry.maxThinkingLevel) || "high") : undefined,
-            inputTokenLimit: (Number(m.inputTokenLimit) > 0) ? Number(m.inputTokenLimit) : ((prefEntry && prefEntry.inputTokenLimit) || 1048576),
-            note: (prefEntry && prefEntry.note) || notes.note,
-            noteVi: (prefEntry && prefEntry.noteVi) || notes.noteVi,
-            price
-          });
-        });
-        eligible.sort(compareStrength);
-        if (eligible.length) {
-          liveState.availableModels = eligible;
-          const top = eligible.find((c) => !unavailableModels.has(c.id));
-          if (top) {
-            const prefIds = new Set(rolePrefs("best").map((x) => x && x.id).filter(Boolean));
-            const isNewer = !prefIds.has(top.id);
-            const notice = isNewer ? ("đã chuyển sang " + top.id + " (mới hơn)") : "";
-            applyRoleChoice("best", top, byId.get(top.id), notice || ("matched " + top.id));
-            liveState.strongest = { id: top.id, name: top.name, upgraded: isNewer, notice };
-            liveState.inputTokenLimit = Math.max(liveState.inputTokenLimit, top.inputTokenLimit || 0);
-          }
-          [["default", "flash"], ["quick", "flash-lite"]].forEach(([role, fam]) => {
-            const famTop = eligible.find((c) => c.family === fam && !unavailableModels.has(c.id));
-            if (famTop) {
-              applyRoleChoice(role, famTop, byId.get(famTop.id), "matched " + famTop.id);
-              liveState.inputTokenLimit = Math.max(liveState.inputTokenLimit, famTop.inputTokenLimit || 0);
-            }
-          });
-        }
-        liveState.checked = true;
+        catalog.setLive(data && data.models);
       } catch (e) {}
-      return liveState;
+    }
+    function askGoogle(key, id, method, payload, signal) {
+      return rawFetch(googleUrl("/v1beta/models/" + encodeURIComponent(id) + ":" + method), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify(payload),
+        signal
+      });
+    }
+    function rejectedKey(status) {
+      notifyByokUi({ kind: "invalid_key", status });
+      return jsonResp(429, {
+        code: "rate_limited", daily: true, byokReason: "invalid_key",
+        message: "Your Gemini API key was rejected (" + status + "). Add a valid key in Settings (aistudio.google.com/apikey)."
+      });
     }
 
     async function byokFetch(url, init) {
@@ -21443,14 +21670,16 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       // 1. /api/models -> live models.list if key present, else configured defaults
       if (uStr.endsWith("/api/models")) {
         const key = getActiveKey();
-        if (key && !liveState.checked) await refreshLiveModels(key);
+        if (key && !catalog.state.checked) await refreshLiveModels(key);
         return jsonResp(200, {
-          roles: liveState.roles,
-          availableModels: liveState.availableModels,
-          strongest: liveState.strongest,
-          pricingPerMillionUsd: pricingTable,
-          inputTokenLimit: liveState.inputTokenLimit,
-          checked: liveState.checked
+          roles: catalog.state.roles,
+          availableModels: catalog.offered(),
+          strongest: catalog.state.strongest,
+          freeKey: catalog.isFreeKey(),
+          searchOff: catalog.searchOff(),
+          pricingPerMillionUsd: modelsCfg.pricingPerMillionUsd || {},
+          inputTokenLimit: catalog.state.inputTokenLimit,
+          checked: catalog.state.checked
         });
       }
 
@@ -21481,93 +21710,52 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       let body = {};
       try { body = opts.body ? JSON.parse(opts.body) : {}; } catch (e) { body = {}; }
 
-      // 2. /api/search -> direct Google Search grounding via default Flash model
+      // 2. /api/search -> Google Search grounding
       if (uStr.endsWith("/api/search")) {
-        const searchModel = (liveState.roles.default && liveState.roles.default.id) || "gemini-2.5-flash";
-        const objective = String(body.objective || "").slice(0, 800);
-        const queries = Array.isArray(body.queries) ? body.queries.slice(0, 4).map((q) => String(q).slice(0, 200)) : [];
-        const prompt = [
-          "Search the web for mathematical references, theorems, or facts relevant to:",
-          objective,
-          queries.length ? ("Queries: " + queries.join("; ")) : "",
-          "Summarize the relevant mathematical facts concisely and cite the sources."
-        ].filter(Boolean).join("\n");
-
-        const up = await rawFetch(googleUrl("/v1beta/models/" + encodeURIComponent(searchModel) + ":generateContent"), {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            tools: [{ google_search: {} }]
-          }),
-          signal: opts.signal
-        });
-        const txt = scrubKey(await up.text());
-        if (!up.ok) {
-          if (up.status === 401 || up.status === 403) {
-            notifyByokUi({ kind: "invalid_key", status: up.status });
-            return jsonResp(429, { code: "rate_limited", daily: true, byokReason: "invalid_key", message: "Your Gemini API key was rejected (" + up.status + "). Add a valid key in Settings (aistudio.google.com/apikey)." });
-          }
-          let errObj; try { errObj = JSON.parse(txt); } catch (e) { errObj = { message: txt }; }
-          return jsonResp(up.status, errObj);
+        const found = await GeminiModels.runSearch(catalog, body, (id, payload) => askGoogle(key, id, "generateContent", payload, opts.signal), { scrub: scrubKey });
+        saveLearnt();
+        if (found.off) return jsonResp(200, { results: [], off: true });
+        if (!found.results) {
+          if (found.status === 401 || found.status === 403) return rejectedKey(found.status);
+          let errObj; try { errObj = JSON.parse(found.errText); } catch (e) { errObj = { message: found.errText }; }
+          return jsonResp(found.status, errObj);
         }
-        let data = {}; try { data = JSON.parse(txt); } catch (e) {}
-        recordSpend(data && data.usageMetadata, searchModel);
-        return jsonResp(200, { results: extractGroundingResults(data) });
+        recordSpend(found.data && found.data.usageMetadata, found.modelId);
+        return jsonResp(200, { results: found.results });
       }
 
-      // 3. /api/generate and /api/stream -> direct Google generateContent / streamGenerateContent
+      // 3. /api/generate and /api/stream -> generateContent / streamGenerateContent
       const isStream = uStr.endsWith("/api/stream");
-      const resolved = resolveTargetModel(body.model);
-      let activeModel = resolved.id;
-      let activeSpec = resolved.spec;
-      let fallbackUsed = null;
-
-      let up = null, errText = "";
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const payload = adaptPayloadForModel(body, activeSpec, resolved.role);
-        const suffix = isStream ? ":streamGenerateContent?alt=sse" : ":generateContent";
-        up = await rawFetch(googleUrl("/v1beta/models/" + encodeURIComponent(activeModel) + suffix), {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify(payload),
-          signal: opts.signal
-        });
-        if (up.ok) break;
-        errText = scrubKey(await up.text());
-        if (attempt === 0 && isModelGoneError(up.status, errText, activeModel)) {
-          const fb = nextFallbackModel(resolved.role, activeModel, resolved.viaStrongest);
-          if (fb) { activeModel = fb.id; activeSpec = fb; fallbackUsed = fb.id; continue; }
-        }
-        break;
-      }
-
+      const meta = { maxThinking: !!body.maxThinking, deepMainSolve: !!body.deepMainSolve };
+      const base = { contents: body.contents || [] };
+      if (Array.isArray(body.tools) && body.tools.length) base.tools = body.tools;
+      if (body.systemInstruction) base.systemInstruction = body.systemInstruction;
+      if (body.generationConfig) base.generationConfig = body.generationConfig;
+      const A = await catalog.run(catalog.resolve(body.model) || catalog.resolve("strongest"),
+        (id, spec, role) => askGoogle(key, id, isStream ? "streamGenerateContent?alt=sse" : "generateContent", catalog.adaptPayload(base, spec, role, meta, { stream: isStream }), opts.signal),
+        { signal: opts.signal, scrub: scrubKey });
+      saveLearnt();
+      const up = A.resp, activeModel = A.modelId;
       if (!up.ok) {
-        if (up.status === 401 || up.status === 403) {
-          notifyByokUi({ kind: "invalid_key", status: up.status });
-          return jsonResp(429, {
-            code: "rate_limited",
-            daily: true,
-            byokReason: "invalid_key",
-            message: "Your Gemini API key was rejected (" + up.status + "). Add a valid key in Settings (aistudio.google.com/apikey)."
-          });
-        }
-        let errObj; try { errObj = JSON.parse(errText); } catch (e) { errObj = { message: errText }; }
+        if (up.status === 401 || up.status === 403) return rejectedKey(up.status);
+        let errObj; try { errObj = JSON.parse(A.errText); } catch (e) { errObj = { message: A.errText }; }
+        if (A.exhausted) Object.assign(errObj, { code: "model_quota", daily: true, why: A.exhausted, model: activeModel });
+        else if (A.busy) Object.assign(errObj, { code: "transient_429", daily: false });
+        else if (up.status === 400 && /api key not valid|API_KEY_INVALID/i.test(A.errText || "")) return rejectedKey(up.status);
         return jsonResp(up.status, errObj);
       }
+      const how = { "X-Gemini-Model-Used": activeModel };
+      if (A.why) Object.assign(how, { "X-Gemini-Model-Fallback": activeModel, "X-Gemini-Fallback-From": A.from, "X-Gemini-Fallback-Reason": A.why });
 
       if (!isStream) {
         const cleanText = scrubKey(await up.text());
         let parsed = {}; try { parsed = JSON.parse(cleanText); } catch (e) {}
         recordSpend(parsed && parsed.usageMetadata, activeModel);
-        const hdrs = { "Content-Type": "application/json; charset=utf-8", "X-Gemini-Model-Used": activeModel };
-        if (fallbackUsed) hdrs["X-Gemini-Model-Fallback"] = fallbackUsed;
-        return new Response(cleanText, { status: 200, headers: hdrs });
+        return new Response(cleanText, { status: 200, headers: Object.assign({ "Content-Type": "application/json; charset=utf-8" }, how) });
       }
 
       // Stream SSE through while scrubbing any accidental key echo and recording usageMetadata
-      const hdrs = { "Content-Type": "text/event-stream; charset=utf-8", "X-Gemini-Model-Used": activeModel };
-      if (fallbackUsed) hdrs["X-Gemini-Model-Fallback"] = fallbackUsed;
+      const hdrs = Object.assign({ "Content-Type": "text/event-stream; charset=utf-8" }, how);
       if (!up.body || !up.body.getReader) {
         const cleanText = scrubKey(await up.text());
         recordSpend(null, activeModel);
@@ -21770,6 +21958,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         // Surface in top #storeAlert and status line too (never containing any key)
         const topAlert = document.getElementById("storeAlert");
         if (topAlert && html) {
+          topAlert.removeAttribute("style");
           const sp = topAlert.querySelector("span");
           if (sp) sp.innerHTML = html;
           topAlert.hidden = false;
@@ -21811,56 +22000,15 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           const topAlert = document.getElementById("storeAlert");
           if (topAlert) topAlert.hidden = true;
           renderByokState();
-          // Refresh live models from Google with the newly saved key
-          try {
-            const k = getActiveKey();
-            if (k) {
-              await refreshLiveModels(k);
-              // Rebuild platform.models and #modelSel options if live models arrived
-              if (liveState.availableModels.length) {
-                const bestName = (liveState.strongest && liveState.strongest.name) || liveState.roles.best.name || liveState.roles.best.id;
-                const notice = liveState.strongest && liveState.strongest.notice ? liveState.strongest.notice : "";
-                const baseEn = "Automatically uses the strongest live Gemini model (" + bestName + "). Recommended for hard problems and Deep mode.";
-                const baseVi = "Tự động dùng mô hình Gemini mạnh nhất hiện có (" + bestName + "). Khuyên dùng cho bài khó và chế độ Sâu.";
-                const nextModels = [{
-                  id: "strongest", role: "best", resolvedId: liveState.roles.best.id,
-                  name: "Strongest available (" + bestName + ")",
-                  nameVi: "Mạnh nhất hiện có (" + bestName + ")",
-                  tier: "complex",
-                  thinkingMode: liveState.roles.best.thinkingMode,
-                  maxThinkingBudget: liveState.roles.best.maxThinkingBudget,
-                  maxThinkingLevel: liveState.roles.best.maxThinkingLevel,
-                  inputTokenLimit: liveState.roles.best.inputTokenLimit || 1048576,
-                  note: notice ? (baseEn + " — " + notice) : baseEn,
-                  noteVi: notice ? (baseVi + " — " + notice) : baseVi
-                }].concat(liveState.availableModels.map((m) => Object.assign({}, m)));
-                basePlatform.models.splice(0, basePlatform.models.length, ...nextModels);
-                Object.assign(basePlatform.lightModel, { model: liveState.roles.default.id, modelTier: "default" });
-                Object.assign(basePlatform.fastModels.solve, { model: liveState.roles.default.id, modelTier: "default", effort: "low" });
-                Object.assign(basePlatform.fastModels.repair, { model: liveState.roles.default.id, modelTier: "default", effort: "low" });
-                Object.assign(basePlatform.fastModels.intake, { model: liveState.roles.quick.id, modelTier: "quick" });
-                const sel = document.getElementById("modelSel");
-                if (sel) {
-                  const prev = sel.value;
-                  sel.innerHTML = "";
-                  basePlatform.models.forEach((m) => {
-                    const o = document.createElement("option");
-                    o.value = m.id;
-                    o.textContent = isVi() && m.nameVi ? m.nameVi : m.name;
-                    sel.appendChild(o);
-                  });
-                  if (Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
-                  sel.dispatchEvent(new Event("change"));
-                }
-              }
-            }
-          } catch (e) {}
+          // Ask Google again which models this key has; the menu follows (onModelsChange)
+          try { if (getActiveKey()) await basePlatform.refreshModels(); } catch (e) {}
         });
       }
 
       if (forgetBtn) {
         forgetBtn.addEventListener("click", () => {
           forgetStoredKey();
+          basePlatform.refreshModels().catch(() => {});
           if (inp) inp.value = "";
           if (alertEl) { alertEl.hidden = true; alertEl.textContent = ""; }
           renderByokState();
@@ -24535,6 +24683,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       case "blocked_by_policy": return "Your organization blocks this search tool, so the solution was found without it.";
       case "server_unavailable": return "The search service didn't answer, so the solution was found without it.";
       case "offline": return (typeof uiVi === "function" && uiVi()) ? "Đang ngoại tuyến nên không tìm kiếm web được." : "You are offline, so web search isn't available.";
+      case "search_not_free": return uiL("Key miễn phí của Google không có tìm kiếm web, nên lời giải được tìm mà không dùng web.", "Google's free keys don't include web search, so the solution was found without it.");
       default: return "Web search failed, so the solution was found without it.";
     }
   }
@@ -34260,6 +34409,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   function showStoreAlert(msg) {
     const box = q("#storeAlert"); if (!box) return;
+    box.removeAttribute("style");
     box.dataset.msg = msg;
     box.querySelector("span").textContent = storeText(msg);
     box.hidden = false;
@@ -34714,6 +34864,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     webStatusReady: Platform.name === "claude" ? "Dùng trình kết nối Parallel Search của bạn. Lần tìm kiếm đầu tiên sẽ hỏi quyền." : "Dùng tính năng tìm kiếm Google Search tích hợp của Gemini.",
     webStatusMaybe: Platform.name === "claude" ? "Dùng trình kết nối Parallel Search của bạn nếu đã kết nối." : "Dùng tính năng tìm kiếm Google Search của Gemini khi có mạng."
   };
+  if (Platform.name !== "claude") UI_VI.setSaveUsageDesc = "Khi bạn chọn Mạnh nhất hiện có, Carbon, Neon hoặc dòng Pro, các việc nhỏ (đọc nền tảng kiến thức, tạo bài luyện thêm, chấm bài làm của bạn, trích xuất các bước chứng minh cho máy kiểm tra) sẽ dùng một mô hình nhanh (Helium, Hydrogen hoặc Flash). Việc giải bài và kiểm chứng luôn dùng đúng mô hình bạn chọn; việc lập lộ trình cũng vậy, trừ khi tiếp nối sau chế độ Nhanh. Riêng chế độ Nhanh luôn dùng mô hình nhanh với mức suy luận thấp.";
   const MODEL_NOTE_VI = {
     "claude-opus-5-5": "Suy luận cẩn thận. Khuyên dùng cho bài khó.",
     "claude-fable-5-2": "Mô hình mạnh nhất. Chậm hơn và tốn nhiều hạn mức hơn.",
@@ -35063,6 +35214,47 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (!m) return "";
     return uiVi() && (m.noteVi || MODEL_NOTE_VI[m.id]) ? (m.noteVi || MODEL_NOTE_VI[m.id]) : m.note;
   }
+  function modelLockLabel(m) {
+    return m.locked === "free" ? uiL(" (cần key trả phí)", " (needs a paid key)") : m.locked === "day" ? uiL(" (hết lượt hôm nay)", " (used up for today)") : "";
+  }
+  function dressModelMenu() {
+    const label = uiL("Mô hình đời trước", "Older models");
+    let group = el.modelSel.querySelector("optgroup");
+    Array.from(el.modelSel.options).forEach((o) => {
+      const m = MODELS.find((x) => x.id === o.value);
+      if (!m) return;
+      o.textContent = modelDisplayName(m) + modelLockLabel(m);
+      o.style.color = m.locked ? "var(--muted)" : "";
+      if (m.older && o.parentNode === el.modelSel) {
+        if (!group) { group = document.createElement("optgroup"); el.modelSel.appendChild(group); }
+        group.appendChild(o);
+      }
+    });
+    if (group) group.label = label;
+    el.modelSel.value = MODEL;
+  }
+  // A saved choice that Google has retired: go back to "Strongest available" and say so once.
+  function dropRetiredModel() {
+    let saved = null;
+    try { saved = localStorage.getItem("mpt-model"); } catch (e) {}
+    if (!saved || MODELS.some((m) => m.id === saved)) return;
+    if (!Platform.modelsChecked && !(Platform.retired && Platform.retired[saved])) return;   // the list isn't Google's own yet
+    MODEL = MODELS[0].id;
+    try { localStorage.setItem("mpt-model", MODEL); } catch (e) {}
+    showModelNotice({ vi: "Mô hình bạn đã chọn không còn dùng được, nên ứng dụng chuyển sang “" + (MODELS[0].nameVi || MODELS[0].name) + "”. Bạn có thể chọn lại trong Cài đặt.",
+      en: "The model you had picked isn't available any more, so the app switched to “" + MODELS[0].name + "”. You can pick another in Settings." });
+  }
+  function showModelNotice(n) {
+    const box = q("#storeAlert");
+    if (!box) return;
+    box.dataset.msg = uiL(n.vi, n.en);
+    box.querySelector("span").textContent = box.dataset.msg;
+    // news, not an alarm: the page's own colours unless nothing could answer
+    if (n.why !== "stop") Object.assign(box.style, { background: "var(--surface)", color: "var(--ink)", borderColor: "var(--line)" }); else box.removeAttribute("style");
+    box.hidden = false;
+  }
+  if (Platform.onModelsChange) Platform.onModelsChange(() => { dropRetiredModel(); fillModels(false); });
+  if (Platform.onModelNotice) Platform.onModelNotice(showModelNotice);
   function renderModelChoice() {
     const m = modelInfo();
     el.modelSel.value = m.id;
@@ -35072,6 +35264,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     });
     el.modelHint.textContent = modelDisplayNote(m);
     el.modelLink.textContent = "Model: " + modelDisplayName(m).replace(/^Claude /, "") + (el.useWeb.checked ? "" : " · no web") + " · change";
+    dressModelMenu();
   }
   function fillModels(allowInherit) {
     if (!userPickedModel) {

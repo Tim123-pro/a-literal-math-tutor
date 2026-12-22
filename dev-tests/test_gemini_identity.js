@@ -157,9 +157,9 @@ async function main() {
         res.writeHead(200, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({
           models: [
-            { name: "models/gemini-3.1-pro-preview", displayName: "Gemini 3.1 Pro Preview", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1048576 },
-            { name: "models/gemini-3-flash", displayName: "Gemini 3 Flash", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1048576 },
-            { name: "models/gemini-2.5-flash-lite", displayName: "Gemini 2.5 Flash-Lite", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1048576 }
+            { name: "models/gemini-4-carbon", displayName: "Gemini Carbon", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1048576 },
+            { name: "models/gemini-helium", displayName: "Gemini Helium", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1048576 },
+            { name: "models/gemini-3.5-flash-lite", displayName: "Gemini 3.5 Flash-Lite", supportedGenerationMethods: ["generateContent"], inputTokenLimit: 1048576 }
           ]
         }));
       }
@@ -280,7 +280,7 @@ async function main() {
         postSolve.usageLine.includes("/500"),
         postSolve.usageLine);
       ok("Settings About note shows X-Gemini-Model-Used and engine independence",
-        postSolve.aboutModel.includes("X-Gemini-Model-Used") && postSolve.aboutModel.includes("gemini-3-flash") &&
+        postSolve.aboutModel.includes("X-Gemini-Model-Used") && postSolve.aboutModel.includes("gemini-helium") &&
         /AlphaGeometry 2.*SymPy/i.test(postSolve.aboutEngines) && postSolve.aboutQuota.includes("/500"),
         JSON.stringify({ model: postSolve.aboutModel, quota: postSolve.aboutQuota }));
     });

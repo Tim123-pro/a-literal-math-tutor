@@ -8,6 +8,9 @@ const { createServer } = require("../gemini/server/server");
 
 const ROOT = path.join(__dirname, "..");
 const FAKE_SECRET = "TEST_SECRET_KEY_DO_NOT_LEAK_987654321";
+// The generic rules (ranking, prices, fallback, thinking) are tested on the frozen Gemini 3 list; today's list has
+// its own tests in test_gemini4.js.
+const OLD_MODELS = path.join(ROOT, "dev-tests", "fixtures", "models-gemini-3.json");
 const PROMPT_MARKER = "SECRET_PROMPT_MARKER_XYZ_42";
 
 let failed = 0;
@@ -102,6 +105,7 @@ async function run() {
 
   const srv = createServer({
     repoRoot: ROOT,
+    modelsPath: OLD_MODELS,
     geminiBaseUrl: `http://127.0.0.1:${upPort}`,
     apiKey: FAKE_SECRET,
     rateLimitRpm: 10,
@@ -185,6 +189,7 @@ async function run() {
     // 8. Daily call cap & per-IP rate limit checks (dedicated small-cap server)
     const capSrv = createServer({
       repoRoot: ROOT,
+    modelsPath: OLD_MODELS,
       geminiBaseUrl: `http://127.0.0.1:${upPort}`,
       apiKey: FAKE_SECRET,
       rateLimitRpm: 2,
@@ -214,6 +219,7 @@ async function run() {
     // 8b. Job 26: mid-run 404 retries ONCE on next preference in that role, marks failed model unavailable, adapts thinkingConfig
     const fbSrv = createServer({
       repoRoot: ROOT,
+    modelsPath: OLD_MODELS,
       geminiBaseUrl: `http://127.0.0.1:${upPort}`,
       apiKey: FAKE_SECRET,
       rateLimitRpm: 50,
@@ -269,6 +275,7 @@ async function run() {
 
     const daySrv = createServer({
       repoRoot: ROOT,
+    modelsPath: OLD_MODELS,
       geminiBaseUrl: `http://127.0.0.1:${upPort}`,
       apiKey: FAKE_SECRET,
       rateLimitRpm: 50,
@@ -290,6 +297,7 @@ async function run() {
     const cFile = path.join(os.tmpdir(), "mpt-counters-test-" + Date.now() + ".json");
     const guardSrv = createServer({
       repoRoot: ROOT,
+    modelsPath: OLD_MODELS,
       geminiBaseUrl: `http://127.0.0.1:${upPort}`,
       apiKey: FAKE_SECRET,
       rateLimitRpm: 50,
@@ -341,6 +349,7 @@ async function run() {
     // Counters survive restart when COUNTERS_FILE is set
     const restartSrv = createServer({
       repoRoot: ROOT,
+    modelsPath: OLD_MODELS,
       geminiBaseUrl: `http://127.0.0.1:${upPort}`,
       apiKey: FAKE_SECRET,
       countersFile: cFile,
@@ -358,6 +367,7 @@ async function run() {
     // Per-device fair share: Device A hits cap while Device B still succeeds
     const fairSrv = createServer({
       repoRoot: ROOT,
+    modelsPath: OLD_MODELS,
       geminiBaseUrl: `http://127.0.0.1:${upPort}`,
       apiKey: FAKE_SECRET,
       rateLimitRpm: 50,
@@ -425,7 +435,7 @@ async function run() {
     const j31UpPort = j31Up.address().port;
 
     const tmpModelsFile = path.join(os.tmpdir(), "mpt-j31-models-" + Date.now() + ".json");
-    const j31Cfg = JSON.parse(fs.readFileSync(path.join(ROOT, "gemini", "models.json"), "utf8"));
+    const j31Cfg = JSON.parse(fs.readFileSync(OLD_MODELS, "utf8"));
     // Add explicit price for gemini-4.0-pro & gemini-3-ultra (ultra is still outside allowedFamilies!),
     // while leaving gemini-9.0-pro UNPRICED to test strict pricing guard.
     j31Cfg.pricingPerMillionUsd["gemini-4.0-pro"] = { input: 2.50, output: 15.00 };

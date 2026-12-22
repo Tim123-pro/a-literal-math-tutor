@@ -1,0 +1,103 @@
+{
+  "source": "https://ai.google.dev/gemini-api/docs/models",
+  "pricingSource": "https://ai.google.dev/gemini-api/docs/pricing",
+  "pricingCheckedDate": "2026-12-20",
+  "allowedFamilies": ["pro", "flash", "flash-lite"],
+  "deepThinkEnabled": false,
+  "strength": [
+    { "family": "deep-think", "tier": "complex" },
+    { "family": "ultra", "tier": "complex" },
+    { "id": "gemini-3.1-pro-preview", "family": "pro", "tier": "complex", "thinkingMode": "level", "maxThinkingLevel": "high" },
+    { "id": "gemini-3-pro", "family": "pro", "tier": "complex", "thinkingMode": "level", "maxThinkingLevel": "high" },
+    { "id": "gemini-3-pro-preview", "family": "pro", "tier": "complex", "thinkingMode": "level", "maxThinkingLevel": "high" },
+    { "family": "pro", "tier": "complex" },
+    { "id": "gemini-2.5-pro", "family": "pro", "tier": "complex", "thinkingMode": "budget", "maxThinkingBudget": 24576 },
+    { "id": "gemini-3.8-flash", "family": "flash", "tier": "default", "thinkingMode": "level", "maxThinkingLevel": "high" },
+    { "id": "gemini-3-flash", "family": "flash", "tier": "default", "thinkingMode": "level", "maxThinkingLevel": "high" },
+    { "id": "gemini-3-flash-preview", "family": "flash", "tier": "default", "thinkingMode": "level", "maxThinkingLevel": "high" },
+    { "family": "flash", "tier": "default" },
+    { "id": "gemini-2.5-flash", "family": "flash", "tier": "default", "thinkingMode": "budget", "maxThinkingBudget": 24576 },
+    { "id": "gemini-3.1-flash-lite", "family": "flash-lite", "tier": "quick", "thinkingMode": "level", "maxThinkingLevel": "high" },
+    { "id": "gemini-3.1-flash-lite-preview", "family": "flash-lite", "tier": "quick", "thinkingMode": "level", "maxThinkingLevel": "high" },
+    { "family": "flash-lite", "tier": "quick" },
+    { "id": "gemini-2.5-flash-lite", "family": "flash-lite", "tier": "quick", "thinkingMode": "budget", "maxThinkingBudget": 24576 }
+  ],
+  "roles": {
+    "best": {
+      "id": "gemini-2.5-pro",
+      "name": "Gemini 2.5 Pro",
+      "tier": "complex",
+      "thinkingMode": "budget",
+      "maxThinkingBudget": 24576,
+      "inputTokenLimit": 1048576,
+      "note": "Careful reasoning. Recommended for hard problems and Deep mode.",
+      "preferences": [
+        { "id": "gemini-3.1-pro-preview", "name": "Gemini 3.1 Pro Preview", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576 },
+        { "id": "gemini-3-pro", "name": "Gemini 3 Pro", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576 },
+        { "id": "gemini-3-pro-preview", "name": "Gemini 3 Pro Preview", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576 },
+        { "id": "gemini-2.5-pro", "name": "Gemini 2.5 Pro", "thinkingMode": "budget", "maxThinkingBudget": 24576, "inputTokenLimit": 1048576 }
+      ]
+    },
+    "default": {
+      "id": "gemini-2.5-flash",
+      "name": "Gemini 2.5 Flash",
+      "tier": "default",
+      "thinkingMode": "budget",
+      "maxThinkingBudget": 24576,
+      "inputTokenLimit": 1048576,
+      "note": "Faster and balanced. Good for most school problems.",
+      "preferences": [
+        { "id": "gemini-3.8-flash", "name": "Gemini 3.8 Flash", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576 },
+        { "id": "gemini-3-flash", "name": "Gemini 3 Flash", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576 },
+        { "id": "gemini-3-flash-preview", "name": "Gemini 3 Flash Preview", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576 },
+        { "id": "gemini-2.5-flash", "name": "Gemini 2.5 Flash", "thinkingMode": "budget", "maxThinkingBudget": 24576, "inputTokenLimit": 1048576 }
+      ]
+    },
+    "quick": {
+      "id": "gemini-2.5-flash-lite",
+      "name": "Gemini 2.5 Flash-Lite",
+      "tier": "quick",
+      "thinkingMode": "budget",
+      "maxThinkingBudget": 24576,
+      "inputTokenLimit": 1048576,
+      "note": "Fastest and lowest cost for light helper steps.",
+      "preferences": [
+        { "id": "gemini-3.1-flash-lite", "name": "Gemini 3.1 Flash-Lite", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576 },
+        { "id": "gemini-3.1-flash-lite-preview", "name": "Gemini 3.1 Flash-Lite Preview", "thinkingMode": "level", "maxThinkingLevel": "high", "inputTokenLimit": 1048576 },
+        { "id": "gemini-2.5-flash-lite", "name": "Gemini 2.5 Flash-Lite", "thinkingMode": "budget", "maxThinkingBudget": 24576, "inputTokenLimit": 1048576 }
+      ]
+    }
+  },
+  "thinkingBudgets": {
+    "low": 1024,
+    "medium": 4096,
+    "high": 8192,
+    "xhigh": 16384,
+    "max": 24576
+  },
+  "thinkingLevels": {
+    "low": "low",
+    "medium": "medium",
+    "high": "high",
+    "xhigh": "xhigh",
+    "max": "xhigh"
+  },
+  "pricingPerMillionUsd": {
+    "gemini-3.1-pro-preview": { "input": 2.00, "output": 12.00, "inputLong": 4.00, "outputLong": 18.00 },
+    "gemini-3-pro": { "input": 2.00, "output": 12.00, "inputLong": 4.00, "outputLong": 18.00 },
+    "gemini-3-pro-preview": { "input": 2.00, "output": 12.00, "inputLong": 4.00, "outputLong": 18.00 },
+    "gemini-2.5-pro": { "input": 1.25, "output": 10.00, "inputLong": 2.50, "outputLong": 15.00 },
+    "gemini-3.8-flash": { "input": 0.75, "output": 3.75 },
+    "gemini-3-flash": { "input": 0.50, "output": 3.00 },
+    "gemini-3-flash-preview": { "input": 0.50, "output": 3.00 },
+    "gemini-2.5-flash": { "input": 0.30, "output": 2.50 },
+    "gemini-3.1-flash-lite": { "input": 0.25, "output": 1.50 },
+    "gemini-3.1-flash-lite-preview": { "input": 0.25, "output": 1.50 },
+    "gemini-2.5-flash-lite": { "input": 0.10, "output": 0.40 }
+  },
+  "roleCaps": {
+    "best": { "maxOutputTokens": 16384, "maxThinkingBudget": 24576, "maxThinkingLevel": "xhigh" },
+    "default": { "maxOutputTokens": 8192, "maxThinkingBudget": 8192, "maxThinkingLevel": "medium" },
+    "quick": { "maxOutputTokens": 4096, "maxThinkingBudget": 2048, "maxThinkingLevel": "low" }
+  }
+}

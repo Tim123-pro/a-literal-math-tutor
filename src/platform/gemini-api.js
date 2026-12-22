@@ -6,14 +6,14 @@
 
     const baseRoles = (cfg && cfg.roles) || {};
     const roleMap = {
-      best: Object.assign({ id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", tier: "complex", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576, note: "Careful reasoning. Recommended for hard problems and Deep mode.", noteVi: "Suy luận cẩn thận. Khuyên dùng cho bài khó và chế độ Sâu." }, baseRoles.best || {}),
-      default: Object.assign({ id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", tier: "default", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576, note: "Faster and balanced. Good for most school problems.", noteVi: "Nhanh và cân bằng. Phù hợp với đa số bài tập ở trường." }, baseRoles.default || {}),
-      quick: Object.assign({ id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite", tier: "quick", thinkingMode: "budget", maxThinkingBudget: 24576, inputTokenLimit: 1048576, note: "Fastest and lowest cost for light helper steps.", noteVi: "Nhanh nhất và tiết kiệm nhất cho các bước nhẹ." }, baseRoles.quick || {})
+      best: Object.assign({ id: "gemini-4-carbon", name: "Gemini 4 Carbon", tier: "complex", thinkingMode: "level", maxThinkingLevel: "high", inputTokenLimit: 1048576, note: "Careful reasoning. Recommended for hard problems and Deep mode.", noteVi: "Suy luận cẩn thận. Khuyên dùng cho bài khó và chế độ Sâu." }, baseRoles.best || {}),
+      default: Object.assign({ id: "gemini-helium", name: "Gemini Helium", tier: "default", thinkingMode: "level", maxThinkingLevel: "xhigh", inputTokenLimit: 1048576, note: "Faster and balanced. Good for most school problems.", noteVi: "Nhanh và cân bằng. Phù hợp với đa số bài tập ở trường." }, baseRoles.default || {}),
+      quick: Object.assign({ id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite", tier: "quick", thinkingMode: "level", maxThinkingLevel: "high", inputTokenLimit: 1048576, note: "Fastest and lowest cost for light helper steps.", noteVi: "Nhanh nhất và tiết kiệm nhất cho các bước nhẹ." }, baseRoles.quick || {})
     };
     let availableModels = [
-      Object.assign({ role: "best", family: "pro" }, roleMap.best),
-      Object.assign({ role: "default", family: "flash" }, roleMap.default),
-      Object.assign({ role: "quick", family: "flash-lite" }, roleMap.quick)
+      Object.assign({ role: "best" }, roleMap.best),
+      Object.assign({ role: "default" }, roleMap.default),
+      Object.assign({ role: "quick" }, roleMap.quick)
     ];
     let strongestInfo = { id: roleMap.best.id, name: roleMap.best.name, upgraded: false, notice: "", reason: "" };
     let pricingTable = Object.assign({}, (cfg && cfg.pricingPerMillionUsd) || {});
@@ -24,11 +24,34 @@
       }
     }
     function estimateCostUsd(modelId, tin, tout) {
-      const p = pricingTable && pricingTable[modelId];
-      if (!p || typeof p.input !== "number" || typeof p.output !== "number") return 0;
-      const inRate = (tin > 200000 && typeof p.inputLong === "number") ? p.inputLong : p.input;
-      const outRate = (tin > 200000 && typeof p.outputLong === "number") ? p.outputLong : p.output;
-      return (tin / 1e6) * inRate + (tout / 1e6) * outRate;
+      return GeminiModels.costUsd(GeminiModels.priceAt(pricingTable, modelId, Date.now()), tin, tout);
+    }
+    // ---------- which model answered for which (told once a day), and today's locked models ----------
+    const modelListeners = [], noticeListeners = [];
+    const TOLD_KEY = "mpt-gemini-told";
+    const nameOf = (id) => { const m = availableModels.find((x) => x.id === id) || ((cfg && cfg.strength) || []).find((x) => x.id === id); return (m && m.name) || GeminiModels.prettyModelName(id); };
+    function resetsAt() {   // Google's daily quotas restart at midnight Pacific: say when that is on this device's clock
+      const day = GeminiModels.pacificDay(Date.now());
+      let t = Math.ceil(Date.now() / 3600000) * 3600000;
+      for (let i = 0; i < 30 && GeminiModels.pacificDay(t) === day; i++) t += 3600000;
+      const d = new Date(t);
+      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    }
+    function modelNotice(why, from, to) {
+      const a = nameOf(from), b = nameOf(to);
+      if (why === "free") return { why, en: "This key is on Google's free tier, which doesn't include " + a + ", so " + b + " answered.", vi: "Key này thuộc gói miễn phí của Google, không dùng được " + a + ", nên " + b + " đã trả lời." };
+      if (why === "day") return { why, en: "Today's free uses of " + a + " are used up, so " + b + " answered. They come back at " + resetsAt() + ".", vi: "Hôm nay đã hết lượt dùng " + a + ", nên " + b + " đã trả lời. Lượt mới có lại lúc " + resetsAt() + "." };
+      return { why, en: a + " isn't available any more, so " + b + " answered.", vi: a + " không còn dùng được nữa, nên " + b + " đã trả lời." };
+    }
+    function tellOnce(key, notice) {
+      const day = GeminiModels.pacificDay(Date.now());
+      let told = null;
+      try { told = JSON.parse(localStorage.getItem(TOLD_KEY) || "null"); } catch (e) {}
+      if (!told || told.day !== day) told = platform.told && platform.told.day === day ? platform.told : { day, keys: [] };
+      if (told.keys.includes(key)) return;
+      told.keys.push(key); platform.told = told;
+      try { localStorage.setItem(TOLD_KEY, JSON.stringify(told)); } catch (e) {}
+      noticeListeners.forEach((fn) => { try { fn(notice); } catch (e) {} });
     }
     const thinkingBudgets = Object.assign({ low: 1024, medium: 4096, high: 8192, xhigh: 16384, max: 24576 }, (cfg && cfg.thinkingBudgets) || {});
     const thinkingLevels = Object.assign({ low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "xhigh" }, (cfg && cfg.thinkingLevels) || {});
@@ -42,6 +65,7 @@
     function strongestEntry() {
       const bestName = (strongestInfo && strongestInfo.name) || roleMap.best.name || roleMap.best.id;
       const notice = strongestInfo && strongestInfo.notice ? strongestInfo.notice : "";
+      const noticeEn = notice ? (strongestInfo.noticeEn || notice) : "";
       const baseEn = "Automatically uses the strongest live Gemini model (" + bestName + "). Recommended for hard problems and Deep mode.";
       const baseVi = "Tự động dùng mô hình Gemini mạnh nhất hiện có (" + bestName + "). Khuyên dùng cho bài khó và chế độ Sâu.";
       return {
@@ -56,7 +80,7 @@
         maxThinkingLevel: roleMap.best.maxThinkingLevel,
         supportsDeepThink: !!roleMap.best.supportsDeepThink,
         inputTokenLimit: roleMap.best.inputTokenLimit || 1048576,
-        note: notice ? (baseEn + " — " + notice) : baseEn,
+        note: noticeEn ? (baseEn + " — " + noticeEn) : baseEn,
         noteVi: notice ? (baseVi + " — " + notice) : baseVi
       };
     }
@@ -68,7 +92,13 @@
       src.forEach((m) => {
         if (!m || !m.id || seen.has(m.id)) return;
         seen.add(m.id);
-        out.push(Object.assign({}, m));
+        const x = Object.assign({}, m);
+        if (m.locked && m.id !== roleMap.best.id) {
+          const nm = roleMap.best.name;
+          x.note = m.locked === "free" ? "Needs a paid key. With this key, " + nm + " answers instead." : "Today's free uses are used up (new ones at " + resetsAt() + "). Until then, " + nm + " answers instead.";
+          x.noteVi = m.locked === "free" ? "Cần key trả phí. Với key này, " + nm + " sẽ trả lời thay." : "Hôm nay đã hết lượt miễn phí (có lại lúc " + resetsAt() + "). Từ giờ tới đó, " + nm + " sẽ trả lời thay.";
+        }
+        out.push(x);
       });
       return out;
     }
@@ -85,8 +115,8 @@
           if (hit.id === "strongest") return Object.assign({}, roleMap.best, { requestModel: "strongest" });
           return Object.assign({}, hit, { requestModel: hit.id });
         }
-        // Unknown explicit id: infer thinkingMode from id (3.x+ uses level, 2.5 uses budget)
-        const mode = /gemini-(?:[3-9]|\d{2})/i.test(o.model) ? "level" : "budget";
+        // Unknown explicit id: Gemini 3 and newer take a thinking level, 2.5 a budget
+        const mode = GeminiModels.parseModelId(o.model).thinkingMode;
         return { id: o.model, requestModel: o.model, name: o.model, tier: o.modelTier || "default", thinkingMode: mode, maxThinkingBudget: mode === "budget" ? 24576 : undefined, maxThinkingLevel: mode === "level" ? "high" : undefined, inputTokenLimit: 1048576 };
       }
       if (o.modelTier === "quick") return Object.assign({}, roleMap.quick, { requestModel: roleMap.quick.id });
@@ -214,9 +244,16 @@
       if (status === 413 || /prompt.*too.*large|too many tokens|exceeds.*token/i.test(String(msg))) {
         return Object.assign(new Error(String(msg)), { code: "prompt_too_large" });
       }
+      if (status === 429 && body && body.code === "model_quota") {
+        const free = body.why === "free";
+        noticeListeners.forEach((fn) => { try { fn(free
+          ? { why: "stop", en: "This key's plan doesn't include any model that can solve this. Use a key with billing turned on.", vi: "Gói của key này không có mô hình nào giải được bài. Hãy dùng key đã bật thanh toán." }
+          : { why: "stop", en: "Today's free uses of every solving model are used up. They come back at " + resetsAt() + ".", vi: "Hôm nay đã hết lượt miễn phí của mọi mô hình giải bài. Lượt mới có lại lúc " + resetsAt() + "." }); } catch (e) {} });
+        return Object.assign(new Error(String(msg)), { code: "rate_limited", retryable: false });
+      }
       if (status === 429) {
-        const isDaily = body && (body.daily === true || body.code === "daily_cap" || body.code === "rate_limited") ||
-          /daily|per day|quota.*exceeded|daily_cap/i.test(String(msg) + " " + codeStr);
+        const isDaily = !(body && body.daily === false) && body && (body.daily === true || body.code === "daily_cap" || body.code === "rate_limited") ||
+          (!(body && body.daily === false) && !/per minute/i.test(String(msg)) && /daily|per day|quota.*exceeded|daily_cap/i.test(String(msg) + " " + codeStr));
         return Object.assign(new Error(String(msg)), {
           code: isDaily ? "rate_limited" : "transient_429",
           retryable: !isDaily
@@ -277,6 +314,13 @@
       const callCostHdr = resp.headers && typeof resp.headers.get === "function" ? resp.headers.get("x-gemini-call-cost-usd") : null;
       const quotaHdr = resp.headers && typeof resp.headers.get === "function" ? resp.headers.get("x-gemini-quota") : null;
       if (modelUsed) platform.lastModelUsed = modelUsed;
+      const hdr = (k) => (resp.headers && typeof resp.headers.get === "function" ? resp.headers.get(k) : null);
+      const why = hdr("x-gemini-fallback-reason");
+      if (why && modelUsed) {
+        const from = hdr("x-gemini-fallback-from") || "";
+        tellOnce(why + ":" + (why === "free" ? "" : from), modelNotice(why, from, modelUsed));
+        refreshModels().catch(() => {});   // the menu shows which models this key can't use today
+      }
       if (quotaHdr) {
         try { platform.lastQuota = JSON.parse(quotaHdr); } catch (e) {}
       }
@@ -447,7 +491,8 @@
             text: finalText,
             usage: { input_tokens: usageAcc.input_tokens, output_tokens: usageAcc.output_tokens, cost_usd: totalCostUsd },
             model: lastModelUsed || modelSpec.id,
-            modelApplied: true
+            // the model that answered; false when it isn't the one that was picked
+            modelApplied: modelSpec.requestModel === "strongest" || lastModelUsed === modelSpec.id ? (lastModelUsed || modelSpec.id) : false
           };
         }
 
@@ -472,49 +517,41 @@
     }
 
     let _limitsCache = null;
+    function takeModels(data) {
+      if (!data) return;
+      if (data.roles) ["best", "default", "quick"].forEach((r) => { if (data.roles[r]) Object.assign(roleMap[r], data.roles[r]); });
+      strongestInfo = Object.assign({}, strongestInfo, data.strongest || { id: roleMap.best.id, name: roleMap.best.name });
+      if (Array.isArray(data.availableModels) && data.availableModels.length) availableModels = data.availableModels.map((m) => Object.assign({}, m));
+      else availableModels = ["best", "default", "quick"].map((r) => Object.assign({ role: r }, roleMap[r]));
+      if (data.pricingPerMillionUsd && typeof data.pricingPerMillionUsd === "object") pricingTable = Object.assign({}, pricingTable, data.pricingPerMillionUsd);
+      if (data.quota && typeof data.quota === "object") platform.lastQuota = data.quota;
+      platform.freeKey = !!data.freeKey;
+      platform.modelsChecked = !!data.checked;
+      searchAdapter.off = !!data.searchOff;
+      if (data.roles || data.availableModels) {
+        platform.models.splice(0, platform.models.length, ...allModels());
+        platform.defaultModel = "strongest";
+        Object.assign(platform.lightModel, { model: roleMap.default.id, modelTier: "default" });
+        Object.assign(platform.fastModels.solve, { model: roleMap.default.id, modelTier: "default", effort: "low" });
+        Object.assign(platform.fastModels.repair, { model: roleMap.default.id, modelTier: "default", effort: "low" });
+        Object.assign(platform.fastModels.intake, { model: roleMap.quick.id, modelTier: "quick" });
+        modelListeners.forEach((fn) => { try { fn(); } catch (e) {} });
+      }
+      notifyUsage();
+    }
+    async function refreshModels() {
+      const resp = await fetch(apiBase() + "/api/models");
+      if (!resp || !resp.ok) return null;
+      const data = await resp.json();
+      takeModels(data);
+      return data;
+    }
     async function limitsFn() {
       if (_limitsCache) return _limitsCache;
       let maxInTokens = roleMap.best.inputTokenLimit || 1048576;
       try {
-        const resp = await fetch(apiBase() + "/api/models");
-        if (resp && resp.ok) {
-          const data = await resp.json();
-          if (data && data.roles) {
-            ["best", "default", "quick"].forEach((r) => {
-              if (data.roles[r]) Object.assign(roleMap[r], data.roles[r]);
-            });
-          }
-          if (data && data.strongest) {
-            strongestInfo = Object.assign({}, strongestInfo, data.strongest);
-          } else {
-            strongestInfo = Object.assign({}, strongestInfo, { id: roleMap.best.id, name: roleMap.best.name });
-          }
-          if (data && Array.isArray(data.availableModels) && data.availableModels.length) {
-            availableModels = data.availableModels.map((m) => Object.assign({}, m));
-          } else {
-            availableModels = [
-              Object.assign({ role: "best" }, roleMap.best),
-              Object.assign({ role: "default" }, roleMap.default),
-              Object.assign({ role: "quick" }, roleMap.quick)
-            ];
-          }
-          if (data && data.pricingPerMillionUsd && typeof data.pricingPerMillionUsd === "object") {
-            pricingTable = Object.assign({}, pricingTable, data.pricingPerMillionUsd);
-          }
-          if (data && data.quota && typeof data.quota === "object") {
-            platform.lastQuota = data.quota;
-          }
-          if (data && (data.roles || data.availableModels)) {
-            platform.models.splice(0, platform.models.length, ...allModels());
-            platform.defaultModel = "strongest";
-            Object.assign(platform.lightModel, { model: roleMap.default.id, modelTier: "default" });
-            Object.assign(platform.fastModels.solve, { model: roleMap.default.id, modelTier: "default", effort: "low" });
-            Object.assign(platform.fastModels.repair, { model: roleMap.default.id, modelTier: "default", effort: "low" });
-            Object.assign(platform.fastModels.intake, { model: roleMap.quick.id, modelTier: "quick" });
-          }
-          notifyUsage();
-          if (data && Number(data.inputTokenLimit) > 0) maxInTokens = Number(data.inputTokenLimit);
-        }
+        const data = await refreshModels();
+        if (data && Number(data.inputTokenLimit) > 0) maxInTokens = Number(data.inputTokenLimit);
       } catch (e) {}
       _limitsCache = {
         maxPromptBytes: Math.floor(maxInTokens * 3),
@@ -535,6 +572,7 @@
       async call(input, opts) {
         const signal = opts && opts.signal;
         if (isBrowserOffline()) throw { code: "offline" };
+        if (searchAdapter.off) throw { code: "search_not_free" };
         let resp;
         try {
           resp = await fetch(apiBase() + "/api/search", {
@@ -553,6 +591,7 @@
         }
         if (!resp.ok) throw mapHttpError(resp.status, await resp.json().catch(() => ({})));
         const data = await resp.json();
+        if (data && data.off) { searchAdapter.off = true; throw { code: "search_not_free" }; }
         const list = Array.isArray(data && data.results) ? data.results : [];
         return {
           payload: {
@@ -885,19 +924,24 @@
         repair: { model: roleMap.default.id, modelTier: "default", effort: "low" },
         intake: { model: roleMap.quick.id, modelTier: "quick" }
       },
+      modelsChecked: false,
+      freeKey: false,
+      retired: (cfg && cfg.retired) || {},
+      // "Save usage" sends the small jobs of these to the fast model
       isBigModel(id) {
-        return id === "strongest" || id === "best" || id === roleMap.best.id || /pro|ultra|deep[-_]?think/i.test(id || "");
+        if (id === "strongest" || id === "best") return true;
+        const m = availableModels.find((x) => x.id === id);
+        return ((m && m.tier) || GeminiModels.parseModelId(id).tier) === "complex";
       },
       answeredBy(m, res) {
-        if (m && m.id === "strongest") {
-          const usedId = (res && res.model) || roleMap.best.id;
-          const usedSpec = availableModels.find((x) => x.id === usedId);
-          const nm = (usedSpec && usedSpec.name) || roleMap.best.name || usedId || "Gemini";
-          return "Answered by " + nm;
-        }
-        const nm = (m && m.name) || "Gemini";
-        return res && res.modelApplied !== false ? "Answered by " + nm : nm + " wasn't available, so the closest Gemini model answered";
+        const used = (res && res.model) || "";
+        if (!m || m.id === "strongest") return "Answered by " + (used ? nameOf(used) : roleMap.best.name || "Gemini");
+        if (used && used !== m.id && res.modelApplied === false) return m.name + " wasn't available, so " + nameOf(used) + " answered";
+        return res && res.modelApplied !== false ? "Answered by " + m.name : m.name + " wasn't available, so the closest Gemini model answered";
       },
+      refreshModels,
+      onModelsChange(fn) { if (typeof fn === "function") modelListeners.push(fn); },
+      onModelNotice(fn) { if (typeof fn === "function") noticeListeners.push(fn); },
       sample: sampleFn,
       db: null,
       user: null,

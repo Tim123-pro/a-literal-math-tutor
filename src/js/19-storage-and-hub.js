@@ -211,6 +211,9 @@
   }
   function showStoreAlert(msg) {
     const box = q("#storeAlert"); if (!box) return;
+    //<gemini>
+    box.removeAttribute("style");
+    //</gemini>
     box.dataset.msg = msg;
     box.querySelector("span").textContent = storeText(msg);
     box.hidden = false;
@@ -665,6 +668,9 @@
     webStatusReady: Platform.name === "claude" ? "Dùng trình kết nối Parallel Search của bạn. Lần tìm kiếm đầu tiên sẽ hỏi quyền." : "Dùng tính năng tìm kiếm Google Search tích hợp của Gemini.",
     webStatusMaybe: Platform.name === "claude" ? "Dùng trình kết nối Parallel Search của bạn nếu đã kết nối." : "Dùng tính năng tìm kiếm Google Search của Gemini khi có mạng."
   };
+  //<gemini> the texts above that name Gemini models, for today's models (the Claude build stays byte for byte the same)
+  if (Platform.name !== "claude") UI_VI.setSaveUsageDesc = "Khi bạn chọn Mạnh nhất hiện có, Carbon, Neon hoặc dòng Pro, các việc nhỏ (đọc nền tảng kiến thức, tạo bài luyện thêm, chấm bài làm của bạn, trích xuất các bước chứng minh cho máy kiểm tra) sẽ dùng một mô hình nhanh (Helium, Hydrogen hoặc Flash). Việc giải bài và kiểm chứng luôn dùng đúng mô hình bạn chọn; việc lập lộ trình cũng vậy, trừ khi tiếp nối sau chế độ Nhanh. Riêng chế độ Nhanh luôn dùng mô hình nhanh với mức suy luận thấp.";
+  //</gemini>
   const MODEL_NOTE_VI = {
     "claude-opus-5-5": "Suy luận cẩn thận. Khuyên dùng cho bài khó.",
     "claude-fable-5-2": "Mô hình mạnh nhất. Chậm hơn và tốn nhiều hạn mức hơn.",
