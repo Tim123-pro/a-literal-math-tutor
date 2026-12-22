@@ -1,5 +1,5 @@
   // ---------- model choice ----------
-  const APP_VERSION = "2.19.0";   // shown in Settings; see CHANGELOG.md (2.19.0: personalized lessons, learner model, homework, mistake drills, teacher assignments)
+  const APP_VERSION = "2.20.0";   // shown in Settings; see CHANGELOG.md (2.20.0: handwriting is read twice and checked before marks are lost)
   const BRAND = Platform.brand || "Claude";
   const MODELS = Platform.models;
   let MODEL = Platform.defaultModel;

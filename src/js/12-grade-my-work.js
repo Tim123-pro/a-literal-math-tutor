@@ -1,6 +1,7 @@
   // ---------- grading the student's own write-up (after the problem is solved) ----------
-  // 1. read the pages (photos or a PDF; PDF pages are rendered to images here) — Claude's vision transcribes the
-  //    handwriting line by line, errors included; the student can correct the transcript;
+  // 1. read the pages (photos or a PDF; PDF pages are rendered to images here): every page twice at the same time,
+  //    errors included (12a-reader.js); the transcript shows after the first reading, the check against the photo ends
+  //    a moment later, and a line that stays unclear is put to the student as a choice;
   // 2. a mark scheme per part, from the problem's marks and the checked solution (made once, reused);
   // 3. the step engine checks every claim of the student's work (random figures, the algebra solver);
   // 4. Claude grades against the scheme with the engine's verdicts: ideas reached, errors, the direction and
@@ -44,15 +45,6 @@
     const xs = [...String(text || "").matchAll(re)].map((m) => parseFloat(m[1].replace(",", ".")));
     return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100 : null;
   }
-  function ocrPrompt(ctx, pages) {
-    return [
-      "These " + pages + " image(s) are a student's handwritten (or typed) solution of the problem below. Transcribe it EXACTLY: every line in order, the student's own words, symbols and mistakes (do not correct, complete, reorder or improve anything). Math in $…$ LaTeX. Number the lines: 'L1: …', 'L2: …'. Cross-outs are left out; an unreadable word becomes [?]; a figure becomes one line 'L…: [figure: what it shows]'. Part labels (a), b), Câu 1…) stay as written.",
-      "",
-      "PROBLEM (for context only; never copy from it):", ctx.problem,
-      "",
-      "OUTPUT only: <transcript>…</transcript> then <unclear>words or lines you were unsure about, or 'none'</unclear>"
-    ].join("\n");
-  }
   function rubricPrompt(ctx, max) {
     const vi = /Vietnamese/.test(ctx.lang);
     return [
@@ -81,6 +73,7 @@
       "",
       "THE STUDENT'S WORK (transcribed, numbered lines):", G.transcript,
       "",
+      (G.unsure || []).length ? "LINES THE HANDWRITING LEAVES OPEN (both readings fit the ink; take off no marks for what may only be a misreading, and say so in the comment):\n" + G.unsure.map((u) => "- L" + u.n + ": " + (u.a || "(nothing)") + "   or   " + (u.b || "(nothing)")).join("\n") + "\n" : "",
       G.steps && G.steps.length ? "ENGINE CHECK OF EVERY CLAIM IN THE STUDENT'S WORK (exact solver, random figures; a FALSE claim is wrong for certain, a figure claim true only by coincidence is wrong):\n" + G.steps.filter((st) => st.status !== "skip").map((st) => "- " + (st.line ? "L" + st.line + " " : "") + (st.say || "") + ": " + (STEP_WORDS[st.status] || st.status) + (st.note ? " — " + st.note : "")).join("\n") : "",
       "",
       "GRADE, item by item:",
@@ -186,25 +179,88 @@
     const r = G && G.result; if (!r) return [];
     const parts = (r.parts || []).map((p) => ({ label: p.part ? (vi ? "Câu " : "Part ") + p.part : "", awarded: p.score, max: p.max, judged: false, reaches: p.direction === "wrong" ? false : undefined, items: p.items, mistakes: [] }));
     parts.push({ label: "", awarded: 0, max: 0, items: [], mistakes: r.errors || [] });
-    return reviewFlags(parts, G.steps, G.transcript, vi);
+    const open = new Set((G.unsure || []).map((u) => u.n));
+    return reviewFlags(parts, G.steps, String(G.transcript || "").split("\n").map((l) => { const m = l.match(/^L(\d+):/); return m && open.has(Number(m[1])) ? l + " [?]" : l; }).join("\n"), vi);
+  }
+  // ---------- the reading and its check, kept while the page is open: run -> { files, lines: [{ text, page }], check: Promise } ----------
+  const gradeReads = new WeakMap();
+  const gradeNumber = (text) => String(text || "").split("\n").map((l, i) => (/^L\d+:/.test(l) ? l : "L" + (i + 1) + ": " + l)).join("\n");
+  const gradeLine = (l) => String(l || "").replace(/^L\d+:\s?/, "");
+  function gradeRenumber(text) { return String(text || "").split("\n").map((l, i) => "L" + (i + 1) + ": " + gradeLine(l)).join("\n"); }
+  function gradeAsk(R, signal) { return (prompt, images) => sample(prompt, modelOptsFor(R, { effort: "low", images, cache: false, signal })).then((r) => r.text); }
+  // what the page writes into the transcript goes into the box too, unless the student has typed there meanwhile
+  function gradeSetText(R, text) {
+    const G = gradeOf(R), box = q("#gradeText"), was = G.transcript;
+    G.transcript = text;
+    if (box && isSel(R) && box.value === was) box.value = text;
   }
   async function gradeRead(R) {
     const G = gradeOf(R);
     const files = gradeFiles.get(R) || [];
-    if (!files.length || G.busy) return;
-    G.busy = "read"; G.error = ""; renderGrade(R);
-    try {
-      const res = await sample(ocrPrompt(R.ctx, files.length), modelOptsFor(R, { effort: "low", images: files, cache: false }));
-      const t = tag(res.text, "transcript");
-      if (!t) throw { code: "bad_output" };
-      G.transcript = t.trim();
-      const un = (tag(res.text, "unclear") || "").trim();
-      G.unclear = /^none\.?$/i.test(un) ? "" : un;
+    if (!files.length || G.busy || G.checking) return;
+    G.busy = "read"; G.error = ""; G.readNote = ""; G.unclear = ""; G.unsure = []; renderGrade(R);
+    const info = { files, lines: [], check: null };
+    let shown = "";
+    const take = (pages) => { info.lines = []; pages.forEach((t, p) => readLines(t).forEach((l) => info.lines.push({ text: gradeLine(l), page: p }))); return info.lines.map((l, i) => "L" + (i + 1) + ": " + l.text).join("\n"); };
+    const show = (pages) => {
+      const text = take(pages);
+      if (!text) return;
       G.result = null; G.steps = null;
-    } catch (e) {
+      G.transcript = shown = text; G.checking = true; G.busy = "";
+      gradeWarmRubric(R);
+      renderGrade(R);
+    };
+    const done = readTwice(files, "a student's handwritten (or typed) solution of a maths problem", R.ctx.problem, gradeAsk(R), { onFirst: show });
+    info.check = done.then((pages) => {
+      if (!shown) { show(pages.map((p) => p.text)); if (!shown) throw { code: "bad_output" }; }
+      const now = q("#gradeText") && isSel(R) ? q("#gradeText").value : G.transcript;
+      const changed = pages.flatMap((p) => p.changed);
+      if (now.trim() === shown.trim()) gradeSetText(R, take(pages.map((p) => p.text)));
+      else changed.forEach((c) => {                     // the student is already editing: only lines still as they were read
+        gradeSetText(R, G.transcript.split("\n").map((l) => (gradeLine(l) === c.from && c.to ? l.slice(0, l.length - gradeLine(l).length) + c.to : l)).join("\n"));
+        info.lines.forEach((l) => { if (l.text === c.from) l.text = c.to; });
+      });
+      const at = G.transcript.split("\n").map(gradeLine);
+      G.unsure = pages.flatMap((p) => { const L = readLines(p.text); return p.unsure.map((u) => ({ n: at.indexOf(L[u.line]) + 1, a: u.a, b: u.b })); }).filter((u) => u.n > 0);
+      const all = pages.every((p) => p.checked);
+      G.readNote = all ? { fixed: changed.length } : "";
+    }).catch((e) => {
+      if (shown) return;                                 // the check failed: the first reading stands, as before
       G.error = e && e.code === "bad_output" ? T(R, "Không đọc được bài làm. Thử ảnh rõ hơn nhé.", "The pages couldn't be read. Try clearer photos.") : errorCopy(e).replace(" What finished is kept; press Build my path to try again.", "");
-    }
-    G.busy = ""; saveRunSoon(R); renderGrade(R);
+    }).then(() => { if (G.busy === "read") G.busy = ""; G.checking = false; saveRunSoon(R); renderGrade(R); });
+    gradeReads.set(R, info);
+    await info.check;
+  }
+  // The mark scheme doesn't depend on the student's work. When the problem states its own marks the total is known, so
+  // the scheme is written while the pages are being read, and grading starts sooner. No extra call: gradeRun uses it.
+  const gradeRubrics = new WeakMap();                  // run -> { max, job }
+  function gradeRubricJob(R, max, signal) {
+    return sample(rubricPrompt(R.ctx, max), modelOptsFor(R, { effort: "medium", signal, cache: false, schema: SCHEMAS.rubric })).then((res) => {
+      const rb = parseJsonTag(res.text, "rubric");
+      if (!rb || !Array.isArray(rb.parts) || !rb.parts.length) throw { code: "bad_output" };
+      rb.total = max;
+      return rb;
+    });
+  }
+  function gradeWarmRubric(R) {
+    const G = gradeOf(R), max = problemMarks(R.ctx.problem);
+    if (!R.solutionFinal || !max || (G.max && G.max !== max) || (G.rubric && markNum(G.rubric.total) === max) || gradeRubrics.has(R)) return;
+    const job = gradeRubricJob(R, max);
+    job.catch(() => gradeRubrics.delete(R));
+    gradeRubrics.set(R, { max, job });
+  }
+  // A claim the engines find FALSE is the student's mistake or a misread digit. Before it costs marks, those lines are
+  // copied from the photo once more, at the same time as the grading (so it takes no longer). -> [{ n, from, to }]
+  async function gradeReread(R, numbered, steps, signal) {
+    const info = gradeReads.get(R);
+    if (!info || !info.files.length) return [];
+    const lines = numbered.split("\n"), byPage = new Map();
+    [...new Set((steps || []).filter((s) => s && s.status === "false" && s.line).map((s) => Number(s.line)))].slice(0, 8).forEach((n) => {
+      const text = gradeLine(lines[n - 1]), src = info.lines.find((l) => l.text === text);   // a line the student corrected isn't in the list
+      if (text && src) byPage.set(src.page, (byPage.get(src.page) || []).concat({ n, text }));
+    });
+    const got = await Promise.all([...byPage].map(([p, ls]) => rereadLines(info.files[p], ls, gradeAsk(R, signal)).catch(() => [])));
+    return got.flat();
   }
   async function gradeRun(R) {
     const G = gradeOf(R);
@@ -218,24 +274,38 @@
     try {
       // The mark scheme and the engine check of the student's steps don't depend on each other: they run together
       // (they used to run one after the other), and the grading waits for both.
-      const numbered = G.transcript.split("\n").map((l, i) => (/^L\d+:/.test(l) ? l : "L" + (i + 1) + ": " + l)).join("\n");
-      G.transcript = numbered;
       const needRubric = !G.rubric || markNum(G.rubric.total) !== max;
       G.busy = needRubric ? "rubric" : "check"; renderGrade(R);
-      const rubricJob = needRubric ? sample(rubricPrompt(R.ctx, max), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false, schema: SCHEMAS.rubric })).then((res) => {
-        const rb = parseJsonTag(res.text, "rubric");
-        if (!rb || !Array.isArray(rb.parts) || !rb.parts.length) throw { code: "bad_output" };
-        rb.total = max;
-        return rb;
-      }) : Promise.resolve(G.rubric);
-      const stepsJob = stepCheckStudent(R, numbered, ctl.signal, R.ctx.solution).then((s) => { if (G.busy === "check") renderGrade(R); return s; });
+      const warm = gradeRubrics.get(R);
+      const rubricJob = !needRubric ? Promise.resolve(G.rubric) : warm && warm.max === max ? warm.job.catch(() => gradeRubricJob(R, max, ctl.signal)) : gradeRubricJob(R, max, ctl.signal);
+      const stepsJob = (async () => {
+        if (G.checking && gradeReads.get(R)) await gradeReads.get(R).check;   // the check of the reading ends first
+        G.transcript = gradeNumber(G.transcript);
+        const s = await stepCheckStudent(R, G.transcript, ctl.signal, R.ctx.solution);
+        if (G.busy === "check") renderGrade(R);
+        return s;
+      })();
       rubricJob.then(() => { if (G.busy === "rubric") { G.busy = "check"; renderGrade(R); } }, () => {});
       const [rb, steps] = await Promise.all([rubricJob, stepsJob]);
-      G.rubric = rb; G.max = max; G.steps = steps;
+      gradeRubrics.delete(R);
+      G.rubric = rb; G.max = max; G.steps = steps; G.reread = [];
       G.busy = "grade"; renderGrade(R);
-      const res2 = await sample(gradePrompt(R.ctx, G), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false, schema: SCHEMAS.student_grade }));
-      const gr = parseJsonTag(res2.text, "grade");
-      if (!gr || !Array.isArray(gr.parts)) throw { code: "bad_output" };
+      const ask = async () => {
+        const res = await sample(gradePrompt(R.ctx, G), modelOptsFor(R, { effort: "medium", signal: ctl.signal, cache: false, schema: SCHEMAS.student_grade }));
+        const gr = parseJsonTag(res.text, "grade");
+        if (!gr || !Array.isArray(gr.parts)) throw { code: "bad_output" };
+        return gr;
+      };
+      let [gr, misread] = await Promise.all([ask(), gradeReread(R, G.transcript, steps, ctl.signal)]);
+      if (misread.length) {
+        // the photo shows something else: put the line right and grade what the student really wrote
+        const lines = G.transcript.split("\n"), info = gradeReads.get(R);
+        misread.forEach((m) => { lines[m.n - 1] = "L" + m.n + ": " + m.to; info.lines.forEach((l) => { if (l.text === m.from) l.text = m.to; }); });
+        gradeSetText(R, lines.join("\n"));
+        G.steps = await stepCheckStudent(R, G.transcript, ctl.signal, R.ctx.solution);
+        G.reread = misread;
+        gr = await ask();
+      }
       G.result = normaliseGrade(gr, G.rubric);
       G.at = Date.now();
       try {
@@ -247,6 +317,40 @@
     }
     G.busy = ""; G.ctl = null; saveRunSoon(R); renderGrade(R);
   }
+  // Lines the ink leaves open: one tap says what was written.
+  // what the check of the reading found: lines put right, lines left for the student to settle, or nothing
+  function readNoteText(G, vi) {
+    const k = G.readNote.fixed || 0, u = (G.unsure || []).length, out = [];
+    if (k) out.push(vi ? "sửa " + k + " dòng" : k + (k > 1 ? " lines" : " line") + " put right");
+    if (u) out.push(vi ? "còn " + u + " dòng em cần chọn" : u + (u > 1 ? " lines" : " line") + " for you to choose");
+    return (vi ? "Đã soát lại với ảnh: " : "Checked against the photo: ") + (out.join(", ") || (vi ? "khớp" : "it matches")) + ".";
+  }
+  function renderUnsure(R) {
+    const box = q("#gradeUnsure"); if (!box) return;
+    const vi = isVi(R), G = gradeOf(R), list = G.unsure || [];
+    box.innerHTML = ""; box.hidden = !list.length;
+    if (!list.length) return;
+    const h = document.createElement("p"); h.className = "footnote"; h.textContent = vi ? "Vài chỗ chữ viết đọc được hai cách. Em đã viết cái nào?" : "The handwriting can be read two ways here. Which did you write?"; box.appendChild(h);
+    list.forEach((u) => {
+      const row = document.createElement("div"); row.className = "coach-actions";
+      const l = document.createElement("strong"); l.textContent = "L" + u.n; row.appendChild(l);
+      [u.a, u.b].forEach((t) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "ghost small"; b.disabled = !!G.busy;
+        if (t) setMD(b, t, true); else b.textContent = vi ? "(không có dòng này)" : "(no such line)";
+        b.setAttribute("aria-label", "L" + u.n + ": " + (t || (vi ? "không có dòng này" : "no such line")));
+        b.addEventListener("click", () => {
+          const lines = G.transcript.split("\n"), info = gradeReads.get(R);
+          if (t) lines[u.n - 1] = "L" + u.n + ": " + t; else lines.splice(u.n - 1, 1);
+          G.unsure = list.filter((x) => x !== u).map((x) => (!t && x.n > u.n ? Object.assign({}, x, { n: x.n - 1 }) : x));
+          if (info) info.lines = info.lines.filter((x, i) => i !== u.n - 1 || t).map((x, i) => (t && i === u.n - 1 ? { text: "", page: x.page } : x));   // the student has spoken: never re-read
+          gradeSetText(R, t ? lines.join("\n") : gradeRenumber(lines.join("\n"))); if (q("#gradeText")) q("#gradeText").value = G.transcript;
+          saveRunSoon(R); renderGrade(R);
+        });
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+    });
+  }
   function fmtMark(x, vi) { const s = (Math.round(x * 100) / 100).toString(); return vi ? s.replace(".", ",") : s; }
   function renderGrade(R) {
     const sec = q("#sec-grade");
@@ -254,8 +358,8 @@
     const vi = isVi(R), G = gradeOf(R);
     const ready = !!R.solutionFinal;
     q("#gradeIntro").textContent = vi
-      ? "Gửi ảnh hoặc PDF bài làm của em. Bài được đọc nguyên văn (em sửa được bản chép), mọi khẳng định được engine kiểm tra, rồi chấm theo biểu điểm từng ý như đáp án chính thức: đúng sai, hướng làm, đoạn dài dòng và điểm cuối cùng."
-      : "Send photos or a PDF of your write-up. It is transcribed word for word (you can correct the transcript), every claim is checked by the engines, then it is graded item by item like an official mark scheme: correctness, the method, wordy passages and the final score.";
+      ? "Gửi ảnh hoặc PDF bài làm của em. Bài được đọc nguyên văn hai lần rồi đối chiếu với ảnh (em sửa được bản chép), mọi khẳng định được engine kiểm tra, rồi chấm theo biểu điểm từng ý như đáp án chính thức: đúng sai, hướng làm, đoạn dài dòng và điểm cuối cùng."
+      : "Send photos or a PDF of your write-up. It is copied word for word, twice, and checked against the photo (you can correct the transcript), every claim is checked by the engines, then it is graded item by item like an official mark scheme: correctness, the method, wordy passages and the final score.";
     q("#gradeFilesLbl").textContent = vi ? "Chọn ảnh / PDF bài làm" : "Choose photos / PDF";
     q("#gradeMaxLbl").textContent = vi ? "Thang điểm" : "Out of";
     const mx = q("#gradeMax");
@@ -263,14 +367,18 @@
     const files = gradeFiles.get(R) || [];
     q("#gradeFilesName").textContent = files.length ? (vi ? files.length + " trang" : files.length + " page" + (files.length > 1 ? "s" : "")) : "";
     const readBtn = q("#gradeReadBtn"), runBtn = q("#gradeRunBtn"), ta = q("#gradeText");
-    readBtn.textContent = G.busy === "read" ? (vi ? "Đang đọc bài…" : "Reading…") : (vi ? "Đọc bài làm" : "Read my work");
-    readBtn.disabled = !files.length || !!G.busy || !ready;
+    readBtn.textContent = G.busy === "read" ? (vi ? "Đang đọc bài…" : "Reading…") : G.checking ? (vi ? "Đang soát lại…" : "Checking…") : (vi ? "Đọc bài làm" : "Read my work");
+    readBtn.disabled = !files.length || !!G.busy || !!G.checking || !ready;
     runBtn.textContent = G.busy === "rubric" ? (vi ? "Đang lập biểu điểm, engine kiểm từng bước…" : "Writing the mark scheme, checking every step…") : G.busy === "check" ? (vi ? "Engine đang kiểm từng bước…" : "Checking every step…") : G.busy === "grade" ? (vi ? "Đang chấm…" : "Grading…") : (G.result ? (vi ? "Chấm lại" : "Grade again") : (vi ? "Chấm bài" : "Grade"));
     runBtn.disabled = !!G.busy || !ready;
     if (document.activeElement !== ta) ta.value = G.transcript || "";
     ta.placeholder = vi ? "Bản chép bài làm hiện ở đây (em có thể gõ thẳng bài làm vào đây)…" : "The transcript appears here (or type your write-up directly)…";
     const st = q("#gradeStatus");
-    st.textContent = !ready ? (vi ? "Giải xong bài này trước, rồi chấm bài làm của em." : "Solve this problem first, then grade your work.") : G.error || (G.unclear && !G.result ? (vi ? "Chỗ chưa chắc khi đọc: " : "Unsure while reading: ") + G.unclear : "");
+    st.textContent = !ready ? (vi ? "Giải xong bài này trước, rồi chấm bài làm của em." : "Solve this problem first, then grade your work.") : G.error || (G.checking ? (vi ? "Đã chép xong. Đang soát lại từng dòng với ảnh…" : "Copied. Checking every line against the photo…")
+      : (G.reread || []).length && G.result ? (vi ? "Đọc lại ảnh trước khi trừ điểm: " : "Read the photo again before taking marks off: ") + G.reread.map((m) => "L" + m.n).join(", ") + (vi ? " đã được sửa đúng như em viết, rồi chấm lại." : " now shows what you wrote, and the work was graded again.")
+      : G.readNote && !G.result ? readNoteText(G, vi)
+      : G.unclear && !G.result ? (vi ? "Chỗ chưa chắc khi đọc: " : "Unsure while reading: ") + G.unclear : "");
+    renderUnsure(R);
     const box = q("#gradeBox");
     box.innerHTML = "";
     const r = G.result;

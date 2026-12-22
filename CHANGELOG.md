@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.20.0 (22 Dec 2026): Grade my work reads the handwriting twice (grading audit, finding 3)
+
+One quick reading of a photo could take a 3 for an 8, and the student lost marks for something they never wrote.
+- **Two readings at the same time:** the pages as they are, and the same pages enlarged and sharpened (top and bottom
+  half) by a reader that doesn't see the problem. The first shows as soon as it always did.
+- **Where they differ in something that matters** (a digit, a sign, a letter, a relation), one short call looks at just
+  those lines. Different LaTeX, punctuation or Vietnamese accents are no difference.
+- **A line the ink leaves open** is offered as a choice ("Which did you write?"). Graded without choosing: the examiner
+  gets both readings and the result says a teacher should check that line.
+- **Before marks are lost on a line the engines find FALSE**, that line is copied from the photo again while grading
+  runs. Only if the photo certainly says something else is the work graded again.
+- What the student types during the check is kept. If the second reading fails, the first stands.
+- The mark scheme starts while the student reads the transcript, when the problem states its own marks.
+- Calls: +1 per write-up (all pages in one call), +1 short one only for disputed lines or FALSE lines. Time (mock,
+  1, 3 and 6 pages): unchanged. How many misreads this removes on real handwriting is NOT measured yet.
+- Same in the Claude and Gemini versions. The teacher's screen (Grading works) is unchanged.
+- Tests: `dev-tests/test_reader.js`, `dev-tests/grading-eval/e2e_read_twice.py NEW.html [OLD.html]`.
+
 ## Gemini versions, 22 Dec 2026: Gemini 4 (Job 33)
 
 The Claude version is unchanged (`index.html` is byte for byte the same), so the version number stays 2.19.0.
