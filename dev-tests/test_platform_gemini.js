@@ -6,8 +6,8 @@ const http = require("http");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
-const modelsCfg = JSON.parse(fs.readFileSync(path.join(ROOT, "gemini/models.json"), "utf8"));
-const geminiApiSrc = fs.readFileSync(path.join(ROOT, "src/platform/gemini-api.js"), "utf8");
+const modelsCfg = JSON.parse(fs.readFileSync(path.join(ROOT, "dev-tests/fixtures/models-gemini-3.json"), "utf8"));
+const geminiApiSrc = fs.readFileSync(path.join(ROOT, "src/platform/gemini-models.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "src/platform/gemini-api.js"), "utf8");
 const geminiCanvasSrc = fs.readFileSync(path.join(ROOT, "src/platform/gemini-canvas.js"), "utf8");
 const claudeSrc = fs.readFileSync(path.join(ROOT, "src/platform/claude.js"), "utf8");
 const coreSrc = fs.readFileSync(path.join(ROOT, "src/js/01-core.js"), "utf8");

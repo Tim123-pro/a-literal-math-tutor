@@ -14,6 +14,7 @@ The template is src/page.html. Markers replaced:
     {{include-all:DIR/}}    every file in DIR, in name order (src/js/00-platform.js, 01-core.js, ...)
     {{provider-adapter}}    the adapter file in src/platform/<provider>.js
     {{provider-models}}     JSON contents of gemini/models.json (or null for claude)
+    //<gemini> ... //</gemini>   script lines kept in the Gemini builds and left out of the Claude build
 
 src/js/*.js are consecutive pieces of ONE script (the app runs inside a single function, so
 the pieces share its scope). Check the assembled page with `node --check`.
@@ -55,10 +56,11 @@ PROVIDERS = {
         "sw": ("src/platform/sw.js", "gemini/sw.js"),
         "brand": "Gemini",
         "save_usage_desc": (
-            "When you pick Strongest available or a Pro model, small jobs (reading your background, "
-            "extra practice, grading your answers, listing proof steps for the engine) go to the "
-            "faster Flash model. Solving and checking always use your chosen model; planning does "
-            "too, except after a Fast-mode solve. Fast mode itself always uses Flash with low effort."
+            "When you pick Strongest available, Carbon, Neon or a Pro model, small jobs (reading your "
+            "background, extra practice, grading your answers, listing proof steps for the engine) go to "
+            "a fast model (Helium, Hydrogen or Flash). Solving and checking always use your chosen model; "
+            "planning does too, except after a Fast-mode solve. Fast mode itself always uses the fast "
+            "model with low effort."
         ),
         "account_hint": (
             "Runs on the Gemini API server with built-in daily usage limits. The math engines run "
@@ -80,10 +82,11 @@ PROVIDERS = {
         "sw": None,
         "brand": "Gemini",
         "save_usage_desc": (
-            "When you pick Strongest available or a Pro model, small jobs (reading your background, "
-            "extra practice, grading your answers, listing proof steps for the engine) go to the "
-            "faster Flash model. Solving and checking always use your chosen model; planning does "
-            "too, except after a Fast-mode solve. Fast mode itself always uses Flash with low effort."
+            "When you pick Strongest available, Carbon, Neon or a Pro model, small jobs (reading your "
+            "background, extra practice, grading your answers, listing proof steps for the engine) go to "
+            "a fast model (Helium, Hydrogen or Flash). Solving and checking always use your chosen model; "
+            "planning does too, except after a Fast-mode solve. Fast mode itself always uses the fast "
+            "model with low effort."
         ),
         "account_hint": (
             "Runs on your own Gemini account. If your plan doesn't include the model you pick, the "
@@ -99,10 +102,11 @@ PROVIDERS = {
         "sw": None,
         "brand": "Gemini",
         "save_usage_desc": (
-            "When you pick Strongest available or a Pro model, small jobs (reading your background, "
-            "extra practice, grading your answers, listing proof steps for the engine) go to the "
-            "faster Flash model. Solving and checking always use your chosen model; planning does "
-            "too, except after a Fast-mode solve. Fast mode itself always uses Flash with low effort."
+            "When you pick Strongest available, Carbon, Neon or a Pro model, small jobs (reading your "
+            "background, extra practice, grading your answers, listing proof steps for the engine) go to "
+            "a fast model (Helium, Hydrogen or Flash). Solving and checking always use your chosen model; "
+            "planning does too, except after a Fast-mode solve. Fast mode itself always uses the fast "
+            "model with low effort."
         ),
         "account_hint": (
             "Runs inside Gemini Canvas. A run takes several minutes because every solution is "
@@ -110,6 +114,9 @@ PROVIDERS = {
         ),
     },
 }
+
+
+MODELS_JS = "src/platform/gemini-models.js"
 
 
 def read_app_version():
@@ -156,6 +163,8 @@ def build(provider="claude"):
             + "\n    return createPlatform;\n  };\n"
             + adapter_text
         )
+    if spec["models"]:
+        adapter_text = read(MODELS_JS) + adapter_text   # the model catalogue, shared with gemini/server/server.js
     if "</script" in adapter_text.lower():
         raise SystemExit("build: %s contains '</script'" % spec["adapter"])
 
@@ -166,6 +175,11 @@ def build(provider="claude"):
         models_json = "null"
 
     out = out.replace("{{provider-head}}", spec.get("head", ""))
+    # Script lines between //<gemini> and //</gemini> belong to the Gemini builds only
+    if provider == "claude":
+        out = re.sub(r"[ \t]*//<gemini>[^\n]*\n.*?//</gemini>[^\n]*\n", "", out, flags=re.S)
+    else:
+        out = re.sub(r"[ \t]*//</?gemini>[^\n]*\n", "", out)
     # Gemini-api-only markup (first-run screen, About note) is left out of Claude and gemini-byok builds
     if provider != "gemini-api":
         out = re.sub(r"[ \t]*<!--gemini-only-->.*?<!--/gemini-only-->(?:\r?\n)?", "", out, flags=re.S)

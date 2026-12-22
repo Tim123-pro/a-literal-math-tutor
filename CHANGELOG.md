@@ -1,5 +1,23 @@
 # Changelog
 
+## Gemini versions, 22 Dec 2026: Gemini 4 (Job 33)
+
+The Claude version is unchanged (`index.html` is byte for byte the same), so the version number stays 2.19.0.
+- **Models:** Carbon, Neon, Helium and Hydrogen in the server version and the own-key page; retired models removed
+  (2.5 Pro and 2.5 Flash, the old defaults, are switched off at Google); prices checked on Google's page, with the
+  Flash price rise of 1 Jan 2027 built in.
+- **Model menu:** "Strongest available" names the real model; Gemini 4 first, "Older models" under a divider; a model
+  a free key can't use is greyed "(needs a paid key)"; notes in Vietnamese and English.
+- **One set of model rules** (`src/platform/gemini-models.js`) for both versions; it was written twice before.
+- Fixed on the way:
+  - a free key's "too many requests this minute" was read as "used up for today" and stopped the solve; the app now
+    waits and goes on;
+  - Google's "API key not valid" (a 400) wasn't recognised as a wrong key;
+  - the server capped answers at 16k tokens including thinking, which would cut Gemini 4's answers short (now 32k–64k);
+  - Deep mode with a hand-picked fast model was held to medium thinking;
+  - a run said "Answered by X" even when another model had answered; Fast mode said "Answered by true";
+  - the server's Docker image had no `sw.js`, manifest or icon, so "Add to Home Screen" and offline use failed there.
+
 ## 2.19.0 (20 Dec 2026): personalized lessons and homework (Antigravity round 3, reviewed and integrated)
 
 Antigravity's jobs 10–17 (PRs #122–#129), merged here with review fixes.

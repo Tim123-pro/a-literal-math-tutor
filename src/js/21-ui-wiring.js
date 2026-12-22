@@ -37,6 +37,49 @@
     if (!m) return "";
     return uiVi() && (m.noteVi || MODEL_NOTE_VI[m.id]) ? (m.noteVi || MODEL_NOTE_VI[m.id]) : m.note;
   }
+  //<gemini> the Gemini model menu: older models under a divider; a model this key can't use today stays listed, greyed
+  function modelLockLabel(m) {
+    return m.locked === "free" ? uiL(" (cần key trả phí)", " (needs a paid key)") : m.locked === "day" ? uiL(" (hết lượt hôm nay)", " (used up for today)") : "";
+  }
+  function dressModelMenu() {
+    const label = uiL("Mô hình đời trước", "Older models");
+    let group = el.modelSel.querySelector("optgroup");
+    Array.from(el.modelSel.options).forEach((o) => {
+      const m = MODELS.find((x) => x.id === o.value);
+      if (!m) return;
+      o.textContent = modelDisplayName(m) + modelLockLabel(m);
+      o.style.color = m.locked ? "var(--muted)" : "";
+      if (m.older && o.parentNode === el.modelSel) {
+        if (!group) { group = document.createElement("optgroup"); el.modelSel.appendChild(group); }
+        group.appendChild(o);
+      }
+    });
+    if (group) group.label = label;
+    el.modelSel.value = MODEL;
+  }
+  // A saved choice that Google has retired: go back to "Strongest available" and say so once.
+  function dropRetiredModel() {
+    let saved = null;
+    try { saved = localStorage.getItem("mpt-model"); } catch (e) {}
+    if (!saved || MODELS.some((m) => m.id === saved)) return;
+    if (!Platform.modelsChecked && !(Platform.retired && Platform.retired[saved])) return;   // the list isn't Google's own yet
+    MODEL = MODELS[0].id;
+    try { localStorage.setItem("mpt-model", MODEL); } catch (e) {}
+    showModelNotice({ vi: "Mô hình bạn đã chọn không còn dùng được, nên ứng dụng chuyển sang “" + (MODELS[0].nameVi || MODELS[0].name) + "”. Bạn có thể chọn lại trong Cài đặt.",
+      en: "The model you had picked isn't available any more, so the app switched to “" + MODELS[0].name + "”. You can pick another in Settings." });
+  }
+  function showModelNotice(n) {
+    const box = q("#storeAlert");
+    if (!box) return;
+    box.dataset.msg = uiL(n.vi, n.en);
+    box.querySelector("span").textContent = box.dataset.msg;
+    // news, not an alarm: the page's own colours unless nothing could answer
+    if (n.why !== "stop") Object.assign(box.style, { background: "var(--surface)", color: "var(--ink)", borderColor: "var(--line)" }); else box.removeAttribute("style");
+    box.hidden = false;
+  }
+  if (Platform.onModelsChange) Platform.onModelsChange(() => { dropRetiredModel(); fillModels(false); });
+  if (Platform.onModelNotice) Platform.onModelNotice(showModelNotice);
+  //</gemini>
   function renderModelChoice() {
     const m = modelInfo();
     el.modelSel.value = m.id;
@@ -46,6 +89,9 @@
     });
     el.modelHint.textContent = modelDisplayNote(m);
     el.modelLink.textContent = "Model: " + modelDisplayName(m).replace(/^Claude /, "") + (el.useWeb.checked ? "" : " · no web") + " · change";
+    //<gemini>
+    dressModelMenu();
+    //</gemini>
   }
   function fillModels(allowInherit) {
     if (!userPickedModel) {

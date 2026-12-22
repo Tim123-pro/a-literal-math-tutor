@@ -91,7 +91,7 @@ function makeMemoryStorage() {
 function loadByokAdapter(googleBase, storage, extraCfg = {}) {
   const apiSrc = fs.readFileSync(path.join(ROOT, "src", "platform", "gemini-api.js"), "utf8");
   const byokSrc = fs.readFileSync(path.join(ROOT, "src", "platform", "gemini-byok.js"), "utf8");
-  const modelsCfg = JSON.parse(fs.readFileSync(path.join(ROOT, "gemini", "models.json"), "utf8"));
+  const modelsCfg = JSON.parse(fs.readFileSync(path.join(ROOT, "dev-tests", "fixtures", "models-gemini-3.json"), "utf8"));
   const consoleLogs = [];
   const captureConsole = {
     log: (...a) => consoleLogs.push(a.map(String).join(" ")),
@@ -115,8 +115,10 @@ function loadByokAdapter(googleBase, storage, extraCfg = {}) {
     clearTimeout,
     window: { __CANVAS_API_KEY: "" }
   };
+  const modelsSrc = fs.readFileSync(path.join(ROOT, "src", "platform", "gemini-models.js"), "utf8");
   const code = `
     (function() {
+      ${modelsSrc}
       const createGeminiApiPlatform = (fetch) => {
         ${apiSrc}
         return createPlatform;
@@ -219,7 +221,7 @@ async function runAdapterTests() {
 
   try {
     const storage = makeMemoryStorage();
-    const baseModelsCfg = JSON.parse(fs.readFileSync(path.join(ROOT, "gemini", "models.json"), "utf8"));
+    const baseModelsCfg = JSON.parse(fs.readFileSync(path.join(ROOT, "dev-tests", "fixtures", "models-gemini-3.json"), "utf8"));
     const testPricing = Object.assign({}, baseModelsCfg.pricingPerMillionUsd, {
       "gemini-3.5-pro": { input: 2.0, output: 12.0 }
     });
