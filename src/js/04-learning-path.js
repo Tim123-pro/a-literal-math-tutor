@@ -163,7 +163,7 @@
       solver: R.solver && R.solver.status === "done" ? R.solver : null,
       steps: R.steps || null, stepRepairs: R.stepRepairs || 0, pathDeferred: !!R.pathDeferred,
       practice: R.practice && R.practice.set ? { set: R.practice.set, answers: Object.fromEntries(Object.entries(R.practice.answers || {}).map(([k, a]) => [k, { text: a.text || "", hints: a.hints || 0, pick: a.pick, result: a.result || null, showSol: !!a.showSol, attempts: a.attempts || 0 }])), dropped: R.practice.dropped || 0 } : null,
-      grade: R.grade ? { transcript: R.grade.transcript, unclear: R.grade.unclear || "", rubric: R.grade.rubric, steps: R.grade.steps, result: R.grade.result, max: R.grade.max, at: R.grade.at || 0 } : null,
+      grade: R.grade ? { transcript: R.grade.transcript, unclear: R.grade.unclear || "", unsure: R.grade.unsure || [], reread: R.grade.reread || [], readNote: R.grade.readNote || "", rubric: R.grade.rubric, steps: R.grade.steps, result: R.grade.result, max: R.grade.max, at: R.grade.at || 0 } : null,
       walk: R.walk || null, usage: R.usage || null, key: problemKey(R)
     };
   }
