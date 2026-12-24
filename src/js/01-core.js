@@ -1,5 +1,5 @@
   // ---------- model choice ----------
-  const APP_VERSION = "2.19.0";   // shown in Settings; see CHANGELOG.md (2.19.0: personalized lessons, learner model, homework, mistake drills, teacher assignments)
+  const APP_VERSION = "2.21.0";   // shown in Settings; see CHANGELOG.md (2.21.0: marking items tied to the key by id; judged marks = sum of their items)
   const BRAND = Platform.brand || "Claude";
   const MODELS = Platform.models;
   let MODEL = Platform.defaultModel;

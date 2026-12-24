@@ -175,7 +175,11 @@
       if (P.reaches === false && P.max > 0 && P.awarded >= P.max - 1e-9) out.push({ label: P.label, key: P.key, kind: "goal", where: "", text: L("Được đủ điểm dù bài làm chưa tới đích.", "Full marks although the work doesn't reach the goal.") });
       if (P.judged && items.length) {
         const sum = q4(items.reduce((a, it) => a + (it.awarded || 0), 0));
-        if (Math.abs(sum - P.awarded) > 0.25 + 1e-9) out.push({ label: P.label, key: P.key, kind: "sum", where: "", text: L("Điểm theo đánh giá (" + mk(P.awarded) + ") khác tổng các ý (" + mk(sum) + ").", "The judged mark (" + mk(P.awarded) + ") differs from the sum of its items (" + mk(sum) + ").") });
+        // 2.21.0: the mark is the items' sum and P.claimed keeps the grader's own total; older results: P.awarded
+        const said = P.claimed != null ? P.claimed : P.awarded;
+        if (Math.abs(sum - said) > 0.25 + 1e-9) out.push({ label: P.label, key: P.key, kind: "sum", where: "", text: P.claimed != null
+          ? L("Máy chấm tự cho " + mk(said) + " nhưng tổng các ý là " + mk(sum) + "; điểm theo tổng các ý.", "The grader's own mark was " + mk(said) + " but its items add up to " + mk(sum) + "; the mark follows the items.")
+          : L("Điểm theo đánh giá (" + mk(P.awarded) + ") khác tổng các ý (" + mk(sum) + ").", "The judged mark (" + mk(P.awarded) + ") differs from the sum of its items (" + mk(sum) + ").") });
       }
       if (P.undecided) out.push({ label: P.label, key: P.key, kind: "undecided", where: "", text: P.unsureWhy ? L("Hai lần chấm lệch nhau; trọng tài chưa chắc: ", "The two gradings differ; the adjudicator is unsure: ") + P.unsureWhy : L("Hai lần chấm lệch nhau, chưa ai quyết định.", "The two gradings differ and nobody has decided yet.") });
     });
