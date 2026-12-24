@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.21.0 (24 Dec 2026): Grading works, marks tied to the key (grading audit, finding 4)
+
+- Every marking item of the key gets a short id (k1, k2, …). The grader names the key item it awards, and the marks
+  of that item come **from the key**: a grader that copied a 0.5 item as 0.75 can no longer give 0.75; the same key
+  item awarded twice counts once; an official grading lists the key items it didn't award, at 0.
+- A judged part (another route) is now the **sum of its items**, like an official one; it used to be the grader's own
+  total, unchecked. When the grader's total differs by more than 0.25, the part is flagged for the teacher
+  ("the grader's own mark was …, the mark follows the items").
+- Gradings without ids (older saved results) keep exactly their old marks. Cost: about 50 tokens more per grading
+  prompt plus a few per item; calls and time unchanged (e2e_grading_speed, e2e_adjudicate, e2e_long_paper).
+- Grade my work is unchanged. Test: `node dev-tests/test_gw_keyids.js`.
+
 ## Gemini versions, 22 Dec 2026: Gemini 4 (Job 33)
 
 The Claude version is unchanged (`index.html` is byte for byte the same), so the version number stays 2.19.0.
