@@ -1,7 +1,7 @@
 // Math Path Tutor (Gemini Route B) — Service Worker (Job 29)
 // Coordinates ONE shared Cache Storage bucket with 07-engine-loader.js,
 // versioned by APP_VERSION so updates replace old caches cleanly.
-const APP_VERSION = "2.19.0";
+const APP_VERSION = "2.21.0";
 const CACHE_NAME = "mpt-app-v" + APP_VERSION;
 const PRECACHE_URLS = [
   "/",
