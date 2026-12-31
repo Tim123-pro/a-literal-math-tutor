@@ -83,6 +83,8 @@
     mechs: new Map(),       // Hub mechanic id -> state
     mistakes: new Map(),    // mistake tag -> { tag, count, lastAt, recent, examples }
     confirmedKnown: new Set(), // method ids/norms confirmed by student after completing a lesson
+    placement: null,        // newest placement test (22b): { at, grade, goal, asked, known: { topic id: p }, weak: { topic id: p } }
+    PLACEMENT_WEIGHT: 2,    // it counts like this many practised answers, so later work overrules it
     ready: false,
     saveTimer: null,
 
@@ -129,6 +131,7 @@
       this.mechs.clear();
       this.mistakes.clear();
       this.confirmedKnown.clear();
+      this.placement = null;
       this.ready = true;
       if (typeof Store !== "undefined" && Store.mode !== "none") {
         try {
@@ -142,6 +145,8 @@
               if (m && m.tag) this.mistakes.set(m.tag, m);
             });
             (v.confirmedKnown || []).forEach((k) => { if (k) this.confirmedKnown.add(String(k)); });
+            const pl = v.placement;
+            if (pl && pl.at && pl.known && pl.weak) this.placement = pl;
           }
         } catch (e) {}
       }
@@ -248,6 +253,13 @@
       this.saveSoon();
       if (typeof renderHubSoon === "function") renderHubSoon();
       return s;
+    },
+
+    // Result of a placement test. Kept apart from the practised methods: nothing recorded before is changed.
+    setPlacement(p) {
+      this.placement = p || null;
+      this.saveSoon();
+      if (typeof renderHubSoon === "function") renderHubSoon();
     },
 
     recordMistake(tag, sampleText, source, now) {
@@ -416,11 +428,12 @@
       const map = o.topicMap ? Object.assign(Object.create(TopicMap), { list: null }).use(o.topicMap, (x) => this._norm(x)) : TopicMap.load((x) => this._norm(x));
       let topics = null;
       if (map.list.length) {
-        topics = this._topicSets(map, kbGraph, bgText);
+        topics = this._topicSets(map, kbGraph, bgText, o.noPlacement ? null : this.placement);
         // Topics the student named, learnt or mastered count with their theorems
         topics.named.forEach((id) => { known.add(id); map.byId.get(id).kb.forEach((k) => known.add(k)); });
         topics.known.forEach((id) => known.add(id));
-        this._topicFrontier(map, topics).forEach((t) => {
+        topics.placed.forEach((id) => map.byId.get(id).kb.forEach((k) => known.add(k)));
+        this._topicFrontier(map, topics, !o.noPlacement && this.placement ? this.placement.goal : null).forEach((t) => {
           // A topic that is one KB theorem keeps the theorem's id and name (saved lessons are found by them)
           const kid = t.kb.length === 1 && kbGraph[t.kb[0]] ? t.kb[0] : null;
           if (kid && known.has(kid) && !topics.weak.has(t.id)) return;
@@ -450,11 +463,13 @@
 
     // Topic-map view of the student. named: said, learnt or mastered; known: named + topics seen through their theorems;
     // implied: every topic under a known one; weak: practised with low mastery (never counted as known).
-    _topicSets(map, kbGraph, bgText) {
-      const named = new Set(), known = new Set(), weak = new Set(), kbSure = new Set();
+    // placed: known only through the placement test (also in known).
+    _topicSets(map, kbGraph, bgText, placement) {
+      const named = new Set(), known = new Set(), weak = new Set(), kbSure = new Set(), placed = new Set();
+      const denied = new Set(), work = new Map();   // work: topic -> practised answers and their mastery
       // "chưa học X", "weak at Y": what follows is not known
       const said = " " + this._norm(String(bgText || "").toLowerCase().normalize("NFC")
-        .replace(/(chưa|không (biết|nhớ|hiểu|rành)|(?<!chủ )yếu|\bnot\b|n't\b|n’t\b|\bnever\b|\bweak\b)[^.;\n]*?(?=đã |nhưng|\bbut\b|[.;\n]|$)/g, " . ")) + " ";
+        .replace(/(chưa|không (biết|nhớ|hiểu|rành)|(?<!chủ )yếu|\bnot\b|n't\b|n’t\b|\bnever\b|\bweak\b)[^.;\n]*?(?=đã |nhưng|\bbut\b|[.;\n]|$)/g, (no) => { if (placement) map.find(this._norm(no)).forEach((id) => denied.add(id)); return " . "; })) + " ";
       if (said.trim()) {
         map.find(said.trim()).forEach((id) => named.add(id));
         Object.entries(kbGraph).forEach(([kid, info]) => {
@@ -469,12 +484,18 @@
       for (const s of this.mechs.values()) {
         const good = s.completedLesson || (s.attempts > 0 && s.mastery >= this.KNOWN_THRESHOLD);
         const bad = s.attempts > 0 && s.mastery < this.WEAK_THRESHOLD;
-        if (!good && !bad) continue;
+        if (!good && !bad && !(placement && s.attempts > 0)) continue;
         const n = this._norm(s.name);
         const info = s.kbId && kbGraph[s.kbId];
         // kbId may be a loose name match: trust it only for lessons and exact names
         const kid = info && (s.completedLesson || n === this._norm(info.en) || n === this._norm(info.vi)) ? s.kbId : null;
         const id = map.byId.has(s.kbId) ? s.kbId : (kid && map.byKb.get(kid)) || map.resolve(n);
+        if (id && s.attempts > 0) {
+          const o = work.get(id) || { n: 0, sum: 0 };
+          o.n += s.attempts; o.sum += s.attempts * s.mastery;
+          work.set(id, o);
+        }
+        if (!good && !bad) continue;
         if (bad) { if (id) weak.add(id); }
         else if (kid) kbSure.add(kid);
         else if (id) named.add(id);
@@ -485,18 +506,28 @@
       map.list.forEach((t) => {
         if (t.kb.length && !weak.has(t.id) && 2 * t.kb.filter((k) => kbSure.has(k)).length >= t.kb.length) known.add(t.id);
       });
+      // The placement test fills in what the student's words and work leave open, weighed against the work on the same topic
+      if (placement) {
+        const est = (id, p) => { const o = work.get(id) || { n: 0, sum: 0 }; return (this.PLACEMENT_WEIGHT * p + o.sum) / (this.PLACEMENT_WEIGHT + o.n); };
+        Object.entries(placement.weak || {}).forEach(([id, p]) => { if (map.byId.has(id) && !known.has(id) && est(id, p) < this.WEAK_THRESHOLD) weak.add(id); });
+        Object.entries(placement.known || {}).forEach(([id, p]) => {
+          if (map.byId.has(id) && !known.has(id) && !weak.has(id) && !denied.has(id) && est(id, p) >= this.KNOWN_THRESHOLD) { known.add(id); placed.add(id); }
+        });
+      }
       const implied = map.below(known);
       known.forEach((id) => implied.delete(id));
       weak.forEach((id) => implied.delete(id));
-      return { named, known, implied, weak };
+      return { named, known, implied, weak, placed };
     },
 
-    // Topics not known whose direct prerequisites are all known: often examined and near the student's level first
-    _topicFrontier(map, sets) {
+    // Topics not known whose direct prerequisites are all known: often examined and near the student's level first.
+    // goal (from the placement test): the weight for that exam
+    _topicFrontier(map, sets, goal) {
+      const exam = (t) => (goal === "so" ? t.examSo : goal === "ptnk" ? t.examPtnk : t.exam);
       const has = (id) => sets.known.has(id) || sets.implied.has(id);
       let level = 0;
       sets.known.forEach((id) => { level = Math.max(level, map.level(map.byId.get(id))); });
-      const score = (t) => map.WEIGHT[t.exam] - 0.5 * Math.abs(map.level(t) - level);
+      const score = (t) => map.WEIGHT[exam(t)] - 0.5 * Math.abs(map.level(t) - level);
       return map.list.map((t, i) => ({ t, i, s: score(t) }))
         .filter(({ t }) => !has(t.id) && t.uses.length > 0 && t.uses.every(has))
         .sort((a, b) => b.s - a.s || a.i - b.i)
@@ -504,12 +535,14 @@
     },
 
     exportData() {
-      return {
+      const data = {
         version: this.VERSION,
         mechs: [...this.mechs.values()].slice(-this.MAX_MECHS),
         mistakes: [...this.mistakes.values()].slice(-this.MAX_MISTAKES),
         confirmedKnown: [...this.confirmedKnown]
       };
+      if (this.placement) data.placement = this.placement;
+      return data;
     },
 
     saveSoon() {
