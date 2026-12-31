@@ -18,7 +18,7 @@
 sub(expr, givens, deadline) is the solver's prover: True when expr >= 0 is proved (givens: list of (expr, op) with
 op one of "<", "<=", ">", ">=", "==" relative to 0, as in solver._rel).
 """
-import math, time
+import itertools, math, time
 from fractions import Fraction
 import sympy as sp
 
@@ -425,3 +425,51 @@ def termwise(f, syms, cons, sub, deadline):
                     " (the bounds add up to exactly the right-hand side)" if sgn == 0 else ""))
             return {"kind": "termwise", "text": text, "slope": str(L)}
     return None
+
+
+# ------------------------------------------------------------------ 3. power weights (homogeneous of degree 0)
+def power_weights(f, syms, sub, deadline):
+    """f = T_1 + ... + T_n - K with every T_i homogeneous of degree 0 and T_i = K/n when all variables are equal:
+    look for T_i >= K * m_i / (m_1 + ... + m_n) with monomials m_i (rational exponents). The derivatives at
+    x_1 = ... = x_n fix the exponents. Adding the n bounds gives f >= 0 (the classical proof of IMO 2001/2)."""
+    n = len(syms)
+    if n < 2 or n > 4 or not all(s.is_positive for s in syms): return None
+    args = sp.Add.make_args(sp.expand(f, deep=False, power_base=False, power_exp=False, log=False, multinomial=False, basic=False))
+    K = -sum((a for a in args if a.is_number), sp.Integer(0)); T = [a for a in args if not a.is_number]
+    if len(T) != n or K == 0 or not K.is_Rational: return None
+    if any(_hdeg(t, syms) != 0 for t in T): return None
+    ones = dict.fromkeys(syms, sp.Integer(1))
+    if any(sp.simplify(t.subs(ones) - K / n) != 0 for t in T): return None
+    ex = []
+    for t in T:
+        row = [sp.nsimplify(sp.simplify(sp.diff(t, s).subs(ones))) * n / K for s in syms]
+        if not all(r.is_Rational for r in row): return None
+        ex.append(row)
+    if any(sum(r[j] for r in ex) != 0 for j in range(n)): return None
+    low = [min(r[j] for r in ex) for j in range(n)]
+    ex = [[r[j] - low[j] for j in range(n)] for r in ex]                      # a common monomial cancels in the quotient
+    if all(v == 0 for r in ex for v in r) or any(v.q > 6 or v > 12 for r in ex for v in r): return None
+    q = sp.ilcm(*[v.q for r in ex for v in r])
+    mon = [sp.prod([s ** v for s, v in zip(syms, r)]) for r in ex]
+    big = [sp.prod([s ** int(v * q) for s, v in zip(syms, r)]) for r in ex]   # after x -> x^q
+    up = {s: s ** q for s in syms}
+    claims = [sp.powdenest(t.xreplace(up), force=True) - K * m / sum(big) for t, m in zip(T, big)]
+    fs = [_lam(c, syms) for c in claims]
+    pts = [[1.0 + 0.5 * ((7 * i + 3 * j * j + 5 * i * j) % 11 - 5) / 6 for j in range(n)] for i in range(40)]
+    pts += [[10.0 ** (((i // 5 ** j) % 5) - 2) for j in range(n)] for i in range(5 ** min(n, 3))]
+    try:
+        if any(g(*p) < -1e-9 for g in fs for p in pts): return None           # a screen only
+    except Exception:
+        return None
+    proved = set()
+    for c in claims:
+        if any(sp.srepr(c.xreplace(dict(zip(syms, p)))) in proved for p in itertools.permutations(syms)): continue
+        if time.perf_counter() > deadline or not sub(c, [], deadline): return None
+        proved.add(sp.srepr(c))
+    S = " + ".join(_s(m) for m in mon)
+    text = ("Bound each term by its share of a sum of powers:\n" +
+            "\n".join("- %s >= %s" % (_s(t), ("" if K == 1 else _s(K) + "*") + "(" + _s(m) + ")/(" + S + ")") for t, m in zip(T, mon)) +
+            ("\nTo get rid of the fractional powers replace %s; each" % ", ".join("%s by %s^%d" % (s, s, q) for s in syms) if q > 1 else "\nEach") +
+            " bound is then proved exactly (a radical is isolated and raised to its power, then a polynomial certificate). "
+            "Adding the %d bounds gives %s on the right-hand side, which is the claim." % (n, _s(K)))
+    return {"kind": "power_weights", "text": text}

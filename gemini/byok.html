@@ -11700,7 +11700,7 @@ try:
 except Exception:
     _pb = None
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2    # 2: strict goals need more than a certificate for >= (step E3), older entries are dropped
 MAX_ENTRIES = 2000
 
 # Cheap certificates re-verified on first cross-run hit (must stay < 50 ms)
@@ -12461,7 +12461,7 @@ def clear():
 sub(expr, givens, deadline) is the solver's prover: True when expr >= 0 is proved (givens: list of (expr, op) with
 op one of "<", "<=", ">", ">=", "==" relative to 0, as in solver._rel).
 """
-import math, time
+import itertools, math, time
 from fractions import Fraction
 import sympy as sp
 
@@ -12867,6 +12867,428 @@ def termwise(f, syms, cons, sub, deadline):
                     "Adding them and using %s = %s gives the inequality%s." % (" + ".join(map(str, syms)), _s(k),
                     " (the bounds add up to exactly the right-hand side)" if sgn == 0 else ""))
             return {"kind": "termwise", "text": text, "slope": str(L)}
+    return None
+
+
+# ------------------------------------------------------------------ 3. power weights (homogeneous of degree 0)
+def power_weights(f, syms, sub, deadline):
+    """f = T_1 + ... + T_n - K with every T_i homogeneous of degree 0 and T_i = K/n when all variables are equal:
+    look for T_i >= K * m_i / (m_1 + ... + m_n) with monomials m_i (rational exponents). The derivatives at
+    x_1 = ... = x_n fix the exponents. Adding the n bounds gives f >= 0 (the classical proof of IMO 2001/2)."""
+    n = len(syms)
+    if n < 2 or n > 4 or not all(s.is_positive for s in syms): return None
+    args = sp.Add.make_args(sp.expand(f, deep=False, power_base=False, power_exp=False, log=False, multinomial=False, basic=False))
+    K = -sum((a for a in args if a.is_number), sp.Integer(0)); T = [a for a in args if not a.is_number]
+    if len(T) != n or K == 0 or not K.is_Rational: return None
+    if any(_hdeg(t, syms) != 0 for t in T): return None
+    ones = dict.fromkeys(syms, sp.Integer(1))
+    if any(sp.simplify(t.subs(ones) - K / n) != 0 for t in T): return None
+    ex = []
+    for t in T:
+        row = [sp.nsimplify(sp.simplify(sp.diff(t, s).subs(ones))) * n / K for s in syms]
+        if not all(r.is_Rational for r in row): return None
+        ex.append(row)
+    if any(sum(r[j] for r in ex) != 0 for j in range(n)): return None
+    low = [min(r[j] for r in ex) for j in range(n)]
+    ex = [[r[j] - low[j] for j in range(n)] for r in ex]                      # a common monomial cancels in the quotient
+    if all(v == 0 for r in ex for v in r) or any(v.q > 6 or v > 12 for r in ex for v in r): return None
+    q = sp.ilcm(*[v.q for r in ex for v in r])
+    mon = [sp.prod([s ** v for s, v in zip(syms, r)]) for r in ex]
+    big = [sp.prod([s ** int(v * q) for s, v in zip(syms, r)]) for r in ex]   # after x -> x^q
+    up = {s: s ** q for s in syms}
+    claims = [sp.powdenest(t.xreplace(up), force=True) - K * m / sum(big) for t, m in zip(T, big)]
+    fs = [_lam(c, syms) for c in claims]
+    pts = [[1.0 + 0.5 * ((7 * i + 3 * j * j + 5 * i * j) % 11 - 5) / 6 for j in range(n)] for i in range(40)]
+    pts += [[10.0 ** (((i // 5 ** j) % 5) - 2) for j in range(n)] for i in range(5 ** min(n, 3))]
+    try:
+        if any(g(*p) < -1e-9 for g in fs for p in pts): return None           # a screen only
+    except Exception:
+        return None
+    proved = set()
+    for c in claims:
+        if any(sp.srepr(c.xreplace(dict(zip(syms, p)))) in proved for p in itertools.permutations(syms)): continue
+        if time.perf_counter() > deadline or not sub(c, [], deadline): return None
+        proved.add(sp.srepr(c))
+    S = " + ".join(_s(m) for m in mon)
+    text = ("Bound each term by its share of a sum of powers:\n" +
+            "\n".join("- %s >= %s" % (_s(t), ("" if K == 1 else _s(K) + "*") + "(" + _s(m) + ")/(" + S + ")") for t, m in zip(T, mon)) +
+            ("\nTo get rid of the fractional powers replace %s; each" % ", ".join("%s by %s^%d" % (s, s, q) for s in syms) if q > 1 else "\nEach") +
+            " bound is then proved exactly (a radical is isolated and raised to its power, then a polynomial certificate). "
+            "Adding the %d bounds gives %s on the right-hand side, which is the claim." % (n, _s(K)))
+    return {"kind": "power_weights", "text": text}
+</script>
+<script type="text/plain" data-pyfile="diffsub.py">
+"""Polynomial inequalities on simple regions, proved in exact integer arithmetic (step E3).
+
+Two classical methods, one engine:
+* successive difference substitution, for positive variables: the region x1, ..., xn >= 0 is cut again and again along
+  xi = xj; in the half xi >= xj write xi = xj + d, d >= 0. When every coefficient is non-negative the piece is done.
+* Bernstein form with subdivision, for variables in intervals: x in [lo, hi] is x = (lo*v + hi*u)/(u + v) with
+  u, v >= 0, and the coefficients in u, v are (up to positive binomials) the Bernstein coefficients. The cut u = v and
+  its repetitions subdivide the interval at rational points.
+So both are: a polynomial F, homogeneous in each BLOCK of non-negative variables, and a binary tree of cuts inside blocks.
+
+prove(num, syms, cons) finds the region (positive cone, simplex, ordered variables, box), searches a tree, and has the
+finished certificate re-checked by check(), which shares no code with the search: every leaf is compared with the
+original polynomial by one exact big-integer evaluation (Kronecker substitution).
+Returns {"status": "proven", ...}, {"status": "false", "point": {symbol: Rational}} (exact point) or None.
+The idea of using these two methods comes from IneqAgent (arXiv 2610.20681); the code is written from the mathematics."""
+import itertools, math, time
+from fractions import Fraction as Fr
+import sympy as sp
+
+MAX_LEAVES = 1500
+MAX_DEPTH = 40
+MAX_TERMS = 4000
+
+
+# ------------------------------------------------------------------------------------------------ the region
+def _row(e, syms):
+    """Linear expression -> [coefficients..., constant] as Fractions, or None."""
+    try: P = sp.Poly(sp.expand(e), *syms)
+    except Exception: return None
+    if P.total_degree() != 1: return None
+    row = [Fr(0)] * (len(syms) + 1)
+    for m, c in P.terms():
+        if not c.is_Rational: return None
+        row[m.index(1) if any(m) else -1] = Fr(int(c.p), int(c.q))
+    return row
+
+def _inverse(A):
+    n = len(A)
+    M = [list(r) + [Fr(int(i == j)) for j in range(n)] for i, r in enumerate(A)]
+    for c in range(n):
+        p = next((r for r in range(c, n) if M[r][c]), None)
+        if p is None: return None
+        M[c], M[p] = M[p], M[c]
+        d = M[c][c]; M[c] = [v / d for v in M[c]]
+        for r in range(n):
+            if r != c and M[r][c]:
+                k = M[r][c]; M[r] = [a - k * b for a, b in zip(M[r], M[c])]
+    return [r[n:] for r in M]
+
+def _ints(rows):
+    """Scale a list of rational rows by one common positive factor to coprime integers."""
+    L = math.lcm(*[v.denominator for r in rows for v in r])
+    R = [[int(v * L) for v in r] for r in rows]
+    g = math.gcd(*[v for r in R for v in r]) or 1
+    return [[v // g for v in r] for r in R]
+
+def regions(syms, cons, homogeneous):
+    """Parametrisations of the region (or of a larger one) by blocks of non-negative variables.
+    Each: {blocks: [size...], num: {i: (block, int row)}, den: [int row or None per block], exact: bool,
+    open: [for each u: is u > 0 at every point of the region]}."""
+    n = len(syms); rows = []; every = True; pos = set()          # pos: the rows known to be > 0
+    for i, s in enumerate(syms):
+        if s.is_positive or s.is_nonnegative: rows.append([Fr(int(i == j)) for j in range(n)] + [Fr(0)])
+        if s.is_positive: pos.add(tuple(rows[-1]))
+    for e, op in cons:
+        r = _row(e, syms) if op in (">", ">=", "<", "<=") else None
+        if r is None: every = False; continue
+        if op in ("<", "<="): r = [-v for v in r]
+        if op in (">", "<"): pos.add(tuple(r))
+        if r not in rows: rows.append(r)
+    if any(s.is_integer for s in syms): every = False
+    out = []
+    # a box: every constraint has one variable
+    single = [r for r in rows if sum(1 for v in r[:n] if v) == 1]
+    lo, hi = [None] * n, [None] * n
+    def is_open(i, bound, sign): return any(r[i] * sign > 0 and -r[n] / r[i] == bound and tuple(r) in pos for r in single if r[i])
+    for r in single:
+        i = next(j for j in range(n) if r[j]); b = -r[n] / r[i]
+        if r[i] > 0: lo[i] = b if lo[i] is None else max(lo[i], b)
+        else: hi[i] = b if hi[i] is None else min(hi[i], b)
+    if any(a is not None and b is not None and a >= b for a, b in zip(lo, hi)): return []
+    # one block: as many independent linear constraints as dimensions, the others follow from them
+    def cone(R, m):
+        found = []
+        for sub in itertools.islice(itertools.combinations(R, m), 300):
+            inv = _inverse(sub)
+            if inv is None: continue
+            implied = all(sum(a * b for a, b in zip(r, col)) >= 0 for r in R for col in zip(*inv))
+            found.append((not implied, inv, sub))
+        found.sort(key=lambda t: t[0])
+        return found[:1] if found and not found[0][0] else found[:2]
+    use = [r for r in rows if any(r[:n])]
+    if homogeneous and len(use) >= n and all(r[n] == 0 for r in use):
+        for bad, inv, sub in cone([r[:n] for r in use], n):
+            M = _ints(inv)
+            out.append({"blocks": [n], "num": {i: (0, M[i]) for i in range(n)}, "den": [None], "exact": every and not bad,
+                        "open": [tuple(r + [Fr(0)]) in pos for r in sub]})
+    elif len(use) >= n:
+        T = [Fr(0)] * n + [Fr(1)]
+        pos.add(tuple(T))
+        for bad, inv, sub in cone(use + [T], n + 1):
+            M = _ints(inv)
+            if not all(v >= 0 for v in M[n]): continue
+            out.append({"blocks": [n + 1], "num": {i: (0, M[i]) for i in range(n)}, "den": [M[n]], "exact": every and not bad,
+                        "open": [tuple(r) in pos for r in sub]})
+    if n >= 1 and all(a is not None or b is not None for a, b in zip(lo, hi)) and any(a is not None and b is not None for a, b in zip(lo, hi)):
+        num, den, opn = {}, [], []
+        for i in range(n):
+            if lo[i] is None: a, b, d = [-Fr(1), hi[i]], None, [Fr(0), Fr(1)]; opn += [is_open(i, hi[i], -1), True]
+            elif hi[i] is None: a, b, d = [Fr(1), lo[i]], None, [Fr(0), Fr(1)]; opn += [is_open(i, lo[i], 1), True]
+            else: a, b, d = [hi[i], lo[i]], None, [Fr(1), Fr(1)]; opn += [is_open(i, lo[i], 1), is_open(i, hi[i], -1)]
+            M = _ints([a, d]); num[i] = (i, M[0]); den.append(M[1])
+        out.append({"blocks": [2] * n, "num": num, "den": den, "exact": every and len(single) == len(rows), "open": opn})
+    out.sort(key=lambda g: not g["exact"])
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ search
+def _mul(p, q):
+    r = {}
+    for a, c in p.items():
+        for b, d in q.items():
+            k = tuple(x + y for x, y in zip(a, b)); r[k] = r.get(k, 0) + c * d
+    return {k: v for k, v in r.items() if v}
+
+def _pull_back(terms, reg):
+    """F(u) = P(x(u)) * (denominators): an integer form, homogeneous of degree deg[b] in block b."""
+    N = sum(reg["blocks"]); off = [sum(reg["blocks"][:b]) for b in range(len(reg["blocks"]))]
+    def form(b, row):
+        return {tuple(int(k == off[b] + j) for k in range(N)): v for j, v in enumerate(row) if v}
+    one = {(0,) * N: 1}; pows = {}
+    def power(key, base, e):
+        got = pows.setdefault(key, [one])
+        while len(got) <= e: got.append(_mul(got[-1], base))
+        return got[e]
+    nums = {i: form(b, r) for i, (b, r) in reg["num"].items()}
+    dens = [form(b, r) if r else None for b, r in enumerate(reg["den"])]
+    inb = [[i for i, (b, _r) in reg["num"].items() if b == k] for k in range(len(reg["blocks"]))]
+    deg = [max(sum(m[i] for i in I) for m, _c in terms) for I in inb]
+    F = {}
+    for m, c in terms:
+        t = {(0,) * N: c}
+        for i, e in enumerate(m):
+            if e: t = _mul(t, power(("n", i), nums[i], e))
+        for b, d in enumerate(dens):
+            k = deg[b] - sum(m[i] for i in inb[b])
+            if k:
+                if d is None: return None, None
+                t = _mul(t, power(("d", b), d, k))
+        for k, v in t.items(): F[k] = F.get(k, 0) + v
+    F = {k: v for k, v in F.items() if v}
+    return F, deg
+
+def _shift(F, i, j):
+    """x_i -> x_i + x_j (the half x_i >= x_j, x_i = x_j + d)."""
+    out = {}
+    for m, c in F.items():
+        e = m[i]
+        if not e:
+            out[m] = out.get(m, 0) + c; continue
+        L = list(m); f = m[j]
+        for k in range(e + 1):
+            L[i] = e - k; L[j] = f + k
+            t = tuple(L); out[t] = out.get(t, 0) + c * math.comb(e, k)
+    return {k: v for k, v in out.items() if v}
+
+def _search(F, reg, deg, deadline, max_leaves, rule=0):
+    """Tree: ("leaf", F) or (i, j, tree for x_i >= x_j, tree for x_j >= x_i). Returns ("proof", tree, leaves),
+    ("negative", path, vertex) or None (a cap)."""
+    N = sum(reg["blocks"]); pairs = []; o = 0
+    for b in reg["blocks"]:
+        pairs += list(itertools.combinations(range(o, o + b), 2)); o += b
+    verts = []; o = 0; choice = []
+    for b in reg["blocks"]: choice.append(range(o, o + b)); o += b
+    for pick in itertools.product(*choice):
+        m = [0] * N
+        for b, i in enumerate(pick): m[i] = deg[b]
+        verts.append((tuple(m), pick))
+    leaves = [0]; fact = [math.factorial(k) for k in range(max(deg) + 1)]
+    class Cap(Exception): pass
+    class Neg(Exception): pass
+    def go(F, depth, path):
+        neg = [(m, c) for m, c in F.items() if c < 0]
+        if not neg:
+            leaves[0] += 1; return ("leaf", F)
+        for m, pick in verts:
+            if F.get(m, 0) < 0: raise Neg(path, pick)
+        if depth >= MAX_DEPTH or leaves[0] + 1 >= max_leaves or len(F) > MAX_TERMS or time.perf_counter() > deadline: raise Cap()
+        # cut the pair of variables that carries the most negative weight; the weight of a coefficient is its Bernstein
+        # coefficient (coefficient / multinomial), so large multinomials don't mislead the choice. Rule 1, tried when rule 0
+        # hits a cap, goes by the size of the exponents and prefers terms on an edge (only a cut of that edge repairs them)
+        score = {}
+        for m, c in neg:
+            w = -c
+            if rule: w = (1 + math.log2(w)) * (8 if sum(1 for e in m if e) <= len(deg) + 1 else 1)
+            else:
+                for e in m: w *= fact[e]
+            for i, j in pairs:
+                if m[i] and m[j]: score[(i, j)] = score.get((i, j), 0) + (w * m[i] * m[j] if rule else w)
+        if not score: raise Cap()
+        i, j = max(score, key=lambda p: (score[p], -p[0], -p[1]))
+        return (i, j, go(_shift(F, i, j), depth + 1, path + [(i, j)]), go(_shift(F, j, i), depth + 1, path + [(j, i)]))
+    try:
+        T = go(F, 0, [])
+    except Cap: return None
+    except Neg as e: return ("negative", e.args[0], e.args[1])
+    return ("proof", T, leaves[0])
+
+
+# ------------------------------------------------------------------------------------------------ independent check
+def _matrix(path, N):
+    """Columns: where the unit vectors of the piece go. x_i -> x_i + x_j means column j += column i."""
+    cols = [[int(r == c) for r in range(N)] for c in range(N)]
+    for i, j in path: cols[j] = [a + b for a, b in zip(cols[j], cols[i])]
+    return cols
+
+def check(terms, reg, tree, deadline=None, want_strict=False):
+    """Re-check a certificate from the ORIGINAL polynomial: (1) the tree cuts a block into x_i >= x_j and x_j >= x_i
+    each time, so the leaves cover everything; (2) each leaf form equals the original polynomial on its piece (both
+    sides at one big-integer point that separates all coefficients); (3) no leaf coefficient is negative.
+    Returns (number of leaves, strict) or None; strict (only looked at when want_strict): F > 0 on the whole region. For that, each
+    set S of piece variables that can be the non-zero ones at a point of the region needs a positive term inside S."""
+    blocks = reg["blocks"]; N = sum(blocks); which = [b for b, k in enumerate(blocks) for _ in range(k)]
+    start = [sum(blocks[:b]) for b in range(len(blocks))]
+    inb = [[i for i in reg["num"] if reg["num"][i][0] == b] for b in range(len(blocks))]
+    deg = [max(sum(m[i] for i in I) for m, _c in terms) for I in inb]
+    if any(d is not None and min(d) < 0 for d in reg["den"]): return None
+    count, strict = 0, want_strict
+    keep = [k for k in range(N) if k not in start]            # one variable of each block is set to 1
+    stack = [(tree, [])]
+    while stack:
+        node, path = stack.pop()
+        if deadline and time.perf_counter() > deadline: return None
+        if node[0] != "leaf":
+            i, j, A, B = node
+            if not (0 <= i < N and 0 <= j < N and i != j and which[i] == which[j]): return None
+            stack.append((A, path + [(i, j)])); stack.append((B, path + [(j, i)])); continue
+        Q = node[1]; count += 1
+        for m, c in Q.items():
+            if c < 0 or len(m) != N or min(m) < 0: return None
+            for b, k in enumerate(blocks):
+                if sum(m[start[b]:start[b] + k]) != deg[b]: return None
+        cols = _matrix(path, N)
+        def value(z, absolute):
+            y = [sum(cols[c][r] * z[c] for c in range(N)) for r in range(N)]
+            f = abs if absolute else (lambda v: v)
+            def lin(b, row): return sum(f(a) * y[start[b] + q] for q, a in enumerate(row))
+            xs = {i: lin(b, row) for i, (b, row) in reg["num"].items()}
+            ds = [None if d is None else lin(b, d) for b, d in enumerate(reg["den"])]
+            tot = 0
+            for m, c in terms:
+                t = f(c)
+                for i, e in enumerate(m):
+                    if e: t *= xs[i] ** e
+                for b in range(len(blocks)):
+                    k = deg[b] - sum(m[i] for i in inb[b])
+                    if k:
+                        if ds[b] is None: return None
+                        t *= ds[b] ** k
+                tot += t
+            return tot
+        bound = value([1] * N, True)
+        if bound is None: return None
+        bits = (2 * (bound + max(Q.values(), default=0)) + 1).bit_length() + 1
+        z = [1] * N; expo = [0] * N; w = 1
+        for k in keep:
+            expo[k] = w; z[k] = 1 << (bits * w); w *= max(deg) + 1
+        if value(z, False) != sum(c << (bits * sum(e * x for e, x in zip(m, expo))) for m, c in Q.items()): return None
+        if strict:
+            supp = {frozenset(k for k in range(N) if m[k]) for m, c in Q.items() if c > 0}
+            for k in range(1, 2 ** N):
+                S = frozenset(c for c in range(N) if k >> c & 1)
+                if any(not S & set(range(q, q + w_)) for q, w_ in zip(start, blocks)): continue
+                if any(o and not any(cols[c][r] for c in S) for r, o in enumerate(reg["open"])): continue
+                if not any(t <= S for t in supp): strict = False; break
+    return count, strict
+
+
+# ------------------------------------------------------------------------------------------------ front end
+def _point(reg, path, pick, terms, syms, positive):
+    """The exact point of a negative vertex; moved slightly inside when a variable has to be > 0."""
+    N = sum(reg["blocks"]); cols = _matrix(path, N); start = [sum(reg["blocks"][:b]) for b in range(len(reg["blocks"]))]
+    base = [sum(cols[i][r] for i in pick) for r in range(N)]; inner = [sum(c[r] for c in cols) for r in range(N)]
+    for k in [None] + list(range(3, 200, 4)):
+        y = [Fr(v) for v in base] if k is None else [v + Fr(w, 2 ** k) for v, w in zip(base, inner)]
+        def lin(b, row): return sum(a * y[start[b] + q] for q, a in enumerate(row))
+        ds = [Fr(1) if d is None else lin(b, d) for b, d in enumerate(reg["den"])]
+        if any(d <= 0 for d in ds): continue
+        x = [Fr(lin(b, row)) / ds[b] for _i, (b, row) in sorted(reg["num"].items())]
+        if any(p and v <= 0 for p, v in zip(positive, x)): continue
+        if sum(c * math.prod(v ** e for v, e in zip(x, m) if e) for m, c in terms) < 0:
+            return {s: sp.Rational(v.numerator, v.denominator) for s, v in zip(syms, x)}
+    return None
+
+def _factors(P, syms):
+    """Drop factors that cannot change the sign (even powers; polynomials with only non-negative coefficients when all
+    variables are non-negative). Returns (rest, dropped)."""
+    nonneg = all(s.is_positive or s.is_nonnegative for s in syms)
+    try: c, fs = sp.factor_list(P)
+    except Exception: return P, []
+    rest, dropped = sp.Poly(sp.sign(c), *syms, domain="QQ"), []
+    for f, e in fs:
+        if e >= 2: dropped.append((f.as_expr(), e - e % 2))
+        if e % 2:
+            if nonneg and (all(a > 0 for a in f.coeffs()) or all(a < 0 for a in f.coeffs())):
+                dropped.append((f.as_expr(), 1))
+                if f.coeffs()[0] < 0: rest = -rest
+            else: rest = rest * f
+    return rest, dropped
+
+def _text(reg, res, terms, syms, dropped, tree):
+    names = [str(s) for s in syms]; N = sum(reg["blocks"]); leaves = res[0]
+    P = sum(sp.Integer(c) * sp.prod([s ** e for s, e in zip(syms, m)]) for m, c in terms)
+    out = ["It is enough to show P >= 0 for P = %s." % sp.sstr(P)]
+    if dropped: out.append("(Factors that are never negative were left out: %s.)" % ", ".join("(%s)^%d" % (sp.sstr(f), e) if e > 1 else sp.sstr(f) for f, e in dropped))
+    box = len(reg["blocks"]) > 1 or (len(syms) == 1 and reg["den"][0])
+    us = sp.symbols("u1:%d" % (N + 1), nonnegative=True); start = [sum(reg["blocks"][:b]) for b in range(len(reg["blocks"]))]
+    def lin(b, row): return sum(a * us[start[b] + q] for q, a in enumerate(row))
+    par = ["%s = %s" % (names[i], sp.sstr(lin(b, r) / lin(b, reg["den"][b]) if reg["den"][b] else lin(b, r))) for i, (b, r) in sorted(reg["num"].items())]
+    out.append("Write %s with all u >= 0; every point of the region has this form. After multiplying by the positive denominators P becomes a polynomial in the u's." % ", ".join(par))
+    if leaves == 1: out.append("All its coefficients are non-negative, so P >= 0.")
+    else:
+        out.append("Cut into %d cases by comparing two variables at a time (if ui >= uj put ui = uj + d with d >= 0, and so on): in every case all coefficients are non-negative, so P >= 0." % leaves)
+        if leaves <= 8:
+            cases = []
+            def walk(t, path):
+                if t[0] == "leaf":
+                    cols = _matrix(path, N); d = sp.symbols("d1:%d" % (N + 1), nonnegative=True)
+                    cases.append(", ".join("u%d = %s" % (r + 1, sp.sstr(sum(cols[c][r] * d[c] for c in range(N)))) for r in range(N)))
+                else: walk(t[2], path + [(t[0], t[1])]); walk(t[3], path + [(t[1], t[0])])
+            walk(tree, [])
+            out.append("The cases (all d >= 0): " + " | ".join(cases) + ".")
+    return " ".join(out), ("bernstein" if box else "difference_substitution")
+
+def prove(num, syms, cons=(), deadline=None, max_leaves=MAX_LEAVES, strict=False):
+    """num >= 0 (> 0 when strict) for all syms in the region given by their signs and cons [(expr, op) meaning expr op 0].
+    Constraints that are not linear are left out: that can only make the region larger, so a proof stays a proof;
+    a counterexample is only reported when the region is described exactly."""
+    deadline = deadline or time.perf_counter() + 2.0
+    syms = list(syms)
+    if not syms or len(syms) > 5: return None
+    try: P = sp.Poly(num, *syms, domain="QQ")
+    except Exception: return None
+    if P.is_zero or P.total_degree() == 0 or P.total_degree() > 40 or len(P.terms()) > 400: return None
+    dropped = []
+    if not strict and P.total_degree() <= 24: P, dropped = _factors(P, syms)
+    if P.total_degree() == 0: return None                    # constant sign: the cheap certificates do that
+    P = P.clear_denoms(convert=True)[1]
+    terms = [(m, int(c)) for m, c in P.terms()]
+    regs = regions(syms, [c for c in cons if c[1] != "=="], P.is_homogeneous)
+    if any(op == "==" or op == "!=" for _e, op in cons):
+        for g in regs: g["exact"] = False
+    for k, reg in enumerate(regs):
+        if time.perf_counter() > deadline: return None
+        F, deg = _pull_back(terms, reg)
+        if not F: continue
+        end = deadline if k == len(regs) - 1 else time.perf_counter() + (deadline - time.perf_counter()) / 2
+        got = None
+        for rule in (0, 1):
+            if not got: got = _search(F, reg, deg, time.perf_counter() + 0.4 * (end - time.perf_counter()), max_leaves, rule)
+        if not got: continue
+        if got[0] == "negative":
+            if not reg["exact"]: continue
+            pt = _point(reg, got[1], got[2], terms, syms, [bool(s.is_positive) for s in syms])
+            if pt: return {"status": "false", "point": pt}
+            continue
+        res = check(terms, reg, got[1], deadline, strict)
+        if res is None or res[0] != got[2] or (strict and not res[1]): continue
+        text, kind = _text(reg, res, terms, syms, dropped, got[1])
+        return {"status": "proven", "certificate": kind, "leaves": res[0], "strict": res[1], "text": text,
+                "terms": terms, "region": reg, "tree": got[1]}
     return None
 </script>
 <script type="text/plain" data-pyfile="theorem_kb.py">
@@ -14584,6 +15006,8 @@ def retrieve_candidates(gL, op, gR, raw_pair=None):
         for ct in _get_bucket(bkt_a):
             if ct.id not in seen_ids and _compat(sig_a, ct.sig):
                 out.append(ct)
+    if op in (">", "<"):          # a theorem that concludes >= does not prove a strict goal (equality may occur)
+        out = [ct for ct in out if ct.concl[0] != "ineq" or ct.concl[3]]
     # Prefer entries whose conclusion matches degree, variable count, and radical structure closely
     gdeg = sig["degree"]
     def _cand_key(ct):
@@ -16284,7 +16708,7 @@ def _sos_text(cert, W, syms, positive, mult):
     sub = (", with " + ", ".join("%s = %s^2" % (s, w) for s, w in zip(syms, W))) if positive and not plain else ""
     return "$" + lhs + " = " + terms + (" + \\dots" if len(cert) > 12 else "") + "$" + sub
 
-def _cert_univariate(num, den, s, lo_strict, cons):
+def _cert_univariate(num, den, s, lo_strict, cons, strict=False):
     """One variable: a polynomial with no real root of odd multiplicity inside the domain, and of the right
     sign at one point, keeps that sign there (exact real-root isolation)."""
     P = sp.Poly(sp.expand(num), s)
@@ -16293,6 +16717,8 @@ def _cert_univariate(num, den, s, lo_strict, cons):
     if iv is None: return False
     lo, hi = iv
     roots = [r for r in sq.real_roots() if (lo is None or r > lo) and (hi is None or r < hi)]
+    if strict and (roots or (lo is not None and P.eval(lo) == 0 and not (s.is_positive and lo == 0)) or (hi is not None and P.eval(hi) == 0)):
+        return False                     # > 0 needs no root at all (an open end with a root is left undecided)
     for r in roots:
         # every root inside must have even multiplicity in P
         m = 0; Q = P
@@ -16585,7 +17011,7 @@ def _fc_cacheable(out):
     and the proof bank already re-checks and caches its entries itself."""
     if out.get("engine_proof") or out.get("solution") or out.get("bank"):
         return False
-    return str(out.get("certificate") or "") not in ("proof_bank", "sos_radical", "interval")
+    return str(out.get("certificate") or "") not in ("proof_bank", "sos_radical", "interval", "difference_substitution", "bernstein", "power_weights")
 _FC = None
 def _fact_cache():
     global _FC
@@ -16683,14 +17109,128 @@ def _termwise(task, R, syms_d, f, cons, t_end):
             return False
         return R2.out.get("status") == "proven"
     res = _TW.one_radical(f, cons, sub, deadline)
+    if not res and depth == 0:                # quick to see that it doesn't apply, so before the numeric search for a slope
+        res = _power_weights(f, cons, list(syms_d.values()), sub, deadline)
     if not res and depth == 0:
         res = _TW.termwise(f, list(syms_d.values()), cons, sub, deadline)
     if not res:
         R.method("radical isolation / termwise bounds", "no", t0); return
-    name = {"termwise": "termwise bounds (tangent / secant line trick)", "radical_isolation": "one radical isolated"}[res["kind"]]
+    name = {"power_weights": "termwise bounds by a share of a power sum", "termwise": "termwise bounds (tangent / secant line trick)", "radical_isolation": "one radical isolated"}[res["kind"]]
     R.method(name, "proved", t0)
     R.set(status="proven", certificate=res["kind"], evidence=name + ", every step checked exactly",
           engine_proof={"en": res["text"], "kind": res["kind"]})
+
+# ---------------------------------------------------------------- exact subdivision of polynomial inequalities (step E3)
+DS_SECONDS = 1.0          # native: 0.01-0.1 s when it works; the cap is for the ones where it doesn't
+DS_WRITE_CASES, DS_WRITE_CHARS = 8, 2500
+_DS = None
+def _diffsub():
+    global _DS
+    if _DS is None:
+        try:
+            import diffsub as _m; _DS = _m
+        except Exception:
+            _DS = False
+    return _DS or None
+
+PRODUCT_SUBS = (("x*y/z^2", lambda x, y, z: (y * z / x ** 2, z * x / y ** 2, x * y / z ** 2)),
+                ("x/y", lambda x, y, z: (x / y, y / z, z / x)),
+                ("x^2/(y*z)", lambda x, y, z: (x ** 2 / (y * z), y ** 2 / (z * x), z ** 2 / (x * y))))
+
+def _product_subs(f, cons, syms):
+    """abc = k^3 (the only condition, three positive variables): f with a = k*yz/x^2 etc., a = k*x/y etc., a = k*x^2/(yz) etc.;
+    each reaches every triple with that product. Yields (new f, new variables, the substitution as text)."""
+    if len(cons) != 1 or cons[0][1] != "==" or len(syms) != 3 or not all(s.is_positive for s in syms): return
+    try: P = sp.Poly(sp.expand(cons[0][0]), *syms)
+    except Exception: return
+    c1, c0 = P.coeff_monomial((1, 1, 1)), P.coeff_monomial(1)
+    if len(P.terms()) != 2 or c1 == 0 or c0 == 0: return
+    k = sp.root(-c0 / c1, 3)
+    if not k.is_Rational or k <= 0: return
+    v = sp.symbols("x y z", positive=True)
+    for _name, fn in PRODUCT_SUBS:
+        sub = {s: k * e for s, e in zip(syms, fn(*v))}
+        yield f.subs(sub, simultaneous=True), list(v), ", ".join("%s = %s" % (s, sp.sstr(e)) for s, e in sub.items())
+
+def _subdivide(g, free, rest, f, cons, syms, strict, deadline):
+    """g >= 0 (g > 0 when strict) by difference substitution / Bernstein subdivision (diffsub.py), directly or after the
+    substitutions for abc = k^3. Returns ("proven", certificate, text, number of cases) | ("false", {symbol: Rational}) | None."""
+    D = _diffsub()
+    if not D: return None
+    def one(h, vs, cs, dl):
+        num, den = sp.fraction(sp.together(h))
+        num, den = sp.expand(num), sp.expand(den)
+        if not num.is_polynomial(*vs) or not den.is_polynomial(*vs): return None
+        note = ""
+        if not (den.is_positive or (all(s.is_positive for s in vs) and all(c > 0 for c in sp.Poly(den, *vs).coeffs()))):
+            r = D.prove(-den, vs, cs, dl, 200, strict=True) if den.is_polynomial(*vs) else None
+            if r and r["status"] == "proven": num = -num
+            else:
+                r = D.prove(den, vs, cs, dl, 200, strict=True)
+                if not (r and r["status"] == "proven"):
+                    num = sp.expand(num * den); note = " (numerator times denominator, which has the sign of the fraction)"
+        r = D.prove(num, vs, cs, dl, strict=strict)
+        if r and r["status"] == "proven": r["text"] = "Clear denominators" + note + ". " + r["text"]
+        return r
+    r = one(g, list(free), list(rest), deadline)
+    if r and r["status"] == "false":
+        pt = r["point"]
+        if all(bool(sp.Rel(e.subs(pt), 0, op)) for e, op in rest) and sp.nsimplify(g.subs(pt)) < 0: return ("false", pt)
+        r = None
+    if r: return ("proven", r["certificate"], r["text"], r["leaves"])
+    for h, vs, text in _product_subs(f, cons, syms):
+        if time.perf_counter() > deadline: return None
+        r = one(h, vs, [], deadline)
+        if r and r["status"] == "proven":
+            return ("proven", r["certificate"], "Because of the condition on the product we may substitute %s with x, y, z > 0. " % text + r["text"], r["leaves"])
+    return None
+
+DS_NAMES = {"difference_substitution": "successive difference substitution", "bernstein": "Bernstein form with subdivision"}
+def _set_subdivision(R, res, t0):
+    _st, cert, text, cases = res
+    R.method(DS_NAMES[cert], "proved", t0)
+    R.set(status="proven", certificate=cert, evidence=DS_NAMES[cert] + ": %s; exact, and the certificate was checked again" % ("all coefficients are non-negative" if cases == 1 else "%d cases, in each of them all coefficients are non-negative" % cases))
+    # a proof of a few cases can be written out by a person and goes into the prompts that write the solution; a long one
+    # stays a certificate (like the Buffalo Way), so nobody is asked to write twenty cases
+    if cases <= DS_WRITE_CASES and len(text) <= DS_WRITE_CHARS: R.set(engine_proof={"en": text, "kind": cert})
+    else: R.set(certificate_text=text[:6000])
+
+def _equal_point(g, free, rest, arg, rngs, explicit):
+    """An exact point of the region where g = 0: it refutes a strict inequality. Only simple rational points are tried."""
+    from fractions import Fraction as Fr
+    cands = [[Fr(1)] * len(free), [Fr(0)] * len(free)]
+    if arg is not None:
+        vecs = [list(arg)] + [[v / arg[i] for v in arg] for i in range(len(arg)) if abs(arg[i]) > 1e-6]
+        cands = [[Fr(float(v)).limit_denominator(d) for v in vec] for vec in vecs for d in (1, 2, 12, 60)] + cands
+    seen = set()
+    for c in cands:
+        if tuple(c) in seen or not all(_in_domain(s, float(v), rngs, explicit) for s, v in zip(free, c)): continue
+        seen.add(tuple(c))
+        pt = {s: sp.Rational(v.numerator, v.denominator) for s, v in zip(free, c)}
+        v = _evalf(g, pt, 40)
+        if v is None or abs(v) > 1e-25 or not _constraints_ok(rest, pt): continue
+        if _is_zero_exact(g.subs(pt), 1.0): return pt
+    return None
+
+def _power_weights(f, cons, syms, sub, deadline):
+    if not cons: return _TW.power_weights(f, syms, sub, deadline)
+    for h, vs, text in _product_subs(f, cons, syms):         # abc = k^3: homogeneous after the substitution
+        if time.perf_counter() > deadline: return None
+        def sub2(expr, givens, dl):                          # the new variables x, y, z are positive
+            T = {"kind": "prove", "vars": ["%s:positive" % v for v in vs], "goal": sp.sstr(expr) + " >= 0",
+                 "given": [sp.sstr(ge) + " " + op_ + " 0" for ge, op_ in givens], "_tw": 1}
+            left = dl - time.perf_counter()
+            if left < 0.3: return False
+            R2 = Result(T)
+            try: prove(T, R2, min(left, TW_SUB_SECONDS))
+            except Deadline: raise
+            except Exception: return False
+            return R2.out.get("status") == "proven"
+        res = _TW.power_weights(sp.powdenest(h, force=True), vs, sub2, deadline)
+        if res:
+            res["text"] = "Because of the condition on the product we may substitute %s with x, y, z > 0. " % text + res["text"]
+            return res
+    return None
 
 # ---------------------------------------------------------------- escalation (2.13.0)
 # Before the research loop reports a gap as open it hands the claim back with task["escalate"] = the strategies to
@@ -16852,6 +17392,17 @@ def prove(task, R, budget_s):
             R.set(status="false", answer_latex="\\text{counterexample}")
             _explain_counterexample(task, R, loc, g, free, elim, rest, rngs, Fg, cons_f, [float(pt[s_]) for s_ in free], t_end)
             return
+    explicit = isinstance(task.get("range"), dict) and bool(task.get("range"))
+    if strict and mn is not None and abs(mn) < 1e-6:
+        # a strict inequality whose two sides are EQUAL somewhere is false: look for that point exactly
+        pt = attempt(lambda: _equal_point(g, free, rest, arg, rngs, explicit), 1.5, None)
+        if pt:
+            for s_, val in elim.items(): pt[s_] = sp.nsimplify(sp.sympify(val).subs(pt))
+            R.method("exact equality point", "counterexample", t0)
+            R.set(status="false", min=0.0, answer_latex="\\text{counterexample}", argmin={str(s_): float(v_) for s_, v_ in pt.items()},
+                  counterexample={str(s_): _latex(v_) for s_, v_ in pt.items()},
+                  evidence="the strict inequality fails at %s: both sides are equal there (exact point)" % ", ".join("%s = %s" % (s_, sp.sstr(v_)) for s_, v_ in pt.items()))
+            return
     if mn is not None and strict and abs(mn) < 1e-9:
         R.note("the difference reaches 0 numerically: the strict inequality may fail at the equality point")
     equality = mn is not None and abs(mn) < 1e-7
@@ -16863,6 +17414,22 @@ def prove(task, R, budget_s):
         if R.out["status"] == "false": return
     if equality and not quick and not task.get("step") and 1 <= len(free) <= 4 and time.perf_counter() < t_end - 1.0:
         attempt(lambda: _tightness(R, task, loc, f, free, elim, Fg, cons_f, argd, arg), 1.5, None)
+    # --- exact subdivision (difference substitution / Bernstein): 0.01-0.1 s when it applies. A classical certificate below
+    # is easier to read, so it is still tried, but briefly when the proof is already there
+    ds = None
+    if time.perf_counter() < t_end - 0.5 and 1 <= len(free) <= 4 and g.is_rational_function(*free):
+        t0 = time.perf_counter()
+        ds = attempt(lambda: _subdivide(g, free, rest, f, cons, syms, strict, min(t_end - 0.3, time.perf_counter() + DS_SECONDS)), min(DS_SECONDS + 0.3, t_end - time.perf_counter() - 0.2), None)
+        if ds and ds[0] == "false":
+            pt = dict(ds[1])
+            if all(_in_domain(s_, float(v_), rngs, explicit) for s_, v_ in pt.items()):
+                for s_, val in elim.items(): pt[s_] = sp.nsimplify(sp.sympify(val).subs(pt))
+                R.method("exact subdivision", "counterexample", t0)
+                R.set(status="false", answer_latex="\\text{counterexample}", argmin={str(s_): float(v_) for s_, v_ in pt.items()},
+                      counterexample={str(s_): _latex(v_) for s_, v_ in pt.items()},
+                      evidence="the inequality fails at %s (exact point, found by subdivision; exact arithmetic)" % ", ".join("%s = %s" % (s_, sp.sstr(v_)) for s_, v_ in pt.items()))
+                return
+            ds = None
     # --- certificates, cheapest first
     def denom_sign_ok(den):
         if den.is_positive: return True
@@ -16885,17 +17452,18 @@ def prove(task, R, budget_s):
         if len(free) == 1:
             s = free[0]
             if True:
-                if _cert_univariate(num, den, s, 0 if (s.is_positive or s.is_nonnegative) else None, rest):
+                if _cert_univariate(num, den, s, 0 if (s.is_positive or s.is_nonnegative) else None, rest, strict):
                     return "sturm", "one variable: the numerator has no real root of odd multiplicity in the domain (Sturm count) and is positive at a test point"
-        if not rest and len(free) <= 4 and time.perf_counter() < t_end - 0.5:
-            sres = attempt(_try_sos, max(0.5, min(6.0, (t_end - time.perf_counter()) * 0.5)), None, num, free, allpos, time.perf_counter() + max(0.5, min(6.0, (t_end - time.perf_counter()) * 0.5)))
+        if not rest and len(free) <= 4 and time.perf_counter() < t_end - 0.5 and not (ds and sp.Poly(num, *free).total_degree() > 6):
+            cap_s = max(0.5, min(1.0 if ds else 6.0, (t_end - time.perf_counter()) * 0.5))
+            sres = attempt(_try_sos, cap_s, None, num, free, allpos, time.perf_counter() + cap_s)
             if sres:
                 cert, W, mult = sres
                 R.set(sos=_sos_text(cert, W, free, allpos, mult))
                 return "sos", "sum of squares (SOS), checked exactly: after clearing positive denominators the numerator P satisfies " + _sos_text(cert, W, free, allpos, mult)
         if allpos and len(free) <= 4 and _cert_buffalo(num, free):
             return "buffalo_way", "Buffalo Way: for every ordering of the variables, writing each as the smaller plus a non-negative gap gives only non-negative coefficients"
-        if allpos and len(free) <= 4 and time.perf_counter() < t_end - 0.5:
+        if allpos and not ds and len(free) <= 4 and time.perf_counter() < t_end - 0.5:
             am = attempt(lambda: _ineq_lib().cert_amgm(num, list(free), time.perf_counter() + min(4.0, (t_end - time.perf_counter()) * 0.3)), max(0.5, min(5.0, (t_end - time.perf_counter()) * 0.35)), None)
             if am:
                 return "buffalo_amgm", "Buffalo Way + weighted AM-GM (exact rational weights): " + am
@@ -16942,16 +17510,41 @@ def prove(task, R, budget_s):
                         if _cert_buffalo(hn, abc):
                             return "buffalo_way", "substituting %s (allowed because the product is %s), the Buffalo Way gives only non-negative coefficients" % (", ".join("%s = %s" % (k, sp.sstr(v)) for k, v in sub.items()), sp.sstr(k_))
         return None, "no certificate found among: positive coefficients, Sturm (one variable), Buffalo Way, homogenising with the constraint, the substitution for a product constraint"
-    t0 = time.perf_counter()
+    t0 = time.perf_counter(); weak = None
     if time.perf_counter() < t_end - 0.3:
-        v, st = timed(certs, max(0.5, t_end - time.perf_counter()))
+        v, st = timed(certs, max(0.5, min(2.5, t_end - time.perf_counter()) if ds else t_end - time.perf_counter()))
         if v is None:
             R.method("certificates", st, t0)
         else:
             name, msg = v
             R.method("certificates", "proved" if name else "none", t0, msg)
             if name and (mn is None or mn > -1e-7):
-                R.set(status="proven", certificate=name, evidence=msg)
+                # these certificates show >= 0. For a strict goal that is not enough: positive coefficients with positive
+                # variables and the Sturm test (asked for no root at all) do show > 0, the others need the strict subdivision
+                if not strict or name == "sturm" or (name == "positive_coefficients" and all(s_.is_positive for s_ in syms)):
+                    R.set(status="proven", certificate=name, evidence=msg)
+                elif not ds:
+                    weak = (name, msg)
+    if ds and R.out["status"] != "proven":
+        _set_subdivision(R, ds, t0)
+    if weak and R.out["status"] != "proven" and time.perf_counter() < t_end - 0.5:
+        # strict goal: leave a margin. num - d*S >= 0 with d > 0 and S > 0 everywhere shows num > 0
+        def margin():
+            num, den = sp.fraction(sp.together(g)); num = sp.expand(num)
+            if not denom_sign_ok(den): num = sp.expand(num * den)
+            allpos = all(s_.is_positive for s_ in free); P = sp.Poly(num, *free); deg_ = P.total_degree()
+            if rest or (P.is_homogeneous and not (allpos and deg_ > 0)): return None
+            S = sum(s_ ** deg_ for s_ in free) if P.is_homogeneous else sp.Integer(1)
+            for d_ in (sp.Rational(1, 10), sp.Rational(1, 1000)):
+                Q = sp.expand(num - d_ * S)
+                if allpos and _cert_buffalo(Q, free): return d_, S, "Buffalo Way"
+                if attempt(_try_sos, 1.0, None, Q, free, allpos, time.perf_counter() + 1.0): return d_, S, "sum of squares"
+            return None
+        mg = attempt(margin, min(3.0, max(0.5, t_end - time.perf_counter() - 0.3)), None)
+        if mg:
+            R.set(status="proven", certificate="strict_margin", evidence="after clearing denominators the difference stays >= 0 when %s*(%s) > 0 is subtracted from it (%s, exact), so it is > 0" % (mg[0], sp.sstr(mg[1]), mg[2]))
+    if weak and R.out["status"] != "proven":
+        R.note("with >= instead of > it is proved exactly (%s: %s); that the two sides are never equal was only checked numerically" % weak)
     # one radical isolated and raised to its power; bounds term by term (tangent / secant line trick) (2.18.0)
     if R.out["status"] == "holds_numerically" and not quick and not strict and int(task.get("_tw") or 0) < 2 \
             and time.perf_counter() < t_end - 0.8 and _has_radical(f):
@@ -16975,8 +17568,11 @@ def prove(task, R, budget_s):
                 R.method("theorem KB", "proved", t0, res["theorem_name"])
         t0 = time.perf_counter()
         attempt(_try_kb, min(0.6, max(0.3, t_end - time.perf_counter() - 0.3)), None)
-    if R.out["status"] == "holds_numerically" and not quick and not rest and not elim and time.perf_counter() < t_end - 1.0:
+    if R.out["status"] == "holds_numerically" and not quick and not strict and not rest and not elim and time.perf_counter() < t_end - 1.0:
+        # not for strict goals: the last step of a chain only shows >=
         attempt(lambda: _lemma_search(task, R, loc, free, rngs, argd, rnd, t_end), max(0.5, t_end - time.perf_counter() - 0.3), None)
+    if strict and R.out["status"] == "proven" and R.out.get("notes"):       # the early warning is settled
+        R.out["notes"] = [n_ for n_ in R.out["notes"] if not n_.startswith("the difference reaches 0 numerically")]
     # SOS-Schur hint for three symmetric variables: report the Schur-like decomposition test numerically
     if R.out["status"] != "proven" and len(free) == 3 and equality:
         R.note("equality at %s: try SOS / Schur / tangent-line around that point" % ", ".join("%s=%.4g" % kv for kv in argd.items()))
@@ -28061,7 +28657,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   // keep going), a stalled file is retried, and finished files are kept in the browser's Cache Storage so
   // later visits load from disk. A second worker is opened only when files come from that cache.
   const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "exact_check.py", "lemmas.py", "aux_model.py", "aux_model_data.py", "theorems.py", "ag_runner.py"];
-  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "proof_bank_data.py", "proof_bank.py", "sos_radical.py", "ivproof.py", "fact_cache.py", "theorem_kb.py", "termwise.py", "solver.py", "variants.py"];
+  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "proof_bank_data.py", "proof_bank.py", "sos_radical.py", "ivproof.py", "fact_cache.py", "theorem_kb.py", "termwise.py", "diffsub.py", "solver.py", "variants.py"];
   const ENGINE_MB = { geo: 28, alg: 18 };       // approximate download for each stage (first visit only, uncompressed)
   const STALL_MS = 90000;                        // no bytes and no step for this long → give up and report it
   const ENGINE_WORKER_SRC = [
@@ -32526,7 +33122,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   // Vietnamese for the notes under each checked step. Notes come from the geometry step check (JS) and from
   // solver.py (evidence, certificate messages, errors); LaTeX inside them is left alone. Longer patterns first.
-  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way", buffalo_amgm: "Buffalo Way + AM-GM có trọng số (hệ số hữu tỉ chính xác)", lemma_chain: "chuỗi bất đẳng thức có tên (AM-GM, Cauchy–Schwarz, Hölder, …)", theorem_chain: "chuỗi định lý (KB)", proof_bank: "lời giải đã lưu, vừa được kiểm lại", sos_radical: "SOS cho bất đẳng thức chứa căn" };
+  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way", buffalo_amgm: "Buffalo Way + AM-GM có trọng số (hệ số hữu tỉ chính xác)", lemma_chain: "chuỗi bất đẳng thức có tên (AM-GM, Cauchy–Schwarz, Hölder, …)", theorem_chain: "chuỗi định lý (KB)", proof_bank: "lời giải đã lưu, vừa được kiểm lại", sos_radical: "SOS cho bất đẳng thức chứa căn", radical_isolation: "cô lập một căn thức", termwise: "chặn từng hạng tử (tiếp tuyến / cát tuyến)", power_weights: "chặn từng hạng tử theo tỉ lệ lũy thừa", difference_substitution: "thế hiệu liên tiếp (chia trường hợp theo thứ tự)", bernstein: "dạng Bernstein chia nhỏ khoảng", strict_margin: "bất đẳng thức chặt (trừ đi một lượng dương vẫn không âm)" };
   const VI_NOTES = [
     // geometry step check
     [/ \(in the figure written for the check\)/, " (trên hình dựng riêng để kiểm)"],
@@ -32559,6 +33155,15 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     [/using (.+?) = (.+?) to make the inequality homogeneous, every coefficient is non-negative/, "dùng $1 = $2 để thuần nhất hóa bất đẳng thức, mọi hệ số đều không âm"],
     [/substituting (.+?) \(allowed because the product is (.+?)\), the Buffalo Way gives only non-negative coefficients/, "đặt $1 (được vì tích bằng $2), Buffalo Way cho mọi hệ số đều không âm"],
     [/substituting (.+?), every coefficient is non-negative/, "đặt $1, mọi hệ số đều không âm"],
+    [/successive difference substitution: /, "thế hiệu liên tiếp: "], [/Bernstein form with subdivision: /, "dạng Bernstein chia nhỏ khoảng: "],
+    [/(\d+) cases, in each of them all coefficients are non-negative/, "$1 trường hợp, ở mỗi trường hợp mọi hệ số đều không âm"],
+    [/all coefficients are non-negative; exact/, "mọi hệ số đều không âm; exact"], [/; exact, and the certificate was checked again/, "; tính chính xác, chứng chỉ đã được kiểm lại"],
+    [/termwise bounds by a share of a power sum, every step checked exactly/, "chặn từng hạng tử theo tỉ lệ lũy thừa, mọi bước đã kiểm chính xác"],
+    [/termwise bounds \(tangent \/ secant line trick\), every step checked exactly/, "chặn từng hạng tử (tiếp tuyến / cát tuyến), mọi bước đã kiểm chính xác"],
+    [/one radical isolated, every step checked exactly/, "cô lập một căn thức, mọi bước đã kiểm chính xác"],
+    [/after clearing denominators the difference stays >= 0 when (.+) > 0 is subtracted from it \((.+), exact\), so it is > 0/, "sau khi khử mẫu, hiệu trừ đi $1 > 0 vẫn không âm ($2, chính xác), nên hiệu > 0"],
+    [/the strict inequality fails at (.+): both sides are equal there \(exact point\)/, "bất đẳng thức chặt sai tại $1: hai vế bằng nhau ở đó (điểm chính xác)"],
+    [/ \(exact point, found by subdivision; exact arithmetic\)/, " (điểm chính xác, tìm bằng cách chia nhỏ miền)"],
     // solver.py: extremum, identity, inequality
     [/the bound holds by /, "cận đúng nhờ: "], [/ and is attained at /, "; dấu bằng đạt tại "],
     [/the inequality fails at the problem's equality case/, "bất đẳng thức sai tại điểm xảy ra dấu bằng của bài"],
@@ -36574,7 +37179,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
             if (r.certificate === "sos_radical" || r.certificate === "sos") {
               add(vi ? "Phương pháp SOS (tổng bình phương)" : "SOS (Sum of Squares) method", null, vi ? "Rút gọn cách chứng minh bất đẳng thức trong bài này." : "Certifies the inequality in your current problem.", 95);
             }
-            if (r.certificate === "termwise") {
+            if (r.certificate === "termwise" || r.certificate === "power_weights") {
               add(vi ? "Phương pháp tiếp tuyến và chặn từng hạng tử" : "Tangent-line & termwise bounding", "ineq_tangent_sqrt", vi ? "Xử lý gọn bất đẳng thức chứa căn như bài hiện tại." : "Cleanly handles radical inequalities like your current problem.", 94);
             }
           });

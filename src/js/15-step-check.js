@@ -265,7 +265,7 @@
   }
   // Vietnamese for the notes under each checked step. Notes come from the geometry step check (JS) and from
   // solver.py (evidence, certificate messages, errors); LaTeX inside them is left alone. Longer patterns first.
-  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way", buffalo_amgm: "Buffalo Way + AM-GM có trọng số (hệ số hữu tỉ chính xác)", lemma_chain: "chuỗi bất đẳng thức có tên (AM-GM, Cauchy–Schwarz, Hölder, …)", theorem_chain: "chuỗi định lý (KB)", proof_bank: "lời giải đã lưu, vừa được kiểm lại", sos_radical: "SOS cho bất đẳng thức chứa căn" };
+  const VI_CERT = { positive_coefficients: "mọi hệ số đều không âm", sturm: "đếm Sturm (một biến)", sos: "tổng bình phương (SOS)", buffalo_way: "Buffalo Way", buffalo_amgm: "Buffalo Way + AM-GM có trọng số (hệ số hữu tỉ chính xác)", lemma_chain: "chuỗi bất đẳng thức có tên (AM-GM, Cauchy–Schwarz, Hölder, …)", theorem_chain: "chuỗi định lý (KB)", proof_bank: "lời giải đã lưu, vừa được kiểm lại", sos_radical: "SOS cho bất đẳng thức chứa căn", radical_isolation: "cô lập một căn thức", termwise: "chặn từng hạng tử (tiếp tuyến / cát tuyến)", power_weights: "chặn từng hạng tử theo tỉ lệ lũy thừa", difference_substitution: "thế hiệu liên tiếp (chia trường hợp theo thứ tự)", bernstein: "dạng Bernstein chia nhỏ khoảng", strict_margin: "bất đẳng thức chặt (trừ đi một lượng dương vẫn không âm)" };
   const VI_NOTES = [
     // geometry step check
     [/ \(in the figure written for the check\)/, " (trên hình dựng riêng để kiểm)"],
@@ -298,6 +298,15 @@
     [/using (.+?) = (.+?) to make the inequality homogeneous, every coefficient is non-negative/, "dùng $1 = $2 để thuần nhất hóa bất đẳng thức, mọi hệ số đều không âm"],
     [/substituting (.+?) \(allowed because the product is (.+?)\), the Buffalo Way gives only non-negative coefficients/, "đặt $1 (được vì tích bằng $2), Buffalo Way cho mọi hệ số đều không âm"],
     [/substituting (.+?), every coefficient is non-negative/, "đặt $1, mọi hệ số đều không âm"],
+    [/successive difference substitution: /, "thế hiệu liên tiếp: "], [/Bernstein form with subdivision: /, "dạng Bernstein chia nhỏ khoảng: "],
+    [/(\d+) cases, in each of them all coefficients are non-negative/, "$1 trường hợp, ở mỗi trường hợp mọi hệ số đều không âm"],
+    [/all coefficients are non-negative; exact/, "mọi hệ số đều không âm; exact"], [/; exact, and the certificate was checked again/, "; tính chính xác, chứng chỉ đã được kiểm lại"],
+    [/termwise bounds by a share of a power sum, every step checked exactly/, "chặn từng hạng tử theo tỉ lệ lũy thừa, mọi bước đã kiểm chính xác"],
+    [/termwise bounds \(tangent \/ secant line trick\), every step checked exactly/, "chặn từng hạng tử (tiếp tuyến / cát tuyến), mọi bước đã kiểm chính xác"],
+    [/one radical isolated, every step checked exactly/, "cô lập một căn thức, mọi bước đã kiểm chính xác"],
+    [/after clearing denominators the difference stays >= 0 when (.+) > 0 is subtracted from it \((.+), exact\), so it is > 0/, "sau khi khử mẫu, hiệu trừ đi $1 > 0 vẫn không âm ($2, chính xác), nên hiệu > 0"],
+    [/the strict inequality fails at (.+): both sides are equal there \(exact point\)/, "bất đẳng thức chặt sai tại $1: hai vế bằng nhau ở đó (điểm chính xác)"],
+    [/ \(exact point, found by subdivision; exact arithmetic\)/, " (điểm chính xác, tìm bằng cách chia nhỏ miền)"],
     // solver.py: extremum, identity, inequality
     [/the bound holds by /, "cận đúng nhờ: "], [/ and is attained at /, "; dấu bằng đạt tại "],
     [/the inequality fails at the problem's equality case/, "bất đẳng thức sai tại điểm xảy ra dấu bằng của bài"],

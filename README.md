@@ -75,7 +75,7 @@ A GitHub check runs on every push and pull request: it fails if `index.html` doe
 
 - **AlphaGeometry 2 DDAR** (`parse.py`, `numericals.py`, `elimination.py`, `ddar.py`, `ag_runner.py`): synthetic geometry deduction with a time budget, plus the angle bisector theorem (both ways), a rule AlphaGeometry 2 lacks, after Newclid's rules r11/r12.
 - **Coordinate prover** (`bash_engine.py`): rebuilds a construction with symbolic coordinates and proves goals exactly.
-- **Algebra solver** (`solver.py`, `alg_runner.py`): equations and systems, integer equations, inequalities (solving and proving: positive coefficients, Sturm, Buffalo Way, exact SOS), extrema, sums, sequences, functional equations, combinatorics patterns, parameter ("find m") problems.
+- **Algebra solver** (`solver.py`, `alg_runner.py`): equations and systems, integer equations, inequalities (solving and proving: positive coefficients, Sturm, Buffalo Way, exact SOS, difference substitution, Bernstein subdivision), extrema, sums, sequences, functional equations, combinatorics patterns, parameter ("find m") problems.
 - **Time guard** (`guard.py`): hard time limits inside Python via `sys.monitoring`, so nothing hangs.
 
 ## Running it
