@@ -1,6 +1,6 @@
 # Number and algebra solver: eval set
 
-78 problems for the algebra solver (`engine-src/solver.py`), easy to olympiad, each with a known answer:
+148 problems for the algebra solver (`engine-src/solver.py`), easy to olympiad, each with a known answer:
 equations (radicals, absolute values, logs, exponentials), systems, parameter problems ("find m"), inequalities
 (solve and prove), minimum and maximum, sums, limits and nested radicals, sequences, integer equations and number
 theory, counting, and one functional equation.
@@ -39,6 +39,20 @@ python3 run_browser.py engine-new /tmp/chrome.json && python3 grade.py /tmp/chro
 ```
 
 `--seconds 14` gives Quick mode's budget (Normal is 30). `--only eq07,pm07` runs some problems.
+
+## The iq problems (31 Dec 2026, step E3)
+
+`iq01`–`iq23` were written before the exact subdivision engine (`engine-src/diffsub.py`) was built: 14 true inequalities
+(bounded variables, ordered variables, equality at an uneven point, abc = 1, a radical one) and 9 false ones, most of
+them false only next to one point; `iq20` is a strict inequality that is an equality at a = b = c. Report them apart
+from the 125 older problems. Unit tests, traps and random polynomials: `python3 dev-tests/test_diffsub.py`.
+
+| | old 125: right / unsure / WRONG | iq01–iq23: right / unsure / WRONG | time, old 125 / iq |
+|---|---|---|---|
+| 2.21.0, Chrome (2 runs) | 119 / 6 / 0 | 13 / 9 / 1 | 51.7, 49.1 s / 23.9, 23.5 s |
+| with E3, Chrome (2 runs) | 122 / 3 / 0 | 23 / 0 / 0 | 46.4, 46.1 s / 6.1, 6.6 s |
+
+The 3 left unsure are counting patterns (evidence by design).
 
 ## Results (9 Dec 2026, Chrome, Pyodide 0.29.5, mean of 3 runs each)
 

@@ -468,8 +468,8 @@ def power_weights(f, syms, sub, deadline):
         proved.add(sp.srepr(c))
     S = " + ".join(_s(m) for m in mon)
     text = ("Bound each term by its share of a sum of powers:\n" +
-            "\n".join("- %s >= %s" % (_s(t), _s(K) + "*(" + _s(m) + ")/(" + S + ")") for t, m in zip(T, mon)) +
-            ("\nPut %s to get rid of the fractional powers; each" % ", ".join("%s = %s^%d" % (s, s, q) for s in syms) if q > 1 else "\nEach") +
+            "\n".join("- %s >= %s" % (_s(t), ("" if K == 1 else _s(K) + "*") + "(" + _s(m) + ")/(" + S + ")") for t, m in zip(T, mon)) +
+            ("\nTo get rid of the fractional powers replace %s; each" % ", ".join("%s by %s^%d" % (s, s, q) for s in syms) if q > 1 else "\nEach") +
             " bound is then proved exactly (a radical is isolated and raised to its power, then a polynomial certificate). "
             "Adding the %d bounds gives %s on the right-hand side, which is the claim." % (n, _s(K)))
     return {"kind": "power_weights", "text": text}
