@@ -161,7 +161,7 @@
       ag: R.ag || null, alg: R.alg || null, useAG: R.useAG !== false,
       coach: R.coach ? Object.assign({}, R.coach, { busy: false }) : null,
       solver: R.solver && R.solver.status === "done" ? R.solver : null,
-      steps: R.steps || null, stepRepairs: R.stepRepairs || 0, pathDeferred: !!R.pathDeferred,
+      routine: R.routine || null, steps: R.steps || null, stepRepairs: R.stepRepairs || 0, pathDeferred: !!R.pathDeferred,
       practice: R.practice && R.practice.set ? { set: R.practice.set, answers: Object.fromEntries(Object.entries(R.practice.answers || {}).map(([k, a]) => [k, { text: a.text || "", hints: a.hints || 0, pick: a.pick, result: a.result || null, showSol: !!a.showSol, attempts: a.attempts || 0 }])), dropped: R.practice.dropped || 0 } : null,
       grade: R.grade ? { transcript: R.grade.transcript, unclear: R.grade.unclear || "", rubric: R.grade.rubric, steps: R.grade.steps, result: R.grade.result, max: R.grade.max, at: R.grade.at || 0 } : null,
       walk: R.walk || null, usage: R.usage || null, key: problemKey(R)
@@ -211,6 +211,7 @@
     R.quick = !!rec.quick; R.saveUsage = rec.saveUsage !== false; R.examStyle = rec.examStyle !== false; R.examPoints = rec.examPoints !== false; R.alt = !!rec.alt; R.present = rec.present === "key" ? "key" : "detail"; R.pure = !!rec.pure;
     R.coach = rec.coach || null;
     R.solver = rec.solver || null;
+    R.routine = rec.routine || null;
     R.steps = rec.steps || null; R.stepRepairs = rec.stepRepairs || 0; R.pathDeferred = !!rec.pathDeferred;
     R.grade = rec.grade || null;
     R.practice = rec.practice ? Object.assign({ busy: "", error: "" }, rec.practice) : null;

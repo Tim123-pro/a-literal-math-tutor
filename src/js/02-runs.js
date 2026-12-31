@@ -106,6 +106,7 @@
     if (R.sources) renderSourceGroups(R.sources); else el.sourcesBox.innerHTML = '<p class="footnote">Not run.</p>';
     renderToolLog(R);
     renderFastNote(R);
+    renderRoutineNote(R);
     deepRender(R);
     applyStudyVeil(R);
   }

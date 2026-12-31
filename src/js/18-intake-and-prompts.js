@@ -180,6 +180,9 @@
     const raw = el.problem.value.trim();
     const hasImage = !!(imageFile && canImages);
     if (!raw && !hasImage) { setStatus("Type a problem or attach a photo of it first.", true); el.problem.focus(); return; }
+    // a routine problem the engine can read as it was typed needs no formatting call (03c-routine.js)
+    const ready = hasImage || solveMode() === "deep" ? null : routineIntake(raw);
+    if (ready) { queueProblems([{ title: shortTitle(ready), text: ready }]); return; }
     el.runBtn.disabled = true;
     el.runBtn.textContent = "Reading…";
     setStatus(hasImage ? "Reading the photo and formatting the problems…" : "Formatting the problems…");
@@ -250,7 +253,7 @@
     const fast = mode === "fast";
     const created = problems.map((p, i) => {
       // Fast mode keeps Quick mode's short engine limits (R.quick) and runs its own pipeline (runFast)
-      const R = newRun({ title: p.title || shortTitle(p.text), model: MODEL, mode, useWeb: el.useWeb.checked && !fast, useAG: el.useAG.checked, quick: fast, saveUsage: el.saveUsage.checked, examStyle: el.examStyle.checked, examPoints: el.examPoints.checked, present: el.presentSel.value === "key" ? "key" : "detail", pure: !!(el.pureGeo && el.pureGeo.checked), alt: el.altSolution.checked && !fast && mode !== "deep", createdAt: t0 + i });
+      const R = newRun({ title: p.title || shortTitle(p.text), model: MODEL, mode, useWeb: el.useWeb.checked && !fast, useAG: el.useAG.checked, quick: fast, saveUsage: el.saveUsage.checked, examStyle: el.examStyle.checked, examPoints: el.examPoints.checked, present: el.presentSel.value === "key" ? "key" : "detail", pure: !!(el.pureGeo && el.pureGeo.checked), alt: el.altSolution.checked && !fast && mode !== "deep", askClaude: !!opts.askClaude, createdAt: t0 + i });
       Object.assign(R.ctx, { problem: p.text, problemRaw: p.text, bg, stuck, lang, kind: p.kind || "", level: p.level || "", mats: "mats" in opts ? opts.mats : matsSnapshot() });
       // token saver: the same problem with the same settings was already solved and checked → reuse it
       if (!opts.fresh) {
