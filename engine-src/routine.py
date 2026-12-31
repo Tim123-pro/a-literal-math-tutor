@@ -459,7 +459,7 @@ def param(eq, x, mm, cond, rel=None):
     if any(not t.is_polynomial(mm) for t in (a, b, c)): raise No("coefficients")
     dn, D, how = _disc(a, b, c); out = []; ok = sp.S.Reals
     if not a.is_number:
-        if cond not in ("distinct", "double"): raise No("a depends on m")
+        if cond not in ("distinct", "double", "opposite"): raise No("a depends on m")
         za = _msolve(a, ">", mm).union(_msolve(a, "<", mm)); zero = sp.solveset(a, mm, sp.S.Reals); ok = za
         out.append((_say("Phương trình là phương trình bậc hai khi ", "The equation is quadratic when ") + m("%s \\ne 0" % L(a)) + (" " + m(IFF + ",\\ ".join("%s \\ne %s" % (L(mm), L(v)) for v in zero)) if a != mm else ""), True))
     out.append((_say("Ta có: ", "We have: ") + m("%s = %s = %s" % (dn, how, L(D))), True))
@@ -482,12 +482,18 @@ def param(eq, x, mm, cond, rel=None):
         out.append((_say("Phương trình có hai nghiệm %s phân biệt khi và chỉ khi các điều kiện sau cùng thỏa mãn:", "The equation has two distinct %s roots if and only if all of these hold:", _say(*(("dương", "positive") if cond == "pos2" else ("âm", "negative")))), False))
         out += [(t1, True), (t2, True), (t3, True)]; s = s.intersect(u).intersect(w)
         return out + [_final_m(s, mm, "")], s
+    if cond == "same2":
+        s, t1 = _signs(D, ">", mm, dn); w, t2 = _signs(P, ">", mm, "x_1x_2 = " + L(P))
+        out += [(_say("Phương trình có hai nghiệm phân biệt cùng dấu khi và chỉ khi các điều kiện sau cùng thỏa mãn:", "The equation has two distinct roots of the same sign if and only if all of these hold:"), False), (t1, True), (t2, True)]; s = s.intersect(w)
+        return out + [_final_m(s, mm, "")], s
     if cond not in ("rel", "rel_distinct"): raise No("condition")
     # a relation between the roots
     op = ">" if cond == "rel_distinct" else ">="; ok, t = _signs(D, op, mm, dn)
     out.append((_say("Phương trình có hai nghiệm%s ", "The equation has two %sroots ", _say(" phân biệt", "distinct ") if op == ">" else "") + m("x_1, x_2") + _say(" khi và chỉ khi ", " if and only if ") + t, True))
     if ok == sp.S.EmptySet: return out + [_final_m(ok, mm, "")], ok
     out.append((_say("Theo định lí Vi-ét: ", "By Vieta's formulas: ") + viet_brace(S, P), True)); lhs, rhs = rel; e = lhs - rhs
+    if lhs == sp.Abs(p_ - q_) and rhs.is_number and rhs.is_nonnegative:      # |x1 - x2| = k: both sides >= 0, so squaring is an equivalence
+        sq = sp.expand(rhs ** 2); out.append((_say("Vì hai vế không âm nên ", "Both sides are non-negative, so ") + m("%s = %s %s \\left(x_1 - x_2\\right)^2 = %s" % (shown(lhs), L(rhs), IFF, L(sq))), True)); lhs, rhs = (p_ - q_) ** 2, sq; e = lhs - rhs
     if e.has(sp.Abs) or _roots_in(e, p_) or _roots_in(e, q_): raise No("relation")
     n, de = sp.fraction(sp.together(e)); n, de = sp.expand(n), sp.expand(de); sn, sd = _in_sums(n), _in_sums(de); shown_rel = "%s = %s" % (shown(lhs), shown(rhs)); excl = sp.S.EmptySet
     if sn is not None and sd is not None:
@@ -581,7 +587,8 @@ def check_param(eq, x, mm, cond, rel, s):
     crit |= {v for v in (s if isinstance(s, sp.FiniteSet) else s.boundary) if v.is_finite}
     pts = [sp.Rational(rnd.randint(-900, 900), 37) for _ in range(40)] + [r + d for r in crit for d in (0, eps, -eps)]
     if rel is not None:                                  # the relation, cleared of the roots by a resultant: every candidate m
-        n = sp.fraction(sp.together(rel[0] - rel[1]))[0]; f1, f2 = (sp.expand(eq.subs(x, v)) for v in (p_, q_))
+        d2 = rel[0].args[0] ** 2 - rel[1] ** 2 if isinstance(rel[0], sp.Abs) else rel[0] - rel[1]      # |u| = k: candidates from u^2 = k^2, decided below on |u| itself
+        n = sp.fraction(sp.together(d2))[0]; f1, f2 = (sp.expand(eq.subs(x, v)) for v in (p_, q_))
         R = sp.factor_list(sp.resultant(sp.resultant(sp.expand(n), f1, p_), f2, q_), mm)[1]
         for g, _e in R:
             if sp.degree(g, mm) > 8: raise No("check: degree")
@@ -589,7 +596,7 @@ def check_param(eq, x, mm, cond, rel, s):
     for v in pts:
         A, B, C, d = (sp.sympify(t).subs(mm, v) for t in (a, b, c, D)); d = num(d); A = num(A)
         if A == 0:
-            if cond in ("distinct", "double", "opposite", "pos2", "neg2", "rel", "rel_distinct"): truth = False
+            if cond in ("distinct", "double", "opposite", "pos2", "neg2", "same2", "rel", "rel_distinct"): truth = False
             else: raise No("check: degree")
         elif cond == "none": truth = bool(d < 0)
         elif cond == "real": truth = bool(d >= 0)
@@ -600,6 +607,7 @@ def check_param(eq, x, mm, cond, rel, s):
             w = sp.sqrt(d); r1, r2 = (-B + w) / (2 * A), (-B - w) / (2 * A); f1, f2 = sp.N(r1, 40), sp.N(r2, 40); tiny = sp.Float("1e-25")
             if cond == "opposite": truth = bool(f1 * f2 < -tiny)
             elif cond == "pos2": truth = bool(d > 0 and f1 > tiny and f2 > tiny)
+            elif cond == "same2": truth = bool(d > 0 and f1 * f2 > tiny)
             elif cond == "neg2": truth = bool(d > 0 and f1 < -tiny and f2 < -tiny)
             else:
                 truth = False

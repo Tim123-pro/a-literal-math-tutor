@@ -180,6 +180,12 @@
           <small data-i18n="setUseAGDesc">AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then {{brand}}'s proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Symmetric three-variable inequalities with roots can be proved by an SOS method (sum of squares) with exact certificates. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
         </span>
       </label>
+      <label class="toggle" for="useRoutine">
+        <input type="checkbox" id="useRoutine" checked>
+        <span><span data-i18n="setRoutine">Built-in solver for routine problems</span>
+          <small data-i18n="setRoutineDesc">Quadratic and biquadratic equations, expressions in the roots, find the parameter m…: the engine in your browser solves them in answer-key style and checks them, with no {{brand}} call. Used in Fast mode, and in Normal mode with the exam answer-key style, when “What you already know” is empty or only names grade 9 or higher. Problems with an unusual condition still go to {{brand}}. Off: {{brand}} solves every problem.</small>
+        </span>
+      </label>
       <label class="toggle" for="useWeb">
         <input type="checkbox" id="useWeb" checked>
         <span><span data-i18n="setUseWeb">Web search</span>

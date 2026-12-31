@@ -7,6 +7,49 @@
   // solution and checks every answer by a second route; if one part has no template or fails a check → Claude as before.
   const ROUTINE = { on: true, seconds: 15, waitMs: 20000 };
   if (window.__ROUTINE_TEST) Object.assign(ROUTINE, window.__ROUTINE_TEST);   // test pages only
+  // Other wordings of the same sentences (short forms, English) → the wording readRoutine knows. A rule matches a WHOLE
+  // sentence and may only drop words that don't change the question. English conditions count only when they say "real"
+  // (or positive / negative / double root): otherwise complex roots could be meant, and the problem goes to Claude.
+  const ROUTINE_EN = (() => {
+    const M = "(⟦\\d+⟧)", RN = "(⟦\\d+⟧(?: (?:,|;|and) ⟦\\d+⟧)?)", EQ = "(?:the )?(?:quadratic )?(?:equation )?" + M, PAR = "(?: ,? \\(?(?:where|with) " + M + " is a (?:real )?parameter \\)?)?";
+    const ROOTS = "(?:roots|solutions)", FIND = "(?:find|determine) (?:all )?(?:the )?(?:real )?(?:values? of )?(?:the )?(?:real )?(?:parameter )?" + M + " (?:such that|so that|for which) ", HOW = "for (?:what|which) (?:real )?values? of (?:the )?(?:parameter )?" + M + " does ";
+    const REAL2 = "two (?:distinct real|real distinct|different real|real and distinct) " + ROOTS;
+    const COND = [[REAL2, "có hai nghiệm phân biệt"], ["(?:a (?:real )?(?:double|repeated) root|two equal real roots)", "có nghiệm kép"], ["no real (?:roots?|solutions?)", "vô nghiệm"], ["(?:a real root|real roots|a real solution|real solutions|at least one real (?:root|solution))", "có nghiệm"],
+      ["two (?:real )?roots (?:of|with) opposite signs?", "có hai nghiệm trái dấu"], ["two (?:distinct positive|positive distinct) (?:real )?" + ROOTS, "có hai nghiệm dương phân biệt"], ["two (?:distinct negative|negative distinct) (?:real )?" + ROOTS, "có hai nghiệm âm phân biệt"]];
+    const SAT = " (?:satisfying|such that|that satisfy) ", dec = (p) => (p ? ", " + p + " là tham số" : ""), EVERY = " for (?:all|every|any) (?:real )?(?:values? of )?(?:the )?(?:parameter )?" + M;
+    const L = [
+      ["(?:let|given that|if|suppose(?: that)?) " + RN + " (?:be|are) the (?:two )?(?:distinct )?(?:real )?(?:distinct )?" + ROOTS + " of " + EQ + PAR, (a, e, p) => "gọi " + a + " là hai nghiệm của phương trình " + e + dec(p)],
+      ["(?:given that |suppose that )?" + EQ + PAR + " has (?:two )?(?:distinct )?(?:real )?(?:distinct )?" + ROOTS + " " + RN, (e, p, a) => (p ? null : "cho phương trình " + e + " có hai nghiệm " + a)],
+      ["(?:consider|given|let us consider) the (?:quadratic )?equation " + M + PAR, (e, p) => "cho phương trình " + e + dec(p)],
+      ["(?:without solving (?:the|this) equation ,? )?(?:find|calculate|compute|evaluate|determine) (?:the )?(?:exact )?(?:value of )?(?:the )?(?:expression )?" + M, (e) => "tính " + e],
+      ["(?:prove|show) that " + EQ + PAR + " (?:always )?has " + REAL2 + EVERY, (e, p, m) => (p && p !== m ? null : "chứng minh phương trình " + e + " luôn có hai nghiệm phân biệt với mọi " + m)],
+      ["(?:prove|show) that (?:the|this) equation (?:always )?has " + REAL2 + EVERY, (m) => "chứng minh phương trình luôn có hai nghiệm phân biệt với mọi " + m],
+      ["solve (?:the|this) equation (?:when|for|if) " + M, (v) => "giải phương trình khi " + v],
+      [FIND + "(?:the|this) equation has two (distinct )?real (distinct )?" + ROOTS + " " + RN + SAT + M, (m, d, d2, a, r) => "tìm " + m + " để phương trình có hai nghiệm " + (d || d2 ? "phân biệt " : "") + a + " thỏa mãn " + r],
+      [FIND + EQ + " has two (distinct )?real (distinct )?" + ROOTS + " " + RN + SAT + M, (m, e, d, d2, a, r) => "tìm " + m + " để phương trình " + e + " có hai nghiệm " + (d || d2 ? "phân biệt " : "") + a + " thỏa mãn " + r]
+    ];
+    for (const [en, vi] of COND) L.push(
+      [FIND + "(?:the|this) equation has " + en, (m) => "tìm " + m + " để phương trình " + vi], [FIND + EQ + " has " + en, (m, e) => "tìm " + m + " để phương trình " + e + " " + vi],
+      [HOW + "(?:the|this) equation have " + en + " \\??", (m) => "tìm " + m + " để phương trình " + vi], [HOW + EQ + " have " + en + " \\??", (m, e) => "tìm " + m + " để phương trình " + e + " " + vi]);
+    return L.map(([s, f]) => [new RegExp("^" + s.replace(/ /g, "\\s*") + "$"), f]);
+  })();
+  function routineWords(s, tex) {
+    const isR = (k) => /^\\(?:mathbb|Bbb)\s*\{?\s*R\s*\}?$/.test(tex[+k] || ""), one = (k) => /^[a-z]$/.test(tex[+k] || "");
+    let t = s.replace(/(^|\s)pt(?=[\s:])/g, "$1phương trình").replace(/phương trình (?:trùng phương|bậc hai(?: một ẩn)?)(?=\s)/g, "phương trình");
+    // "over the real numbers" says nothing new when solving; any other set (integers, complex numbers) stays and is refused
+    t = t.replace(/^(.*phương trình(?: sau(?: đây)?)?\s*:?\s*⟦\d+⟧) (?:trên|trong) (?:tập (?:hợp )?)?(?:số thực|⟦(\d+)⟧)$/, (all, a, k) => (k === undefined || isR(k) ? a : all));
+    t = t.replace(/^(solve|find) (.*?)\s*:?\s*(⟦(\d+)⟧)(?: over the (?:real numbers|reals))?$/, (all, verb, mid, f, k) => {
+      const v = mid.match(/^for (?:real )?(?:⟦(\d+)⟧|([a-z]))$/), name = v && (v[2] || (one(v[1]) ? tex[+v[1]] : ""));
+      if (!/=/.test(tex[+k])) return all;
+      if (verb === "find") return /^(?:all )?(?:the )?real (?:solutions|roots) (?:of|to)(?: the)?(?: equation)?$/.test(mid) ? "solve the equation " + f : all;
+      return (name && tex[+k].replace(/\\[a-zA-Z]+/g, "").includes(name)) || /^(?:the )?(?:quadratic|biquadratic) equation$/.test(mid) ? "solve the equation " + f : all;
+    }).replace(/^solve\s*:?\s*(⟦(\d+)⟧)$/, (all, f, k) => (/=/.test(tex[+k]) && !/\\begin/.test(tex[+k]) ? "solve the equation " + f : all));
+    t = t.replace(/^solve\s*(⟦(\d+)⟧)\s*for\s*⟦(\d+)⟧$/, (all, f, k, v) => (/=/.test(tex[+k]) && one(v) && tex[+k].replace(/\\[a-zA-Z]+/g, "").includes(tex[+v]) ? "solve the equation " + f : all));
+    t = t.replace(/^(?:hãy )?(?:xác định|(?:xác định|tìm) giá trị của(?: tham số)?) (?=⟦\d+⟧ (?:để|sao cho) )/, "tìm ");
+    for (const [rx, f] of ROUTINE_EN) { const r = t.match(rx), v = r && f(...r.slice(1)); if (v) return v; }
+    return t;
+  }
+  function routineOn() { return ROUTINE.on && (!el.useRoutine || el.useRoutine.checked); }   // Settings: "Solve routine problems without Claude"
   function readRoutine(text) {
     const src = String(text || "").normalize("NFC").trim();
     if (!src || src.length > 1500) return null;
@@ -72,8 +115,9 @@
     const SOLVE = "(?:" + NOCALC + "(?:bằng cách biến đổi ,? )?(?:hãy )?(?:giải|tìm(?: các| tất cả các)? nghiệm của) (?:các )?|solve (?:the )?(?:following )?)" + KIND + "(?: sau(?: đây)?)?";
     const DECL = "(?:,? \\(?(?: với)?(?: M là ẩn(?: số)? ,?)? M là tham số \\)?)?", TWO = "(?:hai|2)", NUM = "(?: \\(1\\))?";
     const find = (s, k) => { const r = s.match(rx(k)); return r; };
-    const job = (s, ctx) => {                                // one question; ctx = the equation given in the stem
+    const job = (s0, ctx) => {                               // one question; ctx = the equation given in the stem
       let r;
+      const s = routineWords(s0, tex);
       if ((r = find(s, SOLVE + " :? M"))) return solveJob(at(r[2]), r[1]);
       if ((r = find(s, "tìm M ,? biết :? M"))) { const j = solveJob(at(r[2]), "phương trình"); return j && j.type === "equation" && j.var === at(r[1]) ? j : null; }
       if ((r = find(s, "" + NOCALC + "(?:hãy )?(?:tính|rút gọn|thực hiện phép tính|evaluate|compute|simplify)(?: giá trị)?(?: của)?(?: (?:các )?biểu thức)?(?: sau)? :? M")) && !ctx) {
@@ -90,6 +134,9 @@
         if (r[2] && !rootNames(r[2])) return null;
         return ctx.param ? { type: "always_two", var: ctx.var, param: ctx.param, eq: ctx.eq } : r[1] || r[5] ? null : { type: "two_distinct", var: ctx.var, eq: ctx.eq };
       }
+      if (!ctx && (r = find(s, "(?:chứng minh|chứng tỏ)(?: rằng)? :? phương trình M luôn(?: luôn)? có " + TWO + " nghiệm phân biệt (?:với|khi) mọi(?: giá trị(?: của)?)?(?: tham số)? M"))) {
+        const p = isM(at(r[2])), e = p && equationIn(at(r[1]), p); return e ? { type: "always_two", var: e.var, param: p, eq: e.eq } : null;
+      }
       if (ctx && ctx.param && (r = find(s, "(?:chứng minh|chứng tỏ)(?: rằng)? :? phương trình(?: đã cho)?" + NUM + " luôn(?: luôn)? có nghiệm(?: (?:với|khi) mọi(?: giá trị(?: của)?)?(?: tham số)?(?: M)?)?"))) return r[1] === undefined || at(r[1]) === ctx.param ? { type: "always_real", var: ctx.var, param: ctx.param, eq: ctx.eq } : null;
       // the equation at one value of m
       if (ctx && ctx.param && (r = find(s, "giải phương trình(?: đã cho)?" + NUM + " (?:khi|với) M"))) {
@@ -98,7 +145,7 @@
       }
       // find m
       const HEAD = "tìm(?: tất cả)?(?: các)?(?: giá trị)?(?: thực)?(?: của)?(?: tham số)? M (?:để|sao cho) ";
-      const COND = { "có H nghiệm phân biệt": "distinct", "có nghiệm kép": "double", "vô nghiệm": "none", "có nghiệm": "real", "có H nghiệm trái dấu": "opposite", "có H nghiệm dương phân biệt": "pos2", "có H nghiệm phân biệt (?:cùng|đều) dương": "pos2", "có H nghiệm âm phân biệt": "neg2", "có H nghiệm phân biệt (?:cùng|đều) âm": "neg2" };
+      const COND = { "có H nghiệm phân biệt": "distinct", "có nghiệm kép": "double", "vô nghiệm": "none", "có nghiệm": "real", "có H nghiệm trái dấu": "opposite", "có H nghiệm phân biệt cùng dấu": "same2", "có H nghiệm dương phân biệt": "pos2", "có H nghiệm phân biệt (?:cùng|đều) dương": "pos2", "có H nghiệm âm phân biệt": "neg2", "có H nghiệm phân biệt (?:cùng|đều) âm": "neg2" };
       const eqOf = (k, mm) => (k === undefined ? (ctx && ctx.param === mm ? ctx : null) : equationIn(at(k), mm));
       const PT = "phương trình(?: đã cho)?" + NUM + "(?: M)?" + NUM;
       for (const c in COND) if ((r = find(s, HEAD + PT + " " + c.replace("H", TWO)))) {
@@ -120,9 +167,9 @@
       }
       return null;
     };
-    const given = (s) => {                                   // "Cho phương trình …": the equation, and whether x1, x2 are its roots
+    const given = (s0) => { const s = routineWords(s0, tex);                                  // "Cho phương trình …": the equation, and whether x1, x2 are its roots
       const ROOTS = "(?: ,? có " + TWO + " nghiệm(?: phân biệt| dương phân biệt)?(?: là)? " + RN + ")?";
-      let r = find(s, "(?:cho|xét) phương trình(?: bậc hai)? :? M" + NUM + DECL + ROOTS);
+      let r = find(s, "(?:(?:cho|xét|biết) )?phương trình(?: bậc hai)? :? M" + NUM + DECL + ROOTS);
       let eq, par, names;
       let un;
       if (r) { eq = r[1]; un = r[2]; par = r[3]; names = r[4]; }
@@ -153,7 +200,7 @@
     const alone = job(stem, null);
     if (alone) return done([Object.assign({ part: "" }, alone)]);
     // "Cho phương trình … . <question>" in one paragraph: split at a sentence end or a comma before the question
-    const cut = /[.,;]\s+(?=(?:không giải|hãy|tính|tìm|chứng minh|giải))/g;
+    const cut = /[.,;]\s+(?=(?:không giải|hãy|tính|tìm|xác định|chứng minh|giải|find|determine|compute|calculate|evaluate|without|show|prove|solve))/g;
     while ((m = cut.exec(stem))) {
       const ctx = given(clean(stem.slice(0, m.index)));
       if (ctx && rootsNamed) ctx.named = true;
@@ -192,7 +239,7 @@
     return lines.join("\n").replace(/≤/g, "\\le ").replace(/≥/g, "\\ge ");
   }
   function routineIntake(raw) {                              // the text to queue without a formatting call, or null
-    if (!ROUTINE.on) return null;
+    if (!routineOn()) return null;
     const t = routineText(raw);
     return readRoutine(t) ? t : null;
   }
@@ -202,9 +249,19 @@
   // (background, documents, a sticking point) and the student didn't ask Claude for it. Deep keeps its own way.
   function routineReady(R) {
     const c = R.ctx, mode = R.mode || "normal";
-    if (!ROUTINE.on || R.useAG === false || R.askClaude || !(mode === "fast" || (mode === "normal" && R.present === "key"))) return null;
-    if (!noBackground(c) || String(c.stuck || "").trim() || !/Vietnamese|English/.test(c.lang || "")) return null;
-    return readRoutine(c.problemRaw || c.problem);
+    if (!routineOn() || R.useAG === false || R.askClaude || !(mode === "fast" || (mode === "normal" && R.present === "key"))) return null;
+    if (!routineLevel(c, null) || String(c.stuck || "").trim() || !/Vietnamese|English/.test(c.lang || "")) return null;
+    const job = readRoutine(c.problemRaw || c.problem);
+    return job && routineLevel(c, job) ? job : null;
+  }
+  // "What you already know": empty, or nothing but "Lớp 9 (Việt Nam)" or a higher Vietnamese grade. Everything the templates
+  // use (quadratic formula, Viète, systems) is taught by grade 9; quadratic inequalities only in grade 10. Anything else
+  // the student wrote, and any document, has to be read by the model.
+  function routineLevel(c, job) {
+    if (noBackground(c)) return true;
+    if (c.matsDigest && c.mats) return false;
+    const g = String(c.bg).normalize("NFC").trim().match(/^lớp\s*(9|1[0-2])(?:\s*[–-]\s*1[0-2])?\s*(?:\(\s*việt nam\s*\)|(?:ở\s+)?việt nam)?\s*\.?$/i);
+    return !!g && (!job || +g[1] >= 10 || job.parts.every((p) => p.type !== "inequality"));
   }
   const ROUTINE_IDEA = {
     equation: ["đưa phương trình về dạng bậc nhất, bậc hai rồi đối chiếu điều kiện (nếu có).", "bring it to a linear or quadratic equation, then check the condition (if any)."],

@@ -1,0 +1,889 @@
+[
+ {
+  "id": "b01",
+  "group": "eq",
+  "text": "Giải phương trình sau: $3x^2-10x+3=0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "3"
+     ],
+     [
+      "1/3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b02",
+  "group": "eq",
+  "text": "Giải pt x^2 + 4x - 1 = 0",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "-2+sqrt(5)"
+     ],
+     [
+      "-2-sqrt(5)"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b03",
+  "group": "eq",
+  "text": "Tìm nghiệm của phương trình $4x^2+4x+1=0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "-1/2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b04",
+  "group": "eq",
+  "text": "Solve $2x^2 - 3x - 5 = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "-1"
+     ],
+     [
+      "5/2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b05",
+  "group": "eq",
+  "text": "Solve the quadratic equation x^2 - 6x + 7 = 0.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "3+sqrt(2)"
+     ],
+     [
+      "3-sqrt(2)"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b06",
+  "group": "eq",
+  "text": "Find all real solutions of $x^2 + x + 1 = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": []
+   }
+  ]
+ },
+ {
+  "id": "b07",
+  "group": "eq",
+  "text": "Giải phương trình $x^2 = 7x - 12$ trên tập số thực.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "3"
+     ],
+     [
+      "4"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b08",
+  "group": "eq",
+  "text": "Giải phương trình $(x-1)(x+3)=5$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2"
+     ],
+     [
+      "-4"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b09",
+  "group": "eq",
+  "text": "Giải phương trình $x^2-(\\sqrt{2}+1)x+\\sqrt{2}=0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1"
+     ],
+     [
+      "sqrt(2)"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b10",
+  "group": "eq",
+  "text": "Không dùng máy tính cầm tay, giải phương trình $5x^2 - 6x + 1 = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1"
+     ],
+     [
+      "1/5"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b11",
+  "group": "biq",
+  "text": "Giải phương trình trùng phương $x^4-13x^2+36=0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2"
+     ],
+     [
+      "-2"
+     ],
+     [
+      "3"
+     ],
+     [
+      "-3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b12",
+  "group": "biq",
+  "text": "Giải phương trình $2x^4 + x^2 - 6 = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "sqrt(6)/2"
+     ],
+     [
+      "-sqrt(6)/2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b13",
+  "group": "biq",
+  "text": "Solve for real x: $x^4 - 3x^2 - 4 = 0$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2"
+     ],
+     [
+      "-2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b14",
+  "group": "biq",
+  "text": "Giải phương trình: $x^4 + 5x^2 + 4 = 0$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": []
+   }
+  ]
+ },
+ {
+  "id": "b15",
+  "group": "biq",
+  "text": "Giải phương trình $x^4 = 8x^2 + 9$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "3"
+     ],
+     [
+      "-3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b16",
+  "group": "biq",
+  "text": "Solve the equation $4x^4 - 5x^2 + 1 = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1"
+     ],
+     [
+      "-1"
+     ],
+     [
+      "1/2"
+     ],
+     [
+      "-1/2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "b17",
+  "group": "vi",
+  "text": "Cho phương trình $x^2 - 5x + 3 = 0$ có hai nghiệm $x_1, x_2$. Không giải phương trình, tính giá trị biểu thức $A = x_1^2 + x_2^2$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "19"
+   }
+  ]
+ },
+ {
+  "id": "b18",
+  "group": "vi",
+  "text": "Gọi $x_1, x_2$ là hai nghiệm của phương trình $2x^2 - 6x - 1 = 0$. Tính $\\frac{1}{x_1} + \\frac{1}{x_2}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "-6"
+   }
+  ]
+ },
+ {
+  "id": "b19",
+  "group": "vi",
+  "text": "Biết phương trình $x^2 - 4x + 1 = 0$ có hai nghiệm phân biệt $x_1; x_2$. Hãy tính $x_1^3 + x_2^3$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "52"
+   }
+  ]
+ },
+ {
+  "id": "b20",
+  "group": "vi",
+  "text": "Let $x_1$ and $x_2$ be the roots of $x^2 - 7x + 2 = 0$. Find the value of $x_1^2 + x_2^2$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "45"
+   }
+  ]
+ },
+ {
+  "id": "b21",
+  "group": "vi",
+  "text": "Phương trình $3x^2 - 5x - 4 = 0$ có hai nghiệm là $x_1$ và $x_2$. Không giải phương trình, hãy tính giá trị của biểu thức $P = (x_1 - 2)(x_2 - 2)$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "-2/3"
+   }
+  ]
+ },
+ {
+  "id": "b22",
+  "group": "vi",
+  "text": "Cho phương trình $x^2-3x-5=0$. Gọi $x_1,x_2$ là hai nghiệm của phương trình. Tính giá trị biểu thức $T=\\frac{x_1}{x_2}+\\frac{x_2}{x_1}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "-19/5"
+   }
+  ]
+ },
+ {
+  "id": "b23",
+  "group": "vi",
+  "text": "Cho phương trình $x^2 - 6x + 4 = 0$ có hai nghiệm dương $x_1, x_2$. Tính $\\sqrt{x_1} + \\sqrt{x_2}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "sqrt(10)"
+   }
+  ]
+ },
+ {
+  "id": "b24",
+  "group": "vi",
+  "text": "If $x_1, x_2$ are the roots of the equation $x^2 + 3x - 1 = 0$, compute $\\frac{x_1}{x_2+1}+\\frac{x_2}{x_1+1}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "-8/3"
+   }
+  ]
+ },
+ {
+  "id": "b25",
+  "group": "vi",
+  "text": "Cho phương trình $x^2 - 3x + 1 = 0$ có hai nghiệm $x_1 , x_2$. Tính $|x_1 - x_2|$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "sqrt(5)"
+   }
+  ]
+ },
+ {
+  "id": "b26",
+  "group": "vi",
+  "text": "Phương trình $x^2-8x+15=0$ có hai nghiệm $x_1<x_2$. Tính $x_2 - 2x_1$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "-1"
+   }
+  ]
+ },
+ {
+  "id": "b27",
+  "group": "par",
+  "text": "Tìm $m$ để phương trình $x^2 - 2x + m - 3 = 0$ có hai nghiệm phân biệt.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(-oo,4)"
+   }
+  ]
+ },
+ {
+  "id": "b28",
+  "group": "par",
+  "text": "Tìm tất cả các giá trị của tham số $m$ để phương trình $x^2 - 2(m+1)x + m^2 + 3 = 0$ có nghiệm kép.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(1)"
+   }
+  ]
+ },
+ {
+  "id": "b29",
+  "group": "par",
+  "text": "Với giá trị nào của $m$ thì phương trình $x^2 - 4x + m + 1 = 0$ có nghiệm?",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval(-oo,3)"
+   }
+  ]
+ },
+ {
+  "id": "b30",
+  "group": "par",
+  "text": "Tìm m để phương trình x^2 + 3x + m = 0 vô nghiệm.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(Rational(9,4),oo)"
+   }
+  ]
+ },
+ {
+  "id": "b31",
+  "group": "par",
+  "text": "Tìm $m$ để phương trình $x^2 - 3x + m - 1 = 0$ có hai nghiệm trái dấu.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(-oo,1)"
+   }
+  ]
+ },
+ {
+  "id": "b32",
+  "group": "par",
+  "text": "Tìm $m$ để phương trình $x^2 - 2(m-1)x + m^2 - 3m = 0$ có hai nghiệm phân biệt cùng dương.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(3,oo)"
+   }
+  ]
+ },
+ {
+  "id": "b33",
+  "group": "par",
+  "text": "Find all values of $m$ such that the equation $x^2 - 2mx + m + 2 = 0$ has two distinct real roots.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Union(Interval.open(-oo,-1),Interval.open(2,oo))"
+   }
+  ]
+ },
+ {
+  "id": "b34",
+  "group": "par",
+  "text": "Find $m$ so that $x^2 + mx + 9 = 0$ has a double root.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(-6,6)"
+   }
+  ]
+ },
+ {
+  "id": "b35",
+  "group": "par",
+  "text": "Cho phương trình $x^2 - 2(m-1)x + m^2 - 4 = 0$. Tìm $m$ để phương trình có hai nghiệm $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 = 12$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(0)"
+   }
+  ]
+ },
+ {
+  "id": "b36",
+  "group": "par",
+  "text": "Cho phương trình $x^2 - mx + m - 1 = 0$ ($m$ là tham số). Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ thoả mãn $x_1 = 2x_2$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(3,Rational(3,2))"
+   }
+  ]
+ },
+ {
+  "id": "b37",
+  "group": "par",
+  "text": "Cho phương trình $mx^2 - 2(m+1)x + m = 0$. Tìm $m$ để phương trình có hai nghiệm phân biệt.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Union(Interval.open(Rational(-1,2),0),Interval.open(0,oo))"
+   }
+  ]
+ },
+ {
+  "id": "b38",
+  "group": "par",
+  "text": "Xác định $m$ để phương trình $(m-1)x^2 + 2x + 1 = 0$ có hai nghiệm trái dấu.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(-oo,1)"
+   }
+  ]
+ },
+ {
+  "id": "b39",
+  "group": "par",
+  "text": "Cho phương trình $x^2 - 5x + m = 0$. Tìm $m$ để phương trình có hai nghiệm $x_1, x_2$ sao cho $|x_1 - x_2| = 3$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(4)"
+   }
+  ]
+ },
+ {
+  "id": "b40",
+  "group": "par",
+  "text": "Cho phương trình $x^2 - 2x + m = 0$. Tìm $m$ để phương trình có hai nghiệm $x_1,x_2$ thỏa mãn $\\frac{1}{x_1^2} + \\frac{1}{x_2^2} = 1$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(-1-sqrt(5))"
+   }
+  ]
+ },
+ {
+  "id": "b41",
+  "group": "par",
+  "text": "Cho phương trình bậc hai $x^2 - (2m+1)x + m^2 + 1 = 0$. Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $(x_1+1)(x_2+1) = 11$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(2)"
+   }
+  ]
+ },
+ {
+  "id": "b42",
+  "group": "par",
+  "text": "Chứng minh rằng phương trình $x^2 - 2mx + m - 1 = 0$ luôn có hai nghiệm phân biệt với mọi $m$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "proof",
+    "answer": true
+   }
+  ]
+ },
+ {
+  "id": "b43",
+  "group": "par",
+  "text": "Tìm $m$ để phương trình $x^2 - 2mx + 4 = 0$ có hai nghiệm phân biệt đều âm.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(-oo,-2)"
+   }
+  ]
+ },
+ {
+  "id": "b44",
+  "group": "par",
+  "text": "Tìm giá trị của $m$ để phương trình $x^2 + 2x + m = 0$ có hai nghiệm $x_1, x_2$ thỏa mãn $3x_1 + 2x_2 = 1$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(-35)"
+   }
+  ]
+ },
+ {
+  "id": "b45",
+  "group": "par",
+  "text": "The equation $x^2 - (m+2)x + 2m = 0$ has roots $x_1$ and $x_2$. Find $m$ such that $x_1^2 + x_2^2 = 13$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(3,-3)"
+   }
+  ]
+ },
+ {
+  "id": "r01",
+  "group": "trap",
+  "text": "Giải phương trình $x^2 - 5x + 6 = 0$ trên tập số nguyên dương nhỏ hơn 3.",
+  "parts": []
+ },
+ {
+  "id": "r02",
+  "group": "trap",
+  "text": "Tìm nghiệm nguyên của phương trình $2x^2 - 7x + 3 = 0$.",
+  "parts": []
+ },
+ {
+  "id": "r03",
+  "group": "trap",
+  "text": "Tìm nghiệm lớn nhất của phương trình $x^2 - 8x + 15 = 0$.",
+  "parts": []
+ },
+ {
+  "id": "r04",
+  "group": "trap",
+  "text": "Giải phương trình $x^2 - 5x + 6 = 0$ với $x > 2$.",
+  "parts": []
+ },
+ {
+  "id": "r05",
+  "group": "trap",
+  "text": "Giải phương trình $x^2 + 2x + 5 = 0$ trên tập số phức.",
+  "parts": []
+ },
+ {
+  "id": "r06",
+  "group": "trap",
+  "text": "Solve $x^2 + 4 = 0$ over the complex numbers.",
+  "parts": []
+ },
+ {
+  "id": "r07",
+  "group": "trap",
+  "text": "Find the integer solutions of $2x^2 - 5x + 2 = 0$.",
+  "parts": []
+ },
+ {
+  "id": "r08",
+  "group": "trap",
+  "text": "Solve $x^2 = 9$ given that $x$ is negative.",
+  "parts": []
+ },
+ {
+  "id": "r09",
+  "group": "trap",
+  "text": "Giải phương trình $x^2 - 3xy + 2y^2 = 0$.",
+  "parts": []
+ },
+ {
+  "id": "r10",
+  "group": "trap",
+  "text": "Giải phương trình $x^2 - 5x + 6 = 0$ bằng hai cách.",
+  "parts": []
+ },
+ {
+  "id": "r11",
+  "group": "trap",
+  "text": "Giải phương trình $x^2-5x+6=0$ và biểu diễn nghiệm trên trục số.",
+  "parts": []
+ },
+ {
+  "id": "r12",
+  "group": "trap",
+  "text": "Giải và biện luận phương trình $x^2 - 2mx + m^2 - 1 = 0$ theo $m$.",
+  "parts": []
+ },
+ {
+  "id": "r13",
+  "group": "trap",
+  "text": "Tính tổng các nghiệm của phương trình $x^4 - 5x^2 + 4 = 0$ lớn hơn 0.",
+  "parts": []
+ },
+ {
+  "id": "r14",
+  "group": "trap",
+  "text": "Tìm số nguyên $m$ để phương trình $x^2 - 2x + m - 3 = 0$ có hai nghiệm phân biệt.",
+  "parts": []
+ },
+ {
+  "id": "r15",
+  "group": "trap",
+  "text": "Tìm giá trị nguyên lớn nhất của $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm phân biệt.",
+  "parts": []
+ },
+ {
+  "id": "r16",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 2mx + m + 2 = 0$ có hai nghiệm phân biệt lớn hơn 1.",
+  "parts": []
+ },
+ {
+  "id": "r17",
+  "group": "trap",
+  "text": "Tìm $m$ nguyên dương để phương trình $x^2 - 6x + m = 0$ có nghiệm.",
+  "parts": []
+ },
+ {
+  "id": "r18",
+  "group": "trap",
+  "text": "Tìm $m > 0$ để phương trình $x^2 - mx + 4 = 0$ có nghiệm kép.",
+  "parts": []
+ },
+ {
+  "id": "r19",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 5x + m = 0$ có hai nghiệm nguyên.",
+  "parts": []
+ },
+ {
+  "id": "r20",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 2x + m = 0$ có đúng một nghiệm dương.",
+  "parts": []
+ },
+ {
+  "id": "r21",
+  "group": "trap",
+  "text": "Tìm $m$ để hai phương trình $x^2 + mx + 1 = 0$ và $x^2 + x + m = 0$ có nghiệm chung.",
+  "parts": []
+ },
+ {
+  "id": "r22",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2(m+1)x + m^2 = 0$. Tìm $m$ để phương trình có hai nghiệm $x_1, x_2$ sao cho $x_1^2 + x_2^2$ đạt giá trị nhỏ nhất.",
+  "parts": []
+ },
+ {
+  "id": "r23",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^4 - 2mx^2 + m + 2 = 0$ có bốn nghiệm phân biệt lập thành cấp số cộng.",
+  "parts": []
+ },
+ {
+  "id": "r24",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 7x + m = 0$ có hai nghiệm là độ dài hai cạnh góc vuông của tam giác vuông có cạnh huyền bằng 5.",
+  "parts": []
+ },
+ {
+  "id": "r25",
+  "group": "trap",
+  "text": "Tìm $m$ để parabol $y = x^2$ cắt đường thẳng $y = 2x + m$ tại hai điểm phân biệt nằm bên phải trục tung.",
+  "parts": []
+ },
+ {
+  "id": "r26",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 5x + 3 = 0$ có hai nghiệm $x_1, x_2$. Lập phương trình bậc hai có hai nghiệm $x_1^2$ và $x_2^2$.",
+  "parts": []
+ },
+ {
+  "id": "r27",
+  "group": "trap",
+  "text": "Cho $x_1$ là nghiệm dương của phương trình $x^2 + x - 1 = 0$. Tính $\\sqrt{x_1^8 + 10x_1 + 13} + x_1$.",
+  "parts": []
+ },
+ {
+  "id": "r28",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 6x + m = 0$ có hai nghiệm $x_1, x_2$. Tính $x_1^2 + x_2^2$.",
+  "parts": []
+ },
+ {
+  "id": "r29",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 5x + 3 = 0$ có hai nghiệm $x_1, x_2$. Tính $x_1 - x_2$.",
+  "parts": []
+ },
+ {
+  "id": "r30",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 5x + 3 = 0$ có hai nghiệm $x_1, x_2$. Tính $x_1^2 + 5x_2 + y$.",
+  "parts": []
+ },
+ {
+  "id": "r31",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 + x + 5 = 0$ có hai nghiệm $x_1, x_2$. Tính $x_1^2 + x_2^2$.",
+  "parts": []
+ },
+ {
+  "id": "r32",
+  "group": "trap",
+  "text": "Let $x_1, x_2$ be the roots of $x^2 - 3x + 1 = 0$. Find a quadratic with integer coefficients whose roots are $x_1^3$ and $x_2^3$.",
+  "parts": []
+ },
+ {
+  "id": "r33",
+  "group": "trap",
+  "text": "Find the smallest integer $m$ such that $x^2 - 4x - m = 0$ has two distinct real roots.",
+  "parts": []
+ },
+ {
+  "id": "r34",
+  "group": "trap",
+  "text": "Find $m$ such that $x^2 - 2mx + 1 = 0$ has two distinct roots and $m < 5$.",
+  "parts": []
+ },
+ {
+  "id": "r35",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 2x + m = 0$ có hai nghiệm phân biệt và phương trình $x^2 + x + m = 0$ vô nghiệm.",
+  "parts": []
+ },
+ {
+  "id": "r36",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 3x + m = 0$ không có hai nghiệm phân biệt.",
+  "parts": []
+ },
+ {
+  "id": "r37",
+  "group": "trap",
+  "text": "Bạn An giải phương trình $x^2 = 3x$ như sau: chia hai vế cho $x$ được $x = 3$. Hỏi bạn An sai ở đâu?",
+  "parts": []
+ },
+ {
+  "id": "r38",
+  "group": "trap",
+  "text": "Giải phương trình $x^2 - 5x + 6 = 0$. Hình vẽ bên là đồ thị hàm số.",
+  "parts": []
+ },
+ {
+  "id": "r39",
+  "group": "trap",
+  "text": "Chứng minh phương trình $x^2 - 2mx + m^2 = 0$ luôn có hai nghiệm phân biệt với mọi $m$.",
+  "parts": []
+ },
+ {
+  "id": "r40",
+  "group": "trap",
+  "text": "Chứng minh rằng nếu phương trình $x^2 + ax + b = 0$ có hai nghiệm phân biệt thì $a^2 > 4b$.",
+  "parts": []
+ }
+]

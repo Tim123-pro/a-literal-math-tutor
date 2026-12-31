@@ -17,6 +17,8 @@ CASES = [   # name, language, presentation, mode, background, text, expected cal
     ("extra condition", "vi", "key", "normal", "", "Giải phương trình $x^2 - 5x + 6 = 0$ với $x > 2$.", 1, "CLAUDE-WROTE-THIS"),
     ("read, but no template", "vi", "key", "normal", "", "Giải phương trình $x^5 - x + 1 = 0$.", 1, "CLAUDE-WROTE-THIS"),
     ("Normal, detailed", "vi", "detail", "normal", "", "Giải phương trình $x^2 - 7x + 6 = 0$.", 1, "CLAUDE-WROTE-THIS"),
+    ("grade 9 named as background", "vi", "key", "normal", "Lớp 9 (Việt Nam)", "Tìm m để pt x^2 - 8x + m = 0 có hai nghiệm phân biệt cùng dấu", 0, "cùng dấu khi và chỉ khi"),
+    ("English, find m", "en", "key", "fast", "", "For which values of $m$ does the equation $x^2 - 4x + m = 0$ have no real roots?", 0, "Therefore"),
     ("background given", "vi", "key", "normal", "Lớp 8", "Giải phương trình $x^2 - 7x + 10 = 0$.", 1, "CLAUDE-WROTE-THIS"),
 ]
 shots = sys.argv[1] if len(sys.argv) > 1 else None
@@ -46,6 +48,15 @@ with sync_playwright() as p:
     open_page(True, "vi", "key"); pg.evaluate("(() => { const c = document.querySelector('#examPoints'); if (!c.checked) { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); } })()")
     solve("normal", "", CASES[2][5]); import re
     mk = [float(v.replace(",", ".")) for v in re.findall(r"(\d,\d+)đ", pg.inner_text("#solution"))]; check(abs(sum(mk) - 1.5) < 1e-9 and len(mk) >= 3, "marks add up to 1,5", mk or pg.inner_text("#solution")[-300:])
+    # the setting: off -> Claude, remembered after a reload; its text follows the interface language
+    open_page(True, "vi", "key"); label = pg.text_content('label[for="useRoutine"]')
+    check("Máy tự giải" in label and pg.is_checked("#useRoutine"), "setting: on by default, Vietnamese text")
+    pg.evaluate("(() => { const c = document.querySelector('#useRoutine'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); })()"); pg.reload(); pg.wait_for_timeout(1200)
+    secs, calls = solve("normal", "", "§Giải phương trình $x^2 - 5x + 6 = 0$.§"); check(not pg.is_checked("#useRoutine") and calls > 0 and "CLAUDE-WROTE-THIS" in pg.inner_text("#solution"), "setting off: Claude solves it", "calls %d" % calls)
+    # the engine starts loading while a routine problem is typed, and only then
+    open_page(True, "vi", "key"); pg.click('label.mode:has(input[value="normal"])'); state = lambda: pg.evaluate("performance.getEntriesByType('resource').filter((e) => /pyodide/.test(e.name)).length")
+    pg.fill("#problem", "Một bài toán khác, không phải dạng quen thuộc"); pg.wait_for_timeout(1500); a = state(); pg.fill("#problem", "Giải phương trình x^2 - 13x + 12 = 0"); pg.wait_for_timeout(9000); secs, calls = solve("normal", "", "Giải phương trình x^2 - 13x + 12 = 0")
+    check(calls == 0 and secs < 3, "engine loaded while typing", "%.1f s (files before: %d)" % (secs, a))
     # a second problem with the engine warm; then the button; then History after a reload
     open_page(True, "vi", "key"); solve("normal", "", "Giải phương trình $x^2 - 9x + 20 = 0$."); secs, calls = solve("normal", "", "Giải phương trình $x^2 - 9x + 18 = 0$.")
     check(calls == 0 and secs < 3, "warm engine", "%.1f s" % secs)
