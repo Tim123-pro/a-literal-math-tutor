@@ -29,7 +29,7 @@ try:
 except Exception:
     _pb = None
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2    # 2: strict goals need more than a certificate for >= (step E3), older entries are dropped
 MAX_ENTRIES = 2000
 
 # Cheap certificates re-verified on first cross-run hit (must stay < 50 ms)
