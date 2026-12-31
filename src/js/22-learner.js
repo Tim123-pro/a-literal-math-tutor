@@ -1,3 +1,66 @@
+  // ---------- topic map (T1): grade 6 -> chuyên grade-10 entrance -> olympiad basics (src/data/topic-map.json, 0 Claude calls) ----------
+  // One topic: { id, vi, en, grade, strand, uses (direct prerequisites), exam, examSo, examPtnk, kb (kb-prereqs ids), alt, mistakes }
+  var TopicMap = {
+    LEVEL: { chuyen: 10, thpt: 11, olympiad: 12 },
+    WEIGHT: { high: 3, medium: 2, low: 1 },
+    list: null,
+    byId: null,
+    byKb: null,
+    names: null,          // [" normalised name ", topic id], longest first
+    memo: null,
+    use(list, norm) {
+      this.list = Array.isArray(list) ? list : [];
+      this.byId = new Map();
+      this.byKb = new Map();
+      this.memo = new Map();
+      const names = new Map();
+      this.list.forEach((t) => {
+        this.byId.set(t.id, t);
+        (t.kb || []).forEach((k) => this.byKb.set(k, t.id));
+        [t.vi, t.en].concat(t.alt || []).forEach((nm) => { const n = norm(nm); if (n.length >= 3 && !names.has(n)) names.set(n, t.id); });
+      });
+      this.names = [...names].map(([n, id]) => [" " + n + " ", id]).sort((a, b) => b[0].length - a[0].length);
+      return this;
+    },
+    load(norm) {
+      if (this.list) return this;
+      let list = [];
+      try {
+        const node = q("#topic-map");
+        if (node && node.textContent) list = JSON.parse(node.textContent);
+      } catch (e) { list = []; }
+      return this.use(list, norm);
+    },
+    level(t) { return typeof t.grade === "number" ? t.grade : (this.LEVEL[t.grade] || 12); },
+    // Topics named in a normalised text, whole words only; a longer name hides the shorter names inside it
+    find(normText) {
+      let s = " " + normText + " ";
+      const out = [];
+      for (const [n, id] of this.names) {
+        if (n.length > s.length || !s.includes(n)) continue;
+        s = s.split(n).join(" | ");
+        if (!out.includes(id)) out.push(id);
+      }
+      return out;
+    },
+    // The one topic a mechanic / lesson name is about (its longest match), or null
+    resolve(normName) {
+      if (!normName) return null;
+      if (!this.memo.has(normName)) this.memo.set(normName, this.find(normName)[0] || null);
+      return this.memo.get(normName);
+    },
+    // Every topic under the given ones
+    below(ids) {
+      const seen = new Set();
+      const stack = [...ids];
+      while (stack.length) {
+        const t = this.byId.get(stack.pop());
+        (t && t.uses || []).forEach((u) => { if (!seen.has(u)) { seen.add(u); stack.push(u); } });
+      }
+      return seen;
+    }
+  };
+
   // ---------- learner model (Job 11): mastery (BKT/Elo) + SM-2 spaced repetition + frontier (0 Claude calls) ----------
   var Learner = {
     VERSION: 1,
@@ -348,13 +411,30 @@
         return known.has(this._norm(info.en)) || known.has(this._norm(info.vi));
       };
       const frontier = [];
-      Object.entries(kbGraph).forEach(([kid, info]) => {
-        if (!info || isKnownId(kid)) return;
-        const deps = info.uses || [];
-        if (deps.length > 0 && deps.every((d) => isKnownId(d))) {
-          frontier.push({ id: kid, en: info.en, vi: info.vi, uses: deps, tags: info.tags || [] });
-        }
-      });
+      const theoremReady = (kid, info) => info && !isKnownId(kid) && (info.uses || []).length > 0 && info.uses.every((d) => isKnownId(d));
+      const pushTheorem = (kid, info) => frontier.push({ id: kid, en: info.en, vi: info.vi, uses: info.uses, tags: info.tags || [] });
+      const map = o.topicMap ? Object.assign(Object.create(TopicMap), { list: null }).use(o.topicMap, (x) => this._norm(x)) : TopicMap.load((x) => this._norm(x));
+      let topics = null;
+      if (map.list.length) {
+        topics = this._topicSets(map, kbGraph, bgText);
+        // Topics the student named, learnt or mastered count with their theorems
+        topics.named.forEach((id) => { known.add(id); map.byId.get(id).kb.forEach((k) => known.add(k)); });
+        topics.known.forEach((id) => known.add(id));
+        this._topicFrontier(map, topics).forEach((t) => {
+          // A topic that is one KB theorem keeps the theorem's id and name (saved lessons are found by them)
+          const kid = t.kb.length === 1 && kbGraph[t.kb[0]] ? t.kb[0] : null;
+          if (kid && known.has(kid) && !topics.weak.has(t.id)) return;
+          const nm = kid ? kbGraph[kid] : t;
+          frontier.push({ id: kid || t.id, en: nm.en, vi: nm.vi, uses: t.uses, tags: kid ? nm.tags || [] : [t.strand], topic: t.id, grade: t.grade, exam: t.exam });
+        });
+        // Then the theorems still missing inside topics the student already knows
+        Object.entries(kbGraph).forEach(([kid, info]) => {
+          const tid = map.byKb.get(kid);
+          if ((!tid || topics.known.has(tid)) && theoremReady(kid, info)) pushTheorem(kid, info);
+        });
+      } else {
+        Object.entries(kbGraph).forEach(([kid, info]) => { if (theoremReady(kid, info)) pushTheorem(kid, info); });
+      }
       // Also check any custom lessons with their own prerequisite lists
       (o.lessons || []).forEach((ls) => {
         if (!ls || !ls.name) return;
@@ -365,7 +445,62 @@
           frontier.push({ id: ls.kbId || ln, en: ls.name, vi: ls.name, uses: deps, tags: ["lesson"] });
         }
       });
-      return { known, weak, due, frontier };
+      return { known, weak, due, frontier, topics };
+    },
+
+    // Topic-map view of the student. named: said, learnt or mastered; known: named + topics seen through their theorems;
+    // implied: every topic under a known one; weak: practised with low mastery (never counted as known).
+    _topicSets(map, kbGraph, bgText) {
+      const named = new Set(), known = new Set(), weak = new Set(), kbSure = new Set();
+      // "chưa học X", "weak at Y": what follows is not known
+      const said = " " + this._norm(String(bgText || "").toLowerCase().normalize("NFC")
+        .replace(/(chưa|không (biết|nhớ|hiểu|rành)|(?<!chủ )yếu|\bnot\b|n't\b|n’t\b|\bnever\b|\bweak\b)[^.;\n]*?(?=đã |nhưng|\bbut\b|[.;\n]|$)/g, " . ")) + " ";
+      if (said.trim()) {
+        map.find(said.trim()).forEach((id) => named.add(id));
+        Object.entries(kbGraph).forEach(([kid, info]) => {
+          if (info && [info.en, info.vi].some((nm) => { const n = this._norm(nm); return n.length >= 5 && said.includes(" " + n + " "); })) kbSure.add(kid);
+        });
+      }
+      this.confirmedKnown.forEach((k) => {
+        if (map.byId.has(k)) named.add(k);
+        else if (kbGraph[k]) kbSure.add(k);
+        else { const id = map.resolve(this._norm(k)); if (id) named.add(id); }
+      });
+      for (const s of this.mechs.values()) {
+        const good = s.completedLesson || (s.attempts > 0 && s.mastery >= this.KNOWN_THRESHOLD);
+        const bad = s.attempts > 0 && s.mastery < this.WEAK_THRESHOLD;
+        if (!good && !bad) continue;
+        const n = this._norm(s.name);
+        const info = s.kbId && kbGraph[s.kbId];
+        // kbId may be a loose name match: trust it only for lessons and exact names
+        const kid = info && (s.completedLesson || n === this._norm(info.en) || n === this._norm(info.vi)) ? s.kbId : null;
+        const id = map.byId.has(s.kbId) ? s.kbId : (kid && map.byKb.get(kid)) || map.resolve(n);
+        if (bad) { if (id) weak.add(id); }
+        else if (kid) kbSure.add(kid);
+        else if (id) named.add(id);
+      }
+      weak.forEach((id) => named.delete(id));
+      named.forEach((id) => known.add(id));
+      // Knowing at least half of a topic's theorems counts as knowing the topic
+      map.list.forEach((t) => {
+        if (t.kb.length && !weak.has(t.id) && 2 * t.kb.filter((k) => kbSure.has(k)).length >= t.kb.length) known.add(t.id);
+      });
+      const implied = map.below(known);
+      known.forEach((id) => implied.delete(id));
+      weak.forEach((id) => implied.delete(id));
+      return { named, known, implied, weak };
+    },
+
+    // Topics not known whose direct prerequisites are all known: often examined and near the student's level first
+    _topicFrontier(map, sets) {
+      const has = (id) => sets.known.has(id) || sets.implied.has(id);
+      let level = 0;
+      sets.known.forEach((id) => { level = Math.max(level, map.level(map.byId.get(id))); });
+      const score = (t) => map.WEIGHT[t.exam] - 0.5 * Math.abs(map.level(t) - level);
+      return map.list.map((t, i) => ({ t, i, s: score(t) }))
+        .filter(({ t }) => !has(t.id) && t.uses.length > 0 && t.uses.every(has))
+        .sort((a, b) => b.s - a.s || a.i - b.i)
+        .map(({ t }) => t);
     },
 
     exportData() {

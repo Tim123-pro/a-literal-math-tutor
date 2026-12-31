@@ -93,7 +93,7 @@
       // (b) Frontier methods from Job 11 Learner model (prerequisites all known!)
       (sets.frontier || []).slice(0, 6).forEach((f, idx) => {
         const nm = vi ? (f.vi || f.en) : (f.en || f.vi);
-        add(nm, f.id, vi ? "Bạn đã nắm đủ kiến thức nền để học ngay phương pháp này." : "You already know all prerequisites for this method.", 80 - idx);
+        add(nm, f.id, vi ? "Bạn đã nắm đủ kiến thức nền để học ngay phần này." : "You already know everything this topic needs.", 80 - idx);
       });
 
       // (c) Curriculum / next classical methods fallback
@@ -159,6 +159,9 @@
       const mKb = KBPrereqs.resolveId(lesson.method);
       if (mKb) allowed.add(mKb);
       allowed.add(Hub.norm(lesson.method));
+      // A lesson on a topic of the map may use that topic's own theorems
+      const topic = typeof TopicMap !== "undefined" && TopicMap.byId ? TopicMap.byId.get(lesson.kbId) : null;
+      ((topic && topic.kb) || []).forEach((k) => allowed.add(k));
       const graph = KBPrereqs.load();
       // Add prerequisites of allowed KB theorems
       const stack = [...allowed];
