@@ -1183,7 +1183,7 @@ def _sos_text(cert, W, syms, positive, mult):
     sub = (", with " + ", ".join("%s = %s^2" % (s, w) for s, w in zip(syms, W))) if positive and not plain else ""
     return "$" + lhs + " = " + terms + (" + \\dots" if len(cert) > 12 else "") + "$" + sub
 
-def _cert_univariate(num, den, s, lo_strict, cons):
+def _cert_univariate(num, den, s, lo_strict, cons, strict=False):
     """One variable: a polynomial with no real root of odd multiplicity inside the domain, and of the right
     sign at one point, keeps that sign there (exact real-root isolation)."""
     P = sp.Poly(sp.expand(num), s)
@@ -1192,6 +1192,8 @@ def _cert_univariate(num, den, s, lo_strict, cons):
     if iv is None: return False
     lo, hi = iv
     roots = [r for r in sq.real_roots() if (lo is None or r > lo) and (hi is None or r < hi)]
+    if strict and (roots or (lo is not None and P.eval(lo) == 0 and not (s.is_positive and lo == 0)) or (hi is not None and P.eval(hi) == 0)):
+        return False                     # > 0 needs no root at all (an open end with a root is left undecided)
     for r in roots:
         # every root inside must have even multiplicity in P
         m = 0; Q = P
@@ -1484,7 +1486,7 @@ def _fc_cacheable(out):
     and the proof bank already re-checks and caches its entries itself."""
     if out.get("engine_proof") or out.get("solution") or out.get("bank"):
         return False
-    return str(out.get("certificate") or "") not in ("proof_bank", "sos_radical", "interval")
+    return str(out.get("certificate") or "") not in ("proof_bank", "sos_radical", "interval", "difference_substitution", "bernstein", "power_weights")
 _FC = None
 def _fact_cache():
     global _FC
@@ -1582,14 +1584,128 @@ def _termwise(task, R, syms_d, f, cons, t_end):
             return False
         return R2.out.get("status") == "proven"
     res = _TW.one_radical(f, cons, sub, deadline)
+    if not res and depth == 0:                # quick to see that it doesn't apply, so before the numeric search for a slope
+        res = _power_weights(f, cons, list(syms_d.values()), sub, deadline)
     if not res and depth == 0:
         res = _TW.termwise(f, list(syms_d.values()), cons, sub, deadline)
     if not res:
         R.method("radical isolation / termwise bounds", "no", t0); return
-    name = {"termwise": "termwise bounds (tangent / secant line trick)", "radical_isolation": "one radical isolated"}[res["kind"]]
+    name = {"power_weights": "termwise bounds by a share of a power sum", "termwise": "termwise bounds (tangent / secant line trick)", "radical_isolation": "one radical isolated"}[res["kind"]]
     R.method(name, "proved", t0)
     R.set(status="proven", certificate=res["kind"], evidence=name + ", every step checked exactly",
           engine_proof={"en": res["text"], "kind": res["kind"]})
+
+# ---------------------------------------------------------------- exact subdivision of polynomial inequalities (step E3)
+DS_SECONDS = 1.0          # native: 0.01-0.1 s when it works; the cap is for the ones where it doesn't
+DS_WRITE_CASES, DS_WRITE_CHARS = 8, 2500
+_DS = None
+def _diffsub():
+    global _DS
+    if _DS is None:
+        try:
+            import diffsub as _m; _DS = _m
+        except Exception:
+            _DS = False
+    return _DS or None
+
+PRODUCT_SUBS = (("x*y/z^2", lambda x, y, z: (y * z / x ** 2, z * x / y ** 2, x * y / z ** 2)),
+                ("x/y", lambda x, y, z: (x / y, y / z, z / x)),
+                ("x^2/(y*z)", lambda x, y, z: (x ** 2 / (y * z), y ** 2 / (z * x), z ** 2 / (x * y))))
+
+def _product_subs(f, cons, syms):
+    """abc = k^3 (the only condition, three positive variables): f with a = k*yz/x^2 etc., a = k*x/y etc., a = k*x^2/(yz) etc.;
+    each reaches every triple with that product. Yields (new f, new variables, the substitution as text)."""
+    if len(cons) != 1 or cons[0][1] != "==" or len(syms) != 3 or not all(s.is_positive for s in syms): return
+    try: P = sp.Poly(sp.expand(cons[0][0]), *syms)
+    except Exception: return
+    c1, c0 = P.coeff_monomial((1, 1, 1)), P.coeff_monomial(1)
+    if len(P.terms()) != 2 or c1 == 0 or c0 == 0: return
+    k = sp.root(-c0 / c1, 3)
+    if not k.is_Rational or k <= 0: return
+    v = sp.symbols("x y z", positive=True)
+    for _name, fn in PRODUCT_SUBS:
+        sub = {s: k * e for s, e in zip(syms, fn(*v))}
+        yield f.subs(sub, simultaneous=True), list(v), ", ".join("%s = %s" % (s, sp.sstr(e)) for s, e in sub.items())
+
+def _subdivide(g, free, rest, f, cons, syms, strict, deadline):
+    """g >= 0 (g > 0 when strict) by difference substitution / Bernstein subdivision (diffsub.py), directly or after the
+    substitutions for abc = k^3. Returns ("proven", certificate, text, number of cases) | ("false", {symbol: Rational}) | None."""
+    D = _diffsub()
+    if not D: return None
+    def one(h, vs, cs, dl):
+        num, den = sp.fraction(sp.together(h))
+        num, den = sp.expand(num), sp.expand(den)
+        if not num.is_polynomial(*vs) or not den.is_polynomial(*vs): return None
+        note = ""
+        if not (den.is_positive or (all(s.is_positive for s in vs) and all(c > 0 for c in sp.Poly(den, *vs).coeffs()))):
+            r = D.prove(-den, vs, cs, dl, 200, strict=True) if den.is_polynomial(*vs) else None
+            if r and r["status"] == "proven": num = -num
+            else:
+                r = D.prove(den, vs, cs, dl, 200, strict=True)
+                if not (r and r["status"] == "proven"):
+                    num = sp.expand(num * den); note = " (numerator times denominator, which has the sign of the fraction)"
+        r = D.prove(num, vs, cs, dl, strict=strict)
+        if r and r["status"] == "proven": r["text"] = "Clear denominators" + note + ". " + r["text"]
+        return r
+    r = one(g, list(free), list(rest), deadline)
+    if r and r["status"] == "false":
+        pt = r["point"]
+        if all(bool(sp.Rel(e.subs(pt), 0, op)) for e, op in rest) and sp.nsimplify(g.subs(pt)) < 0: return ("false", pt)
+        r = None
+    if r: return ("proven", r["certificate"], r["text"], r["leaves"])
+    for h, vs, text in _product_subs(f, cons, syms):
+        if time.perf_counter() > deadline: return None
+        r = one(h, vs, [], deadline)
+        if r and r["status"] == "proven":
+            return ("proven", r["certificate"], "Because of the condition on the product we may substitute %s with x, y, z > 0. " % text + r["text"], r["leaves"])
+    return None
+
+DS_NAMES = {"difference_substitution": "successive difference substitution", "bernstein": "Bernstein form with subdivision"}
+def _set_subdivision(R, res, t0):
+    _st, cert, text, cases = res
+    R.method(DS_NAMES[cert], "proved", t0)
+    R.set(status="proven", certificate=cert, evidence=DS_NAMES[cert] + ": %s; exact, and the certificate was checked again" % ("all coefficients are non-negative" if cases == 1 else "%d cases, in each of them all coefficients are non-negative" % cases))
+    # a proof of a few cases can be written out by a person and goes into the prompts that write the solution; a long one
+    # stays a certificate (like the Buffalo Way), so nobody is asked to write twenty cases
+    if cases <= DS_WRITE_CASES and len(text) <= DS_WRITE_CHARS: R.set(engine_proof={"en": text, "kind": cert})
+    else: R.set(certificate_text=text[:6000])
+
+def _equal_point(g, free, rest, arg, rngs, explicit):
+    """An exact point of the region where g = 0: it refutes a strict inequality. Only simple rational points are tried."""
+    from fractions import Fraction as Fr
+    cands = [[Fr(1)] * len(free), [Fr(0)] * len(free)]
+    if arg is not None:
+        vecs = [list(arg)] + [[v / arg[i] for v in arg] for i in range(len(arg)) if abs(arg[i]) > 1e-6]
+        cands = [[Fr(float(v)).limit_denominator(d) for v in vec] for vec in vecs for d in (1, 2, 12, 60)] + cands
+    seen = set()
+    for c in cands:
+        if tuple(c) in seen or not all(_in_domain(s, float(v), rngs, explicit) for s, v in zip(free, c)): continue
+        seen.add(tuple(c))
+        pt = {s: sp.Rational(v.numerator, v.denominator) for s, v in zip(free, c)}
+        v = _evalf(g, pt, 40)
+        if v is None or abs(v) > 1e-25 or not _constraints_ok(rest, pt): continue
+        if _is_zero_exact(g.subs(pt), 1.0): return pt
+    return None
+
+def _power_weights(f, cons, syms, sub, deadline):
+    if not cons: return _TW.power_weights(f, syms, sub, deadline)
+    for h, vs, text in _product_subs(f, cons, syms):         # abc = k^3: homogeneous after the substitution
+        if time.perf_counter() > deadline: return None
+        def sub2(expr, givens, dl):                          # the new variables x, y, z are positive
+            T = {"kind": "prove", "vars": ["%s:positive" % v for v in vs], "goal": sp.sstr(expr) + " >= 0",
+                 "given": [sp.sstr(ge) + " " + op_ + " 0" for ge, op_ in givens], "_tw": 1}
+            left = dl - time.perf_counter()
+            if left < 0.3: return False
+            R2 = Result(T)
+            try: prove(T, R2, min(left, TW_SUB_SECONDS))
+            except Deadline: raise
+            except Exception: return False
+            return R2.out.get("status") == "proven"
+        res = _TW.power_weights(sp.powdenest(h, force=True), vs, sub2, deadline)
+        if res:
+            res["text"] = "Because of the condition on the product we may substitute %s with x, y, z > 0. " % text + res["text"]
+            return res
+    return None
 
 # ---------------------------------------------------------------- escalation (2.13.0)
 # Before the research loop reports a gap as open it hands the claim back with task["escalate"] = the strategies to
@@ -1751,6 +1867,17 @@ def prove(task, R, budget_s):
             R.set(status="false", answer_latex="\\text{counterexample}")
             _explain_counterexample(task, R, loc, g, free, elim, rest, rngs, Fg, cons_f, [float(pt[s_]) for s_ in free], t_end)
             return
+    explicit = isinstance(task.get("range"), dict) and bool(task.get("range"))
+    if strict and mn is not None and abs(mn) < 1e-6:
+        # a strict inequality whose two sides are EQUAL somewhere is false: look for that point exactly
+        pt = attempt(lambda: _equal_point(g, free, rest, arg, rngs, explicit), 1.5, None)
+        if pt:
+            for s_, val in elim.items(): pt[s_] = sp.nsimplify(sp.sympify(val).subs(pt))
+            R.method("exact equality point", "counterexample", t0)
+            R.set(status="false", min=0.0, answer_latex="\\text{counterexample}", argmin={str(s_): float(v_) for s_, v_ in pt.items()},
+                  counterexample={str(s_): _latex(v_) for s_, v_ in pt.items()},
+                  evidence="the strict inequality fails at %s: both sides are equal there (exact point)" % ", ".join("%s = %s" % (s_, sp.sstr(v_)) for s_, v_ in pt.items()))
+            return
     if mn is not None and strict and abs(mn) < 1e-9:
         R.note("the difference reaches 0 numerically: the strict inequality may fail at the equality point")
     equality = mn is not None and abs(mn) < 1e-7
@@ -1762,6 +1889,22 @@ def prove(task, R, budget_s):
         if R.out["status"] == "false": return
     if equality and not quick and not task.get("step") and 1 <= len(free) <= 4 and time.perf_counter() < t_end - 1.0:
         attempt(lambda: _tightness(R, task, loc, f, free, elim, Fg, cons_f, argd, arg), 1.5, None)
+    # --- exact subdivision (difference substitution / Bernstein): 0.01-0.1 s when it applies. A classical certificate below
+    # is easier to read, so it is still tried, but briefly when the proof is already there
+    ds = None
+    if time.perf_counter() < t_end - 0.5 and 1 <= len(free) <= 4 and g.is_rational_function(*free):
+        t0 = time.perf_counter()
+        ds = attempt(lambda: _subdivide(g, free, rest, f, cons, syms, strict, min(t_end - 0.3, time.perf_counter() + DS_SECONDS)), min(DS_SECONDS + 0.3, t_end - time.perf_counter() - 0.2), None)
+        if ds and ds[0] == "false":
+            pt = dict(ds[1])
+            if all(_in_domain(s_, float(v_), rngs, explicit) for s_, v_ in pt.items()):
+                for s_, val in elim.items(): pt[s_] = sp.nsimplify(sp.sympify(val).subs(pt))
+                R.method("exact subdivision", "counterexample", t0)
+                R.set(status="false", answer_latex="\\text{counterexample}", argmin={str(s_): float(v_) for s_, v_ in pt.items()},
+                      counterexample={str(s_): _latex(v_) for s_, v_ in pt.items()},
+                      evidence="the inequality fails at %s (exact point, found by subdivision; exact arithmetic)" % ", ".join("%s = %s" % (s_, sp.sstr(v_)) for s_, v_ in pt.items()))
+                return
+            ds = None
     # --- certificates, cheapest first
     def denom_sign_ok(den):
         if den.is_positive: return True
@@ -1784,17 +1927,18 @@ def prove(task, R, budget_s):
         if len(free) == 1:
             s = free[0]
             if True:
-                if _cert_univariate(num, den, s, 0 if (s.is_positive or s.is_nonnegative) else None, rest):
+                if _cert_univariate(num, den, s, 0 if (s.is_positive or s.is_nonnegative) else None, rest, strict):
                     return "sturm", "one variable: the numerator has no real root of odd multiplicity in the domain (Sturm count) and is positive at a test point"
-        if not rest and len(free) <= 4 and time.perf_counter() < t_end - 0.5:
-            sres = attempt(_try_sos, max(0.5, min(6.0, (t_end - time.perf_counter()) * 0.5)), None, num, free, allpos, time.perf_counter() + max(0.5, min(6.0, (t_end - time.perf_counter()) * 0.5)))
+        if not rest and len(free) <= 4 and time.perf_counter() < t_end - 0.5 and not (ds and sp.Poly(num, *free).total_degree() > 6):
+            cap_s = max(0.5, min(1.0 if ds else 6.0, (t_end - time.perf_counter()) * 0.5))
+            sres = attempt(_try_sos, cap_s, None, num, free, allpos, time.perf_counter() + cap_s)
             if sres:
                 cert, W, mult = sres
                 R.set(sos=_sos_text(cert, W, free, allpos, mult))
                 return "sos", "sum of squares (SOS), checked exactly: after clearing positive denominators the numerator P satisfies " + _sos_text(cert, W, free, allpos, mult)
         if allpos and len(free) <= 4 and _cert_buffalo(num, free):
             return "buffalo_way", "Buffalo Way: for every ordering of the variables, writing each as the smaller plus a non-negative gap gives only non-negative coefficients"
-        if allpos and len(free) <= 4 and time.perf_counter() < t_end - 0.5:
+        if allpos and not ds and len(free) <= 4 and time.perf_counter() < t_end - 0.5:
             am = attempt(lambda: _ineq_lib().cert_amgm(num, list(free), time.perf_counter() + min(4.0, (t_end - time.perf_counter()) * 0.3)), max(0.5, min(5.0, (t_end - time.perf_counter()) * 0.35)), None)
             if am:
                 return "buffalo_amgm", "Buffalo Way + weighted AM-GM (exact rational weights): " + am
@@ -1841,16 +1985,41 @@ def prove(task, R, budget_s):
                         if _cert_buffalo(hn, abc):
                             return "buffalo_way", "substituting %s (allowed because the product is %s), the Buffalo Way gives only non-negative coefficients" % (", ".join("%s = %s" % (k, sp.sstr(v)) for k, v in sub.items()), sp.sstr(k_))
         return None, "no certificate found among: positive coefficients, Sturm (one variable), Buffalo Way, homogenising with the constraint, the substitution for a product constraint"
-    t0 = time.perf_counter()
+    t0 = time.perf_counter(); weak = None
     if time.perf_counter() < t_end - 0.3:
-        v, st = timed(certs, max(0.5, t_end - time.perf_counter()))
+        v, st = timed(certs, max(0.5, min(2.5, t_end - time.perf_counter()) if ds else t_end - time.perf_counter()))
         if v is None:
             R.method("certificates", st, t0)
         else:
             name, msg = v
             R.method("certificates", "proved" if name else "none", t0, msg)
             if name and (mn is None or mn > -1e-7):
-                R.set(status="proven", certificate=name, evidence=msg)
+                # these certificates show >= 0. For a strict goal that is not enough: positive coefficients with positive
+                # variables and the Sturm test (asked for no root at all) do show > 0, the others need the strict subdivision
+                if not strict or name == "sturm" or (name == "positive_coefficients" and all(s_.is_positive for s_ in syms)):
+                    R.set(status="proven", certificate=name, evidence=msg)
+                elif not ds:
+                    weak = (name, msg)
+    if ds and R.out["status"] != "proven":
+        _set_subdivision(R, ds, t0)
+    if weak and R.out["status"] != "proven" and time.perf_counter() < t_end - 0.5:
+        # strict goal: leave a margin. num - d*S >= 0 with d > 0 and S > 0 everywhere shows num > 0
+        def margin():
+            num, den = sp.fraction(sp.together(g)); num = sp.expand(num)
+            if not denom_sign_ok(den): num = sp.expand(num * den)
+            allpos = all(s_.is_positive for s_ in free); P = sp.Poly(num, *free); deg_ = P.total_degree()
+            if rest or (P.is_homogeneous and not (allpos and deg_ > 0)): return None
+            S = sum(s_ ** deg_ for s_ in free) if P.is_homogeneous else sp.Integer(1)
+            for d_ in (sp.Rational(1, 10), sp.Rational(1, 1000)):
+                Q = sp.expand(num - d_ * S)
+                if allpos and _cert_buffalo(Q, free): return d_, S, "Buffalo Way"
+                if attempt(_try_sos, 1.0, None, Q, free, allpos, time.perf_counter() + 1.0): return d_, S, "sum of squares"
+            return None
+        mg = attempt(margin, min(3.0, max(0.5, t_end - time.perf_counter() - 0.3)), None)
+        if mg:
+            R.set(status="proven", certificate="strict_margin", evidence="after clearing denominators the difference stays >= 0 when %s*(%s) > 0 is subtracted from it (%s, exact), so it is > 0" % (mg[0], sp.sstr(mg[1]), mg[2]))
+    if weak and R.out["status"] != "proven":
+        R.note("with >= instead of > it is proved exactly (%s: %s); that the two sides are never equal was only checked numerically" % weak)
     # one radical isolated and raised to its power; bounds term by term (tangent / secant line trick) (2.18.0)
     if R.out["status"] == "holds_numerically" and not quick and not strict and int(task.get("_tw") or 0) < 2 \
             and time.perf_counter() < t_end - 0.8 and _has_radical(f):
@@ -1874,8 +2043,11 @@ def prove(task, R, budget_s):
                 R.method("theorem KB", "proved", t0, res["theorem_name"])
         t0 = time.perf_counter()
         attempt(_try_kb, min(0.6, max(0.3, t_end - time.perf_counter() - 0.3)), None)
-    if R.out["status"] == "holds_numerically" and not quick and not rest and not elim and time.perf_counter() < t_end - 1.0:
+    if R.out["status"] == "holds_numerically" and not quick and not strict and not rest and not elim and time.perf_counter() < t_end - 1.0:
+        # not for strict goals: the last step of a chain only shows >=
         attempt(lambda: _lemma_search(task, R, loc, free, rngs, argd, rnd, t_end), max(0.5, t_end - time.perf_counter() - 0.3), None)
+    if strict and R.out["status"] == "proven" and R.out.get("notes"):       # the early warning is settled
+        R.out["notes"] = [n_ for n_ in R.out["notes"] if not n_.startswith("the difference reaches 0 numerically")]
     # SOS-Schur hint for three symmetric variables: report the Schur-like decomposition test numerically
     if R.out["status"] != "proven" and len(free) == 3 and equality:
         R.note("equality at %s: try SOS / Schur / tangent-line around that point" % ", ".join("%s=%.4g" % kv for kv in argd.items()))

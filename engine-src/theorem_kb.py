@@ -1712,6 +1712,8 @@ def retrieve_candidates(gL, op, gR, raw_pair=None):
         for ct in _get_bucket(bkt_a):
             if ct.id not in seen_ids and _compat(sig_a, ct.sig):
                 out.append(ct)
+    if op in (">", "<"):          # a theorem that concludes >= does not prove a strict goal (equality may occur)
+        out = [ct for ct in out if ct.concl[0] != "ineq" or ct.concl[3]]
     # Prefer entries whose conclusion matches degree, variable count, and radical structure closely
     gdeg = sig["degree"]
     def _cand_key(ct):

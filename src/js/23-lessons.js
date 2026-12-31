@@ -73,7 +73,7 @@
             if (r.certificate === "sos_radical" || r.certificate === "sos") {
               add(vi ? "Phương pháp SOS (tổng bình phương)" : "SOS (Sum of Squares) method", null, vi ? "Rút gọn cách chứng minh bất đẳng thức trong bài này." : "Certifies the inequality in your current problem.", 95);
             }
-            if (r.certificate === "termwise") {
+            if (r.certificate === "termwise" || r.certificate === "power_weights") {
               add(vi ? "Phương pháp tiếp tuyến và chặn từng hạng tử" : "Tangent-line & termwise bounding", "ineq_tangent_sqrt", vi ? "Xử lý gọn bất đẳng thức chứa căn như bài hiện tại." : "Cleanly handles radical inequalities like your current problem.", 94);
             }
           });
