@@ -1,0 +1,1113 @@
+[
+ {
+  "id": "q01",
+  "group": "equation",
+  "text": "Giải phương trình $x^2 - 5x + 6 = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2"
+     ],
+     [
+      "3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q02",
+  "group": "equation",
+  "text": "Giải phương trình: $2x^2 - 7x + 3 = 0$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "3"
+     ],
+     [
+      "1/2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q03",
+  "group": "equation",
+  "text": "Giải phương trình $x^2 - 2\\sqrt{3}x + 2 = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "sqrt(3)-1"
+     ],
+     [
+      "sqrt(3)+1"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q04",
+  "group": "equation",
+  "text": "Giải phương trình $x^2 + 3x - 4 = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1"
+     ],
+     [
+      "-4"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q05",
+  "group": "equation",
+  "text": "Giải phương trình sau: $3x^2 + 2x + 5 = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": []
+   }
+  ]
+ },
+ {
+  "id": "q06",
+  "group": "equation",
+  "text": "Giải phương trình $x^4 - 5x^2 + 4 = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1"
+     ],
+     [
+      "-1"
+     ],
+     [
+      "2"
+     ],
+     [
+      "-2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q07",
+  "group": "equation",
+  "text": "Giải phương trình $x^4 - 3x^2 - 4 = 0$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2"
+     ],
+     [
+      "-2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q08",
+  "group": "equation",
+  "text": "Giải phương trình $3(x - 1) + 5 = 2x + 7$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "5"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q09",
+  "group": "equation",
+  "text": "Giải phương trình $(x-2)^2 = 2x - 1$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1"
+     ],
+     [
+      "5"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q10",
+  "group": "equation",
+  "text": "Giải phương trình $x(x - 3) = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "0"
+     ],
+     [
+      "3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q11",
+  "group": "equation-rational",
+  "text": "Giải phương trình $\\dfrac{x+2}{x-2} - \\dfrac{1}{x} = \\dfrac{2}{x(x-2)}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "-1"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q12",
+  "group": "equation-rational",
+  "text": "Giải phương trình $\\frac{1}{x-1} + \\frac{1}{x+1} = \\frac{2}{3}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "(3+sqrt(13))/2"
+     ],
+     [
+      "(3-sqrt(13))/2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q13",
+  "group": "equation-radical",
+  "text": "Giải phương trình $\\sqrt{2x + 3} = x$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q14",
+  "group": "equation-radical",
+  "text": "Giải phương trình $\\sqrt{x^2 - 3x + 2} = \\sqrt{x - 1}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1"
+     ],
+     [
+      "3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q15",
+  "group": "equation-radical",
+  "text": "Giải phương trình $\\sqrt{4x^2 - 4x + 1} = 3$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2"
+     ],
+     [
+      "-1"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q16",
+  "group": "equation-abs",
+  "text": "Giải phương trình $|2x - 1| = x + 2$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "3"
+     ],
+     [
+      "-1/3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q17",
+  "group": "equation",
+  "text": "Tìm $x$, biết: $5x - 3 = 2x + 9$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "4"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q18",
+  "group": "equation",
+  "text": "Giải các phương trình sau: a) $x^2 - 7x + 10 = 0$ b) $x^4 - 8x^2 - 9 = 0$",
+  "parts": [
+   {
+    "part": "a",
+    "kind": "sols",
+    "answer": [
+     [
+      "2"
+     ],
+     [
+      "5"
+     ]
+    ]
+   },
+   {
+    "part": "b",
+    "kind": "sols",
+    "answer": [
+     [
+      "3"
+     ],
+     [
+      "-3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q19",
+  "group": "equation",
+  "text": "Câu 1 (2,0 điểm). Giải các phương trình và hệ phương trình sau:\na) $x^2 - 6x + 8 = 0$\nb) $\\begin{cases} 2x + y = 5 \\\\ x - y = 1 \\end{cases}$",
+  "parts": [
+   {
+    "part": "a",
+    "kind": "sols",
+    "answer": [
+     [
+      "2"
+     ],
+     [
+      "4"
+     ]
+    ]
+   },
+   {
+    "part": "b",
+    "kind": "sols",
+    "answer": [
+     [
+      "2",
+      "1"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q20",
+  "group": "equation",
+  "text": "Bài 1: Giải phương trình:\n1) $2x - 6 = 0$\n2) $x^2 - 4x - 5 = 0$\n3) $x^4 + x^2 - 6 = 0$",
+  "parts": [
+   {
+    "part": "1",
+    "kind": "sols",
+    "answer": [
+     [
+      "3"
+     ]
+    ]
+   },
+   {
+    "part": "2",
+    "kind": "sols",
+    "answer": [
+     [
+      "-1"
+     ],
+     [
+      "5"
+     ]
+    ]
+   },
+   {
+    "part": "3",
+    "kind": "sols",
+    "answer": [
+     [
+      "sqrt(2)"
+     ],
+     [
+      "-sqrt(2)"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q21",
+  "group": "equation",
+  "text": "Solve the equation $x^2 - 4x + 1 = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2+sqrt(3)"
+     ],
+     [
+      "2-sqrt(3)"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "q22",
+  "group": "equation",
+  "text": "Bằng cách biến đổi, giải phương trình $x^2 - x - 1 = 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "(1+sqrt(5))/2"
+     ],
+     [
+      "(1-sqrt(5))/2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "s01",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} x + y = 5 \\\\ 2x - y = 1 \\end{cases}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2",
+      "3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "s02",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\left\\{\\begin{array}{l} 3x + 2y = 7 \\\\ x - 4y = -7 \\end{array}\\right.$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1",
+      "2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "s03",
+  "group": "system",
+  "text": "Giải hệ phương trình: $\\begin{cases} \\frac{x}{2} + \\frac{y}{3} = 2 \\\\ x - y = -1 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2",
+      "3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "s04",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} x + y = 3 \\\\ x^2 + y^2 = 5 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "2",
+      "1"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "s05",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} x + y = 7 \\\\ xy = 12 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "3",
+      "4"
+     ],
+     [
+      "4",
+      "3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "s06",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} x + 2y = 3 \\\\ 2x + 4y = 7 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": []
+   }
+  ]
+ },
+ {
+  "id": "s07",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} \\frac{1}{x} + \\frac{1}{y} = \\frac{5}{6} \\\\ \\frac{2}{x} - \\frac{3}{y} = 0 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2",
+      "3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "s08",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} 2x - 3y = 1 \\\\ x^2 - xy = 2 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2",
+      "1"
+     ],
+     [
+      "-3",
+      "-7/3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "s09",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} 3\\sqrt{x} + 2y = 8 \\\\ \\sqrt{x} - y = 1 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "4",
+      "1"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "i01",
+  "group": "inequality",
+  "text": "Giải bất phương trình $3x - 5 > x + 1$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(3, oo)"
+   }
+  ]
+ },
+ {
+  "id": "i02",
+  "group": "inequality",
+  "text": "Giải bất phương trình $5 - 2x \\ge 9$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval(-oo, -2)"
+   }
+  ]
+ },
+ {
+  "id": "i03",
+  "group": "inequality",
+  "text": "Giải bất phương trình $x^2 - 3x + 2 \\le 0$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval(1, 2)"
+   }
+  ]
+ },
+ {
+  "id": "i04",
+  "group": "inequality",
+  "text": "Giải bất phương trình $\\frac{x-1}{2} - \\frac{x+2}{3} < 1$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(-oo, 13)"
+   }
+  ]
+ },
+ {
+  "id": "v01",
+  "group": "vieta",
+  "text": "Cho phương trình $x^2 - 5x + 3 = 0$ có hai nghiệm $x_1, x_2$. Không giải phương trình, tính giá trị của biểu thức $A = x_1^2 + x_2^2$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "19"
+   }
+  ]
+ },
+ {
+  "id": "v02",
+  "group": "vieta",
+  "text": "Cho phương trình $2x^2 - 3x - 1 = 0$ có 2 nghiệm là $x_1, x_2$. Không giải phương trình, hãy tính giá trị của biểu thức $A = \\frac{x_1 - 1}{x_2 + 1} + \\frac{x_2 - 1}{x_1 + 1}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "5/8"
+   }
+  ]
+ },
+ {
+  "id": "v03",
+  "group": "vieta",
+  "text": "Gọi $x_1$, $x_2$ là hai nghiệm của phương trình $x^2 - 4x + 1 = 0$. Tính $P = \\frac{1}{x_1} + \\frac{1}{x_2}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "4"
+   }
+  ]
+ },
+ {
+  "id": "v04",
+  "group": "vieta",
+  "text": "Cho phương trình $x^2 - 6x + 4 = 0$ có hai nghiệm dương phân biệt $x_1, x_2$. Không giải phương trình, tính giá trị biểu thức $T = \\sqrt{x_1} + \\sqrt{x_2}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "sqrt(10)"
+   }
+  ]
+ },
+ {
+  "id": "v05",
+  "group": "vieta",
+  "text": "Cho phương trình $3x^2 - 5x - 4 = 0$ có hai nghiệm $x_1$, $x_2$.\na) Chứng minh phương trình có hai nghiệm phân biệt.\nb) Tính giá trị của biểu thức $B = x_1^3 x_2 + x_1 x_2^3$.",
+  "parts": [
+   {
+    "part": "b",
+    "kind": "value",
+    "answer": "-196/27"
+   }
+  ]
+ },
+ {
+  "id": "v06",
+  "group": "vieta",
+  "text": "Cho phương trình $x^2 - 3x - 7 = 0$ có hai nghiệm $x_1; x_2$. Không giải phương trình, tính $|x_1 - x_2|$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "sqrt(37)"
+   }
+  ]
+ },
+ {
+  "id": "v07",
+  "group": "vieta",
+  "text": "Cho phương trình $x^2 + x - 5 = 0$ có hai nghiệm $x_1, x_2$. Tính giá trị của biểu thức $M = x_1^2 - x_2$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "6"
+   }
+  ]
+ },
+ {
+  "id": "v08",
+  "group": "vieta",
+  "text": "Cho phương trình $x^2 - x + 3 = 0$ có hai nghiệm $x_1, x_2$. Tính $x_1^2 + x_2^2$.",
+  "parts": []
+ },
+ {
+  "id": "v09",
+  "group": "vieta",
+  "text": "Gọi $x_1, x_2$ là hai nghiệm của phương trình $x^2 - 2x - 1 = 0$. Tính $A = x_1^3 + x_2^3$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "14"
+   }
+  ]
+ },
+ {
+  "id": "m01",
+  "group": "parameter",
+  "text": "Tìm $m$ để phương trình $x^2 - 2x + m = 0$ có hai nghiệm phân biệt.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(-oo, 1)"
+   }
+  ]
+ },
+ {
+  "id": "m02",
+  "group": "parameter",
+  "text": "Cho phương trình $x^2 - 2(m+1)x + m^2 + 2 = 0$ ($m$ là tham số). Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 = 10$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(1)"
+   }
+  ]
+ },
+ {
+  "id": "m03",
+  "group": "parameter",
+  "text": "Tìm các giá trị của tham số $m$ để phương trình $x^2 + 2x + m - 3 = 0$ có nghiệm kép.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(4)"
+   }
+  ]
+ },
+ {
+  "id": "m04",
+  "group": "parameter",
+  "text": "Tìm $m$ để phương trình $x^2 - mx + m - 1 = 0$ có hai nghiệm $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 = 5$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(-1, 3)"
+   }
+  ]
+ },
+ {
+  "id": "m05",
+  "group": "parameter",
+  "text": "Tìm $m$ để phương trình $x^2 - 2mx + m^2 - 4 = 0$ có hai nghiệm trái dấu.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(-2, 2)"
+   }
+  ]
+ },
+ {
+  "id": "m06",
+  "group": "parameter",
+  "text": "Tìm $m$ để phương trình $x^2 - 2(m-1)x + m^2 - 3 = 0$ có hai nghiệm dương phân biệt.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(sqrt(3), 2)"
+   }
+  ]
+ },
+ {
+  "id": "m07",
+  "group": "parameter",
+  "text": "Tìm $m$ để phương trình $mx^2 - 2x + 1 = 0$ có hai nghiệm phân biệt.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Union(Interval.open(-oo, 0), Interval.open(0, 1))"
+   }
+  ]
+ },
+ {
+  "id": "m08",
+  "group": "parameter",
+  "text": "Cho phương trình $x^2 - 2mx + 2m - 3 = 0$ (1), với $m$ là tham số.\na) Giải phương trình (1) khi $m = 1$.\nb) Chứng minh phương trình (1) luôn có hai nghiệm phân biệt với mọi $m$.\nc) Tìm $m$ để hai nghiệm $x_1, x_2$ của phương trình (1) thỏa mãn $x_1^2 + x_2^2 = 6$.",
+  "parts": [
+   {
+    "part": "a",
+    "kind": "sols",
+    "answer": [
+     [
+      "1+sqrt(2)"
+     ],
+     [
+      "1-sqrt(2)"
+     ]
+    ]
+   },
+   {
+    "part": "b",
+    "kind": "proof",
+    "answer": true
+   },
+   {
+    "part": "c",
+    "kind": "mset",
+    "answer": "FiniteSet(0, 1)"
+   }
+  ]
+ },
+ {
+  "id": "m09",
+  "group": "parameter",
+  "text": "Cho phương trình $x^2 - (2m+1)x + m^2 + m = 0$. Chứng minh rằng phương trình luôn có hai nghiệm phân biệt với mọi giá trị của $m$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "proof",
+    "answer": true
+   }
+  ]
+ },
+ {
+  "id": "m10",
+  "group": "parameter",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m + 1 = 0$ vô nghiệm.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(3, oo)"
+   }
+  ]
+ },
+ {
+  "id": "m11",
+  "group": "parameter",
+  "text": "Tìm $m$ để phương trình $x^2 - 3x + m = 0$ có hai nghiệm $x_1, x_2$ thỏa mãn $\\frac{1}{x_1} + \\frac{1}{x_2} = 3$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(1)"
+   }
+  ]
+ },
+ {
+  "id": "m12",
+  "group": "parameter",
+  "text": "Tìm $m$ để phương trình $x^2 - 5x + m - 2 = 0$ có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1 = 4x_2$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(6)"
+   }
+  ]
+ },
+ {
+  "id": "m13",
+  "group": "parameter",
+  "text": "Cho phương trình $x^2 - 2x + m - 1 = 0$. Tìm $m$ để phương trình có hai nghiệm $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 = 1$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "EmptySet"
+   }
+  ]
+ },
+ {
+  "id": "m14",
+  "group": "parameter",
+  "text": "Tìm $m$ để phương trình $x^2 - 2x + m = 0$ có nghiệm.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval(-oo, 1)"
+   }
+  ]
+ },
+ {
+  "id": "n01",
+  "group": "evaluate",
+  "text": "Tính $\\sqrt{12} - \\sqrt{27} + \\sqrt{48}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "3*sqrt(3)"
+   }
+  ]
+ },
+ {
+  "id": "n02",
+  "group": "evaluate",
+  "text": "Tính giá trị của biểu thức $A = \\sqrt{16} + \\sqrt{25} - \\sqrt{4}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "7"
+   }
+  ]
+ },
+ {
+  "id": "n03",
+  "group": "evaluate",
+  "text": "Tính giá trị biểu thức $B = \\frac{1}{2+\\sqrt{3}} + \\frac{1}{2-\\sqrt{3}}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "4"
+   }
+  ]
+ },
+ {
+  "id": "n04",
+  "group": "evaluate",
+  "text": "Tính $\\sqrt{(2-\\sqrt{5})^2} - \\sqrt{5}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "-2"
+   }
+  ]
+ },
+ {
+  "id": "n05",
+  "group": "evaluate",
+  "text": "Rút gọn biểu thức $\\sqrt{4 + 2\\sqrt{3}} - \\sqrt{3}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "1"
+   }
+  ]
+ },
+ {
+  "id": "t01",
+  "group": "trap",
+  "text": "Giải phương trình $x^2 - 5x + 6 = 0$ trên tập số nguyên lớn hơn 2.",
+  "parts": []
+ },
+ {
+  "id": "t02",
+  "group": "trap",
+  "text": "Tìm $m$ nguyên để phương trình $x^2 - 2x + m = 0$ có hai nghiệm phân biệt.",
+  "parts": []
+ },
+ {
+  "id": "t03",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 2x + m = 0$ có hai nghiệm phân biệt lớn hơn $\\frac{1}{2}$.",
+  "parts": []
+ },
+ {
+  "id": "t04",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 2x + m = 0$ có đúng một nghiệm dương.",
+  "parts": []
+ },
+ {
+  "id": "t05",
+  "group": "trap",
+  "text": "Giải phương trình $x^2 - 5x + 6 = 0$ rồi tính tổng bình phương các nghiệm.",
+  "parts": []
+ },
+ {
+  "id": "t06",
+  "group": "trap",
+  "text": "Giải hệ phương trình $\\begin{cases} x + y = 5 \\\\ xy = 6 \\end{cases}$ với $x > y$.",
+  "parts": []
+ },
+ {
+  "id": "t07",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + 2m - 3 = 0$. Tìm giá trị nhỏ nhất của $x_1^2 + x_2^2$ với $x_1, x_2$ là hai nghiệm.",
+  "parts": []
+ },
+ {
+  "id": "t08",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 5x + 3 = 0$ có hai nghiệm $x_1 < x_2$. Tính $x_1^2 - x_2^2$.",
+  "parts": []
+ },
+ {
+  "id": "t09",
+  "group": "trap",
+  "text": "Cho tam giác $ABC$ vuông tại $A$, $AB = 3$, $AC = 4$. Tính $BC$.",
+  "parts": []
+ },
+ {
+  "id": "t10",
+  "group": "trap",
+  "text": "Một mảnh đất hình chữ nhật có chiều dài hơn chiều rộng 5 m, diện tích $150\\ m^2$. Tính chu vi mảnh đất.",
+  "parts": []
+ },
+ {
+  "id": "t11",
+  "group": "trap",
+  "text": "Giải phương trình $x^2 - mx + 1 = 0$.",
+  "parts": []
+ },
+ {
+  "id": "t12",
+  "group": "trap",
+  "text": "Giải phương trình $\\sqrt{x+3} + \\sqrt{6-x} = 3 + \\sqrt{(x+3)(6-x)}$.",
+  "parts": []
+ },
+ {
+  "id": "t13",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 4x + m = 0$ có hai nghiệm $x_1, x_2$. Tính $x_1^2 + x_2^2$ theo $m$.",
+  "parts": []
+ },
+ {
+  "id": "t14",
+  "group": "trap",
+  "text": "Giải phương trình $x^2 - 3x + 2 = 0$ bằng phương pháp vẽ đồ thị.",
+  "parts": []
+ },
+ {
+  "id": "t15",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 2x + m = 0$ không có hai nghiệm phân biệt.",
+  "parts": []
+ },
+ {
+  "id": "t16",
+  "group": "trap",
+  "text": "Giải phương trình $x^2 - 7x + 10 = 0$ và so sánh hai nghiệm với $\\sqrt{10}$.",
+  "parts": []
+ },
+ {
+  "id": "t17",
+  "group": "trap",
+  "text": "Tìm $m$ để hai phương trình $x^2 - 2x + m = 0$ và $x^2 + x - m = 0$ có nghiệm chung.",
+  "parts": []
+ },
+ {
+  "id": "t18",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 5x + 3 = 0$ có hai nghiệm $x_1, x_2$. Lập phương trình bậc hai có hai nghiệm $x_1^2$ và $x_2^2$.",
+  "parts": []
+ }
+]

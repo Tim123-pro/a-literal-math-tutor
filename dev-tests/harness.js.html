@@ -1,4 +1,6 @@
 <script>
+// the older suites count Claude calls on routine problems: the engine-only route (03c-routine.js) is off unless a scenario asks for it
+window.__ROUTINE_TEST = { on: !!(window.__SCENARIO && window.__SCENARIO.routine) };
 try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH) localStorage.setItem("mpt-auto-path", "1"); } catch (e) {}
 
 (function(){
@@ -119,7 +121,7 @@ try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH
     postMessage(msg) {
       if (msg.type !== "init") (window.__posted = window.__posted || []).push([msg.job.mode || "", Date.now()]);
       if (msg.type === "init") { window.__workerInit = Object.fromEntries(Object.entries(msg.files).map(([k, v]) => [k, v.length])); setTimeout(() => this.onmessage({ data: { id: msg.id, ok: true } }), 30); return; }
-      fetch("http://127.0.0.1:8766/" + (msg.module ? (msg.module === "alg_runner" ? "alg" : "ag") : ("params" in msg.job || "model" in msg.job || msg.job.mode === "bash" || msg.job.mode === "solve") ? "alg" : "ag"), { method: "POST", body: JSON.stringify(msg.job) })
+      fetch("http://127.0.0.1:8766/" + (msg.module ? (msg.module === "alg_runner" ? "alg" : "ag") : ("params" in msg.job || "model" in msg.job || msg.job.mode === "bash" || msg.job.mode === "solve" || msg.job.mode === "routine") ? "alg" : "ag"), { method: "POST", body: JSON.stringify(msg.job) })
         .then((r) => r.json()).then((res) => { (window.__jobs = window.__jobs || []).push([msg.job.mode || msg.job.kind || "prove", res.status, res]); this.onmessage({ data: { id: msg.id, ok: true, result: res } }); })
         .catch((e) => this.onmessage({ data: { id: msg.id, ok: false, error: String(e) } }));
     }

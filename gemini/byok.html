@@ -794,6 +794,17 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 .mbar-fill.good { background: var(--good); }
 .mbar-fill.low { background: var(--bad); }
 .mbar-fill.mid { background: var(--mark); }
+
+/* Placement test (Hub) */
+.pl-q { margin: 10px 0 4px; font-size: 1.05rem; overflow-x: auto; }
+.pl-row input { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 0; font-size: 1rem; }
+.pl-row input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+#placementBox .chips { gap: 6px; }
+#placementBox .chips .chip { min-width: 40px; min-height: 32px; font-size: 1rem; color: var(--ink); }
+#placementBox .block { margin-top: 12px; }
+#placementBox details { margin-top: 10px; }
+#placementBox summary { cursor: pointer; }
+.pl-list { margin: 4px 0 0; padding-left: 20px; }
 </style>
 <script>
 // the chosen theme, before the page paints (no flash of the other theme)
@@ -1030,6 +1041,12 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <input type="checkbox" id="useAG" checked>
         <span><span data-i18n="setUseAG">Use the proof engines</span>
           <small data-i18n="setUseAGDesc">AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Gemini's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Symmetric three-variable inequalities with roots can be proved by an SOS method (sum of squares) with exact certificates. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
+        </span>
+      </label>
+      <label class="toggle" for="useRoutine">
+        <input type="checkbox" id="useRoutine" checked>
+        <span><span data-i18n="setRoutine">Built-in solver for routine problems</span>
+          <small data-i18n="setRoutineDesc">Quadratic and biquadratic equations, expressions in the roots, find the parameter m…: the engine in your browser solves them in answer-key style and checks them, with no Gemini call. Used in Fast mode, and in Normal mode with the exam answer-key style, when “What you already know” is empty or only names grade 9 or higher. Problems with an unusual condition still go to Gemini. Off: Gemini solves every problem.</small>
         </span>
       </label>
       <label class="toggle" for="useWeb">
@@ -1278,6 +1295,10 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
   </section>
   <p class="footnote" id="hubEmpty"></p>
   <ol class="mlist" id="hubList"></ol>
+  <section class="card" id="hubPlacementSec" aria-labelledby="placementTitle">
+    <h3 id="placementTitle">Placement test</h3>
+    <div id="placementBox"></div>
+  </section>
   <section class="card" id="hubHomeworkSec" aria-label="Homework">
     <div class="coach-actions">
       <h3 class="grow" id="hubHwTitle">Homework</h3>
@@ -1622,6 +1643,150 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
 {"id":"t_geo_ineq","vi":"Bất đẳng thức hình học và R ≥ 2r","en":"Geometric inequalities and R ≥ 2r","grade":"olympiad","strand":"geometry","uses":["t_area_radii","t_incircle","t_amgm3"],"exam":"low","examSo":"low","examPtnk":"low","kb":["geom_euler_ineq"],"alt":["bất đẳng thức hình học","r 2r"],"mistakes":[{"vi":"Không nêu tam giác đều khi có dấu bằng","en":"Not stating that equality needs an equilateral triangle"}]},
 {"id":"t_tangential_quad","vi":"Tứ giác ngoại tiếp, đường thẳng Newton","en":"Tangential quadrilaterals, Newton line","grade":"olympiad","strand":"geometry","uses":["t_incircle","t_area_method","t_midline"],"exam":"low","examSo":"low","examPtnk":"low","kb":[],"alt":["tứ giác ngoại tiếp","đường thẳng newton","newton line"],"mistakes":[{"vi":"Lẫn tứ giác ngoại tiếp với nội tiếp","en":"Confusing tangential with cyclic quadrilaterals"}]},
 {"id":"t_carnot","vi":"Định lý Carnot về các đường vuông góc đồng quy","en":"Carnot's theorem on concurrent perpendiculars","grade":"olympiad","strand":"geometry","uses":["t_g_concurrent","t_pythagoras_conv"],"exam":"low","examSo":"low","examPtnk":"low","kb":[],"alt":["carnot"],"mistakes":[{"vi":"Cộng sai vòng các bình phương","en":"Adding the squares in the wrong cyclic order"}]}
+]
+</script>
+<script type="application/json" id="placement-bank">[
+{"id":"t_order_ops","t":"t_order_ops","k":"n","vi":"Tính $@0 + @1 \\cdot (@2 - @3)^2$.","en":"Compute $@0 + @1 \\cdot (@2 - @3)^2$.","v":[["5","3","7","3","53"],["8","2","9","4","58"],["4","5","6","3","49"]]},
+{"id":"t_div_rules","t":"t_div_rules","k":"n","vi":"Tìm chữ số $a$ để số $\\overline{@0a@1}$ chia hết cho $9$.","en":"Find the digit $a$ for which the number $\\overline{@0a@1}$ is divisible by $9$.","v":[["3","5","1"],["4","2","3"],["7","6","5"]]},
+{"id":"t_primes","t":"t_primes","k":"n","vi":"Có bao nhiêu số nguyên tố lớn hơn $@0$ và nhỏ hơn $@1$?","en":"How many prime numbers are greater than $@0$ and less than $@1$?","v":[["20","40","4"],["10","30","6"],["30","50","5"]]},
+{"id":"t_gcd_lcm","t":"t_gcd_lcm","k":"n","vi":"Tìm bội chung nhỏ nhất của $@0$ và $@1$.","en":"Find the least common multiple of $@0$ and $@1$.","v":[["18","24","72"],["20","28","140"],["12","45","180"]]},
+{"id":"t_gcd_lcm.2","t":"t_gcd_lcm","k":"n","vi":"Cô chia hết $@0$ quyển vở và $@1$ cây bút vào các phần thưởng giống hệt nhau. Có thể chia được nhiều nhất bao nhiêu phần thưởng?","en":"A teacher shares out all of $@0$ notebooks and $@1$ pens into identical prizes. What is the largest possible number of prizes?","v":[["48","60","12"],["54","72","18"],["45","75","15"]]},
+{"id":"t_int_mul","t":"t_int_mul","k":"n","vi":"Tính $(-@0)\\cdot @1 - (-@2)\\cdot(-@3)$.","en":"Compute $(-@0)\\cdot @1 - (-@2)\\cdot(-@3)$.","v":[["6","4","5","3","-39"],["7","3","4","5","-41"],["8","2","3","9","-43"]]},
+{"id":"t_frac_add","t":"t_frac_add","k":"n","vi":"Tính $\\frac{@0}{@1} - \\frac{@2}{@3}$ (viết kết quả dạng phân số).","en":"Compute $\\frac{@0}{@1} - \\frac{@2}{@3}$ (as a fraction).","v":[["5","6","3","4","1/12"],["7","8","5","6","1/24"],["4","9","1","6","5/18"]]},
+{"id":"t_frac_mul","t":"t_frac_mul","k":"n","vi":"Tính $\\frac{@0}{@1} : \\frac{@2}{@3}$ (viết kết quả dạng phân số).","en":"Compute $\\frac{@0}{@1} \\div \\frac{@2}{@3}$ (as a fraction).","v":[["9","10","3","5","3/2"],["8","15","4","5","2/3"],["7","12","14","9","3/8"]]},
+{"id":"t_ratio_percent","t":"t_ratio_percent","k":"n","vi":"Một lớp có $@0$ học sinh, trong đó có $@1$ học sinh nữ. Số học sinh nữ chiếm bao nhiêu phần trăm cả lớp?","en":"A class has $@0$ students, $@1$ of them girls. What percentage of the class are girls?","v":[["40","18","45"],["50","27","54"],["25","14","56"]],"u":"%"},
+{"id":"t_div_remainder","t":"t_div_remainder","k":"n","vi":"Số tự nhiên $a$ chia cho $@0$ dư $@1$. Hỏi $@2a$ chia cho $@0$ dư bao nhiêu?","en":"A natural number $a$ leaves remainder $@1$ when divided by $@0$. What remainder does $@2a$ leave when divided by $@0$?","v":[["7","5","3","1"],["9","4","5","2"],["11","6","4","2"]]},
+{"id":"t_perimeter_area","t":"t_perimeter_area","k":"n","vi":"Hình chữ nhật có chu vi $@0$ cm, chiều dài hơn chiều rộng $@1$ cm. Tính diện tích (cm²).","en":"A rectangle has perimeter $@0$ cm and its length is $@1$ cm more than its width. Find its area (cm²).","v":[["28","4","45"],["36","6","72"],["30","3","54"]]},
+{"id":"t_power_rat","t":"t_power_rat","k":"n","vi":"Tính $\\left(-\\frac{@0}{@1}\\right)^3 \\cdot \\left(\\frac{@1}{@0}\\right)^2$.","en":"Compute $\\left(-\\frac{@0}{@1}\\right)^3 \\cdot \\left(\\frac{@1}{@0}\\right)^2$.","v":[["2","3","-2/3"],["3","5","-3/5"],["5","4","-5/4"]]},
+{"id":"t_sqrt_arith","t":"t_sqrt_arith","k":"n","vi":"Tính $@2\\sqrt{@0} - \\sqrt{@1}$.","en":"Compute $@2\\sqrt{@0} - \\sqrt{@1}$.","v":[["49","25","2","9"],["64","36","3","18"],["81","16","2","14"]]},
+{"id":"t_real","t":"t_real","k":"n","vi":"Tính $|@0 - @1| - |-@2|$.","en":"Compute $|@0 - @1| - |-@2|$.","v":[["3","8","2","3"],["4","11","3","4"],["5","14","6","3"]]},
+{"id":"t_proportion","t":"t_proportion","k":"l","vi":"Cho $\\frac{x}{@0} = \\frac{y}{@1}$ và $x + y = @2$. Tìm $x$ và $y$.","en":"Given $\\frac{x}{@0} = \\frac{y}{@1}$ and $x + y = @2$, find $x$ and $y$.","v":[["3","5","32","12; 20"],["2","7","45","10; 35"],["4","5","63","28; 35"]],"n":["x","y"]},
+{"id":"t_direct_inverse","t":"t_direct_inverse","k":"n","vi":"$@0$ công nhân làm xong một công việc trong $@1$ ngày. Hỏi $@2$ công nhân (năng suất như nhau) làm xong công việc đó trong bao nhiêu ngày?","en":"$@0$ workers finish a job in $@1$ days. How many days would $@2$ workers need (all working at the same rate)?","v":[["6","10","15","4"],["8","9","12","6"],["9","8","6","12"]]},
+{"id":"t_alg_expr","t":"t_alg_expr","k":"n","vi":"Tính giá trị của biểu thức $@0x^2 - @1xy + y$ tại $x = -2$, $y = 3$.","en":"Find the value of $@0x^2 - @1xy + y$ at $x = -2$, $y = 3$.","v":[["2","3","29"],["3","2","27"],["4","5","49"]]},
+{"id":"t_poly_mul","t":"t_poly_mul","k":"n","vi":"Tìm hệ số của $x^2$ sau khi khai triển và thu gọn $(x^2 - @0x + @1)(x + @2)$.","en":"Find the coefficient of $x^2$ after expanding and simplifying $(x^2 - @0x + @1)(x + @2)$.","v":[["3","5","7","4"],["2","4","9","7"],["5","8","3","-2"]]},
+{"id":"t_poly_div","t":"t_poly_div","k":"n","vi":"Tìm số dư của phép chia đa thức $2x^2 + @0x + @1$ cho $x - @2$.","en":"Find the remainder when $2x^2 + @0x + @1$ is divided by $x - @2$.","v":[["3","4","2","18"],["5","4","1","11"],["7","4","3","43"]]},
+{"id":"t_poly_root","t":"t_poly_root","k":"n","vi":"Tìm số $a$ để $x = @0$ là một nghiệm của đa thức $x^2 + ax - @1$.","en":"Find the number $a$ for which $x = @0$ is a root of the polynomial $x^2 + ax - @1$.","v":[["2","10","3"],["3","15","2"],["2","14","5"]]},
+{"id":"t_parallel","t":"t_parallel","k":"n","vi":"Hai đường thẳng song song bị cắt bởi một đường thẳng. Hai góc trong cùng phía có số đo tỉ lệ với $@0$ và $@1$. Tính số đo góc nhỏ hơn (độ).","en":"Two parallel lines are cut by a third line. Two co-interior (same-side interior) angles are in the ratio $@0 : @1$. Find the smaller angle (degrees).","v":[["2","7","40"],["4","5","80"],["1","5","30"]]},
+{"id":"t_tri_angle_sum","t":"t_tri_angle_sum","k":"n","vi":"Tam giác $ABC$ có $\\widehat{A} = @0^\\circ$ và $\\widehat{B} = @1\\widehat{C}$. Tính $\\widehat{C}$ (độ).","en":"In triangle $ABC$, $\\widehat{A} = @0^\\circ$ and $\\widehat{B} = @1\\widehat{C}$. Find $\\widehat{C}$ (degrees).","v":[["60","2","40"],["80","3","25"],["30","4","30"]]},
+{"id":"t_congruent","t":"t_congruent","k":"n","vi":"Cho $\\triangle ABC = \\triangle DEF$, biết $AB = @0$ cm, $DF = @1$ cm và chu vi tam giác $ABC$ bằng $@2$ cm. Tính $EF$ (cm).","en":"Given $\\triangle ABC \\cong \\triangle DEF$ with $AB = @0$ cm, $DF = @1$ cm, and the perimeter of $ABC$ equal to $@2$ cm, find $EF$ (cm).","v":[["5","7","20","8"],["6","8","24","10"],["4","9","22","9"]]},
+{"id":"t_isosceles","t":"t_isosceles","k":"n","vi":"Tam giác $ABC$ cân tại $A$ có $\\widehat{A} = @0^\\circ$. Tia phân giác của góc $B$ cắt $AC$ tại $D$. Tính $\\widehat{BDC}$ (độ).","en":"Triangle $ABC$ is isosceles at $A$ with $\\widehat{A} = @0^\\circ$. The bisector of angle $B$ meets $AC$ at $D$. Find $\\widehat{BDC}$ (degrees).","v":[["40","75"],["20","60"],["100","120"]]},
+{"id":"t_medians","t":"t_medians","k":"n","vi":"Tam giác $ABC$ có trung tuyến $AM = @0$ cm và trọng tâm $G$. Tính $AG$ (cm).","en":"Triangle $ABC$ has median $AM = @0$ cm and centroid $G$. Find $AG$ (cm).","v":[["12","8"],["15","10"],["21","14"]]},
+{"id":"t_tri_ineq","t":"t_tri_ineq","k":"n","vi":"Một tam giác có hai cạnh dài $@0$ cm và $@1$ cm, cạnh thứ ba dài một số nguyên xăng-ti-mét. Có bao nhiêu giá trị có thể của cạnh thứ ba?","en":"A triangle has sides $@0$ cm and $@1$ cm; the third side is a whole number of centimetres. How many values can the third side take?","v":[["3","7","5"],["4","9","7"],["5","6","9"]]},
+{"id":"t_bisectors","t":"t_bisectors","k":"n","vi":"Các đường phân giác trong của tam giác $ABC$ cắt nhau tại $I$, biết $\\widehat{A} = @0^\\circ$. Tính $\\widehat{BIC}$ (độ).","en":"The angle bisectors of triangle $ABC$ meet at $I$, and $\\widehat{A} = @0^\\circ$. Find $\\widehat{BIC}$ (degrees).","v":[["50","115"],["70","125"],["64","122"]]},
+{"id":"t_box_prism","t":"t_box_prism","k":"n","vi":"Lăng trụ đứng có đáy là tam giác vuông với hai cạnh góc vuông $@0$ cm, $@1$ cm và chiều cao lăng trụ là $@2$ cm. Tính thể tích (cm³).","en":"A right prism has height $@2$ cm; its base is a right triangle with legs $@0$ cm and $@1$ cm. Find its volume (cm³).","v":[["3","4","10","60"],["5","6","8","120"],["6","7","5","105"]]},
+{"id":"t_id_square","t":"t_id_square","k":"n","vi":"Tìm số $m > 0$ để $x^2 + mx + @0$ là bình phương của một tổng.","en":"Find the number $m > 0$ for which $x^2 + mx + @0$ is the square of a sum.","v":[["49","14"],["81","18"],["36","12"]]},
+{"id":"t_id_diff_sq","t":"t_id_diff_sq","k":"n","vi":"Cho $x + y = @0$ và $x^2 - y^2 = @1$. Tính $x - y$.","en":"Given $x + y = @0$ and $x^2 - y^2 = @1$, find $x - y$.","v":[["7","21","3"],["9","45","5"],["8","48","6"]]},
+{"id":"t_id_cube","t":"t_id_cube","k":"n","vi":"Tìm hệ số của $x^2$ trong khai triển của $(@0x - @1)^3$.","en":"Find the coefficient of $x^2$ in the expansion of $(@0x - @1)^3$.","v":[["2","3","-36"],["2","5","-60"],["3","2","-54"]]},
+{"id":"t_id_sum_cubes","t":"t_id_sum_cubes","k":"n","vi":"Cho $x + y = @0$ và $xy = @1$. Tính $x^3 + y^3$.","en":"Given $x + y = @0$ and $xy = @1$, find $x^3 + y^3$.","v":[["5","6","35"],["4","3","28"],["6","4","144"]]},
+{"id":"t_identities","t":"t_identities","k":"n","vi":"Cho $x + y = @0$ và $x^2 + y^2 = @1$. Tính $x^3 + y^3$.","en":"Given $x + y = @0$ and $x^2 + y^2 = @1$, find $x^3 + y^3$.","v":[["3","5","9"],["4","10","28"],["5","13","35"]]},
+{"id":"t_factor","t":"t_factor","k":"l","vi":"Biết $x^2 - @0x + @1 = (x - a)(x - b)$ với $a < b$. Tìm $a$ và $b$.","en":"Given $x^2 - @0x + @1 = (x - a)(x - b)$ with $a < b$, find $a$ and $b$.","v":[["7","12","3; 4"],["9","14","2; 7"],["11","24","3; 8"]],"n":["a","b"]},
+{"id":"t_alg_frac","t":"t_alg_frac","k":"s","vi":"Với những giá trị nào của $x$ thì phân thức $\\frac{x + @0}{x^2 - @1x}$ không xác định? (Ghi tất cả các giá trị.)","en":"For which values of $x$ is the fraction $\\frac{x + @0}{x^2 - @1x}$ undefined? (Give all values.)","v":[["1","4","0; 4"],["2","7","0; 7"],["3","5","0; 5"]]},
+{"id":"t_alg_frac_ops","t":"t_alg_frac_ops","k":"l","vi":"Tìm các số $a$, $b$ để $\\frac{@0x + @1}{(x - 1)(x + 2)} = \\frac{a}{x - 1} + \\frac{b}{x + 2}$ với mọi $x \\ne 1$, $x \\ne -2$.","en":"Find the numbers $a$, $b$ such that $\\frac{@0x + @1}{(x - 1)(x + 2)} = \\frac{a}{x - 1} + \\frac{b}{x + 2}$ for all $x \\ne 1$, $x \\ne -2$.","v":[["5","4","3; 2"],["3","9","4; -1"],["7","2","3; 4"]],"n":["a","b"]},
+{"id":"t_linear_eq","t":"t_linear_eq","k":"n","vi":"Giải phương trình $@0x - @1 = @2x + @3$.","en":"Solve $@0x - @1 = @2x + @3$.","v":[["5","7","2","8","5"],["7","9","4","12","7"],["6","5","2","9","7/2"]],"n":["x"]},
+{"id":"t_word_eq","t":"t_word_eq","k":"n","vi":"Một xe đi từ $A$ đến $B$ với vận tốc $@0$ km/h rồi quay về $A$ theo đường cũ với vận tốc $@1$ km/h. Tổng thời gian cả đi và về là $@2$ giờ. Tính quãng đường $AB$ (km).","en":"A car goes from $A$ to $B$ at $@0$ km/h and returns along the same road at $@1$ km/h. The two trips take $@2$ hours in total. Find the distance $AB$ (km).","v":[["40","60","5","120"],["30","45","4","72"],["50","75","6","180"]]},
+{"id":"t_linear_fn","t":"t_linear_fn","k":"l","vi":"Đồ thị hàm số $y = ax + b$ đi qua hai điểm $(0; @0)$ và $(2; @1)$. Tìm $a$ và $b$.","en":"The graph of $y = ax + b$ passes through the points $(0, @0)$ and $(2, @1)$. Find $a$ and $b$.","v":[["3","11","4; 3"],["-1","5","3; -1"],["5","1","-2; 5"]],"n":["a","b"]},
+{"id":"t_slope","t":"t_slope","k":"n","vi":"Tìm $m$ để đường thẳng $y = (m - @0)x + 2$ song song với đường thẳng $y = @1x - 1$.","en":"Find $m$ for which the line $y = (m - @0)x + 2$ is parallel to the line $y = @1x - 1$.","v":[["3","4","7"],["2","6","8"],["1","4","5"]],"n":["m"]},
+{"id":"t_pythagoras","t":"t_pythagoras","k":"n","vi":"Tam giác $ABC$ vuông tại $A$ có $AB = @0$ cm, $BC = @1$ cm. Tính $AC$ (cm).","en":"Triangle $ABC$ has a right angle at $A$, $AB = @0$ cm and $BC = @1$ cm. Find $AC$ (cm).","v":[["5","13","12"],["8","17","15"],["7","25","24"]]},
+{"id":"t_pythagoras.2","t":"t_pythagoras","k":"n","vi":"Hình thoi có hai đường chéo dài $@0$ cm và $@1$ cm. Tính độ dài cạnh hình thoi (cm).","en":"A rhombus has diagonals $@0$ cm and $@1$ cm. Find its side length (cm).","v":[["16","12","10"],["24","10","13"],["30","16","17"]]},
+{"id":"t_quad_angles","t":"t_quad_angles","k":"n","vi":"Bốn góc của một tứ giác có số đo tỉ lệ với $@0; @1; @2; @3$. Tính số đo góc lớn nhất (độ).","en":"The four angles of a quadrilateral are in the ratio $@0 : @1 : @2 : @3$. Find the largest angle (degrees).","v":[["1","2","3","4","144"],["2","3","3","4","120"],["1","1","3","4","160"]]},
+{"id":"t_parallelogram","t":"t_parallelogram","k":"n","vi":"Hình bình hành $ABCD$ có $\\widehat{A} - \\widehat{B} = @0^\\circ$. Tính $\\widehat{A}$ (độ).","en":"In parallelogram $ABCD$, $\\widehat{A} - \\widehat{B} = @0^\\circ$. Find $\\widehat{A}$ (degrees).","v":[["40","110"],["50","115"],["24","102"]]},
+{"id":"t_rectangle","t":"t_rectangle","k":"n","vi":"Tam giác $ABC$ vuông tại $A$ có $AB = @0$ cm, $AC = @1$ cm; $M$ là trung điểm của $BC$. Tính $AM$ (cm).","en":"Triangle $ABC$ has a right angle at $A$, $AB = @0$ cm, $AC = @1$ cm; $M$ is the midpoint of $BC$. Find $AM$ (cm).","v":[["6","8","5"],["5","12","13/2"],["9","12","15/2"]]},
+{"id":"t_thales","t":"t_thales","k":"n","vi":"Tam giác $ABC$ có $D$ thuộc cạnh $AB$, $E$ thuộc cạnh $AC$ và $DE \\parallel BC$. Biết $AD = @0$, $DB = @1$, $AE = @2$. Tính $EC$.","en":"In triangle $ABC$, $D$ is on $AB$, $E$ is on $AC$ and $DE \\parallel BC$. Given $AD = @0$, $DB = @1$, $AE = @2$, find $EC$.","v":[["4","6","6","9"],["3","5","6","10"],["6","4","9","6"]]},
+{"id":"t_midline","t":"t_midline","k":"n","vi":"Tam giác $ABC$ có $AB = @0$, $BC = @1$, $CA = @2$. Gọi $M, N, P$ là trung điểm của ba cạnh. Tính chu vi tam giác $MNP$.","en":"Triangle $ABC$ has $AB = @0$, $BC = @1$, $CA = @2$. $M, N, P$ are the midpoints of its sides. Find the perimeter of triangle $MNP$.","v":[["7","8","9","12"],["6","9","11","13"],["5","8","9","11"]]},
+{"id":"t_bisector_thm","t":"t_bisector_thm","k":"n","vi":"Tam giác $ABC$ có $AB = @0$, $AC = @1$, $BC = @2$ và đường phân giác $AD$ ($D$ thuộc $BC$). Tính $BD$.","en":"Triangle $ABC$ has $AB = @0$, $AC = @1$, $BC = @2$ and angle bisector $AD$ ($D$ on $BC$). Find $BD$.","v":[["6","9","10","4"],["4","8","9","3"],["8","12","15","6"]]},
+{"id":"t_similar","t":"t_similar","k":"n","vi":"Cho $\\triangle ABC \\backsim \\triangle DEF$ với $\\frac{AB}{DE} = \\frac{@0}{@1}$. Diện tích tam giác $ABC$ bằng $@2$ cm². Tính diện tích tam giác $DEF$ (cm²).","en":"Given $\\triangle ABC \\sim \\triangle DEF$ with $\\frac{AB}{DE} = \\frac{@0}{@1}$. The area of $ABC$ is $@2$ cm². Find the area of $DEF$ (cm²).","v":[["2","3","20","45"],["3","4","27","48"],["1","3","5","45"]]},
+{"id":"t_similar_right","t":"t_similar_right","k":"n","vi":"Tam giác $ABC$ vuông tại $A$ có $AB = @0$, $AC = @1$, đường cao $AH$. Tính $AH$.","en":"Triangle $ABC$ has a right angle at $A$, $AB = @0$, $AC = @1$ and altitude $AH$. Find $AH$.","v":[["3","4","12/5"],["6","8","24/5"],["5","12","60/13"]]},
+{"id":"t_right_alt","t":"t_right_alt","k":"n","vi":"Tam giác $ABC$ vuông tại $A$, đường cao $AH$, biết $BH = @0$, $HC = @1$. Tính $AH$.","en":"Triangle $ABC$ has a right angle at $A$ and altitude $AH$, with $BH = @0$, $HC = @1$. Find $AH$.","v":[["4","9","6"],["2","8","4"],["3","27","9"]]},
+{"id":"t_pyramid","t":"t_pyramid","k":"n","vi":"Hình chóp tứ giác đều có cạnh đáy $@0$ cm và chiều cao $@1$ cm. Tính thể tích (cm³).","en":"A regular square pyramid has base side $@0$ cm and height $@1$ cm. Find its volume (cm³).","v":[["6","10","120"],["5","12","100"],["9","4","108"]]},
+{"id":"t_prob8","t":"t_prob8","k":"n","vi":"Hộp có $@0$ viên bi đỏ, $@1$ viên bi xanh, $@2$ viên bi vàng (cùng kích thước). Lấy ngẫu nhiên một viên. Tính xác suất để viên bi lấy ra không phải màu đỏ.","en":"A box has $@0$ red, $@1$ blue and $@2$ yellow balls of the same size. One ball is drawn at random. Find the probability that it is not red.","v":[["4","5","3","2/3"],["6","5","4","3/5"],["2","3","5","4/5"]]},
+{"id":"t_eq_product","t":"t_eq_product","k":"s","vi":"Giải phương trình $(x - @0)(@1x + @2) = 0$. (Ghi tất cả các nghiệm.)","en":"Solve $(x - @0)(@1x + @2) = 0$. (Give all solutions.)","v":[["5","2","6","5; -3"],["4","3","6","4; -2"],["7","2","9","7; -9/2"]]},
+{"id":"t_eq_rational","t":"t_eq_rational","k":"s","vi":"Giải phương trình $\\frac{x^2 - @0x + @1}{x - @2} = 0$. (Ghi tất cả các nghiệm.)","en":"Solve $\\frac{x^2 - @0x + @1}{x - @2} = 0$. (Give all solutions.)","v":[["5","6","2","3"],["7","12","3","4"],["6","5","1","5"]]},
+{"id":"t_eq_rational.2","t":"t_eq_rational","k":"n","vi":"Giải phương trình $\\frac{@0}{x - @1} = \\frac{@2}{x + @3}$.","en":"Solve $\\frac{@0}{x - @1} = \\frac{@2}{x + @3}$.","v":[["2","3","4","1","7"],["4","1","6","2","7"],["3","2","5","4","11"]],"n":["x"]},
+{"id":"t_lin_system","t":"t_lin_system","k":"l","vi":"Giải hệ phương trình $\\begin{cases} @0x + y = @1 \\\\ x - @2y = @3 \\end{cases}$","en":"Solve the system $\\begin{cases} @0x + y = @1 \\\\ x - @2y = @3 \\end{cases}$","v":[["2","7","2","1","3; 1"],["3","11","2","6","4; -1"],["5","7","4","14","2; -3"]],"n":["x","y"]},
+{"id":"t_word_system","t":"t_word_system","k":"n","vi":"Mua $@0$ quyển vở và $@1$ cây bút hết $@2$ nghìn đồng; mua $@3$ quyển vở và $@4$ cây bút cùng loại hết $@5$ nghìn đồng. Một quyển vở giá bao nhiêu nghìn đồng?","en":"$@0$ notebooks and $@1$ pens cost $@2$ thousand dong; $@3$ notebooks and $@4$ pens of the same kinds cost $@5$ thousand dong. How many thousand dong is one notebook?","v":[["3","2","46","2","5","49","12"],["2","3","32","5","2","58","10"],["4","3","41","3","5","39","8"]]},
+{"id":"t_ineq_props","t":"t_ineq_props","k":"n","vi":"Biết $@0 \\le x \\le @1$ và $@2 \\le y \\le @3$. Tìm giá trị lớn nhất của $x - y$.","en":"Given $@0 \\le x \\le @1$ and $@2 \\le y \\le @3$, find the greatest value of $x - y$.","v":[["1","5","2","4","3"],["2","7","1","3","6"],["3","8","-1","2","9"]]},
+{"id":"t_lin_ineq","t":"t_lin_ineq","k":"n","vi":"Tìm số nguyên $x$ nhỏ nhất thỏa mãn $@0 - @1x < @2$.","en":"Find the smallest integer $x$ satisfying $@0 - @1x < @2$.","v":[["5","2","-8","7"],["4","3","-9","5"],["1","4","-17","5"]]},
+{"id":"t_word_ineq","t":"t_word_ineq","k":"n","vi":"Lan có $@0$ nghìn đồng, đã mua một cây bút giá $@1$ nghìn đồng. Với số tiền còn lại, Lan mua được nhiều nhất bao nhiêu quyển vở giá $@2$ nghìn đồng một quyển?","en":"Lan has $@0$ thousand dong and buys a pen for $@1$ thousand dong. With the rest, at most how many notebooks at $@2$ thousand dong each can she buy?","v":[["100","15","12","7"],["150","20","14","9"],["120","18","11","9"]]},
+{"id":"t_sqrt","t":"t_sqrt","k":"n","vi":"Tìm giá trị nhỏ nhất của $x$ để $\\sqrt{@0x - @1}$ có nghĩa.","en":"Find the smallest value of $x$ for which $\\sqrt{@0x - @1}$ is defined.","v":[["2","6","3"],["3","12","4"],["4","10","5/2"]]},
+{"id":"t_cbrt","t":"t_cbrt","k":"n","vi":"Tính $\\sqrt[3]{@0} - \\sqrt[3]{-@1}$.","en":"Compute $\\sqrt[3]{@0} - \\sqrt[3]{-@1}$.","v":[["27","8","5"],["64","27","7"],["125","8","7"]]},
+{"id":"t_sqrt_transform","t":"t_sqrt_transform","k":"n","vi":"Tính $\\frac{@0}{@1 - \\sqrt{@2}} - \\sqrt{@2}$.","en":"Compute $\\frac{@0}{@1 - \\sqrt{@2}} - \\sqrt{@2}$.","v":[["1","2","3","2"],["4","3","5","3"],["11","4","5","4"]]},
+{"id":"t_sqrt_simplify","t":"t_sqrt_simplify","k":"n","vi":"Cho $P = \\frac{\\sqrt{x}}{\\sqrt{x} - @0} - \\frac{@0\\sqrt{x}}{x - @1}$ với $x \\ge 0$, $x \\ne @1$. Tìm $x$ để $P = @2$.","en":"Let $P = \\frac{\\sqrt{x}}{\\sqrt{x} - @0} - \\frac{@0\\sqrt{x}}{x - @1}$ for $x \\ge 0$, $x \\ne @1$. Find $x$ such that $P = @2$.","v":[["2","4","2","8"],["3","9","4","12"],["2","4","3","6"]]},
+{"id":"t_quad_fn","t":"t_quad_fn","k":"n","vi":"Đồ thị hàm số $y = ax^2$ đi qua điểm $A(@0; @1)$. Tìm $a$.","en":"The graph of $y = ax^2$ passes through the point $A(@0, @1)$. Find $a$.","v":[["2","12","3"],["-3","18","2"],["-2","-6","-3/2"]]},
+{"id":"t_quad_eq","t":"t_quad_eq","k":"s","vi":"Giải phương trình $@0x^2 - @1x + @2 = 0$. (Ghi tất cả các nghiệm.)","en":"Solve $@0x^2 - @1x + @2 = 0$. (Give all solutions.)","v":[["2","7","3","3; 1/2"],["3","10","3","3; 1/3"],["2","9","4","4; 1/2"]]},
+{"id":"t_vieta","t":"t_vieta","k":"n","vi":"Phương trình $x^2 - @0x + @1 = 0$ có hai nghiệm $x_1, x_2$. Không giải phương trình, tính $x_1^2 + x_2^2$.","en":"The equation $x^2 - @0x + @1 = 0$ has roots $x_1, x_2$. Without solving it, find $x_1^2 + x_2^2$.","v":[["7","3","43"],["5","2","21"],["6","4","28"]]},
+{"id":"t_vieta.2","t":"t_vieta","k":"n","vi":"Phương trình $x^2 - @0x + @1 = 0$ có hai nghiệm $x_1, x_2$. Tính $\\frac{1}{x_1} + \\frac{1}{x_2}$.","en":"The equation $x^2 - @0x + @1 = 0$ has roots $x_1, x_2$. Find $\\frac{1}{x_1} + \\frac{1}{x_2}$.","v":[["7","4","7/4"],["5","3","5/3"],["9","5","9/5"]]},
+{"id":"t_word_quad","t":"t_word_quad","k":"n","vi":"Mảnh đất hình chữ nhật có chiều dài hơn chiều rộng $@0$ m và diện tích $@1$ m². Tính chiều dài (m).","en":"A rectangular plot is $@0$ m longer than it is wide and has area $@1$ m². Find its length (m).","v":[["3","40","8"],["5","84","12"],["4","96","12"]]},
+{"id":"t_parabola_line","t":"t_parabola_line","k":"s","vi":"Tìm hoành độ các giao điểm của parabol $y = x^2$ và đường thẳng $y = @0x + @1$. (Ghi tất cả.)","en":"Find the $x$-coordinates of all intersection points of the parabola $y = x^2$ and the line $y = @0x + @1$.","v":[["2","3","3; -1"],["3","4","4; -1"],["2","8","4; -2"]]},
+{"id":"t_trig_ratio","t":"t_trig_ratio","k":"n","vi":"Tam giác $ABC$ vuông tại $A$ có $AB = @0$, $AC = @1$. Tính $\\sin B$.","en":"Triangle $ABC$ has a right angle at $A$, $AB = @0$, $AC = @1$. Find $\\sin B$.","v":[["3","4","4/5"],["5","12","12/13"],["8","15","15/17"]]},
+{"id":"t_right_trig","t":"t_right_trig","k":"n","vi":"Tam giác $ABC$ vuông tại $A$ có $\\widehat{B} = @0^\\circ$, $BC = @1$ cm. Tính $AC$ (cm, viết giá trị đúng).","en":"Triangle $ABC$ has a right angle at $A$, $\\widehat{B} = @0^\\circ$ and $BC = @1$ cm. Find $AC$ (cm, exact value).","v":[["30","12","6"],["60","10","5√3"],["45","8","4√2"]]},
+{"id":"t_chord_dist","t":"t_chord_dist","k":"n","vi":"Đường tròn tâm $O$ bán kính $@0$ cm có dây $AB = @1$ cm. Tính khoảng cách từ $O$ đến dây $AB$ (cm).","en":"A circle with centre $O$ and radius $@0$ cm has a chord $AB = @1$ cm. Find the distance from $O$ to $AB$ (cm).","v":[["10","16","6"],["13","24","5"],["5","6","4"]]},
+{"id":"t_tangent","t":"t_tangent","k":"n","vi":"Từ điểm $M$ ở ngoài đường tròn $(O)$ bán kính $@0$ cm kẻ tiếp tuyến $MA$ ($A$ là tiếp điểm), biết $OM = @1$ cm. Tính $MA$ (cm).","en":"From a point $M$ outside a circle $(O)$ of radius $@0$ cm, a tangent touches the circle at $A$; $OM = @1$ cm. Find $MA$ (cm).","v":[["5","13","12"],["6","10","8"],["8","17","15"]]},
+{"id":"t_two_tangents","t":"t_two_tangents","k":"n","vi":"Từ điểm $M$ ở ngoài đường tròn $(O)$ kẻ hai tiếp tuyến $MA$, $MB$ ($A$, $B$ là tiếp điểm), biết $\\widehat{AMB} = @0^\\circ$. Tính $\\widehat{OAB}$ (độ).","en":"From a point $M$ outside circle $(O)$, tangents touch the circle at $A$ and $B$, and $\\widehat{AMB} = @0^\\circ$. Find $\\widehat{OAB}$ (degrees).","v":[["50","25"],["70","35"],["64","32"]]},
+{"id":"t_arc_length","t":"t_arc_length","k":"n","vi":"Cung $@0^\\circ$ của đường tròn bán kính $@1$ cm có độ dài bằng $k\\pi$ cm. Tìm $k$.","en":"An arc of $@0^\\circ$ on a circle of radius $@1$ cm has length $k\\pi$ cm. Find $k$.","v":[["60","9","3"],["120","6","4"],["90","14","7"]],"n":["k"]},
+{"id":"t_inscribed","t":"t_inscribed","k":"n","vi":"Ba điểm $A, B, C$ thuộc đường tròn $(O)$, $\\widehat{AOB} = @0^\\circ$ và $C$ thuộc cung lớn $AB$. Tính $\\widehat{ACB}$ (độ).","en":"Points $A, B, C$ lie on circle $(O)$ with $\\widehat{AOB} = @0^\\circ$ and $C$ on the major arc $AB$. Find $\\widehat{ACB}$ (degrees).","v":[["100","50"],["130","65"],["76","38"]]},
+{"id":"t_tangent_chord","t":"t_tangent_chord","k":"n","vi":"Tam giác $ABC$ cân tại $C$ nội tiếp một đường tròn. Tiếp tuyến tại $A$ tạo với dây $AB$ một góc nhọn $@0^\\circ$ (góc chắn cung nhỏ $AB$, $C$ thuộc cung lớn $AB$). Tính $\\widehat{CAB}$ (độ).","en":"Triangle $ABC$, with $CA = CB$, is inscribed in a circle. The tangent at $A$ makes an acute angle of $@0^\\circ$ with chord $AB$ (cutting off the minor arc $AB$; $C$ is on the major arc). Find $\\widehat{CAB}$ (degrees).","v":[["40","70"],["50","65"],["36","72"]]},
+{"id":"t_circumcircle","t":"t_circumcircle","k":"n","vi":"Tính bán kính đường tròn ngoại tiếp tam giác đều cạnh $@0$ cm (cm, viết giá trị đúng).","en":"Find the radius of the circumscribed circle of an equilateral triangle with side $@0$ cm (cm, exact value).","v":[["6","2√3"],["9","3√3"],["12","4√3"]]},
+{"id":"t_incircle","t":"t_incircle","k":"n","vi":"Tính bán kính đường tròn nội tiếp tam giác vuông có hai cạnh góc vuông $@0$ cm và $@1$ cm.","en":"Find the radius (cm) of the inscribed circle of a right triangle with legs $@0$ cm and $@1$ cm.","v":[["6","8","2"],["5","12","2"],["8","15","3"]]},
+{"id":"t_cyclic","t":"t_cyclic","k":"n","vi":"Tứ giác $ABCD$ nội tiếp đường tròn có $\\widehat{A} : \\widehat{B} : \\widehat{C} = @0 : @1 : @2$. Tính $\\widehat{D}$ (độ).","en":"Quadrilateral $ABCD$ is inscribed in a circle with $\\widehat{A} : \\widehat{B} : \\widehat{C} = @0 : @1 : @2$. Find $\\widehat{D}$ (degrees).","v":[["2","3","4","90"],["1","3","4","72"],["4","3","5","120"]]},
+{"id":"t_cylinder","t":"t_cylinder","k":"n","vi":"Hình trụ có bán kính đáy $@0$ cm và chiều cao $@1$ cm. Thể tích bằng $k\\pi$ cm³. Tìm $k$.","en":"A cylinder has base radius $@0$ cm and height $@1$ cm. Its volume is $k\\pi$ cm³. Find $k$.","v":[["3","10","90"],["4","5","80"],["5","6","150"]],"n":["k"]},
+{"id":"t_cone","t":"t_cone","k":"n","vi":"Hình nón có bán kính đáy $@0$ cm và đường sinh $@1$ cm. Thể tích bằng $k\\pi$ cm³. Tìm $k$.","en":"A cone has base radius $@0$ cm and slant height $@1$ cm. Its volume is $k\\pi$ cm³. Find $k$.","v":[["3","5","12"],["6","10","96"],["5","13","100"]],"n":["k"]},
+{"id":"t_sphere","t":"t_sphere","k":"n","vi":"Mặt cầu có diện tích $@0\\pi$ cm². Thể tích hình cầu bằng $k\\pi$ cm³. Tìm $k$.","en":"A sphere has surface area $@0\\pi$ cm². Its volume is $k\\pi$ cm³. Find $k$.","v":[["144","288"],["16","32/3"],["324","972"]],"n":["k"]},
+{"id":"t_frequency","t":"t_frequency","k":"n","vi":"Trong một mẫu số liệu gồm $@1$ giá trị, giá trị $8$ xuất hiện $@0$ lần. Tính tần số tương đối của giá trị $8$ (theo phần trăm).","en":"In a data set of $@1$ values, the value $8$ appears $@0$ times. Find the relative frequency of $8$ (in percent).","v":[["12","40","30"],["9","60","15"],["18","50","36"]],"u":"%"},
+{"id":"t_mean","t":"t_mean","k":"n","vi":"Điểm kiểm tra của một nhóm: điểm $6$ có $@0$ bạn, điểm $7$ có $@1$ bạn, điểm $9$ có $@2$ bạn. Tính điểm trung bình của nhóm.","en":"Test scores of a group: $@0$ students scored $6$, $@1$ scored $7$ and $@2$ scored $9$. Find the mean score.","v":[["2","5","3","7.4"],["4","4","2","7"],["3","2","5","7.7"]]},
+{"id":"t_sample_space","t":"t_sample_space","k":"n","vi":"Gieo đồng thời hai con xúc xắc cân đối và đồng chất. Tính xác suất để tổng số chấm bằng $@0$.","en":"Two fair dice are rolled. Find the probability that the total is $@0$.","v":[["7","1/6"],["9","1/9"],["10","1/12"]]},
+{"id":"t_mixed_percent","t":"t_mixed_percent","k":"n","vi":"Một món hàng giá $@0$ nghìn đồng được giảm $@1\\%$, sau đó giảm tiếp $@2\\%$ trên giá đã giảm. Tính giá cuối cùng (nghìn đồng).","en":"An item costs $@0$ thousand dong. Its price is cut by $@1\\%$, then the new price is cut by $@2\\%$. Find the final price (thousand dong).","v":[["500","20","10","360"],["400","10","25","270"],["600","30","10","378"]]},
+{"id":"t_eq_abs","t":"t_eq_abs","k":"s","vi":"Giải phương trình $|@0x - @1| = x + @2$. (Ghi tất cả các nghiệm.)","en":"Solve $|@0x - @1| = x + @2$. (Give all solutions.)","v":[["2","3","3","6; 0"],["2","1","4","5; -1"],["3","2","6","4; -1"]]},
+{"id":"t_eq_biquad","t":"t_eq_biquad","k":"s","vi":"Giải phương trình $x^4 - @0x^2 - @1 = 0$. (Ghi tất cả các nghiệm thực.)","en":"Solve $x^4 - @0x^2 - @1 = 0$. (Give all real solutions.)","v":[["3","4","2; -2"],["8","9","3; -3"],["15","16","4; -4"]]},
+{"id":"t_eq_higher","t":"t_eq_higher","k":"s","vi":"Giải phương trình $x^3 - @0x^2 + @1x - @2 = 0$. (Ghi tất cả các nghiệm.)","en":"Solve $x^3 - @0x^2 + @1x - @2 = 0$. (Give all solutions.)","v":[["6","11","6","1; 2; 3"],["7","14","8","1; 2; 4"],["9","23","15","1; 3; 5"]]},
+{"id":"t_quad_param","t":"t_quad_param","k":"s","vi":"Tìm tất cả các giá trị của $m$ để phương trình $x^2 - 2mx + m + @0 = 0$ có nghiệm kép.","en":"Find all values of $m$ for which $x^2 - 2mx + m + @0 = 0$ has a double root.","v":[["2","2; -1"],["6","3; -2"],["12","4; -3"]]},
+{"id":"t_quad_sign_roots","t":"t_quad_sign_roots","k":"n","vi":"Có bao nhiêu số nguyên $m$ để phương trình $x^2 - @0x + m - @1 = 0$ có hai nghiệm dương phân biệt?","en":"For how many integers $m$ does $x^2 - @0x + m - @1 = 0$ have two distinct positive roots?","v":[["4","1","3"],["6","2","8"],["5","3","6"]]},
+{"id":"t_quad_root_expr","t":"t_quad_root_expr","k":"n","vi":"Phương trình $x^2 - @0x + @1 = 0$ có hai nghiệm $x_1, x_2$. Tính $x_1^3 + x_2^3$.","en":"The equation $x^2 - @0x + @1 = 0$ has roots $x_1, x_2$. Find $x_1^3 + x_2^3$.","v":[["3","1","18"],["4","2","40"],["5","3","80"]]},
+{"id":"t_nested_radical","t":"t_nested_radical","k":"n","vi":"Tính $\\sqrt{@0 + 2\\sqrt{@1}} + \\sqrt{@0 - 2\\sqrt{@1}}$ (viết giá trị đúng, gọn nhất).","en":"Compute $\\sqrt{@0 + 2\\sqrt{@1}} + \\sqrt{@0 - 2\\sqrt{@1}}$ (exact value, simplest form).","v":[["4","3","2√3"],["6","5","2√5"],["8","7","2√7"]]},
+{"id":"t_eq_radical","t":"t_eq_radical","k":"s","vi":"Giải phương trình $\\sqrt{x + @0} = x - @1$. (Ghi tất cả các nghiệm.)","en":"Solve $\\sqrt{x + @0} = x - @1$. (Give all solutions.)","v":[["3","3","6"],["5","1","4"],["1","5","8"]]},
+{"id":"t_eq_radical_sub","t":"t_eq_radical_sub","k":"s","vi":"Giải phương trình $x^2 - @0x + @1 = @2\\sqrt{x^2 - @0x + @3}$. (Ghi tất cả các nghiệm.)","en":"Solve $x^2 - @0x + @1 = @2\\sqrt{x^2 - @0x + @3}$. (Give all solutions.)","v":[["3","2","3","6","5; -2"],["5","6","3","10","6; -1"],["2","12","4","17","4; -2"]]},
+{"id":"t_ineq_quad","t":"t_ineq_quad","k":"n","vi":"Có bao nhiêu số nguyên $x$ thỏa mãn $x^2 - @0x + @1 \\le 0$?","en":"How many integers $x$ satisfy $x^2 - @0x + @1 \\le 0$?","v":[["7","10","4"],["8","7","7"],["9","18","4"]]},
+{"id":"t_sys_subst","t":"t_sys_subst","k":"l","vi":"Giải hệ phương trình $\\begin{cases} x - y = @0 \\\\ x^2 + y^2 = @1 \\end{cases}$ với $x > 0$.","en":"Solve the system $\\begin{cases} x - y = @0 \\\\ x^2 + y^2 = @1 \\end{cases}$ with $x > 0$.","v":[["2","10","3; 1"],["1","13","3; 2"],["3","29","5; 2"]],"n":["x","y"]},
+{"id":"t_sys_sym1","t":"t_sys_sym1","k":"l","vi":"Tìm nghiệm $(x; y)$ với $x < y$ của hệ phương trình $\\begin{cases} x + y + xy = @0 \\\\ x^2 + y^2 = @1 \\end{cases}$","en":"Find the solution $(x, y)$ with $x < y$ of the system $\\begin{cases} x + y + xy = @0 \\\\ x^2 + y^2 = @1 \\end{cases}$","v":[["5","5","1; 2"],["7","10","1; 3"],["11","13","2; 3"]],"n":["x","y"]},
+{"id":"t_id_three","t":"t_id_three","k":"n","vi":"Cho $a + b + c = @0$ và $ab + bc + ca = @1$. Tính $a^2 + b^2 + c^2$.","en":"Given $a + b + c = @0$ and $ab + bc + ca = @1$, find $a^2 + b^2 + c^2$.","v":[["6","11","14"],["5","7","11"],["7","12","25"]]},
+{"id":"t_id_condition","t":"t_id_condition","k":"n","vi":"Cho $a + b + c = 0$ và $abc = @0$. Tính $a^3 + b^3 + c^3$.","en":"Given $a + b + c = 0$ and $abc = @0$, find $a^3 + b^3 + c^3$.","v":[["4","12"],["5","15"],["-2","-6"]]},
+{"id":"t_poly_bezout","t":"t_poly_bezout","k":"n","vi":"Tìm số dư của phép chia đa thức $x^{@0} + @1x + @2$ cho $x + 1$.","en":"Find the remainder when $x^{@0} + @1x + @2$ is divided by $x + 1$.","v":[["2027","3","5","1"],["100","4","7","4"],["51","2","9","6"]]},
+{"id":"t_sum_telescope","t":"t_sum_telescope","k":"n","vi":"Tính $\\frac{1}{1 \\cdot 2} + \\frac{1}{2 \\cdot 3} + \\dots + \\frac{1}{@0 \\cdot @1}$.","en":"Compute $\\frac{1}{1 \\cdot 2} + \\frac{1}{2 \\cdot 3} + \\dots + \\frac{1}{@0 \\cdot @1}$.","v":[["19","20","19/20"],["49","50","49/50"],["24","25","24/25"]]},
+{"id":"t_parabola_param","t":"t_parabola_param","k":"n","vi":"Tìm $m$ để đường thẳng $y = @0x + m$ tiếp xúc với parabol $y = x^2$.","en":"Find $m$ for which the line $y = @0x + m$ is tangent to the parabola $y = x^2$.","v":[["4","-4"],["6","-9"],["2","-1"]],"n":["m"]},
+{"id":"t_amgm2","t":"t_amgm2","k":"n","vi":"Cho $x > 0$. Tìm giá trị nhỏ nhất của $x + \\frac{@0}{x}$.","en":"For $x > 0$, find the least value of $x + \\frac{@0}{x}$.","v":[["9","6"],["16","8"],["25","10"]]},
+{"id":"t_amgm3","t":"t_amgm3","k":"n","vi":"Cho $x, y, z > 0$ và $xyz = @0$. Tìm giá trị nhỏ nhất của $x + y + z$.","en":"Given $x, y, z > 0$ and $xyz = @0$, find the least value of $x + y + z$.","v":[["8","6"],["27","9"],["64","12"]]},
+{"id":"t_amgm_point","t":"t_amgm_point","k":"n","vi":"Cho $x \\ge @0$. Tìm giá trị nhỏ nhất của $x + \\frac{@1}{x}$.","en":"For $x \\ge @0$, find the least value of $x + \\frac{@1}{x}$.","v":[["3","1","10/3"],["4","4","5"],["5","4","29/5"]]},
+{"id":"t_cs","t":"t_cs","k":"n","vi":"Cho $x^2 + y^2 = @0$. Tìm giá trị lớn nhất của $@1x + @2y$.","en":"Given $x^2 + y^2 = @0$, find the greatest value of $@1x + @2y$.","v":[["1","3","4","5"],["4","5","12","26"],["9","8","6","30"]]},
+{"id":"t_engel","t":"t_engel","k":"n","vi":"Cho $x, y > 0$ và $x + y = @2$. Tìm giá trị nhỏ nhất của $\\frac{@0}{x} + \\frac{@1}{y}$.","en":"Given $x, y > 0$ and $x + y = @2$, find the least value of $\\frac{@0}{x} + \\frac{@1}{y}$.","v":[["1","4","3","3"],["4","9","5","5"],["1","9","4","4"]]},
+{"id":"t_extremum_quad","t":"t_extremum_quad","k":"n","vi":"Tìm giá trị nhỏ nhất của $x^2 - @0x + @1$.","en":"Find the least value of $x^2 - @0x + @1$.","v":[["6","14","5"],["8","19","3"],["10","27","2"]]},
+{"id":"t_extremum_cond","t":"t_extremum_cond","k":"n","vi":"Cho $x + y = @0$. Tìm giá trị nhỏ nhất của $x^2 + @1y^2$.","en":"Given $x + y = @0$, find the least value of $x^2 + @1y^2$.","v":[["3","2","6"],["4","3","12"],["5","4","20"]]},
+{"id":"t_congruence","t":"t_congruence","k":"n","vi":"Tìm số dư khi chia $@0^{@1}$ cho $@2$.","en":"Find the remainder when $@0^{@1}$ is divided by $@2$.","v":[["2","100","7","2"],["3","50","11","1"],["2","50","9","4"]]},
+{"id":"t_last_digits","t":"t_last_digits","k":"n","vi":"Tìm chữ số tận cùng của $@0^{@1}$.","en":"Find the last digit of $@0^{@1}$.","v":[["7","2026","9"],["3","2027","7"],["8","2025","8"]]},
+{"id":"t_squares","t":"t_squares","k":"n","vi":"Tìm số tự nhiên $n$ để $n^2 + @0$ là số chính phương.","en":"Find the natural number $n$ for which $n^2 + @0$ is a perfect square.","v":[["7","3"],["11","5"],["13","6"]],"n":["n"]},
+{"id":"t_divisor_count","t":"t_divisor_count","k":"n","vi":"Số $@0$ có bao nhiêu ước nguyên dương?","en":"How many positive divisors does $@0$ have?","v":[["72","12"],["180","18"],["400","15"]]},
+{"id":"t_dioph_factor","t":"t_dioph_factor","k":"n","vi":"Phương trình $xy - @0x - @1y = @2$ có bao nhiêu nghiệm nguyên $(x; y)$?","en":"How many integer solutions $(x, y)$ does $xy - @0x - @1y = @2$ have?","v":[["3","2","-1","4"],["5","2","-4","8"],["4","3","-8","6"]]},
+{"id":"t_dioph_linear","t":"t_dioph_linear","k":"n","vi":"Phương trình $@0x + @1y = @2$ có bao nhiêu nghiệm nguyên dương $(x; y)$?","en":"How many solutions $(x, y)$ in positive integers does $@0x + @1y = @2$ have?","v":[["3","5","50","3"],["2","7","60","4"],["4","3","45","3"]]},
+{"id":"t_dioph_divide","t":"t_dioph_divide","k":"n","vi":"Có bao nhiêu số nguyên $n$ để $\\frac{@0n + @1}{n - @2}$ là số nguyên?","en":"For how many integers $n$ is $\\frac{@0n + @1}{n - @2}$ an integer?","v":[["2","3","1","4"],["3","4","2","8"],["2","7","1","6"]]},
+{"id":"t_digits","t":"t_digits","k":"n","vi":"Một số có hai chữ số, tổng hai chữ số bằng $@0$. Khi đổi chỗ hai chữ số, ta được số mới lớn hơn số ban đầu $@1$ đơn vị. Tìm số ban đầu.","en":"A two-digit number has digit sum $@0$. Swapping its digits gives a number that is larger by $@1$. Find the original number.","v":[["9","27","36"],["11","9","56"],["10","36","37"]]},
+{"id":"t_count_rules","t":"t_count_rules","k":"n","vi":"Từ các chữ số từ $1$ đến $@0$, lập được bao nhiêu số chẵn có ba chữ số đôi một khác nhau?","en":"Using the digits $1$ to $@0$, how many even three-digit numbers with all digits different can be formed?","v":[["5","24"],["6","60"],["7","90"]]},
+{"id":"t_perm_comb","t":"t_perm_comb","k":"n","vi":"Có bao nhiêu cách chọn $@0$ học sinh từ $@1$ học sinh để đi trực nhật?","en":"In how many ways can $@0$ students be chosen from $@1$ students?","v":[["3","8","56"],["2","12","66"],["3","10","120"]]},
+{"id":"t_count_complement","t":"t_count_complement","k":"n","vi":"Từ $1$ đến $@0$ có bao nhiêu số nguyên không chia hết cho $2$ và cũng không chia hết cho $@1$?","en":"How many integers from $1$ to $@0$ are divisible neither by $2$ nor by $@1$?","v":[["100","3","33"],["100","5","40"],["90","7","39"]]},
+{"id":"t_pigeonhole","t":"t_pigeonhole","k":"n","vi":"Cần chọn ít nhất bao nhiêu số tự nhiên bất kì để chắc chắn trong đó có hai số có hiệu chia hết cho $@0$?","en":"What is the least number of natural numbers one must pick (any numbers) to be sure that two of them differ by a multiple of $@0$?","v":[["7","8"],["10","11"],["12","13"]]},
+{"id":"t_power_point","t":"t_power_point","k":"n","vi":"Từ điểm $M$ ở ngoài đường tròn kẻ tiếp tuyến $MT$ và cát tuyến $MAB$ ($A$ nằm giữa $M$ và $B$), biết $MA = @0$, $AB = @1$. Tính $MT$.","en":"From a point $M$ outside a circle, draw a tangent $MT$ and a secant $MAB$ ($A$ between $M$ and $B$), with $MA = @0$, $AB = @1$. Find $MT$.","v":[["4","5","6"],["4","12","8"],["5","15","10"]]},
+{"id":"t_area_method","t":"t_area_method","k":"n","vi":"Tam giác $ABC$ có diện tích $@2$ cm², điểm $D$ thuộc cạnh $BC$ với $\\frac{BD}{DC} = \\frac{@0}{@1}$. Tính diện tích tam giác $ABD$ (cm²).","en":"Triangle $ABC$ has area $@2$ cm², and $D$ is on side $BC$ with $\\frac{BD}{DC} = \\frac{@0}{@1}$. Find the area of triangle $ABD$ (cm²).","v":[["2","3","40","16"],["1","4","30","6"],["3","4","35","15"]]},
+{"id":"t_heron","t":"t_heron","k":"n","vi":"Tính diện tích tam giác có ba cạnh $@0$, $@1$, $@2$ (viết giá trị đúng).","en":"Find the area of the triangle with sides $@0$, $@1$, $@2$ (exact value).","v":[["13","14","15","84"],["7","8","9","12√5"],["5","6","7","6√6"]]},
+{"id":"t_medians_len","t":"t_medians_len","k":"n","vi":"Tam giác $ABC$ có $AB = @0$, $AC = @1$, $BC = @2$. Tính độ dài trung tuyến $AM$ (viết giá trị đúng).","en":"Triangle $ABC$ has $AB = @0$, $AC = @1$, $BC = @2$. Find the length of the median $AM$ (exact value).","v":[["7","9","8","7"],["5","7","6","2√7"],["9","13","10","10"]]},
+{"id":"t_area_radii","t":"t_area_radii","k":"n","vi":"Tính bán kính đường tròn ngoại tiếp tam giác có ba cạnh $@0$, $@1$, $@2$.","en":"Find the radius of the circumscribed circle of the triangle with sides $@0$, $@1$, $@2$.","v":[["13","14","15","65/8"],["5","5","6","25/8"],["10","10","12","25/4"]]},
+{"id":"t_two_circles","t":"t_two_circles","k":"n","vi":"Hai đường tròn bán kính $@0$ và $@1$ có khoảng cách hai tâm bằng $@2$, cắt nhau tại $A$ và $B$. Tính $AB$.","en":"Two circles of radii $@0$ and $@1$, with centres $@2$ apart, meet at $A$ and $B$. Find $AB$.","v":[["3","4","5","24/5"],["13","15","14","24"],["10","17","21","16"]]},
+{"id":"t_trig_law_cos","t":"t_trig_law_cos","k":"n","vi":"Tam giác $ABC$ có $AB = @0$, $AC = @1$, $\\widehat{A} = 60^\\circ$. Tính $BC$.","en":"Triangle $ABC$ has $AB = @0$, $AC = @1$, $\\widehat{A} = 60^\\circ$. Find $BC$.","v":[["5","8","7"],["3","8","7"],["7","15","13"]]},
+{"id":"t_geo_series","t":"t_geo_series","k":"n","vi":"Cấp số nhân có số hạng đầu $@0$ và công bội $@1$. Tính tổng $@2$ số hạng đầu tiên.","en":"A geometric sequence has first term $@0$ and ratio $@1$. Find the sum of its first $@2$ terms.","v":[["3","2","6","189"],["2","3","5","242"],["5","2","5","155"]]},
+{"id":"t_crt","t":"t_crt","k":"n","vi":"Tìm số tự nhiên nhỏ nhất chia cho $@0$ dư $@1$ và chia cho $@2$ dư $@3$.","en":"Find the smallest natural number that leaves remainder $@1$ when divided by $@0$ and remainder $@3$ when divided by $@2$.","v":[["5","3","7","4","18"],["7","2","9","5","23"],["8","3","11","6","83"]]},
+{"id":"t_euler_totient","t":"t_euler_totient","k":"n","vi":"Có bao nhiêu số nguyên dương nhỏ hơn $@0$ và nguyên tố cùng nhau với $@0$?","en":"How many positive integers less than $@0$ are coprime to $@0$?","v":[["100","40"],["72","24"],["90","24"]]},
+{"id":"t_lte","t":"t_lte","k":"n","vi":"Số $@0!$ có tận cùng bao nhiêu chữ số $0$?","en":"How many zeros does $@0!$ end with?","v":[["100","24"],["50","12"],["130","32"]]},
+{"id":"t_newton_sums","t":"t_newton_sums","k":"n","vi":"Cho $x + y + z = @0$, $xy + yz + zx = @1$, $xyz = @2$. Tính $x^3 + y^3 + z^3$.","en":"Given $x + y + z = @0$, $xy + yz + zx = @1$, $xyz = @2$, find $x^3 + y^3 + z^3$.","v":[["3","2","1","12"],["4","3","2","34"],["2","-1","1","17"]]},
+{"id":"t_ptolemy","t":"t_ptolemy","k":"n","vi":"Tam giác đều $ABC$ nội tiếp đường tròn, điểm $P$ thuộc cung nhỏ $BC$ với $PB = @0$, $PC = @1$. Tính $PA$.","en":"Equilateral triangle $ABC$ is inscribed in a circle; $P$ is on the minor arc $BC$ with $PB = @0$, $PC = @1$. Find $PA$.","v":[["3","5","8"],["4","7","11"],["6","9","15"]]},
+{"id":"t_ceva_menelaus","t":"t_ceva_menelaus","k":"n","vi":"Trong tam giác $ABC$, các điểm $D, E, F$ lần lượt thuộc các cạnh $BC, CA, AB$ sao cho $AD, BE, CF$ đồng quy. Biết $\\frac{BD}{DC} = \\frac{@0}{@1}$, $\\frac{CE}{EA} = \\frac{@2}{@3}$. Tính $\\frac{AF}{FB}$.","en":"In triangle $ABC$, points $D, E, F$ lie on sides $BC, CA, AB$ and $AD, BE, CF$ are concurrent. Given $\\frac{BD}{DC} = \\frac{@0}{@1}$ and $\\frac{CE}{EA} = \\frac{@2}{@3}$, find $\\frac{AF}{FB}$.","v":[["2","3","3","4","2"],["1","2","3","5","10/3"],["3","4","2","9","6"]]},
+{"id":"t_binomial","t":"t_binomial","k":"n","vi":"Tìm hệ số của $x^{@1}$ trong khai triển của $(1 + 2x)^{@0}$.","en":"Find the coefficient of $x^{@1}$ in the expansion of $(1 + 2x)^{@0}$.","v":[["5","2","40"],["6","2","60"],["4","3","32"]]},
+{"id":"t_func_eq","t":"t_func_eq","k":"n","vi":"Hàm số $f$ thỏa mãn $f(x) + @0f(@1 - x) = x$ với mọi số thực $x$. Tính $f(@2)$.","en":"A function $f$ satisfies $f(x) + @0f(@1 - x) = x$ for every real $x$. Find $f(@2)$.","v":[["2","3","1","1"],["2","6","1","3"],["3","4","2","1/2"]]}
 ]
 </script>
 <script type="text/plain" data-pyfile="parse.py"># Copyright 2026 Google LLC
@@ -13560,6 +13725,684 @@ def prove(num, syms, cons=(), deadline=None, max_leaves=MAX_LEAVES, strict=False
                 "terms": terms, "region": reg, "tree": got[1]}
     return None
 </script>
+<script type="text/plain" data-pyfile="routine.py">
+"""Routine exam problems solved and WRITTEN by the engine, without a Claude call (step E4, part 1).
+
+run(job): job["parts"] = tasks read from the problem text by src/js/03c-routine.js (every word of the text accounted for).
+Each part gives lines of an answer-key solution in Vietnamese or English, and an answer. Three rules keep it honest:
+* a form that no template covers exactly raises No -> the whole problem goes to Claude as before;
+* every answer is checked again by a different route (check_*: the general solver, or exact / 40-digit substitution);
+* if one part fails, nothing is shown from the others.
+Line format: (text, graded) with graded = True where a graded step ends."""
+import random, re, time
+import sympy as sp
+
+class No(Exception):
+    """Not a routine form."""
+
+T = {}
+def _say(vi, en, *a): return (vi if T["vi"] else en) % a
+def L(e): return sp.latex(e)
+def num(v): return sp.radsimp(sp.sqrtdenest(sp.simplify(v)))
+def m(s): return "$" + s + "$"
+IFF = "\\Leftrightarrow "
+def signed(v): return "\\left(" + L(v) + "\\right)" if v.is_Add or v.could_extract_minus_sign() else L(v)
+def total(vals):
+    """a + b - c, without brackets around negative terms."""
+    out = L(vals[0])
+    for v in vals[1:]: out += " - " + L(-v) if v.could_extract_minus_sign() and not v.is_Add else " + " + (L(v) if not v.could_extract_minus_sign() else "\\left(" + L(v) + "\\right)")
+    return out
+
+def parse(s, names):
+    loc = {n: sp.Symbol(n, real=True) for n in names}
+    loc.update(root=lambda a, n: sp.real_root(a, n), sqrt=sp.sqrt, Abs=sp.Abs, pi=sp.pi)
+    e = sp.sympify(s, locals=loc)
+    if not isinstance(e, sp.Expr) or not {str(q) for q in e.free_symbols} <= set(names): raise No("unknown symbol")
+    return e
+
+def raw(s, names):
+    """The expression as written, nothing simplified (for its denominators and for showing it)."""
+    loc = {n: sp.Symbol(n, real=True) for n in names}
+    return sp.parse_expr(s, local_dict=loc, evaluate=False)
+
+def rational_poly(e, x):
+    try: P = sp.Poly(sp.expand(e), x)
+    except Exception: raise No("not a polynomial")
+    if any(c.has(sp.zoo, sp.nan) for c in P.all_coeffs()): raise No("bad")
+    return P
+
+def clear(P, x):
+    """Integer coefficients, positive leading one (only when they are rational)."""
+    if all(c.is_Rational for c in P.all_coeffs()):
+        P = P.clear_denoms(convert=True)[1].primitive()[1]
+        P = sp.Poly(P.as_expr(), x)
+        if P.LC() < 0: P = -P
+    return P
+
+def set_line(vals, what=None):
+    what = what or _say("Vậy tập nghiệm của phương trình là ", "Therefore the solution set is ")
+    return (what + m("S = " + ("\\varnothing" if not vals else "\\left\\{" + ";\\ ".join(L(v) for v in vals) + "\\right\\}")) + ".", True)
+
+# ------------------------------------------------------------------------------------------------ one unknown
+def quadratic(P, x, name=None):
+    """Lines and real roots (distinct) of a polynomial of degree 1 or 2."""
+    X = L(x); out = []
+    if P.degree() == 1:
+        a, b = P.all_coeffs(); r = num(-b / a)
+        return [(m(IFF + X + " = " + L(r)), True)], [r]
+    a, b, c = P.all_coeffs(); eq = L(P.as_expr()) + " = 0"
+    if c == 0 and b != 0:
+        r = num(-b / a)
+        return [(m(IFF + L(sp.Mul(x, a * x + b, evaluate=False)) + " = 0"), False), (m(IFF + X + " = 0") + _say(" hoặc ", " or ") + m(X + " = " + L(r)), True)], [sp.Integer(0), r]
+    if b == 0:
+        q = num(-c / a)
+        if q < 0: return [(m(IFF + X + "^2 = " + L(q) + " < 0") + _say(" (vô lí)", " (impossible)"), True)], []
+        if q == 0: return [(m(IFF + X + " = 0"), True)], [sp.Integer(0)]
+        r = num(sp.sqrt(q)); return [(m(IFF + X + "^2 = " + L(q) + " " + IFF + X + " = \\pm " + L(r)), True)], [r, -r]
+    if sp.expand(a + b + c) == 0:
+        r = num(c / a); out = [(_say("Phương trình %s có ", "The equation %s has ", m(eq)) + m("a + b + c = %s + %s + %s = 0" % (L(a), signed(b), signed(c))), False)]
+        roots = [sp.Integer(1)] + ([r] if r != 1 else [])
+        return out + [(_say("nên có nghiệm ", "so its roots are ") + m(X + " = 1") + _say(" và ", " and ") + m(X + " = \\dfrac{c}{a} = " + L(r)), True)], roots
+    if sp.expand(a - b + c) == 0:
+        r = num(-c / a); out = [(_say("Phương trình %s có ", "The equation %s has ", m(eq)) + m("a - b + c = %s - %s + %s = 0" % (L(a), signed(b), signed(c))), False)]
+        roots = [sp.Integer(-1)] + ([r] if r != -1 else [])
+        return out + [(_say("nên có nghiệm ", "so its roots are ") + m(X + " = -1") + _say(" và ", " and ") + m(X + " = -\\dfrac{c}{a} = " + L(r)), True)], roots
+    h = sp.expand(b / 2); half = all(q.is_Rational for q in (a, b, c)) and h.is_Integer or not b.is_Rational
+    D = num(h ** 2 - a * c) if half else num(b ** 2 - 4 * a * c)
+    dn = "\\Delta'" if half else "\\Delta"
+    if x == T.get("param"): dn = dn.replace("\\Delta", "\\Delta_{%s}" % X)     # not the discriminant of the equation in x
+    form = "%s^2 - %s \\cdot %s" % (signed(h), signed(a), signed(c)) if half else "%s^2 - 4 \\cdot %s \\cdot %s" % (signed(b), signed(a), signed(c))
+    head = _say("Phương trình %s có ", "The equation %s has ", m(eq)) + m("%s = %s = %s" % (dn, form, L(D)))
+    if D < 0: return [(head[:-1] + " < 0$" + _say(" nên vô nghiệm", " so it has no real root"), True)], []
+    if D == 0:
+        r = num(-b / (2 * a)); return [(head + _say(" nên có nghiệm kép ", " so it has the double root ") + m(X + " = " + L(r)), True)], [r]
+    s = num(sp.sqrt(D)); r1, r2 = (num((-h + e * s) / a) for e in (1, -1)) if half else (num((-b + e * s) / (2 * a)) for e in (1, -1))
+    out = [(head[:-1] + " > 0$" + _say(" nên có hai nghiệm phân biệt:", " so it has two distinct roots:"), True)]
+    top = "%s %s \\sqrt{%s}" % (L(-h if half else -b), "%s", dn); bot = "a" if half else "2a"
+    out.append((m("%s_1 = \\dfrac{%s + \\sqrt{%s}}{%s} = %s" % (X, "-b'" if half else "-b", dn, bot, L(r1))) + "; " + m("%s_2 = \\dfrac{%s - \\sqrt{%s}}{%s} = %s" % (X, "-b'" if half else "-b", dn, bot, L(r2))), True))
+    return out, [r1, r2]
+
+def poly_roots(P, x):
+    """Lines and real roots of P = 0: degree 1, 2, biquadratic, or a product of rational factors of degree <= 2."""
+    P = clear(P, x); d = P.degree()
+    if d < 1: raise No("no unknown left")
+    if d <= 2: return quadratic(P, x)
+    co = {e[0]: c for e, c in P.terms()}
+    if d == 4 and set(co) <= {4, 2, 0} and co.get(0) and co.get(2):
+        t = sp.Symbol("t", real=True); Q = sp.Poly(co[4] * t ** 2 + co[2] * t + co[0], t)
+        out = [(_say("Đặt ", "Let ") + m("t = %s^2" % L(x)) + " (" + m("t \\ge 0") + "). " + _say("Phương trình trở thành: ", "The equation becomes: ") + m(L(Q.as_expr()) + " = 0"), True)]
+        more, ts = quadratic(Q, t); out += more; roots = []
+        for v in ts:
+            if v < 0: out.append((m("t = " + L(v)) + _say(" (loại vì ", " (rejected, ") + m("t \\ge 0") + ")", False)); continue
+            r = num(sp.sqrt(v)); rs = [r, -r] if r != 0 else [r]; roots += rs
+            out.append((_say("Với ", "For ") + m("t = " + L(v)) + ": " + m("%s^2 = %s %s %s = %s" % (L(x), L(v), IFF, L(x), "\\pm " + L(r) if r != 0 else "0")), True))
+        return out, roots
+    if not all(c.is_Rational for c in P.all_coeffs()): raise No("degree")
+    _c, fs = sp.factor_list(P.as_expr(), x)
+    if any(sp.degree(f, x) > 2 for f, _ in fs) or len(fs) < 2: raise No("degree")
+    out = [(m(IFF + sp.latex(sp.factor(P.as_expr())) + " = 0"), True)]; roots = []
+    for f, _e in fs:
+        out.append((_say("Trường hợp ", "Case ") + m(L(f) + " = 0") + ":", False))
+        more, rs = quadratic(clear(sp.Poly(f, x), x), x); out += more; roots += [r for r in rs if r not in roots]
+    return out, roots
+
+def _roots_in(e, x):
+    return sorted({p for p in e.atoms(sp.Pow) if x in p.free_symbols and p.exp.is_Rational and not p.exp.is_Integer}, key=sp.default_sort_key)
+
+def equation(lhs, rhs, x, tex, value_line=True):
+    X = L(x); f = lhs - rhs; out = []; f_ = sp.sympify(f)
+    if x not in f_.free_symbols: raise No("no unknown")
+    rad, ab = _roots_in(f_, x), sorted((q for q in f_.atoms(sp.Abs) if x in q.free_symbols), key=sp.default_sort_key)
+    if rad and ab: raise No("mixed")
+    if rad:
+        if any(r.exp != sp.Rational(1, 2) for r in rad) or len(rad) > 2: raise No("roots")
+        d = [sp.Dummy(real=True) for _ in rad]; g = sp.expand(f_.xreplace(dict(zip(rad, d))))
+        try: G = sp.Poly(g, *d)
+        except Exception: raise No("roots")
+        if G.total_degree() != 1: raise No("roots")
+        cs = [G.coeff_monomial(q) for q in d]; rest = G.coeff_monomial(1)
+        if any(x in c.free_symbols for c in cs): raise No("roots")
+        if len(rad) == 1:
+            B = sp.expand(-rest / cs[0]); A = rad[0].base; rational_poly(A, x); rational_poly(B, x)
+            sq = sp.expand(B ** 2)
+            if B.is_number:
+                if B < 0: return [(m("%s %s %s = %s < 0" % (tex, IFF, L(rad[0]), L(B))) + _say(" (vô lí)", " (impossible)"), True), set_line([])], []
+                out.append((m("%s %s %s = %s" % (tex, IFF, L(A), L(sq))) + _say(" (vì hai vế không âm)", " (both sides are non-negative)"), True))
+                more, roots = poly_roots(rational_poly(A - sq, x), x); keep = roots; out += more
+            else:
+                out.append((_say("Phương trình đã cho tương đương với: ", "The equation is equivalent to: ") + "$$\\left\\{\\begin{aligned}&%s \\ge 0\\\\&%s = %s^2\\end{aligned}\\right.$$" % (L(B), L(A), _br(B)), True))
+                out.append((_say("Ta có: ", "We have: ") + m("%s = %s^2 %s %s = 0" % (L(A), _br(B), IFF, L(clear(rational_poly(sq - A, x), x).as_expr()))), False))
+                more, roots = poly_roots(rational_poly(sq - A, x), x); out += more
+                keep = [r for r in roots if num(B.subs(x, r)) >= 0]
+                out.append(_against(L(B) + " \\ge 0", X, roots, keep))
+        else:
+            if sp.expand(rest) != 0 or sp.expand(cs[0] + cs[1]) != 0: raise No("two roots")
+            A, B = rad[0].base, rad[1].base; rational_poly(A, x); rational_poly(B, x)
+            if sp.degree(A, x) < sp.degree(B, x): A, B = B, A
+            out.append((_say("Phương trình đã cho tương đương với: ", "The equation is equivalent to: ") + "$$\\left\\{\\begin{aligned}&%s \\ge 0\\\\&%s = %s\\end{aligned}\\right.$$" % (L(B), L(A), L(B)), True))
+            out.append((_say("Ta có: ", "We have: ") + m("%s = %s %s %s = 0" % (L(A), L(B), IFF, L(clear(rational_poly(A - B, x), x).as_expr()))), False))
+            more, roots = poly_roots(rational_poly(A - B, x), x); out += more
+            keep = [r for r in roots if num(B.subs(x, r)) >= 0]; out.append(_against(L(B) + " \\ge 0", X, roots, keep))
+        return out + [set_line(sorted(keep, key=float))], keep
+    if ab:
+        if len(ab) > 1: raise No("abs")
+        d = sp.Dummy(real=True); G = sp.Poly(sp.expand(f_.xreplace({ab[0]: d})), d)
+        if G.degree() != 1 or x in G.LC().free_symbols: raise No("abs")
+        A = ab[0].args[0]; B = sp.expand(-G.coeff_monomial(1) / G.LC()); rational_poly(A, x); rational_poly(B, x)
+        if B.is_number and B < 0: return [(m("%s %s %s = %s < 0" % (tex, IFF, L(ab[0]), L(B))) + _say(" (vô lí)", " (impossible)"), True), set_line([])], []
+        if not B.is_number: out.append((_say("Điều kiện: ", "Condition: ") + m(L(B) + " \\ge 0"), False))
+        out.append((_say("Phương trình đã cho tương đương với: ", "The equation is equivalent to: ") + m("%s = %s" % (L(A), L(B))) + _say(" hoặc ", " or ") + m("%s = %s" % (L(A), L(sp.expand(-B)))), True)); roots = []
+        for S_ in (B, -B):
+            Q = rational_poly(A - S_, x)
+            if Q.degree() < 1: raise No("abs")
+            out.append((_say("Trường hợp ", "Case ") + m("%s = %s" % (L(A), L(sp.expand(S_)))) + ":", False)); more, rs = poly_roots(Q, x); out += more; roots += [r for r in rs if r not in roots]
+        keep = [r for r in roots if num(B.subs(x, r)) >= 0]
+        if not B.is_number: out.append(_against(L(B) + " \\ge 0", X, roots, keep))
+        return out + [set_line(sorted(keep, key=float))], keep
+    # the denominators as WRITTEN (sympify may already have cancelled one, as in x^2/x)
+    dens = _denominators(f_ if T.get("raw") is None else T["raw"], x)
+    n, de = sp.fraction(sp.together(f_)); n = sp.expand(n)
+    if dens:
+        bad = []
+        for q in dens:
+            Q = rational_poly(q, x)
+            if Q.degree() > 2: raise No("denominator")
+            bad += [r for r in sp.roots(Q, x) if r.is_real and r not in bad]
+        out.append((_say("Điều kiện xác định: ", "Condition: ") + (m(", ".join("%s \\ne %s" % (X, L(num(r))) for r in sorted(bad, key=float))) if bad else m(X + " \\in \\mathbb{R}")), True))
+        N = clear(rational_poly(n, x), x)
+        if N.degree() < 1: raise No("constant")
+        out.append((_say("Quy đồng và khử mẫu, ta được: ", "Clearing the denominators: ") + m(L(N.as_expr()) + " = 0"), True)); more, roots = poly_roots(N, x); out += more
+        keep = [r for r in roots if not any(num(r - b) == 0 for b in bad)]; out.append(_against(None, X, roots, keep))
+        return out + [set_line(sorted(keep, key=float))], keep
+    P = rational_poly(n, x)
+    if P.degree() < 1: raise No("constant")
+    Pc = clear(P, x)
+    if not (rhs == 0 and sp.expand(lhs - Pc.as_expr()) == 0 and sp.Poly(lhs, x).as_expr() == lhs):
+        if Pc.degree() == 1:
+            a, b = Pc.all_coeffs(); r = num(-b / a)
+            if a == 1: return [(m("%s %s %s = %s" % (tex, IFF, X, L(r))), True), set_line([r])], [r]
+            out.append((m("%s %s %s = %s" % (tex, IFF, L(a * x), L(-b))), True))
+        elif rhs == 0 and lhs.is_Mul: pass
+        else: out.append((m("%s %s %s = 0" % (tex, IFF, L(Pc.as_expr()))), True))
+    more, roots = poly_roots(P, x)
+    return out + more + [set_line(sorted(roots, key=float))], roots
+
+def _against(cond, X, roots, keep):
+    drop = [r for r in roots if r not in keep]
+    s = _say("So với điều kiện%s, ", "Checking the condition%s: ", " " + m(cond) if cond else "")
+    if not roots: return (_say("Do đó phương trình đã cho vô nghiệm", "So the equation has no solution"), False)
+    if not drop: return (s + _say("nhận ", "accept ") + "; ".join(m(X + " = " + L(r)) for r in keep), True)
+    return (s + ((_say("nhận ", "accept ") + "; ".join(m(X + " = " + L(r)) for r in keep) + ", ") if keep else "") + _say("loại ", "reject ") + "; ".join(m(X + " = " + L(r)) for r in drop), True)
+
+def _denominators(e, x):
+    out = []
+    for p in sp.preorder_traversal(e):
+        if p.is_Pow and p.exp.is_negative and x in p.base.free_symbols and p.base not in out: out.append(p.base)
+    return out
+
+# ------------------------------------------------------------------------------------------------ systems of two equations
+def system(eqs, xy):
+    x, y = xy; F = [sp.sympify(a - b) for a, b in eqs]; out = []; u, v = sp.symbols("u v", real=True)
+    def linear(G, p, q):
+        rows = []
+        for g in G:
+            n, d = sp.fraction(sp.together(g))
+            if not d.is_number: return None
+            P = sp.Poly(sp.expand(n), p, q) if n.is_polynomial(p, q) else None
+            if P is None or P.total_degree() != 1: return None
+            rows.append([P.coeff_monomial(p), P.coeff_monomial(q), -P.coeff_monomial(1)])
+        return rows
+    def brace(lines): return "$$\\left\\{\\begin{aligned}" + "\\\\".join("&" + s for s in lines) + "\\end{aligned}\\right.$$"
+    def eqn(r, p, q): return L(r[0] * p + r[1] * q) + " = " + L(r[2])
+    def solve_linear(rows, p, q):
+        rows = [[k / sp.gcd_list([c for c in r if c != 0]) for k in r] if all(c.is_Rational for c in r) else r for r in rows]
+        (a, b, c), (d, e, f) = rows; det = sp.expand(a * e - b * d); lines = [(_say("Hệ phương trình tương đương với: ", "The system is equivalent to: ") + brace([eqn(r, p, q) for r in rows]), False)]
+        if 0 in (a, b, d, e):                                          # one equation already gives an unknown
+            if det == 0: raise No("degenerate")
+        elif abs(b) != abs(e):
+            g = sp.ilcm(b, e) if b.is_Integer and e.is_Integer else None
+            if g is None: raise No("coefficients")
+            k1, k2 = abs(g / b), abs(g / e); rows = [[t * k1 for t in rows[0]], [t * k2 for t in rows[1]]]
+            lines.append((_say("Cân bằng hệ số của %s: ", "Making the coefficients of %s equal: ", m(L(q))) + brace([eqn(r, p, q) for r in rows]), True))
+        (a, b, c), (d, e, f) = rows
+        if det == 0:
+            s = 1 if b == -e else -1
+            if a + s * d == 0 and c + s * f != 0: return lines + [((_say("Cộng", "Adding") if s == 1 else _say("Trừ", "Subtracting")) + _say(" từng vế hai phương trình, ta được ", " the two equations gives ") + m("0 = " + L(c + s * f)) + _say(" (vô lí)", " (impossible)"), True)], None
+            raise No("infinitely many")
+        D = a * e - b * d; px, qy = num((c * e - b * f) / D), num((a * f - c * d) / D)
+        if 0 not in (a, b, d, e):
+            s = 1 if b == -e else -1
+            lines.append(((_say("Cộng", "Adding") if s == 1 else _say("Trừ", "Subtracting")) + _say(" từng vế hai phương trình: ", " the two equations: ") + m("%s = %s %s %s = %s" % (L((a + s * d) * p), L(c + s * f), IFF, L(p), L(px))), True))
+            lines.append((_say("Thay vào phương trình thứ nhất: ", "Substituting into the first equation: ") + m("%s = %s" % (L(q), L(qy))), True))
+        else: lines.append((_say("Suy ra ", "Hence ") + m("%s = %s" % (L(p), L(px))) + ", " + m("%s = %s" % (L(q), L(qy))), True))
+        return lines, (px, qy)
+    rows = linear(F, x, y)
+    if rows:
+        lines, s = solve_linear(rows, x, y); sols = [s] if s else []
+        return lines + [_pairs(sols, x, y)], sols
+    # new unknowns 1/x, 1/y or sqrt(x), sqrt(y)
+    for gx in (1 / x, sp.sqrt(x), x):
+        for gy in (1 / y, sp.sqrt(y), y):
+            if (gx, gy) == (x, y): continue
+            inv = {x: 1 / u if gx == 1 / x else u ** 2 if gx == sp.sqrt(x) else u, y: 1 / v if gy == 1 / y else v ** 2 if gy == sp.sqrt(y) else v}
+            G = [sp.expand(sp.powdenest(g.subs(inv, simultaneous=True), force=True).replace(sp.Abs, lambda a: a)) for g in F]
+            rows = linear(G, u, v)
+            if not rows: continue
+            cond = [L(w) + (" \\ne 0" if g == 1 / w else " \\ge 0") for w, g in ((x, gx), (y, gy)) if g != w]
+            names = [(p, g) for p, g in ((u, gx), (v, gy))]
+            out = [(_say("Điều kiện xác định: ", "Condition: ") + m(",\\ ".join(cond)), True), (_say("Đặt ", "Let ") + ", ".join(m("%s = %s" % (L(p), L(g))) for p, g in names) + ".", False)]
+            lines, s = solve_linear(rows, u, v); out += lines
+            if not s: return out + [_pairs([], x, y)], []
+            back = []
+            for val, w, g in ((s[0], x, gx), (s[1], y, gy)):
+                if g == 1 / w:
+                    if val == 0: return out + [(m("%s = 0" % L(g)) + _say(" (vô lí)", " (impossible)"), True), _pairs([], x, y)], []
+                    back.append(num(1 / val))
+                elif g == sp.sqrt(w):
+                    if val < 0: return out + [(m("%s = %s < 0" % (L(g), L(val))) + _say(" (vô lí)", " (impossible)"), True), _pairs([], x, y)], []
+                    back.append(num(val ** 2))
+                else: back.append(val)
+            out.append((_say("Suy ra ", "Hence ") + ", ".join(m("%s = %s %s %s = %s" % (L(g), L(val), IFF, L(w), L(b)) if g != w else "%s = %s" % (L(w), L(b))) for val, w, g, b in ((s[0], x, gx, back[0]), (s[1], y, gy, back[1]))) + _say(" (thỏa điều kiện)", " (condition satisfied)"), True))
+            return out + [_pairs([tuple(back)], x, y)], [tuple(back)]
+    # one linear equation, one of degree 2: substitution
+    Ps = []
+    for g in F:
+        if not g.is_polynomial(x, y): raise No("system")
+        Ps.append(sp.Poly(g, x, y))
+    deg = [p.total_degree() for p in Ps]
+    if sorted(deg) != [1, 2]: raise No("system")
+    i = deg.index(1); lin, qd = Ps[i], Ps[1 - i]; a, b = lin.coeff_monomial(x), lin.coeff_monomial(y); c = lin.coeff_monomial(1)
+    p, q = (x, y) if b != 0 and (abs(b) == 1 or abs(a) != 1 or a == 0) else (y, x)            # q is expressed by p
+    kq = b if q == y else a
+    if kq == 0: raise No("system")
+    ex = sp.expand((-(a * x + b * y + c) + kq * q) / kq)
+    out.append((_say("Từ phương trình %s ta có: ", "From the %s equation: ", _say(["thứ nhất", "thứ hai"][i], ["first", "second"][i])) + m("%s = %s" % (L(q), L(ex))), True))
+    R = rational_poly(qd.as_expr().subs(q, ex), p)
+    if R.degree() < 1: raise No("system")
+    other = eqs[1 - i]
+    out.append((_say("Thay vào phương trình còn lại: ", "Substituting into the other equation: ") + m("%s = 0" % L(clear(R, p).as_expr())), True)); more, rs = poly_roots(R, p); out += more; sols = []
+    for r in rs:
+        w = num(ex.subs(p, r)); out.append((_say("Với ", "For ") + m("%s = %s" % (L(p), L(r))) + _say(" thì ", ": ") + m("%s = %s" % (L(q), L(w))), True)); sols.append((r, w) if p == x else (w, r))
+    return out + [_pairs(sols, x, y)], sols
+
+def _pairs(sols, x, y):
+    if not sols: return (_say("Vậy hệ phương trình vô nghiệm.", "Therefore the system has no solution."), True)
+    pair = lambda s: "\\left(%s;\\ %s\\right)" % (L(s[0]), L(s[1])); xy = "(%s; %s)" % (L(x), L(y))
+    if len(sols) == 1: return (_say("Vậy hệ phương trình có nghiệm duy nhất ", "Therefore the only solution is ") + m("%s = %s" % (xy, pair(sols[0]))) + ".", True)
+    return (_say("Vậy hệ phương trình có các nghiệm ", "Therefore the solutions are ") + m("%s \\in \\left\\{%s\\right\\}" % (xy, ",\\ ".join(pair(s) for s in sols))) + ".", True)
+
+# ------------------------------------------------------------------------------------------------ inequalities
+FLIP = {">": "<", "<": ">", ">=": "<=", "<=": ">="}
+TEX = {">": ">", "<": "<", ">=": "\\ge", "<=": "\\le"}
+def _solve_sign(P, x, op):
+    """{P op 0} for a polynomial of degree 1 or 2 with real numbers as coefficients."""
+    return sp.solveset(sp.Rel(P.as_expr(), 0, op), x, sp.S.Reals)
+
+def inequality(lhs, rhs, op, x, tex):
+    f = lhs - rhs
+    if _roots_in(f, x) or f.atoms(sp.Abs) or _denominators(f, x): raise No("inequality")
+    P = rational_poly(f, x); X = L(x); out = []
+    if not all(c.is_Rational for c in P.all_coeffs()): raise No("inequality")
+    Q = P.clear_denoms(convert=True)[1].primitive()[1]; Q = sp.Poly(Q.as_expr(), x)
+    if Q.degree() == 1:
+        a, b = Q.all_coeffs(); r = -b / a; o = op if a > 0 else FLIP[op]
+        out = [(m("%s %s %s %s %s" % (tex, IFF, L(a * x), TEX[op], L(-b))), True)]
+        if a != 1: out.append((m("%s %s %s %s" % (IFF, X, TEX[o], L(r))) + (_say(" (chia hai vế cho %s nên đổi chiều)", " (dividing by %s reverses the sign)", m("%s < 0" % L(a))) if a < 0 else ""), True))
+        s = _solve_sign(P, x, op)
+        if a == 1: out = [(m("%s %s %s %s %s" % (tex, IFF, X, TEX[o], L(r))), True)]
+        return out + [(_say("Vậy nghiệm của bất phương trình là ", "Therefore the solution is ") + m("%s %s %s" % (X, TEX[o], L(r))) + ".", True)], s
+    if Q.degree() != 2: raise No("inequality")
+    if Q.LC() < 0: Q, op = -Q, FLIP[op]
+    if not (rhs == 0 and sp.expand(lhs - Q.as_expr()) == 0): out.append((m("%s %s %s %s 0" % (tex, IFF, L(Q.as_expr()), TEX[op])), True))
+    s = _solve_sign(Q, x, op); fs = sp.factor_list(Q.as_expr(), x)[1]
+    if len(fs) != 2 or any(sp.degree(g, x) != 1 for g, _ in fs): raise No("inequality")
+    r1, r2 = sorted((sp.solve(g, x)[0] for g, _ in fs))
+    out.append((m("%s %s %s 0" % (IFF, L(sp.factor(Q.as_expr())), TEX[op])), True)); strict = op in (">", "<")
+    out.append((_say("Tam thức có hai nghiệm %s, %s và hệ số %s nên ", "The quadratic has the roots %s, %s and %s, so ", m(L(r1)), m(L(r2)), m("a = %s > 0" % L(Q.LC()))) + (m("%s %s %s %s %s" % (L(r1), "<" if strict else "\\le", X, "<" if strict else "\\le", L(r2))) if op in ("<", "<=") else m("%s %s %s" % (X, "<" if strict else "\\le", L(r1))) + _say(" hoặc ", " or ") + m("%s %s %s" % (X, ">" if strict else "\\ge", L(r2)))), True))
+    return out + [(_say("Vậy nghiệm của bất phương trình là ", "Therefore the solution is ") + _cond_tex(s, x) + ".", True)], s
+
+# ------------------------------------------------------------------------------------------------ Vi-ét
+p_, q_ = sp.symbols("p q", real=True); s1, s2 = sp.symbols("s1 s2", real=True); X1, X2 = sp.Symbol("x_1"), sp.Symbol("x_2")
+def shown(e): return L(e.subs({p_: X1, q_: X2}, simultaneous=True))
+def _in_sums(e):
+    """A symmetric polynomial in p, q as a polynomial in s1 = p + q, s2 = pq, or None."""
+    s, r, mp_ = sp.symmetrize(sp.expand(e), [p_, q_], formal=True)
+    if r != 0: return None
+    names = {k: v for k, v in mp_}; return sp.expand(s.subs({k: (s1 if sp.expand(v - p_ - q_) == 0 else s2) for k, v in names.items()}))
+def _numbers_tex(e, S, P):
+    """The same expression in x1 + x2 and x1x2 with their values put in."""
+    t = re.sub(r"(?<=[\d})]) (?=s_\{)", r" \\cdot ", L(e)); val = lambda v: L(v) if v.is_Integer and v >= 0 else "\\left(" + L(v) + "\\right)"
+    return t.replace("s_{1}", val(S)).replace("s_{2}", val(P))
+def _sums_tex(e): return L(e).replace("s_{2}^", "\\left(x_1x_2\\right)^").replace("s_{1}", "\\left(x_1 + x_2\\right)").replace("s_{2}", "x_1x_2")
+def viet_brace(S, P, a=None, b=None, c=None):
+    return "$$\\left\\{\\begin{aligned}&x_1 + x_2 = -\\dfrac{b}{a} = %s\\\\&x_1x_2 = \\dfrac{c}{a} = %s\\end{aligned}\\right.$$" % (L(S), L(P))
+
+def _quad(e, x):
+    P = rational_poly(e, x)
+    if P.degree() != 2: raise No("not quadratic")
+    return P.all_coeffs()
+
+def _disc(a, b, c):
+    """(name, value, how it is computed) of the discriminant; the reduced one when b/2 is as simple as b."""
+    h = sp.expand(b / 2); h = -h if h.could_extract_minus_sign() and not h.is_number else h; fr = lambda e: any(not k.is_Integer for k in sp.Poly(e, *e.free_symbols).coeffs()) if e.free_symbols else not e.is_Integer
+    if not fr(h) or fr(b): return "\\Delta'", sp.expand(h ** 2 - a * c), "%s^2 - %s \\cdot %s" % (_br(h), _br(a), _br(c)) if a != 1 else "%s^2 - %s" % (_br(h), _br(c))
+    return "\\Delta", sp.expand(b ** 2 - 4 * a * c), "%s^2 - 4 \\cdot %s \\cdot %s" % (_br(b), _br(a), _br(c))
+def _br(e): return "\\left(" + L(e) + "\\right)" if e.is_Add or e.could_extract_minus_sign() or (e.is_Mul and not e.is_number) else L(e)
+
+def viet_value(eq, x, target, name):
+    a, b, c = _quad(eq, x)
+    if not all(k.is_Rational for k in (a, b, c)): raise No("coefficients")
+    dn, D, how = _disc(a, b, c); out = []
+    if a * c < 0: out.append((_say("Phương trình có ", "The equation has ") + m("a \\cdot c = %s < 0" % L(a * c)) + _say(" nên luôn có hai nghiệm phân biệt ", " so it has two distinct roots ") + m("x_1, x_2") + ".", True))
+    elif D > 0: out.append((_say("Ta có ", "We have ") + m("%s = %s = %s > 0" % (dn, how, L(D))) + _say(" nên phương trình có hai nghiệm phân biệt ", " so the equation has two distinct roots ") + m("x_1, x_2") + ".", True))
+    else: raise No("no two distinct roots")
+    S, P = -b / a, c / a; out.append((_say("Theo định lí Vi-ét: ", "By Vieta's formulas: ") + viet_brace(S, P), True)); N = name or "A"
+    e = target; d = (p_ - q_)
+    if e.has(sp.Abs) or _roots_in(e, p_) or _roots_in(e, q_):
+        if sp.simplify(e ** 2 - d ** 2) == 0:
+            v2 = S ** 2 - 4 * P; val = num(sp.sqrt(v2))
+            out.append((_say("Ta có: ", "We have: ") + m("\\left|x_1 - x_2\\right|^2 = \\left(x_1 + x_2\\right)^2 - 4x_1x_2 = %s" % L(v2)), True))
+        elif e == sp.sqrt(p_) + sp.sqrt(q_) and S > 0 and P > 0:
+            v2 = num(S + 2 * sp.sqrt(P)); val = num(sp.sqrt(v2))
+            out.append((_say("Vì ", "Since ") + m("x_1 + x_2 > 0,\\ x_1x_2 > 0") + _say(" nên ", ", ") + m("x_1 > 0,\\ x_2 > 0") + ".", False))
+            out.append((_say("Ta có: ", "We have: ") + m("%s^2 = x_1 + x_2 + 2\\sqrt{x_1x_2} = %s" % (N, L(v2))), True))
+        else: raise No("expression")
+        out.append((_say("Mà ", "Since ") + m("%s \\ge 0" % (N if name or not e.has(sp.Abs) else shown(e))) + _say(" nên ", ", ") + m("%s = %s" % (N if name or not e.has(sp.Abs) else shown(e), L(val))) + ".", True))
+        out.append((_say("Vậy ", "Therefore ") + m("%s = %s" % (N if name else shown(e), L(val))) + ".", True)); return out, val
+    n, de = sp.fraction(sp.together(e))
+    if not (n.is_polynomial(p_, q_) and de.is_polynomial(p_, q_)): raise No("expression")
+    n, de = sp.expand(n), sp.expand(de); sn, sd = _in_sums(n), _in_sums(de); lhs = "%s = %s" % (N, shown(e))
+    if sn is None or sd is None:
+        # not symmetric: lower the powers with x1^2 = -(b x1 + c)/a, then only a multiple of x1 + x2 may be left
+        if not de.is_number: raise No("not symmetric")
+        def low(t):
+            for v in (p_, q_): t = sp.rem(sp.Poly(t, v), sp.Poly(a * v ** 2 + b * v + c, v)).as_expr()
+            return sp.expand(t)
+        r = low(n / de); sr = _in_sums(r)
+        if sr is None: raise No("not symmetric")
+        red = sp.expand(-(b * p_ + c) / a)
+        out.append((_say("Vì %s là nghiệm của phương trình nên ", "Since %s is a root, ", m("x_1")) + m("x_1^2 = " + shown(red)) + _say("; tương tự ", "; similarly ") + m("x_2^2 = " + shown(red.subs(p_, q_))), True))
+        val = num(sr.subs({s1: S, s2: P})); out.append((_say("Do đó: ", "Hence: ") + m("%s = %s = %s" % (lhs, shown(r), L(val))), True))
+    else:
+        dv = num(sd.subs({s1: S, s2: P}))
+        if dv == 0: raise No("denominator")
+        val = num(sn.subs({s1: S, s2: P}) / dv)
+        mid = _sums_tex(sn) if sd == 1 else "\\dfrac{%s}{%s}" % (_sums_tex(sn), _sums_tex(sd))
+        if sd != 1 and not de.is_number: mid = "\\dfrac{%s}{%s} = %s" % (shown(n), shown(sp.factor(de)), mid)
+        out.append((_say("Ta có: ", "We have: ") + m("%s = %s" % (lhs, mid)), True)); out.append((_say("Thay số: ", "Substituting: ") + m("%s = %s = %s" % (N, _numbers_tex(sn, S, P) if sd == 1 else "\\dfrac{%s}{%s}" % (_numbers_tex(sn, S, P), _numbers_tex(sd, S, P)), L(val))), True))
+    return out + [(_say("Vậy ", "Therefore ") + m("%s = %s" % (N if name else shown(e), L(val))) + ".", True)], val
+
+# ------------------------------------------------------------------------------------------------ a parameter
+def _msolve(e, op, mm):
+    P = sp.Poly(sp.expand(e), mm)
+    if P.degree() < 1: return sp.S.Reals if bool(sp.Rel(P.as_expr(), 0, op)) else sp.S.EmptySet
+    if P.degree() > 2: raise No("degree in m")
+    return _solve_sign(P, mm, op)
+
+def _cond_tex(s, mm):
+    """A solution set for m as school inequalities."""
+    M = L(mm)
+    if s == sp.S.Reals: return _say("mọi ", "every ") + m(M)
+    if s == sp.S.EmptySet: return None
+    if isinstance(s, sp.FiniteSet): return _say(" hoặc ", " or ").join(m("%s = %s" % (M, L(v))) for v in sorted(s, key=float))
+    parts = []
+    for i in (s.args if isinstance(s, sp.Union) else [s]):
+        if isinstance(i, sp.FiniteSet): parts += [m("%s = %s" % (M, L(v))) for v in i]; continue
+        if not isinstance(i, sp.Interval): raise No("set")
+        lo = "" if i.start == -sp.oo else L(i.start) + (" < " if i.left_open else " \\le "); hi = "" if i.end == sp.oo else (" < " if i.right_open else " \\le ") + L(i.end)
+        parts.append(m((M + (" > " if i.left_open else " \\ge ") + L(i.start)) if not hi else lo + M + hi))
+    return _say(" hoặc ", " or ").join(parts)
+
+def _set_str(s): return "FiniteSet(%s)" % ", ".join(str(v) for v in sorted(s, key=float)) if isinstance(s, sp.FiniteSet) else str(s)
+
+def _final_m(s, mm, what):
+    t = _cond_tex(s, mm)
+    return ((_say("Vậy không có giá trị nào của %s thỏa mãn.", "Therefore no value of %s works.", m(L(mm))) if t is None else _say("Vậy ", "Therefore ") + t + "."), True)
+
+def _signs(e, op, mm, tex):
+    s = _msolve(e, op, mm); t = _cond_tex(s, mm)
+    return s, m("%s %s 0" % (tex, TEX[op])) + (" " + m("\\Leftrightarrow") + " " + t if t and e.free_symbols and s != sp.S.Reals else _say(" (luôn đúng)", " (always true)") if s == sp.S.Reals else _say(" (vô lí)", " (impossible)") if t is None else "")
+
+def always_two(eq, x, mm, real=False):
+    a, b, c = _quad(eq, x)
+    if not a.is_number: raise No("a depends on m")
+    dn, D, how = _disc(a, b, c); P = sp.Poly(D, mm) if D.free_symbols else None
+    out = [(_say("Phương trình có ", "The equation has ") + m("%s = %s = %s" % (dn, how, L(D))), True)]
+    if P is None:
+        if not D > 0: raise No("false")
+        out.append((_say("Vì ", "Since ") + m("%s = %s > 0" % (dn, L(D))) + _say(" với mọi ", " for every ") + m(L(mm)), True))
+    else:
+        if P.degree() != 2 or P.LC() < 0: raise No("not always")
+        A, B, C = P.all_coeffs(); k = sp.expand(B / (2 * A)); r = sp.expand(C - A * k ** 2)
+        if not (r > 0 or (real and r == 0)): raise No("not always")
+        sq = L(A * sp.Pow(mm + k, 2, evaluate=False)) if A != 1 else "\\left(%s\\right)^2" % L(mm + k) if k != 0 else L(mm) + "^2"
+        out.append((_say("Ta có: ", "We have: ") + m("%s = %s \\ge 0" % (dn, sq) if r == 0 else "%s = %s + %s \\ge %s > 0" % (dn, sq, L(r), L(r))) + _say(" với mọi ", " for every ") + m(L(mm)), True))
+    if real: out.append((_say("Vậy phương trình luôn có nghiệm với mọi %s (đpcm).", "Therefore the equation has a real root for every %s (QED).", m(L(mm))), True)); return out, True
+    out.append((_say("Vậy phương trình luôn có hai nghiệm phân biệt với mọi %s (đpcm).", "Therefore the equation has two distinct roots for every %s (QED).", m(L(mm))), True))
+    return out, True
+
+def param(eq, x, mm, cond, rel=None):
+    a, b, c = _quad(eq, x)
+    if (a.free_symbols | b.free_symbols | c.free_symbols) - {mm}: raise No("symbols")
+    if any(not t.is_polynomial(mm) for t in (a, b, c)): raise No("coefficients")
+    dn, D, how = _disc(a, b, c); out = []; ok = sp.S.Reals
+    if not a.is_number:
+        if cond not in ("distinct", "double", "opposite"): raise No("a depends on m")
+        za = _msolve(a, ">", mm).union(_msolve(a, "<", mm)); zero = sp.solveset(a, mm, sp.S.Reals); ok = za
+        out.append((_say("Phương trình là phương trình bậc hai khi ", "The equation is quadratic when ") + m("%s \\ne 0" % L(a)) + (" " + m(IFF + ",\\ ".join("%s \\ne %s" % (L(mm), L(v)) for v in zero)) if a != mm else ""), True))
+    out.append((_say("Ta có: ", "We have: ") + m("%s = %s = %s" % (dn, how, L(D))), True))
+    S, P = sp.cancel(-b / a), sp.cancel(c / a)
+    if cond in ("distinct", "none", "real"):
+        op = {"distinct": ">", "none": "<", "real": ">="}[cond]; say = {"distinct": ("có hai nghiệm phân biệt", "has two distinct roots"), "none": ("vô nghiệm", "has no real root"), "real": ("có nghiệm", "has a real root")}[cond]
+        s, t = _signs(D, op, mm, dn); out.append((_say("Phương trình %s khi và chỉ khi ", "The equation %s if and only if ", _say(*say)) + t, True)); s = s.intersect(ok)
+        return out + [_final_m(s, mm, "")], s
+    if cond == "double":
+        s = sp.solveset(D, mm, sp.S.Reals)
+        if not isinstance(s, sp.FiniteSet) and s != sp.S.EmptySet: raise No("double")
+        t = _cond_tex(s, mm); out.append((_say("Phương trình có nghiệm kép khi và chỉ khi ", "The equation has a double root if and only if ") + m("%s = 0" % dn) + (" " + m("\\Leftrightarrow") + " " + t if t else _say(" (vô lí)", " (impossible)")), True)); s = s.intersect(ok)
+        return out + [_final_m(s, mm, "")], s
+    if cond == "opposite":
+        out.pop(); s, t = _signs(sp.expand(a * c), "<", mm, "a \\cdot c = " + L(sp.expand(a * c)))
+        out.append((_say("Phương trình có hai nghiệm trái dấu khi và chỉ khi ", "The equation has roots of opposite signs if and only if ") + t, True))
+        return out + [_final_m(s, mm, "")], s
+    if cond in ("pos2", "neg2"):
+        s, t1 = _signs(D, ">", mm, dn); u, t2 = _signs(S, ">" if cond == "pos2" else "<", mm, "x_1 + x_2 = " + L(S)); w, t3 = _signs(P, ">", mm, "x_1x_2 = " + L(P))
+        out.append((_say("Phương trình có hai nghiệm %s phân biệt khi và chỉ khi các điều kiện sau cùng thỏa mãn:", "The equation has two distinct %s roots if and only if all of these hold:", _say(*(("dương", "positive") if cond == "pos2" else ("âm", "negative")))), False))
+        out += [(t1, True), (t2, True), (t3, True)]; s = s.intersect(u).intersect(w)
+        return out + [_final_m(s, mm, "")], s
+    if cond == "same2":
+        s, t1 = _signs(D, ">", mm, dn); w, t2 = _signs(P, ">", mm, "x_1x_2 = " + L(P))
+        out += [(_say("Phương trình có hai nghiệm phân biệt cùng dấu khi và chỉ khi các điều kiện sau cùng thỏa mãn:", "The equation has two distinct roots of the same sign if and only if all of these hold:"), False), (t1, True), (t2, True)]; s = s.intersect(w)
+        return out + [_final_m(s, mm, "")], s
+    if cond not in ("rel", "rel_distinct"): raise No("condition")
+    # a relation between the roots
+    op = ">" if cond == "rel_distinct" else ">="; ok, t = _signs(D, op, mm, dn)
+    out.append((_say("Phương trình có hai nghiệm%s ", "The equation has two %sroots ", _say(" phân biệt", "distinct ") if op == ">" else "") + m("x_1, x_2") + _say(" khi và chỉ khi ", " if and only if ") + t, True))
+    if ok == sp.S.EmptySet: return out + [_final_m(ok, mm, "")], ok
+    out.append((_say("Theo định lí Vi-ét: ", "By Vieta's formulas: ") + viet_brace(S, P), True)); lhs, rhs = rel; e = lhs - rhs
+    if lhs == sp.Abs(p_ - q_) and rhs.is_number and rhs.is_nonnegative:      # |x1 - x2| = k: both sides >= 0, so squaring is an equivalence
+        sq = sp.expand(rhs ** 2); out.append((_say("Vì hai vế không âm nên ", "Both sides are non-negative, so ") + m("%s = %s %s \\left(x_1 - x_2\\right)^2 = %s" % (shown(lhs), L(rhs), IFF, L(sq))), True)); lhs, rhs = (p_ - q_) ** 2, sq; e = lhs - rhs
+    if e.has(sp.Abs) or _roots_in(e, p_) or _roots_in(e, q_): raise No("relation")
+    n, de = sp.fraction(sp.together(e)); n, de = sp.expand(n), sp.expand(de); sn, sd = _in_sums(n), _in_sums(de); shown_rel = "%s = %s" % (shown(lhs), shown(rhs)); excl = sp.S.EmptySet
+    if sn is not None and sd is not None:
+        G = sp.expand(sn.subs({s1: S, s2: P})); H = sp.expand(sd.subs({s1: S, s2: P}))
+        if H.free_symbols: excl = sp.solveset(H, mm, sp.S.Reals); out.append((_say("Điều kiện: ", "Condition: ") + m("%s \\ne 0 %s %s \\ne 0" % (shown(de), IFF, L(H))), False))
+        elif H == 0: raise No("denominator")
+        out.append((_say("Ta có: ", "We have: ") + m("%s %s %s = 0" % (shown_rel, IFF, _sums_tex(sn))), True))
+    else:
+        E = sp.Poly(n, p_, q_)
+        if not de.is_number or E.total_degree() != 1: raise No("relation")
+        k1, k2, k0 = E.coeff_monomial(p_), E.coeff_monomial(q_), E.coeff_monomial(1)
+        if k1 == k2: raise No("relation")
+        sol = sp.solve([k1 * p_ + k2 * q_ + k0, p_ + q_ - S], [p_, q_], dict=True)[0]; pv, qv = sp.expand(sol[p_]), sp.expand(sol[q_]); G = sp.expand(pv * qv - P)
+        out.append((_say("Từ %s và %s suy ra ", "From %s and %s: ", m(shown_rel), m("x_1 + x_2 = " + L(S))) + m("x_1 = %s,\\ x_2 = %s" % (L(pv), L(qv))), True))
+        out.append((_say("Thay vào ", "Substituting into ") + m("x_1x_2 = " + L(P)) + ": " + m("%s \\cdot %s = %s" % (_br(pv), _br(qv), L(P))), True))
+    if not G.free_symbols: raise No("relation without m")
+    more, rs = poly_roots(sp.Poly(G, mm), mm); out.append((_say("Thay vào và rút gọn: ", "Simplifying: ") + m("%s = 0" % L(clear(sp.Poly(G, mm), mm).as_expr())), True)); out += more
+    keep = [r for r in rs if ok.contains(r) == True and excl.contains(r) != True]
+    if not (rs and ok == sp.S.Reals and excl == sp.S.EmptySet): out.append(_against(None, L(mm), rs, keep) if rs else (_say("Do đó không có ", "So there is no ") + m(L(mm)), False))
+    s = sp.FiniteSet(*keep)
+    return out + [_final_m(s, mm, "")], s
+
+# ------------------------------------------------------------------------------------------------ numbers with square roots
+def evaluate(raw, tex, name):
+    """A sum of terms: each term simplified on its own, then added."""
+    terms = sp.Add.make_args(raw); out = []; vals = []; N = name or None
+    for t in terms:
+        if t.has(sp.pi): raise No("pi")
+        v = num(t.doit())
+        for q in v.atoms(sp.Pow):
+            if q.exp.is_Rational and not q.exp.is_Integer and not (q.base.is_Integer and q.exp == sp.Rational(1, 2)): raise No("nested root")
+        vals.append(v); s = L(v)
+        inner = [q for q in t.atoms(sp.Pow) if q.exp == sp.Rational(1, 2) and q.base.has(sp.sqrt(2).func) and not q.base.is_Integer and q.base.atoms(sp.Pow)]
+        if inner:
+            for q in inner:
+                w = num(q.doit()); sq = "\\sqrt{\\left(%s\\right)^2} = \\left|%s\\right|" % (L(w), L(w)); out.append((m("%s = %s = %s" % (L(q), sq, L(w))), True))
+        elif sp.latex(t) != s:
+            top, bot = sp.fraction(t); top, bot = sp.sympify(top).doit(), sp.sympify(bot).doit()
+            if bot.is_Add and bot.has(sp.Pow):               # a / (b + c sqrt d): multiply by the conjugate
+                irr = sp.Add(*[k for k in bot.args if not k.is_Rational][-1:]); conj = sp.expand(bot - 2 * irr); d = num(bot * conj)
+                if not d.is_Rational: raise No("denominator")
+                out.append((m("\\frac{%s}{%s} = \\frac{%s}{%s} = %s" % (L(top), L(bot), (_br(top) + "\\left(" + L(conj) + "\\right)") if top != 1 else L(conj), "\\left(%s\\right)\\left(%s\\right)" % (L(bot), L(conj)), s)), True))
+            elif len(terms) > 1: out.append((m("%s = %s" % (L(t), s)), True))
+    tot = num(sum(vals)); head = (N + " = " if N else "") + tex
+    if len(vals) > 1: out.append((_say("Do đó: ", "Hence: ") + m("%s = %s = %s" % (head, total(vals), L(tot))), True))
+    else: out.append((m("%s = %s" % (head, L(tot))), True))
+    return out + [(_say("Vậy ", "Therefore ") + m("%s = %s" % (N or tex, L(tot))) + ".", True)], tot
+
+# ------------------------------------------------------------------------------------------------ checks by another route
+def _zero(e): return e == 0 or abs(sp.N(e, 40)) < sp.Float("1e-30")
+def _engine(task):
+    import solver
+    return solver.run_solve({"tasks": [task], "seconds": 6})["results"][0]
+def _exprs(r, names): return [tuple(sp.N(sp.sympify(str(d[n]["approx"]) if isinstance(d[n], dict) else str(d[n])), 15) for n in names) for d in r.get("solutions") or []]
+def _same(A, B):
+    A, B = [[float(sp.N(v)) for v in t] for t in A], [[float(v) for v in t] for t in B]
+    return len(A) == len(B) and all(any(all(abs(p - q) < 1e-7 * (1 + abs(p)) for p, q in zip(a, b)) for b in B) for a in A)
+SURE = ("solved_exact", "solved_recognised", "proven_none")
+
+def check_solutions(part, names, sols, eqs):
+    for s in sols:
+        for a, b in eqs:
+            if not _zero((a - b).subs(dict(zip([sp.Symbol(n, real=True) for n in names], s)))): raise No("check: substitution")
+    t = {"kind": "equation", "vars": names, "goal": part["eq"]} if len(eqs) == 1 else {"kind": "system", "vars": names, "equations": part["eqs"]}
+    r = _engine(t)
+    if r["status"] not in SURE: raise No("check: engine " + r["status"])
+    if not _same(sols, _exprs(r, names)): raise No("check: engine disagrees")
+
+def check_set(part, x, s, f, op):
+    r = _engine({"kind": "inequality_solve", "vars": [str(x)], "goal": part["eq"]})
+    if r["status"] != "solved_exact": raise No("check: engine " + r["status"])
+    got = sp.sympify(r["set"], locals={str(x): x}); rnd = random.Random(3)
+    pts = [sp.Rational(rnd.randint(-400, 400), 7) for _ in range(60)] + [b for b in s.boundary if b.is_finite] + [b for b in got.boundary if b.is_finite]
+    for v in pts:
+        t = bool(sp.Rel(f.subs(x, v), 0, op))
+        if bool(s.contains(v)) != t or bool(got.contains(v)) != t: raise No("check: set")
+
+def check_value(eq, x, target, val):
+    r = sp.Poly(sp.expand(eq), x).nroots(n=50)
+    if len(r) != 2 or any(abs(sp.im(v)) > 1e-30 for v in r): raise No("check: roots")
+    for a, b in (r, r[::-1]):
+        if abs(sp.N(target.subs({p_: a, q_: b}, simultaneous=True) - val, 40)) > sp.Float("1e-25"): raise No("check: value")
+
+def check_param(eq, x, mm, cond, rel, s):
+    """Decide the property from the numeric roots at many values of m (random, and at / next to every answer and every
+    critical value) and compare with the set that was found."""
+    a, b, c = _quad(eq, x); D = sp.expand(b * b - 4 * a * c); rnd = random.Random(5); eps = sp.Rational(1, 10 ** 6)
+    crit = set()
+    for e in (a, c, D, b):
+        if e.free_symbols: crit |= {r for r in sp.real_roots(sp.Poly(e, mm))}
+    crit |= {v for v in (s if isinstance(s, sp.FiniteSet) else s.boundary) if v.is_finite}
+    pts = [sp.Rational(rnd.randint(-900, 900), 37) for _ in range(40)] + [r + d for r in crit for d in (0, eps, -eps)]
+    if rel is not None:                                  # the relation, cleared of the roots by a resultant: every candidate m
+        d2 = rel[0].args[0] ** 2 - rel[1] ** 2 if isinstance(rel[0], sp.Abs) else rel[0] - rel[1]      # |u| = k: candidates from u^2 = k^2, decided below on |u| itself
+        n = sp.fraction(sp.together(d2))[0]; f1, f2 = (sp.expand(eq.subs(x, v)) for v in (p_, q_))
+        R = sp.factor_list(sp.resultant(sp.resultant(sp.expand(n), f1, p_), f2, q_), mm)[1]
+        for g, _e in R:
+            if sp.degree(g, mm) > 8: raise No("check: degree")
+            pts += [r for r in sp.real_roots(sp.Poly(g, mm))]
+    for v in pts:
+        A, B, C, d = (sp.sympify(t).subs(mm, v) for t in (a, b, c, D)); d = num(d); A = num(A)
+        if A == 0:
+            if cond in ("distinct", "double", "opposite", "pos2", "neg2", "same2", "rel", "rel_distinct"): truth = False
+            else: raise No("check: degree")
+        elif cond == "none": truth = bool(d < 0)
+        elif cond == "real": truth = bool(d >= 0)
+        elif cond == "double": truth = bool(d == 0)
+        elif cond == "distinct": truth = bool(d > 0)
+        elif d < 0: truth = False
+        else:
+            w = sp.sqrt(d); r1, r2 = (-B + w) / (2 * A), (-B - w) / (2 * A); f1, f2 = sp.N(r1, 40), sp.N(r2, 40); tiny = sp.Float("1e-25")
+            if cond == "opposite": truth = bool(f1 * f2 < -tiny)
+            elif cond == "pos2": truth = bool(d > 0 and f1 > tiny and f2 > tiny)
+            elif cond == "same2": truth = bool(d > 0 and f1 * f2 > tiny)
+            elif cond == "neg2": truth = bool(d > 0 and f1 < -tiny and f2 < -tiny)
+            else:
+                truth = False
+                for u, z in ((f1, f2), (f2, f1)):
+                    g = sp.N((rel[0] - rel[1]).subs({p_: u, q_: z}, simultaneous=True), 30)
+                    if g.is_finite and abs(g) < sp.Float("1e-18"): truth = True
+                if cond == "rel_distinct" and d == 0: truth = False
+        if bool(s.contains(v)) != truth: raise No("check: m = %s" % v)
+
+# ------------------------------------------------------------------------------------------------ dispatch
+def do(part):
+    k = part["type"]; T["raw"] = None; T["param"] = sp.Symbol(part["param"], real=True) if part.get("param") and k == "param" else None
+    def rel(s, names):
+        for op in ("<=", ">=", "=", "<", ">"):
+            if op in s: a, b = s.split(op); return parse(a, names), parse(b, names), op
+        raise No("relation")
+    if k == "equation":
+        x = sp.Symbol(part["var"], real=True); a, b, op = rel(part["eq"], [part["var"]])
+        T["raw"] = sp.Add(*[raw(q, [part["var"]]) for q in part["eq"].split("=")], evaluate=False)
+        lines, sols = equation(a, b, x, part["tex"]); sols = sorted(sols, key=float)
+        check_solutions(part, [part["var"]], [(v,) for v in sols], [(a, b)])
+        return lines, {"kind": "sols", "value": [[str(v)] for v in sols], "tex": ("S = \\left\\{" + ";\\ ".join(L(v) for v in sols) + "\\right\\}") if sols else "S = \\varnothing"}
+    if k == "system":
+        names = part["vars"]; xy = [sp.Symbol(n, real=True) for n in names]; E = [rel(s, names)[:2] for s in part["eqs"]]
+        lines, sols = system(E, xy); check_solutions(part, names, sols, E)
+        return lines, {"kind": "sols", "value": [[str(v) for v in s] for s in sols], "tex": (",\\ ".join("(%s; %s) = \\left(%s;\\ %s\\right)" % (names[0], names[1], L(s[0]), L(s[1])) for s in sols)) or "S = \\varnothing"}
+    if k == "inequality":
+        x = sp.Symbol(part["var"], real=True); a, b, op = rel(part["eq"], [part["var"]]); lines, s = inequality(a, b, op, x, part["tex"]); check_set(part, x, s, a - b, op)
+        return lines, {"kind": "mset", "value": _set_str(s), "tex": "S = " + L(s)}
+    if k == "evaluate":
+        e = parse(part["expr"], []); lines, v = evaluate(raw(part["expr"], []), part["tex"], part.get("name"))
+        if abs(sp.N(e - v, 40)) > sp.Float("1e-30"): raise No("check: value")
+        return lines, {"kind": "value", "value": str(v), "tex": (part["name"] + " = " if part.get("name") else "") + L(v)}
+    x = sp.Symbol(part["var"], real=True); mm = sp.Symbol(part["param"], real=True) if part.get("param") else None
+    a, b, _op = rel(part["eq"], [part["var"]] + ([part["param"]] if mm is not None else [])); eq = sp.expand(a - b)
+    if k == "vieta":
+        t = parse(part["target"], ["p", "q"]); lines, v = viet_value(eq, x, t, part.get("name")); check_value(eq, x, t, v)
+        return lines, {"kind": "value", "value": str(v), "tex": (part.get("name") or shown(t)) + " = " + L(v)}
+    if k == "two_distinct":                                 # numbers only: "show that it has two distinct roots"
+        A, B, C = _quad(eq, x); dn, D, how = _disc(A, B, C)
+        if not D > 0: raise No("false")
+        return [(_say("Ta có: ", "We have: ") + m("%s = %s = %s > 0" % (dn, how, L(D))), True), (_say("Vậy phương trình có hai nghiệm phân biệt (đpcm).", "Therefore the equation has two distinct roots (QED)."), True)], {"kind": "proof", "value": True, "tex": ""}
+    if k in ("always_two", "always_real"):
+        lines, _ = always_two(eq, x, mm, k == "always_real"); A, B, C = _quad(eq, x); r = _engine({"kind": "prove", "vars": [part["param"]], "goal": ("%s >= 0" if k == "always_real" else "%s > 0") % sp.sstr(sp.expand(B * B - 4 * A * C))}) if (B * B - 4 * A * C).expand().free_symbols else {"status": "proven"}
+        if r["status"] != "proven": raise No("check: engine " + r["status"])
+        return lines, {"kind": "proof", "value": True, "tex": ""}
+    if k == "at_m":
+        v = parse(part["value"], []); e = sp.expand(eq.subs(mm, v)); tex = L(e) + " = 0"
+        lines, sols = equation(e, sp.Integer(0), x, tex); sols = sorted(sols, key=float); check_solutions({"eq": sp.sstr(e) + " = 0"}, [part["var"]], [(w,) for w in sols], [(e, sp.Integer(0))])
+        return [(_say("Khi %s, phương trình trở thành: ", "When %s the equation becomes: ", m("%s = %s" % (L(mm), L(v)))) + m(tex), True)] + lines, {"kind": "sols", "value": [[str(w)] for w in sols], "tex": ("S = \\left\\{" + ";\\ ".join(L(w) for w in sols) + "\\right\\}") if sols else "S = \\varnothing"}
+    if k == "param":
+        r = rel(part["rel"], ["p", "q"] + [part["param"]])[:2] if part.get("rel") else None
+        if r and mm in (r[0] - r[1]).free_symbols: raise No("m in the relation")
+        lines, s = param(eq, x, mm, part["cond"], r); check_param(eq, x, mm, part["cond"], r, s); t = _cond_tex(s, mm)
+        return lines, {"kind": "mset", "value": _set_str(s), "tex": "", "text": t or _say("Không có %s", "No %s", m(L(mm)))}
+    raise No("type " + k)
+
+def run(job):
+    T["vi"] = job.get("lang") != "en"; out = []; t0 = time.perf_counter()
+    for part in job.get("parts") or []:
+        try: lines, ans = do(part)
+        except No as e: return {"status": "none", "part": part.get("part", ""), "why": str(e)}
+        except (TypeError, ValueError, KeyError, NotImplementedError, AttributeError, ZeroDivisionError, sp.PolynomialError) as e:
+            return {"status": "none", "part": part.get("part", ""), "why": "%s: %s" % (type(e).__name__, str(e)[:120])}
+        out.append({"part": part.get("part", ""), "lines": [{"text": re.sub(r"(?<!\^\{)\\frac", r"\\dfrac", t).replace("\\Leftrightarrow  ", "\\Leftrightarrow "), "graded": bool(g)} for t, g in lines], "answer": ans})
+    return {"status": "solved" if out else "none", "parts": out, "seconds": round(time.perf_counter() - t0, 2)}
+</script>
 <script type="text/plain" data-pyfile="theorem_kb.py">
 """Theorem knowledge base + instantiation + sound backward chaining (Job 6).
 
@@ -20322,6 +21165,9 @@ def run_json(s):
             elif job.get("mode") == "solve":
                 import solver
                 out = solver.run_solve(job)
+            elif job.get("mode") == "routine":
+                import routine
+                out = routine.run(job)
             elif job.get("mode") == "variants":
                 import variants
                 out = variants.run(job)
@@ -23379,7 +24225,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     quiz: q("#quiz"), score: q("#score"),
     geoPanel: q("#geoPanel"), geoBody: q("#geoBody"), useAG: q("#useAG"), examStyle: q("#examStyle"), examPoints: q("#examPoints"), presentSel: q("#presentSel"), pureGeo: q("#pureGeo"),
     attemptText: q("#attemptText"), attemptBtn: q("#attemptBtn"), attemptStatus: q("#attemptStatus"), attemptPhoto: q("#attemptPhoto"), attemptPhotoName: q("#attemptPhotoName"),
-    attemptPhotoLbl: q("#attemptPhotoLbl"), coachBox: q("#coachBox"), studyMode: q("#studyMode"), coachIntro: q("#coachIntro"), pdfBtn: q("#pdfBtn"), walkBtn: q("#walkBtn"), pathBtn: q("#pathBtn"), solTools: q("#solTools"), modeSel: q("#modeSel"), saveUsage: q("#saveUsage"), autoPath: q("#autoPath"), altSolution: q("#altSolution"),
+    attemptPhotoLbl: q("#attemptPhotoLbl"), coachBox: q("#coachBox"), studyMode: q("#studyMode"), coachIntro: q("#coachIntro"), pdfBtn: q("#pdfBtn"), walkBtn: q("#walkBtn"), pathBtn: q("#pathBtn"), solTools: q("#solTools"), modeSel: q("#modeSel"), saveUsage: q("#saveUsage"), autoPath: q("#autoPath"), altSolution: q("#altSolution"), useRoutine: q("#useRoutine"),
     selfTestBtn: q("#selfTestBtn"), selfTestSum: q("#selfTestSum"), selfTestList: q("#selfTestList"), algPanel: q("#algPanel"), algBody: q("#algBody"),
     pageHistory: q("#page-history"), histSearch: q("#histSearch"), histList: q("#histList"), histEmpty: q("#histEmpty"), histStatus: q("#histStatus"),
     pageHub: q("#page-hub"), hubSearch: q("#hubSearch"), hubSort: q("#hubSort"), hubList: q("#hubList"), hubEmpty: q("#hubEmpty"), hubCount: q("#hubCount")
@@ -23797,6 +24643,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if (R.sources) renderSourceGroups(R.sources); else el.sourcesBox.innerHTML = '<p class="footnote">Not run.</p>';
     renderToolLog(R);
     renderFastNote(R);
+    renderRoutineNote(R);
     deepRender(R);
     applyStudyVeil(R);
   }
@@ -24360,6 +25207,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
 
   async function runPipeline(R) {
+    if (await routineRun(R)) return;                         // a routine exam problem: the engine solves and writes it (03c)
     if (R.mode === "fast") return runFast(R);
     if (R.mode === "deep") return runDeep(R);
     R.status = "running";
@@ -24711,6 +25559,358 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     R.scout.seconds = Math.round((Date.now() - R.scout.t0) / 100) / 10;
     return r && SCOUT_CERTAIN.includes(r.status) ? { tasks: [sc.task], results: [r] } : null;
   }
+
+  // ---------- routine exam problems, solved and written by the engine: 0 Claude calls (step E4, part 1) ----------
+  // readRoutine(text) reads the usual wording of school exam problems: equations, systems of two, simple inequalities,
+  // Vi-ét expressions, "find m so that …", sums of square roots, with parts a), b), …. The rule that keeps it safe: the
+  // WHOLE text must be one of the known sentences around its formulas. One word more (an extra condition, another
+  // question) → null, and the problem goes to Claude as before. engine-src/routine.py then writes the lines of the
+  // solution and checks every answer by a second route; if one part has no template or fails a check → Claude as before.
+  const ROUTINE = { on: true, seconds: 15, waitMs: 20000 };
+  if (window.__ROUTINE_TEST) Object.assign(ROUTINE, window.__ROUTINE_TEST);   // test pages only
+  // Other wordings of the same sentences (short forms, English) → the wording readRoutine knows. A rule matches a WHOLE
+  // sentence and may only drop words that don't change the question. English conditions count only when they say "real"
+  // (or positive / negative / double root): otherwise complex roots could be meant, and the problem goes to Claude.
+  const ROUTINE_EN = (() => {
+    const M = "(⟦\\d+⟧)", RN = "(⟦\\d+⟧(?: (?:,|;|and) ⟦\\d+⟧)?)", EQ = "(?:the )?(?:quadratic )?(?:equation )?" + M, PAR = "(?: ,? \\(?(?:where|with) " + M + " is a (?:real )?parameter \\)?)?";
+    const ROOTS = "(?:roots|solutions)", FIND = "(?:find|determine) (?:all )?(?:the )?(?:real )?(?:values? of )?(?:the )?(?:real )?(?:parameter )?" + M + " (?:such that|so that|for which) ", HOW = "for (?:what|which) (?:real )?values? of (?:the )?(?:parameter )?" + M + " does ";
+    const REAL2 = "two (?:distinct real|real distinct|different real|real and distinct) " + ROOTS;
+    const COND = [[REAL2, "có hai nghiệm phân biệt"], ["(?:a (?:real )?(?:double|repeated) root|two equal real roots)", "có nghiệm kép"], ["no real (?:roots?|solutions?)", "vô nghiệm"], ["(?:a real root|real roots|a real solution|real solutions|at least one real (?:root|solution))", "có nghiệm"],
+      ["two (?:real )?roots (?:of|with) opposite signs?", "có hai nghiệm trái dấu"], ["two (?:distinct positive|positive distinct) (?:real )?" + ROOTS, "có hai nghiệm dương phân biệt"], ["two (?:distinct negative|negative distinct) (?:real )?" + ROOTS, "có hai nghiệm âm phân biệt"]];
+    const SAT = " (?:satisfying|such that|that satisfy) ", dec = (p) => (p ? ", " + p + " là tham số" : ""), EVERY = " for (?:all|every|any) (?:real )?(?:values? of )?(?:the )?(?:parameter )?" + M;
+    const L = [
+      ["(?:let|given that|if|suppose(?: that)?) " + RN + " (?:be|are) the (?:two )?(?:distinct )?(?:real )?(?:distinct )?" + ROOTS + " of " + EQ + PAR, (a, e, p) => "gọi " + a + " là hai nghiệm của phương trình " + e + dec(p)],
+      ["(?:given that |suppose that )?" + EQ + PAR + " has (?:two )?(?:distinct )?(?:real )?(?:distinct )?" + ROOTS + " " + RN, (e, p, a) => (p ? null : "cho phương trình " + e + " có hai nghiệm " + a)],
+      ["(?:consider|given|let us consider) the (?:quadratic )?equation " + M + PAR, (e, p) => "cho phương trình " + e + dec(p)],
+      ["(?:without solving (?:the|this) equation ,? )?(?:find|calculate|compute|evaluate|determine) (?:the )?(?:exact )?(?:value of )?(?:the )?(?:expression )?" + M, (e) => "tính " + e],
+      ["(?:prove|show) that " + EQ + PAR + " (?:always )?has " + REAL2 + EVERY, (e, p, m) => (p && p !== m ? null : "chứng minh phương trình " + e + " luôn có hai nghiệm phân biệt với mọi " + m)],
+      ["(?:prove|show) that (?:the|this) equation (?:always )?has " + REAL2 + EVERY, (m) => "chứng minh phương trình luôn có hai nghiệm phân biệt với mọi " + m],
+      ["solve (?:the|this) equation (?:when|for|if) " + M, (v) => "giải phương trình khi " + v],
+      [FIND + "(?:the|this) equation has two (distinct )?real (distinct )?" + ROOTS + " " + RN + SAT + M, (m, d, d2, a, r) => "tìm " + m + " để phương trình có hai nghiệm " + (d || d2 ? "phân biệt " : "") + a + " thỏa mãn " + r],
+      [FIND + EQ + " has two (distinct )?real (distinct )?" + ROOTS + " " + RN + SAT + M, (m, e, d, d2, a, r) => "tìm " + m + " để phương trình " + e + " có hai nghiệm " + (d || d2 ? "phân biệt " : "") + a + " thỏa mãn " + r]
+    ];
+    for (const [en, vi] of COND) L.push(
+      [FIND + "(?:the|this) equation has " + en, (m) => "tìm " + m + " để phương trình " + vi], [FIND + EQ + " has " + en, (m, e) => "tìm " + m + " để phương trình " + e + " " + vi],
+      [HOW + "(?:the|this) equation have " + en + " \\??", (m) => "tìm " + m + " để phương trình " + vi], [HOW + EQ + " have " + en + " \\??", (m, e) => "tìm " + m + " để phương trình " + e + " " + vi]);
+    return L.map(([s, f]) => [new RegExp("^" + s.replace(/ /g, "\\s*") + "$"), f]);
+  })();
+  function routineWords(s, tex) {
+    const isR = (k) => /^\\(?:mathbb|Bbb)\s*\{?\s*R\s*\}?$/.test(tex[+k] || ""), one = (k) => /^[a-z]$/.test(tex[+k] || "");
+    let t = s.replace(/(^|\s)pt(?=[\s:])/g, "$1phương trình").replace(/phương trình (?:trùng phương|bậc hai(?: một ẩn)?)(?=\s)/g, "phương trình");
+    // "over the real numbers" says nothing new when solving; any other set (integers, complex numbers) stays and is refused
+    t = t.replace(/^(.*phương trình(?: sau(?: đây)?)?\s*:?\s*⟦\d+⟧) (?:trên|trong) (?:tập (?:hợp )?)?(?:số thực|⟦(\d+)⟧)$/, (all, a, k) => (k === undefined || isR(k) ? a : all));
+    t = t.replace(/^(solve|find) (.*?)\s*:?\s*(⟦(\d+)⟧)(?: over the (?:real numbers|reals))?$/, (all, verb, mid, f, k) => {
+      const v = mid.match(/^for (?:real )?(?:⟦(\d+)⟧|([a-z]))$/), name = v && (v[2] || (one(v[1]) ? tex[+v[1]] : ""));
+      if (!/=/.test(tex[+k])) return all;
+      if (verb === "find") return /^(?:all )?(?:the )?real (?:solutions|roots) (?:of|to)(?: the)?(?: equation)?$/.test(mid) ? "solve the equation " + f : all;
+      return (name && tex[+k].replace(/\\[a-zA-Z]+/g, "").includes(name)) || /^(?:the )?(?:quadratic|biquadratic) equation$/.test(mid) ? "solve the equation " + f : all;
+    }).replace(/^solve\s*:?\s*(⟦(\d+)⟧)$/, (all, f, k) => (/=/.test(tex[+k]) && !/\\begin/.test(tex[+k]) ? "solve the equation " + f : all));
+    t = t.replace(/^solve\s*(⟦(\d+)⟧)\s*for\s*⟦(\d+)⟧$/, (all, f, k, v) => (/=/.test(tex[+k]) && one(v) && tex[+k].replace(/\\[a-zA-Z]+/g, "").includes(tex[+v]) ? "solve the equation " + f : all));
+    t = t.replace(/^(?:hãy )?(?:xác định|(?:xác định|tìm) giá trị của(?: tham số)?) (?=⟦\d+⟧ (?:để|sao cho) )/, "tìm ");
+    for (const [rx, f] of ROUTINE_EN) { const r = t.match(rx), v = r && f(...r.slice(1)); if (v) return v; }
+    return t;
+  }
+  function routineOn() { return ROUTINE.on && (!el.useRoutine || el.useRoutine.checked); }   // Settings: "Solve routine problems without Claude"
+  function readRoutine(text) {
+    const src = String(text || "").normalize("NFC").trim();
+    if (!src || src.length > 1500) return null;
+    // formulas → ⟦k⟧
+    const tex = [];
+    const marked = src.replace(/\$\$([\s\S]+?)\$\$|\$([^$]+?)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g, (m, a, b, c, d) => { tex.push((a || b || c || d).trim().replace(/(\\right\s*\.)?[.,;:]?\s*$/, "$1").trim()); return " ⟦" + (tex.length - 1) + "⟧ "; });
+    if (/[$\\]/.test(marked) || !tex.length) return null;
+    if (tex.some((t) => /\/\s*\d+\s*[a-zA-Z(\\]/.test(t))) return null;      // 1/2x: (1/2)x or 1/(2x)?
+    const clean = (s) => s.toLowerCase().replace(/\s+/g, " ").replace(/\s+([.,;:)])/g, "$1").replace(/\(\s+/g, "(").trim().replace(/[.;:,]+$/, "").trim();
+    let body = marked.trim().replace(/^\s*(?:\**)(?:câu|bài|problem|question|exercise)\s*\d+[a-z]?\s*(?:\(\s*\d+(?:[.,]\d+)?\s*(?:điểm|đ|points?|marks?)\s*\))?\s*[.:)]?\s*(?:\**)\s*/i, "");
+    // parts: a) b) c) or 1) 2) 3), in order from the first
+    const labels = [];
+    const re = /(^|[\s.;:])([a-e]|[1-5])\s*[).]\s+(?=\S)/g;
+    let m, next = null;
+    while ((m = re.exec(body))) {
+      const l = m[2];
+      if (!labels.length ? l === "a" || l === "1" : l === next) { labels.push({ l, at: m.index + m[1].length, to: re.lastIndex }); next = String.fromCharCode(l.charCodeAt(0) + 1); }
+    }
+    let stem = body, parts = [];
+    if (labels.length >= 2) {
+      stem = body.slice(0, labels[0].at);
+      parts = labels.map((p, i) => ({ l: p.l, s: clean(body.slice(p.to, i + 1 < labels.length ? labels[i + 1].at : body.length)) }));
+    }
+    stem = clean(stem);
+    const M = "⟦(\\d+)⟧", at = (k) => tex[+k];
+    const rx = (s) => new RegExp("^" + s.replace(/ /g, "\\s*").replace(/M/g, M).replace(/_/g, "\\s+") + "$");
+    // ---- formulas
+    const roots = (t) => t.replace(/x_(?:1|\{1\})/g, " p ").replace(/x_(?:2|\{2\})/g, " q ");
+    const rel = (t) => { const r = scoutRelation(t); return r; };
+    const isM = (t) => (/^[a-z]$/.test(t) && !/[xyei]/.test(t) ? t : null);
+    const equationIn = (t, param) => {                       // one equation in x (and the parameter)
+      const t0 = t.replace(/\\(?:tag)\{\d+\}|\s*\(\d\)\s*$/g, "").trim(), r = rel(t0);
+      if (!r || r.rel !== "=") return null;
+      const v = r.vars.filter((c) => c !== param);
+      if (v.length !== 1 || /[eipqm]/.test(v[0]) || (param && !r.vars.includes(param))) return null;
+      return { var: v[0], eq: r.text, tex: t0 };
+    };
+    const exprOf = (t) => {                                  // "A = x_1^2 + x_2^2" → {name, expr}
+      const n = t.match(/^([A-Z])\s*=\s*([\s\S]+)$/), b = roots(n ? n[2] : t);
+      if (/[=<>_]|\\(?:le|ge|ne)/.test(b) || /[pq]/.test((n ? n[2] : t).replace(/\\[a-zA-Z]+/g, ""))) return null;
+      const bars = (b.match(/\|/g) || []).length;
+      if (bars % 2) return null;
+      const e = scoutTex(bars ? b.replace(/\\left\||\\right\|/g, "|").replace(/\|([^|]+)\|/g, "\\abs{$1}") : b);
+      return e == null ? null : { name: n ? n[1] : "", expr: e, tex: n ? n[2].trim() : t };
+    };
+    const lettersOf = (e) => [...new Set(e.replace(/\b(sqrt|root|Abs|sin|cos|tan|cot|log|exp|pi)\b/g, "").match(/[a-zA-Z]/g) || [])];
+    const solveJob = (t, what) => {                          // a formula to solve: equation, inequality or system
+      const sc = /\\begin\{/.test(t) ? engineScout("Giải hệ phương trình $" + t + "$") : null;
+      if (sc) return sc.kind === "system" && sc.task.vars.length === 2 && sc.task.equations.length === 2 && (!what || /hệ|system/.test(what)) ? { type: "system", vars: sc.task.vars, eqs: sc.task.equations, tex: t } : null;
+      if (/\\begin/.test(t) || (/^hệ|^system/.test(what) && !/và|and/.test(what))) return null;
+      const r = rel(t);
+      if (!r || r.vars.length !== 1 || /[eipqm]/.test(r.vars[0])) return null;
+      if (r.rel === "=") return /^bất|inequal/.test(what) ? null : { type: "equation", var: r.vars[0], eq: r.text, tex: t };
+      return !what || /bất|inequal/.test(what) ? { type: "inequality", var: r.vars[0], eq: r.text, tex: t } : null;
+    };
+    const rootNames = (s) => {                               // "⟦1⟧", "⟦1⟧, ⟦2⟧", "⟦1⟧ và ⟦2⟧" name x1 and x2
+      const t = [...String(s).matchAll(/⟦(\d+)⟧/g)].map((k) => at(k[1])).join(",").replace(/[\s{}]/g, "").replace(/;/g, ",");
+      return t === "x_1,x_2";
+    };
+    // ---- sentences
+    const RN = "(M(?: (?:,|;|và|and) M)?)", KIND = "(phương trình|bất phương trình|hệ phương trình|phương trình và hệ phương trình|hệ phương trình và phương trình|equations?|inequalit(?:y|ies)|systems?(?: of equations)?)";
+    const NOCALC = "(?:không (?:sử dụng|dùng) máy tính(?: cầm tay| bỏ túi)? ,? )?";
+    const SOLVE = "(?:" + NOCALC + "(?:bằng cách biến đổi ,? )?(?:hãy )?(?:giải|tìm(?: các| tất cả các)? nghiệm của) (?:các )?|solve (?:the )?(?:following )?)" + KIND + "(?: sau(?: đây)?)?";
+    const DECL = "(?:,? \\(?(?: với)?(?: M là ẩn(?: số)? ,?)? M là tham số \\)?)?", TWO = "(?:hai|2)", NUM = "(?: \\(1\\))?";
+    const find = (s, k) => { const r = s.match(rx(k)); return r; };
+    const job = (s0, ctx) => {                               // one question; ctx = the equation given in the stem
+      let r;
+      const s = routineWords(s0, tex);
+      if ((r = find(s, SOLVE + " :? M"))) return solveJob(at(r[2]), r[1]);
+      if ((r = find(s, "tìm M ,? biết :? M"))) { const j = solveJob(at(r[2]), "phương trình"); return j && j.type === "equation" && j.var === at(r[1]) ? j : null; }
+      if ((r = find(s, "" + NOCALC + "(?:hãy )?(?:tính|rút gọn|thực hiện phép tính|evaluate|compute|simplify)(?: giá trị)?(?: của)?(?: (?:các )?biểu thức)?(?: sau)? :? M")) && !ctx) {
+        const e = exprOf(at(r[1])); return e && !lettersOf(e.expr).length ? { type: "evaluate", expr: e.expr, tex: e.tex, name: e.name } : null;
+      }
+      // the value of an expression in the roots
+      if (ctx && !ctx.param && ctx.named && (r = find(s, "(?:không giải phương trình" + NUM + " ,? )?(?:hãy )?tính(?: giá trị)?(?: của)?(?: (?:các )?biểu thức)?(?: sau)? :? M"))) {
+        const e = exprOf(at(r[1])); if (!e) return null;
+        const L = lettersOf(e.expr); return L.length && L.every((c) => c === "p" || c === "q") ? { type: "vieta", var: ctx.var, eq: ctx.eq, target: e.expr, name: e.name } : null;
+      }
+      // "show that it always has two distinct roots"
+      if (ctx && (r = find(s, "(?:chứng minh|chứng tỏ)(?: rằng)? :? phương trình(?: đã cho)?" + NUM + "( luôn(?: luôn)?)? có " + TWO + " nghiệm phân biệt(?: " + RN + ")?( (?:với|khi) mọi(?: giá trị(?: của)?)?(?: tham số)?(?: M)?)?"))) {
+        const mm = r[6]; if (mm !== undefined && (!ctx.param || at(mm) !== ctx.param)) return null;
+        if (r[2] && !rootNames(r[2])) return null;
+        return ctx.param ? { type: "always_two", var: ctx.var, param: ctx.param, eq: ctx.eq } : r[1] || r[5] ? null : { type: "two_distinct", var: ctx.var, eq: ctx.eq };
+      }
+      if (!ctx && (r = find(s, "(?:chứng minh|chứng tỏ)(?: rằng)? :? phương trình M luôn(?: luôn)? có " + TWO + " nghiệm phân biệt (?:với|khi) mọi(?: giá trị(?: của)?)?(?: tham số)? M"))) {
+        const p = isM(at(r[2])), e = p && equationIn(at(r[1]), p); return e ? { type: "always_two", var: e.var, param: p, eq: e.eq } : null;
+      }
+      if (ctx && ctx.param && (r = find(s, "(?:chứng minh|chứng tỏ)(?: rằng)? :? phương trình(?: đã cho)?" + NUM + " luôn(?: luôn)? có nghiệm(?: (?:với|khi) mọi(?: giá trị(?: của)?)?(?: tham số)?(?: M)?)?"))) return r[1] === undefined || at(r[1]) === ctx.param ? { type: "always_real", var: ctx.var, param: ctx.param, eq: ctx.eq } : null;
+      // the equation at one value of m
+      if (ctx && ctx.param && (r = find(s, "giải phương trình(?: đã cho)?" + NUM + " (?:khi|với) M"))) {
+        const v = at(r[1]).match(/^([a-z])\s*=\s*([\s\S]+)$/), e = v && v[1] === ctx.param ? scoutTex(v[2]) : null;
+        return e && !lettersOf(e).length ? { type: "at_m", var: ctx.var, param: ctx.param, eq: ctx.eq, value: e } : null;
+      }
+      // find m
+      const HEAD = "tìm(?: tất cả)?(?: các)?(?: giá trị)?(?: thực)?(?: của)?(?: tham số)? M (?:để|sao cho) ";
+      const COND = { "có H nghiệm phân biệt": "distinct", "có nghiệm kép": "double", "vô nghiệm": "none", "có nghiệm": "real", "có H nghiệm trái dấu": "opposite", "có H nghiệm phân biệt cùng dấu": "same2", "có H nghiệm dương phân biệt": "pos2", "có H nghiệm phân biệt (?:cùng|đều) dương": "pos2", "có H nghiệm âm phân biệt": "neg2", "có H nghiệm phân biệt (?:cùng|đều) âm": "neg2" };
+      const eqOf = (k, mm) => (k === undefined ? (ctx && ctx.param === mm ? ctx : null) : equationIn(at(k), mm));
+      const PT = "phương trình(?: đã cho)?" + NUM + "(?: M)?" + NUM;
+      for (const c in COND) if ((r = find(s, HEAD + PT + " " + c.replace("H", TWO)))) {
+        const mm = isM(at(r[1])), e = mm && eqOf(r[2], mm);
+        return e ? { type: "param", cond: COND[c], var: e.var, param: mm, eq: e.eq } : null;
+      }
+      const ASK = "với(?: những)?(?: giá trị)? nào của(?: tham số)? M thì ";       // "for which m does the equation …?"
+      for (const c in COND) if ((r = find(s, ASK + PT + " " + c.replace("H", TWO) + " \\??"))) {
+        const mm = isM(at(r[1])), e = mm && eqOf(r[2], mm);
+        return e ? { type: "param", cond: COND[c], var: e.var, param: mm, eq: e.eq } : null;
+      }
+      const SAT = "(?:(?:thỏa|thoả)(?: mãn)?(?: (?:điều kiện|hệ thức|đẳng thức))?|sao cho) :? M";
+      let mm = null, e = null, dist = false, relT = null;
+      if ((r = find(s, HEAD + PT + " có " + TWO + " nghiệm( phân biệt)?(?: là)? " + RN + " " + SAT))) { mm = isM(at(r[1])); e = mm && eqOf(r[2], mm); dist = !!r[3]; relT = rootNames(r[4]) ? at(r[7]) : null; }
+      else if ((r = find(s, HEAD + TWO + " nghiệm " + RN + " của phương trình(?: đã cho)?" + NUM + " " + SAT))) { mm = isM(at(r[1])); e = mm && eqOf(undefined, mm); relT = rootNames(r[2]) ? at(r[5]) : null; }
+      if (e && relT) {
+        const w = rel(roots(relT)); if (!w || w.rel !== "=" || !w.vars.length || w.vars.some((c) => c !== "p" && c !== "q")) return null;
+        return { type: "param", cond: dist ? "rel_distinct" : "rel", var: e.var, param: mm, eq: e.eq, rel: w.text };
+      }
+      return null;
+    };
+    const given = (s0) => { const s = routineWords(s0, tex);                                  // "Cho phương trình …": the equation, and whether x1, x2 are its roots
+      const ROOTS = "(?: ,? có " + TWO + " nghiệm(?: phân biệt| dương phân biệt)?(?: là)? " + RN + ")?";
+      let r = find(s, "(?:(?:cho|xét|biết) )?phương trình(?: bậc hai)? :? M" + NUM + DECL + ROOTS);
+      let eq, par, names;
+      let un;
+      if (r) { eq = r[1]; un = r[2]; par = r[3]; names = r[4]; }
+      else if ((r = find(s, "(?:gọi|biết|cho) " + RN + " là " + TWO + " nghiệm(?: phân biệt)? của phương trình(?: bậc hai)? :? M" + NUM + DECL))) { names = r[1]; eq = r[4]; un = r[5]; par = r[6]; }
+      else if ((r = find(s, "biết phương trình :? M" + NUM + " có " + TWO + " nghiệm(?: phân biệt)?(?: là)? " + RN))) { eq = r[1]; names = r[2]; }
+      else return null;
+      if ((names && !rootNames(names)) || (un !== undefined && at(un) !== "x")) return null;
+      const t = at(eq); let param = par !== undefined ? isM(at(par)) : null;
+      if (par !== undefined && !param) return null;
+      if (!param) { const w = rel(t.replace(/\s*\(\d\)\s*$/, "")); if (w && w.vars.length === 2 && w.vars.includes("m")) param = "m"; }
+      const e = equationIn(t, param); if (!e || e.var !== "x") return null;
+      return Object.assign(e, { param, named: !!names });
+    };
+    const done = (list) => (list.length && list.every(Boolean) ? { parts: list } : null);
+    if (parts.length) {
+      const kind = stem.match(rx(SOLVE)), ctx = kind ? null : given(stem);
+      if (!kind && !ctx) return null;
+      return done(parts.map((p) => {
+        const one = p.s.match(rx("M"));
+        const j = kind ? (one ? solveJob(at(one[1]), /và/.test(kind[1]) || /^phương trình$/.test(kind[1]) && !/\\begin/.test(at(one[1])) ? "" : kind[1]) : job(p.s, null)) : job(p.s, ctx);
+        return j && (!kind || !/^phương trình$/.test(kind[1]) || j.type === "equation") ? Object.assign({ part: p.l }, j) : null;
+      }));
+    }
+    // "… . Gọi x1, x2 là hai nghiệm của phương trình . …" between the equation and the question only names the roots
+    const called = stem.match(new RegExp("[.,;]\\s+(gọi " + RN.replace(/M/g, M).replace(/ /g, "\\s*") + "\\s+là\\s+(?:hai|2)\\s+nghiệm\\s+của\\s+phương\\s+trình(?:\\s+(?:trên|đã\\s+cho))?)(?=[.,])"));
+    let rootsNamed = false;
+    if (called && rootNames(called[2])) { rootsNamed = true; stem = clean(stem.replace(called[0], "")); }
+    const alone = job(stem, null);
+    if (alone) return done([Object.assign({ part: "" }, alone)]);
+    // "Cho phương trình … . <question>" in one paragraph: split at a sentence end or a comma before the question
+    const cut = /[.,;]\s+(?=(?:không giải|hãy|tính|tìm|xác định|chứng minh|giải|find|determine|compute|calculate|evaluate|without|show|prove|solve))/g;
+    while ((m = cut.exec(stem))) {
+      const ctx = given(clean(stem.slice(0, m.index)));
+      if (ctx && rootsNamed) ctx.named = true;
+      const j = ctx && job(clean(stem.slice(cut.lastIndex)), ctx);
+      if (j) return done([Object.assign({ part: "" }, j)]);
+    }
+    return null;
+  }
+  // Text typed without dollar signs ("Giải phương trình x^2 - 5x + 6 = 0"): put the formulas between $…$, so that a routine
+  // problem needs no formatting call either. Only used when the result is read by readRoutine; otherwise it is dropped.
+  function routineText(raw) {
+    const t = String(raw || "").normalize("NFC").trim();
+    if (/[$\\]/.test(t)) return t;
+    const sup = { "²": "2", "³": "3", "⁴": "4" }, subs = { "₁": "1", "₂": "2" };
+    let s = t.replace(/[²³⁴]/g, (c) => "^" + sup[c]).replace(/[₁₂]/g, (c) => "_" + subs[c]).replace(/\bx([12])\b/g, "x_$1").replace(/−|–/g, "-").replace(/√\s*(\d+|[a-z])/g, "sqrt($1)").replace(/√/g, "sqrt");
+    // sqrt( … ) → \sqrt{ … }, spaces inside removed so that it stays one word below
+    for (let k = 0, i; k < 20 && (i = s.indexOf("sqrt(")) >= 0; k++) {
+      let d = 0, j = i + 4;
+      for (; j < s.length; j++) { if (s[j] === "(") d++; else if (s[j] === ")" && --d === 0) break; }
+      if (j >= s.length) return t;
+      s = s.slice(0, i) + "\\sqrt{" + s.slice(i + 5, j).replace(/\s+/g, "") + "}" + s.slice(j + 1);
+    }
+    s = s.replace(/<=/g, "≤").replace(/>=/g, "≥");
+    const lines = s.split("\n").map((line) => {
+      const w = line.split(/\s+/).filter(Boolean), out = [];
+      let run = [];
+      const flush = () => { if (run.length) { let f = run.join(" "), e = (f.match(/[.,;:]+$/) || [""])[0]; f = f.slice(0, f.length - e.length); out.push((f ? "$" + f + "$" : "") + e); run = []; } };
+      w.forEach((x, i) => {
+        const core = x.replace(/[.,;:]+$/, "");
+        const word = /[^\x00-\x7F≤≥]/.test(core) || (/^\(?[a-zA-Z]{2,}\)?$/.test(core.replace(/^\(|\)$/g, "")) && !/^(?:[xy]{2}|m[xy])$/.test(core)) || /^[a-e1-5]\)$/.test(x) || /^\(?\d+$/.test(core) && /^(?:nghiệm|điểm)/.test(w[i + 1] || "") || /^\d+$/.test(core) && /^(?:câu|bài)$/i.test(w[i - 1] || "") || /^\(\d\)$/.test(core) || !core;
+        if (word) { flush(); out.push(x); } else { run.push(x); if (/[.,;:]$/.test(x)) flush(); }
+      });
+      flush();
+      return out.join(" ");
+    });
+    return lines.join("\n").replace(/≤/g, "\\le ").replace(/≥/g, "\\ge ");
+  }
+  function routineIntake(raw) {                              // the text to queue without a formatting call, or null
+    if (!routineOn()) return null;
+    const t = routineText(raw);
+    return readRoutine(t) ? t : null;
+  }
+
+  // ---------- the run ----------
+  // Fast (any presentation) and Normal in the answer-key presentation, when nothing personal has to be respected
+  // (background, documents, a sticking point) and the student didn't ask Claude for it. Deep keeps its own way.
+  function routineReady(R) {
+    const c = R.ctx, mode = R.mode || "normal";
+    if (!routineOn() || R.useAG === false || R.askClaude || !(mode === "fast" || (mode === "normal" && R.present === "key"))) return null;
+    if (!routineLevel(c, null) || String(c.stuck || "").trim() || !/Vietnamese|English/.test(c.lang || "")) return null;
+    const job = readRoutine(c.problemRaw || c.problem);
+    return job && routineLevel(c, job) ? job : null;
+  }
+  // "What you already know": empty, or nothing but "Lớp 9 (Việt Nam)" or a higher Vietnamese grade. Everything the templates
+  // use (quadratic formula, Viète, systems) is taught by grade 9; quadratic inequalities only in grade 10. Anything else
+  // the student wrote, and any document, has to be read by the model.
+  function routineLevel(c, job) {
+    if (noBackground(c)) return true;
+    if (c.matsDigest && c.mats) return false;
+    const g = String(c.bg).normalize("NFC").trim().match(/^lớp\s*(9|1[0-2])(?:\s*[–-]\s*1[0-2])?\s*(?:\(\s*việt nam\s*\)|(?:ở\s+)?việt nam)?\s*\.?$/i);
+    return !!g && (!job || +g[1] >= 10 || job.parts.every((p) => p.type !== "inequality"));
+  }
+  const ROUTINE_IDEA = {
+    equation: ["đưa phương trình về dạng bậc nhất, bậc hai rồi đối chiếu điều kiện (nếu có).", "bring it to a linear or quadratic equation, then check the condition (if any)."],
+    system: ["khử bớt một ẩn để còn phương trình một ẩn.", "eliminate one unknown to get an equation in the other."],
+    inequality: ["đưa về dạng bậc nhất hoặc bậc hai rồi xét dấu.", "bring it to a linear or quadratic inequality and look at the sign."],
+    evaluate: ["đơn giản từng căn thức rồi cộng lại.", "simplify each root, then add."],
+    vieta: ["biểu diễn biểu thức theo tổng và tích hai nghiệm (định lí Vi-ét).", "write the expression with the sum and the product of the roots (Vieta)."],
+    param: ["chuyển yêu cầu của đề thành điều kiện của biệt thức và hệ thức Vi-ét theo tham số.", "turn the request into conditions on the discriminant and Vieta's formulas."],
+    always_real: ["chứng minh biệt thức không âm với mọi giá trị của tham số.", "show that the discriminant is never negative."],
+    always_two: ["chứng minh biệt thức luôn dương.", "show that the discriminant is always positive."],
+    two_distinct: ["tính biệt thức và chỉ ra nó dương.", "compute the discriminant and see that it is positive."],
+    at_m: ["thay giá trị của tham số rồi giải phương trình bậc hai.", "put the value of the parameter in and solve."]
+  };
+  function routineMarks(lines, points) {                     // quarter points on the graded lines, adding up to the total
+    const g = lines.map((l, i) => (l.graded ? i : -1)).filter((i) => i >= 0), q = Math.round(points * 4), marks = lines.map(() => 0);
+    if (!g.length || q < 1) return marks;
+    if (g.length >= q) { for (let k = 0; k < q; k++) marks[g[Math.round((k + 1) * g.length / q) - 1]]++; } else for (let k = 0; k < q; k++) marks[g[g.length - 1 - (k % g.length)]]++;
+    return marks;
+  }
+  function routineMarkdown(R, job, out) {
+    const vi = isVi(R), W = (a) => a[vi ? 0 : 1], fmt = (v) => (vi ? String(v).replace(".", ",") : String(v)), many = out.parts.length > 1;
+    const pts = (n) => fmt(n.toFixed(2).replace(/(\.\d)0$/, "$1"));
+    const printed = String(R.ctx.problemRaw || "").match(/\(\s*(\d+(?:[.,]\d+)?)\s*(?:điểm|đ|points?|marks?)\s*\)/i);
+    const total = printed ? Number(printed[1].replace(",", ".")) : 0, each = total > 0 && Number.isInteger(total * 4 / out.parts.length) ? total / out.parts.length : 1;
+    const name = (l) => (l ? l + ") " : "");
+    const ans = out.parts.map((p) => name(p.part) + (p.answer.kind === "proof" ? (vi ? "đã chứng minh" : "proved") : p.answer.text || "$" + p.answer.tex + "$"));
+    const md = ["## Problem", R.ctx.problemRaw || R.ctx.problem, "", "## Answer", ans.join("\n\n"), "", "## Solution"];
+    const TITLE = { equation: ["Giải phương trình", "Solve the equation"], system: ["Giải hệ phương trình", "Solve the system"], inequality: ["Giải bất phương trình", "Solve the inequality"], evaluate: ["Tính giá trị", "Compute"], vieta: ["Tính giá trị biểu thức", "Find the value"], param: ["Tìm tham số", "Find the parameter"], always_two: ["Chứng minh", "Proof"], always_real: ["Chứng minh", "Proof"], two_distinct: ["Chứng minh", "Proof"], at_m: ["Giải phương trình", "Solve the equation"] };
+    out.parts.forEach((p, i) => {
+      const type = job.parts[i].type, marks = R.ctx.examPoints ? routineMarks(p.lines, each) : null;
+      if (many) md.push("", "### " + name(p.part) + W(TITLE[type]) + (marks ? (vi ? " (" + pts(each) + " điểm)" : " (" + pts(each) + " points)") : ""));
+      md.push("> **" + (vi ? "Hướng suy nghĩ" : "Idea") + ":** " + W(ROUTINE_IDEA[type]), "");
+      p.lines.forEach((l, k) => {
+        const mk = marks && marks[k] ? " (" + pts(marks[k] / 4) + (vi ? "đ)" : " pts)") : "";
+        md.push(/\$\$$/.test(l.text) && mk ? l.text + "\n" + mk.trim() : l.text + mk);
+      });
+    });
+    return md.join("\n");
+  }
+  // true when the run is finished here (solved, or stopped by the student); false → the usual pipeline
+  async function routineRun(R) {
+    const job = routineReady(R);
+    if (!job) return false;
+    const vi = isVi(R), t0 = Date.now();
+    R.status = "running"; R.ctl = new AbortController();
+    const signal = R.ctl.signal;
+    setStyle(R, R.mode === "fast");
+    renderQueue(); if (isSel(R)) selectRun(R);
+    R.stage = "routine"; R.progress = 0.3; R.stageLabel = vi ? "Máy giải" : "Engine"; if (isSel(R)) renderProgress();
+    runStatus(R, vi ? "Bài dạng quen thuộc: máy trong trình duyệt đang giải và kiểm lại…" : "A routine problem: the engine in your browser is solving and checking it…");
+    let out = null, timer = null;
+    try {
+      const wait = new Promise((r) => { timer = setTimeout(() => r(null), ROUTINE.waitMs); });
+      out = await fastUntil(Promise.race([ALG.run({ mode: "routine", parts: job.parts, lang: vi ? "vi" : "en", seconds: ROUTINE.seconds }, ROUTINE.waitMs + 5000), wait]), signal);
+    } catch (e) { out = null; }
+    clearTimeout(timer);
+    if (signal.aborted) { R.status = "stopped"; runStatus(R, "Stopped. What finished is kept."); R.ctl = null; renderQueue(); if (isSel(R)) renderProgress(); saveRunSoon(R, true); pump(); return true; }
+    if (!out || out.status !== "solved" || out.parts.length !== job.parts.length) { R.toolLog.push([vi ? "máy giải dạng quen thuộc" : "engine, routine problem", (out && (out.why || out.message || out.status)) || (vi ? "chưa kịp" : "not in time")]); return false; }
+    R.routine = { types: job.parts.map((p) => p.type), seconds: Math.round((Date.now() - t0) / 100) / 10 };
+    const ctx = R.ctx;
+    ctx.profile = defaultProfile(ctx); ctx.profileText = profileToText(ctx.profile); R.view.profile = ctx.profile;
+    R.sources = [{ title: "Web sources.", note: vi ? " Máy tự giải, không cần tìm trên web." : " Solved by the engine: no web search.", results: [] }];
+    if (isSel(R)) { renderProfile(R.view.profile); renderSourceGroups(R.sources); }
+    setRunSolution(R, routineMarkdown(R, job, out), true);
+    setRunBadge(R, "ok", vi ? "Máy giải · đã kiểm chính xác" : "Solved by the engine · checked exactly");
+    R.checkSummary = vi ? "Máy trong trình duyệt tự giải theo mẫu đáp án và kiểm lại từng đáp án bằng cách khác; không dùng lượt gọi " + BRAND + " nào." : "The engine in your browser solved it with answer-key templates and checked every answer again in a different way; no " + BRAND + " call was used.";
+    setRunVerdict(R, { checks: out.parts.map((p) => "- " + (p.part ? p.part + ") " : "") + (vi ? "đáp án đã được kiểm lại bằng cách khác ✓" : "the answer was checked again in a different way ✓")).join("\n"), issues: "None" }, "");
+    R.solMeta = (vi ? "Máy trong trình duyệt · 0 lượt gọi " : "Engine in your browser · 0 calls to ") + BRAND + " · " + R.routine.seconds + " s";
+    if (isSel(R)) { el.solMeta.textContent = R.solMeta; el.checkSummary.textContent = R.checkSummary; }
+    if (el.autoPath && el.autoPath.checked && R.mode !== "fast") { R.status = "done"; renderRoutineNote(R); await buildPathNow(R); pump(); return true; }
+    R.pathDeferred = true; R.status = "done"; R.ctl = null;
+    runStatus(R, vi ? "Xong, máy tự giải. Bấm “Tạo lộ trình học” nếu bạn muốn các định lý và bước phía sau lời giải." : "Done, solved by the engine. Press “Build the learning path” when you want the theorems and steps behind this solution.");
+    if (isSel(R)) { renderOverview(); updateSolTools(R); renderRoutineNote(R); renderProgress(); }
+    renderQueue(); saveRunSoon(R, true); pump();
+    return true;
+  }
+  function renderRoutineNote(R) {                            // "let Claude solve it" under the engine's solution
+    let box = q("#routineNote");
+    if (!box) { box = document.createElement("div"); box.id = "routineNote"; box.className = "fastnote"; el.solution.parentNode.insertBefore(box, el.solution); }
+    box.hidden = !(R && R.routine && R.status !== "running");
+    if (box.hidden) return;
+    const vi = isVi(R);
+    box.innerHTML = '<p></p><button type="button" class="ghost small"></button>';
+    box.querySelector("p").textContent = vi ? "Bài dạng quen thuộc nên máy tự giải, không tốn lượt gọi " + BRAND + "." : "A routine problem, so the engine solved it without a " + BRAND + " call.";
+    const b = box.querySelector("button");
+    b.textContent = vi ? "Nhờ " + BRAND + " giải" : "Let " + BRAND + " solve it"; b.hidden = !sample;
+    b.addEventListener("click", () => queueProblems([{ title: R.title, text: R.ctx.problem, kind: R.ctx.kind || "", level: R.ctx.level || "" }], { bg: R.ctx.bg || "", stuck: "", lang: R.ctx.lang, mats: null, mode: R.mode, fresh: true, askClaude: true, keepInput: true }));
+  }
   // ---------- actually-used theorems & KB prerequisite ordering (Job 9) ----------
   function usedTheoremsFor(R) {
     const raw = [];
@@ -24874,7 +26074,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       ag: R.ag || null, alg: R.alg || null, useAG: R.useAG !== false,
       coach: R.coach ? Object.assign({}, R.coach, { busy: false }) : null,
       solver: R.solver && R.solver.status === "done" ? R.solver : null,
-      steps: R.steps || null, stepRepairs: R.stepRepairs || 0, pathDeferred: !!R.pathDeferred,
+      routine: R.routine || null, steps: R.steps || null, stepRepairs: R.stepRepairs || 0, pathDeferred: !!R.pathDeferred,
       practice: R.practice && R.practice.set ? { set: R.practice.set, answers: Object.fromEntries(Object.entries(R.practice.answers || {}).map(([k, a]) => [k, { text: a.text || "", hints: a.hints || 0, pick: a.pick, result: a.result || null, showSol: !!a.showSol, attempts: a.attempts || 0 }])), dropped: R.practice.dropped || 0 } : null,
       grade: R.grade ? { transcript: R.grade.transcript, unclear: R.grade.unclear || "", rubric: R.grade.rubric, steps: R.grade.steps, result: R.grade.result, max: R.grade.max, at: R.grade.at || 0 } : null,
       walk: R.walk || null, usage: R.usage || null, key: problemKey(R)
@@ -24924,6 +26124,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     R.quick = !!rec.quick; R.saveUsage = rec.saveUsage !== false; R.examStyle = rec.examStyle !== false; R.examPoints = rec.examPoints !== false; R.alt = !!rec.alt; R.present = rec.present === "key" ? "key" : "detail"; R.pure = !!rec.pure;
     R.coach = rec.coach || null;
     R.solver = rec.solver || null;
+    R.routine = rec.routine || null;
     R.steps = rec.steps || null; R.stepRepairs = rec.stepRepairs || 0; R.pathDeferred = !!rec.pathDeferred;
     R.grade = rec.grade || null;
     R.practice = rec.practice ? Object.assign({ busy: "", error: "" }, rec.practice) : null;
@@ -26325,8 +27526,10 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   }
   // Fast mode can't wait for a first download of the engines: start it as soon as the student types a problem.
   // Deep (2.2.0) too: its solve calls hand small jobs to the engines (engine tools), so they should be warm.
+  // Normal (answer-key style): only when the typed text is a routine problem, which the engine solves alone (03c).
   function fastWarm() {
-    if (["fast", "deep"].includes(solveMode()) && el.useAG.checked && el.problem.value.trim().length > 3 && ALG.state === "idle") ALG.start();
+    const alone = () => solveMode() === "normal" && el.presentSel.value === "key" && !!routineIntake(el.problem.value);
+    if ((["fast", "deep"].includes(solveMode()) || (ALG.state === "idle" && alone())) && el.useAG.checked && el.problem.value.trim().length > 3 && ALG.state === "idle") ALG.start();
   }
 
   // ---------- the prompts ----------
@@ -28926,7 +30129,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   // keep going), a stalled file is retried, and finished files are kept in the browser's Cache Storage so
   // later visits load from disk. A second worker is opened only when files come from that cache.
   const GEO_FILES = ["parse.py", "numericals.py", "elimination.py", "ddar.py", "exact_check.py", "lemmas.py", "aux_model.py", "aux_model_data.py", "theorems.py", "ag_runner.py"];
-  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "proof_bank_data.py", "proof_bank.py", "sos_radical.py", "ivproof.py", "fact_cache.py", "theorem_kb.py", "termwise.py", "diffsub.py", "solver.py", "variants.py"];
+  const ALG_FILES = ["guard.py", "alg_runner.py", "bash_engine.py", "ineq_lemmas_data.py", "ineq_theorems_data.py", "ineq_lib.py", "proof_bank_data.py", "proof_bank.py", "sos_radical.py", "ivproof.py", "fact_cache.py", "theorem_kb.py", "termwise.py", "diffsub.py", "routine.py", "solver.py", "variants.py"];
   const ENGINE_MB = { geo: 28, alg: 18 };       // approximate download for each stage (first visit only, uncompressed)
   const STALL_MS = 90000;                        // no bytes and no step for this long → give up and report it
   const ENGINE_WORKER_SRC = [
@@ -34710,6 +35913,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const raw = el.problem.value.trim();
     const hasImage = !!(imageFile && canImages);
     if (!raw && !hasImage) { setStatus("Type a problem or attach a photo of it first.", true); el.problem.focus(); return; }
+    // a routine problem the engine can read as it was typed needs no formatting call (03c-routine.js)
+    const ready = hasImage || solveMode() === "deep" ? null : routineIntake(raw);
+    if (ready) { queueProblems([{ title: shortTitle(ready), text: ready }]); return; }
     el.runBtn.disabled = true;
     el.runBtn.textContent = "Reading…";
     setStatus(hasImage ? "Reading the photo and formatting the problems…" : "Formatting the problems…");
@@ -34780,7 +35986,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const fast = mode === "fast";
     const created = problems.map((p, i) => {
       // Fast mode keeps Quick mode's short engine limits (R.quick) and runs its own pipeline (runFast)
-      const R = newRun({ title: p.title || shortTitle(p.text), model: MODEL, mode, useWeb: el.useWeb.checked && !fast, useAG: el.useAG.checked, quick: fast, saveUsage: el.saveUsage.checked, examStyle: el.examStyle.checked, examPoints: el.examPoints.checked, present: el.presentSel.value === "key" ? "key" : "detail", pure: !!(el.pureGeo && el.pureGeo.checked), alt: el.altSolution.checked && !fast && mode !== "deep", createdAt: t0 + i });
+      const R = newRun({ title: p.title || shortTitle(p.text), model: MODEL, mode, useWeb: el.useWeb.checked && !fast, useAG: el.useAG.checked, quick: fast, saveUsage: el.saveUsage.checked, examStyle: el.examStyle.checked, examPoints: el.examPoints.checked, present: el.presentSel.value === "key" ? "key" : "detail", pure: !!(el.pureGeo && el.pureGeo.checked), alt: el.altSolution.checked && !fast && mode !== "deep", askClaude: !!opts.askClaude, createdAt: t0 + i });
       Object.assign(R.ctx, { problem: p.text, problemRaw: p.text, bg, stuck, lang, kind: p.kind || "", level: p.level || "", mats: "mats" in opts ? opts.mats : matsSnapshot() });
       // token saver: the same problem with the same settings was already solved and checked → reuse it
       if (!opts.fresh) {
@@ -35747,6 +36953,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     setLang: "Ngôn ngữ lời giải",
     setUseAG: "Dùng máy chứng minh toán học",
     setUseAGDesc: "Máy suy luận hình học AlphaGeometry 2 cố gắng chứng minh các bài toán hình học: nhận biết các định lý quen thuộc theo tên (đường thẳng Simson, Miquel, đường tròn chín điểm, đường thẳng Euler, Ceva, Menelaus, …), thử thêm điểm phụ theo thứ tự học được từ dữ liệu huấn luyện rồi đến các gợi ý của " + BRAND + ", đồng thời kiểm tra các bước chính trong lời giải. Những bài không biểu diễn được bằng hình học thuần (độ dài số, diện tích, lượng giác, bất đẳng thức, quỹ tích) và các bài “chứng minh … ≥ …” sẽ chuyển sang máy đại số (SymPy) để chứng minh bất đẳng thức — kể cả bài có căn bậc hai, căn bậc ba — bằng thư viện 134 bổ đề đã kiểm chứng (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), và kiểm tra từng bước bất đẳng thức trong lời giải, đưa ra phản ví dụ nếu có bước sai. Bất đẳng thức đối xứng ba biến có căn có thể được chứng minh bằng phương pháp SOS (tổng bình phương) với chứng chỉ chính xác. Những bài đã giải được trước đây (cùng các bổ đề trong lời giải) được nhận ra nhờ kho lời giải đã kiểm chứng, và được kiểm tra lại trước khi dùng. Cả hai đều chạy ngay trong trình duyệt; lần dùng đầu tải khoảng 10–20 MB.",
+    setRoutine: "Máy tự giải bài dạng quen thuộc",
+    setRoutineDesc: "Phương trình bậc hai, trùng phương, hệ thức Vi-ét, tìm tham số m…: máy trong trình duyệt tự giải theo mẫu đáp án và kiểm lại, không tốn lượt gọi " + BRAND + ". Dùng ở chế độ Nhanh, và ở chế độ Bình thường với kiểu đáp án thi vào lớp 10, khi ô “Những gì bạn đã học” để trống hoặc chỉ ghi lớp 9 trở lên. Bài có điều kiện lạ vẫn do " + BRAND + " giải. Tắt: mọi bài đều do " + BRAND + " giải.",
     setUseWeb: "Tìm kiếm trên web",
     setUseWebDesc: "Bật: trước khi giải, ứng dụng tìm lời giải tham khảo của bài toán và chương trình học của bạn. Trong khi giải (chế độ Bình thường và Suy nghĩ sâu), ứng dụng chỉ tìm thêm khi cả " + BRAND + " lẫn máy chứng minh thật sự bí ở một bước, để tra cứu bổ đề, công thức hay kết quả quen thuộc còn thiếu; máy chứng minh sẽ kiểm tra kết quả tìm được trước khi dùng, và việc tìm kiếm luôn nằm trong giới hạn token của lượt giải. Chế độ Nhanh không tìm kiếm trong khi giải. Tắt (không dùng web): không tra cứu trực tuyến, lời giải thể hiện đúng năng lực tự giải của " + BRAND + " và các máy chứng minh.",
     setExamStyle: "Trình bày hình học theo chuẩn bài thi",
@@ -35972,6 +37180,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     el.hubEmpty.textContent = Hub.mechs.size ? uiL("Không có định lý, kỹ thuật nào khớp với từ khóa.", "No mechanics match your search.") : uiL("Chưa có gì. Mọi định lý và kỹ thuật các bài của bạn dùng sẽ được gom về đây.", "No mechanics yet. Every theorem and technique your problems use will be collected here.");
     el.hubCount.textContent = Hub.mechs.size ? Hub.mechs.size + uiL(" mục", Hub.mechs.size === 1 ? " mechanic" : " mechanics") : "";
     items.forEach((m) => el.hubList.appendChild(mechCard(m)));
+    try { if (typeof Placement !== "undefined" && Placement) Placement.renderHubSection(); } catch (e) {}
     try { if (typeof Homework !== "undefined" && Homework) Homework.renderHubSection(); } catch (e) {}
     try { if (typeof Lessons !== "undefined" && Lessons) Lessons.renderHubSection(); } catch (e) {}
     try { if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.renderHubSection(); } catch (e) {}
@@ -36257,7 +37466,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     try { if (t === "system") localStorage.removeItem("mpt-theme"); else localStorage.setItem("mpt-theme", t); } catch (e) {}
   });
   // Web search and Save usage are remembered on this device.
-  [["useWeb", "mpt-use-web"], ["saveUsage", "mpt-save-usage"], ["autoPath", "mpt-auto-path"], ["altSolution", "mpt-alt-solution"], ["examStyle", "mpt-exam-style"], ["examPoints", "mpt-exam-points-2"], ["pureGeo", "mpt-pure-geo"]].forEach(([k, key]) => {
+  [["useWeb", "mpt-use-web"], ["saveUsage", "mpt-save-usage"], ["autoPath", "mpt-auto-path"], ["altSolution", "mpt-alt-solution"], ["examStyle", "mpt-exam-style"], ["examPoints", "mpt-exam-points-2"], ["pureGeo", "mpt-pure-geo"], ["useRoutine", "mpt-use-routine"]].forEach(([k, key]) => {
     try { const v = localStorage.getItem(key); if (v === "1" || v === "0") el[k].checked = v === "1"; } catch (e) {}
     el[k].addEventListener("change", () => { try { localStorage.setItem(key, el[k].checked ? "1" : "0"); } catch (e) {} });
   });
@@ -36806,6 +38015,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     History.list = History.list.concat(probs.filter((p) => p && p.id && !seen.has(p.id)));
     mechs.forEach((m) => { if (m && m.id) Hub.mechs.set(m.id, normalizeMech(m)); });
     try { if (typeof Learner !== "undefined" && Learner) await Learner.init(); } catch (e) {}
+    try { if (typeof Placement !== "undefined" && Placement) await Placement.init(); } catch (e) {}
     try { if (typeof Lessons !== "undefined" && Lessons) await Lessons.init(); } catch (e) {}
     try { if (typeof Mistakes !== "undefined" && Mistakes) await Mistakes.init(); } catch (e) {}
     try { if (typeof Homework !== "undefined" && Homework) await Homework.init(); } catch (e) {}
@@ -37068,6 +38278,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     mechs: new Map(),       // Hub mechanic id -> state
     mistakes: new Map(),    // mistake tag -> { tag, count, lastAt, recent, examples }
     confirmedKnown: new Set(), // method ids/norms confirmed by student after completing a lesson
+    placement: null,        // newest placement test (22b): { at, grade, goal, asked, known: { topic id: p }, weak: { topic id: p } }
+    PLACEMENT_WEIGHT: 2,    // it counts like this many practised answers, so later work overrules it
     ready: false,
     saveTimer: null,
 
@@ -37114,6 +38326,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       this.mechs.clear();
       this.mistakes.clear();
       this.confirmedKnown.clear();
+      this.placement = null;
       this.ready = true;
       if (typeof Store !== "undefined" && Store.mode !== "none") {
         try {
@@ -37127,6 +38340,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
               if (m && m.tag) this.mistakes.set(m.tag, m);
             });
             (v.confirmedKnown || []).forEach((k) => { if (k) this.confirmedKnown.add(String(k)); });
+            const pl = v.placement;
+            if (pl && pl.at && pl.known && pl.weak) this.placement = pl;
           }
         } catch (e) {}
       }
@@ -37233,6 +38448,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       this.saveSoon();
       if (typeof renderHubSoon === "function") renderHubSoon();
       return s;
+    },
+
+    // Result of a placement test. Kept apart from the practised methods: nothing recorded before is changed.
+    setPlacement(p) {
+      this.placement = p || null;
+      this.saveSoon();
+      if (typeof renderHubSoon === "function") renderHubSoon();
     },
 
     recordMistake(tag, sampleText, source, now) {
@@ -37401,11 +38623,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       const map = o.topicMap ? Object.assign(Object.create(TopicMap), { list: null }).use(o.topicMap, (x) => this._norm(x)) : TopicMap.load((x) => this._norm(x));
       let topics = null;
       if (map.list.length) {
-        topics = this._topicSets(map, kbGraph, bgText);
+        topics = this._topicSets(map, kbGraph, bgText, o.noPlacement ? null : this.placement);
         // Topics the student named, learnt or mastered count with their theorems
         topics.named.forEach((id) => { known.add(id); map.byId.get(id).kb.forEach((k) => known.add(k)); });
         topics.known.forEach((id) => known.add(id));
-        this._topicFrontier(map, topics).forEach((t) => {
+        topics.placed.forEach((id) => map.byId.get(id).kb.forEach((k) => known.add(k)));
+        this._topicFrontier(map, topics, !o.noPlacement && this.placement ? this.placement.goal : null).forEach((t) => {
           // A topic that is one KB theorem keeps the theorem's id and name (saved lessons are found by them)
           const kid = t.kb.length === 1 && kbGraph[t.kb[0]] ? t.kb[0] : null;
           if (kid && known.has(kid) && !topics.weak.has(t.id)) return;
@@ -37435,11 +38658,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
 
     // Topic-map view of the student. named: said, learnt or mastered; known: named + topics seen through their theorems;
     // implied: every topic under a known one; weak: practised with low mastery (never counted as known).
-    _topicSets(map, kbGraph, bgText) {
-      const named = new Set(), known = new Set(), weak = new Set(), kbSure = new Set();
+    // placed: known only through the placement test (also in known).
+    _topicSets(map, kbGraph, bgText, placement) {
+      const named = new Set(), known = new Set(), weak = new Set(), kbSure = new Set(), placed = new Set();
+      const denied = new Set(), work = new Map();   // work: topic -> practised answers and their mastery
       // "chưa học X", "weak at Y": what follows is not known
       const said = " " + this._norm(String(bgText || "").toLowerCase().normalize("NFC")
-        .replace(/(chưa|không (biết|nhớ|hiểu|rành)|(?<!chủ )yếu|\bnot\b|n't\b|n’t\b|\bnever\b|\bweak\b)[^.;\n]*?(?=đã |nhưng|\bbut\b|[.;\n]|$)/g, " . ")) + " ";
+        .replace(/(chưa|không (biết|nhớ|hiểu|rành)|(?<!chủ )yếu|\bnot\b|n't\b|n’t\b|\bnever\b|\bweak\b)[^.;\n]*?(?=đã |nhưng|\bbut\b|[.;\n]|$)/g, (no) => { if (placement) map.find(this._norm(no)).forEach((id) => denied.add(id)); return " . "; })) + " ";
       if (said.trim()) {
         map.find(said.trim()).forEach((id) => named.add(id));
         Object.entries(kbGraph).forEach(([kid, info]) => {
@@ -37454,12 +38679,18 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       for (const s of this.mechs.values()) {
         const good = s.completedLesson || (s.attempts > 0 && s.mastery >= this.KNOWN_THRESHOLD);
         const bad = s.attempts > 0 && s.mastery < this.WEAK_THRESHOLD;
-        if (!good && !bad) continue;
+        if (!good && !bad && !(placement && s.attempts > 0)) continue;
         const n = this._norm(s.name);
         const info = s.kbId && kbGraph[s.kbId];
         // kbId may be a loose name match: trust it only for lessons and exact names
         const kid = info && (s.completedLesson || n === this._norm(info.en) || n === this._norm(info.vi)) ? s.kbId : null;
         const id = map.byId.has(s.kbId) ? s.kbId : (kid && map.byKb.get(kid)) || map.resolve(n);
+        if (id && s.attempts > 0) {
+          const o = work.get(id) || { n: 0, sum: 0 };
+          o.n += s.attempts; o.sum += s.attempts * s.mastery;
+          work.set(id, o);
+        }
+        if (!good && !bad) continue;
         if (bad) { if (id) weak.add(id); }
         else if (kid) kbSure.add(kid);
         else if (id) named.add(id);
@@ -37470,18 +38701,28 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       map.list.forEach((t) => {
         if (t.kb.length && !weak.has(t.id) && 2 * t.kb.filter((k) => kbSure.has(k)).length >= t.kb.length) known.add(t.id);
       });
+      // The placement test fills in what the student's words and work leave open, weighed against the work on the same topic
+      if (placement) {
+        const est = (id, p) => { const o = work.get(id) || { n: 0, sum: 0 }; return (this.PLACEMENT_WEIGHT * p + o.sum) / (this.PLACEMENT_WEIGHT + o.n); };
+        Object.entries(placement.weak || {}).forEach(([id, p]) => { if (map.byId.has(id) && !known.has(id) && est(id, p) < this.WEAK_THRESHOLD) weak.add(id); });
+        Object.entries(placement.known || {}).forEach(([id, p]) => {
+          if (map.byId.has(id) && !known.has(id) && !weak.has(id) && !denied.has(id) && est(id, p) >= this.KNOWN_THRESHOLD) { known.add(id); placed.add(id); }
+        });
+      }
       const implied = map.below(known);
       known.forEach((id) => implied.delete(id));
       weak.forEach((id) => implied.delete(id));
-      return { named, known, implied, weak };
+      return { named, known, implied, weak, placed };
     },
 
-    // Topics not known whose direct prerequisites are all known: often examined and near the student's level first
-    _topicFrontier(map, sets) {
+    // Topics not known whose direct prerequisites are all known: often examined and near the student's level first.
+    // goal (from the placement test): the weight for that exam
+    _topicFrontier(map, sets, goal) {
+      const exam = (t) => (goal === "so" ? t.examSo : goal === "ptnk" ? t.examPtnk : t.exam);
       const has = (id) => sets.known.has(id) || sets.implied.has(id);
       let level = 0;
       sets.known.forEach((id) => { level = Math.max(level, map.level(map.byId.get(id))); });
-      const score = (t) => map.WEIGHT[t.exam] - 0.5 * Math.abs(map.level(t) - level);
+      const score = (t) => map.WEIGHT[exam(t)] - 0.5 * Math.abs(map.level(t) - level);
       return map.list.map((t, i) => ({ t, i, s: score(t) }))
         .filter(({ t }) => !has(t.id) && t.uses.length > 0 && t.uses.every(has))
         .sort((a, b) => b.s - a.s || a.i - b.i)
@@ -37489,12 +38730,14 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     },
 
     exportData() {
-      return {
+      const data = {
         version: this.VERSION,
         mechs: [...this.mechs.values()].slice(-this.MAX_MECHS),
         mistakes: [...this.mistakes.values()].slice(-this.MAX_MISTAKES),
         confirmedKnown: [...this.confirmedKnown]
       };
+      if (this.placement) data.placement = this.placement;
+      return data;
     },
 
     saveSoon() {
@@ -37506,6 +38749,564 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         while (payload.mechs.length > 20 && byteSize(payload) > this.MAX_BYTES) payload.mechs.shift();
         Store.setKV("learner-v1", payload);
       }, 400);
+    }
+  };
+  // ---------- placement test (T2): 10-15 short questions chosen from the topic map (0 Claude calls) ----------
+  // The belief about the student is a weighted set of possible students ("states"): each knows some topics, and a topic is
+  // rarely known without the topics under it. Every answer reweights them, so a right answer supports the topics under it
+  // and a wrong one casts doubt on the topics above it. The next question is the one whose answer settles the most.
+  // Questions: src/data/placement-bank.json; every answer is checked by dev-tests/placement/verify_bank.py.
+  var Placement = {
+    VERSION: 1,
+    STATES: 2000,
+    SLIP: 0.12,           // a student who knows the topic still answers wrong
+    GUESS: 0.06,          // a student who doesn't know it answers right (short free answers)
+    SKIP: [0.02, 0.5],    // "I haven't learnt this": when known, when not known
+    SOLID: 0.8, SHAKY: 0.4,
+    GRADES: [6, 7, 8, 9, 10],
+    GOALS: ["school", "so", "ptnk", "olympiad"],
+    LENGTHS: [10, 15],
+    bank: null,
+    cur: null,            // the running test: { seed, grade, goal, max, startedAt, ev, answers: [{ q, v, r, text }], next: { q, v } }
+    results: [],          // newest first
+    belief: null,         // { key, K, w } for `cur`
+    setup: { grade: 0, goal: "so", max: 15 },
+    draft: "", msg: "", shown: "", open: true,
+
+    // ---- the bank ----
+    load() {
+      if (this.bank) return this.bank;
+      let list = [];
+      try { const n = q("#placement-bank"); if (n && n.textContent) list = JSON.parse(n.textContent); } catch (e) { list = []; }
+      return this.useBank(list);
+    },
+    useBank(list) {
+      this.bank = new Map((Array.isArray(list) ? list : []).map((b) => [b.id, b]));
+      return this.bank;
+    },
+    textOf(b, v, vi) { return String(vi ? b.vi : b.en).replace(/@(\d)/g, (m, i) => b.v[v][+i]); },
+    answerOf(b, v) { const r = b.v[v]; return r[r.length - 1]; },
+
+    // ---- reading an answer: one number is ± a, a/b, a,b, "1 1/2", a√b, a√b/c (with or without π); never an unfinished calculation ----
+    _tidy(s) {
+      return String(s == null ? "" : s).normalize("NFC").toLowerCase()
+        .replace(/\$|\\left|\\right|\\[,;!]|\\displaystyle/g, " ").replace(/\\d?t?frac\s*\{([^{}]*(?:\{[^{}]*\})?[^{}]*)\}\s*\{([^{}]*(?:\{[^{}]*\})?[^{}]*)\}/g, " $1/$2 ")
+        .replace(/\\sqrt\s*\{([^{}]*)\}|\\sqrt\s*(\d)/g, (m, a, b) => "√" + (a || b)).replace(/sqrt|căn bậc hai( của)?|căn/g, "√")
+        .replace(/\\pi|\bpi\b/g, "π").replace(/\\pm/g, "±").replace(/\\cdot|\\times|[×·⋅*]/g, "*").replace(/[−–—]/g, "-").replace(/÷/g, "/")
+        .replace(/½/g, " 1/2").replace(/¼/g, " 1/4").replace(/¾/g, " 3/4").replace(/\^?\\circ|\^\{\\circ\}/g, "°")
+        .replace(/\\%/g, "%").replace(/[{}[\]]/g, " ").replace(/\s+/g, " ").trim();
+    },
+    _num(raw, percent) {
+      let s = String(raw).trim().replace(/[.,]$/, "");
+      const hasPc = /%|phần trăm|percent/.test(s);
+      s = s.replace(/%|phần trăm|percent/g, "")
+        .replace(/(°|độ|degrees?|(cm|dm|mm|km|m)\s*(\^?\s*[23]|[²³])?|nghìn( đồng)?|đồng|thousand( dong)?|dong|giờ|hours?|ngày|days?)\s*$/, "").trim();
+      if (/\)\s*\*?\s*√/.test(s) && /\//.test(s)) return null;                    // (1/2)√3: write √3/2
+      if (/^(\d{1,3})( \d{3})+$/.test(s)) s = s.replace(/ /g, "");                // 12 000
+      s = s.replace(/[()]/g, "").trim();
+      const N = "\\d+(?:[.,]\\d+)?";
+      let m = s.match(/^([+-]?) ?(\d+) (\d+) ?\/ ?(\d+)$/);
+      if (m) return +m[4] ? { x: (m[1] === "-" ? -1 : 1) * (+m[2] + m[3] / m[4]), dec: -1 } : null;
+      s = s.replace(/ /g, "");
+      m = s.match(new RegExp("^([+-]?)(" + N + ")?\\*?(?:√(" + N + "))?\\*?(π)?(?:[/:]([+-]?)(?:(" + N + ")|√(" + N + ")))?$"));
+      if (!m || !(m[2] || m[3] || m[4])) return null;
+      const f = (t) => Number(String(t).replace(",", "."));
+      const den = m[6] ? f(m[6]) : m[7] ? Math.sqrt(f(m[7])) : 1;
+      if (!den) return null;
+      let x = (m[1] === "-" ? -1 : 1) * (m[5] === "-" ? -1 : 1) * (m[2] ? f(m[2]) : 1) * (m[3] ? Math.sqrt(f(m[3])) : 1) * (m[4] ? Math.PI : 1) / den;
+      if (hasPc && !percent) x /= 100;
+      const d = [m[2], m[3], m[6], m[7]].filter(Boolean).map((t) => (t.split(/[.,]/)[1] || "").length);
+      return { x, dec: Math.max(0, ...d) || -1 };
+    },
+    // -> { r: "right" | "wrong" | "exact" (a rounded value) | "unread", why }
+    check(b, v, input) {
+      const want = this.answerOf(b, v).split(";").map((t) => this._num(this._tidy(t), true).x);
+      const s = this._tidy(input).replace(/^(s|t) ?=/, "").trim();
+      if (!s) return { r: "unread", why: "empty" };
+      if (b.k === "s" && /^(vô nghiệm|không có( giá trị nào| nghiệm)?|no (real )?solutions?|none|∅|\\varnothing|\\emptyset)$/.test(s)) return { r: "wrong" };
+      const names = b.n || [];
+      const eq = (a, c) => Math.abs(a - c) <= 1e-9 * Math.max(1, Math.abs(c));
+      const near = (a, c) => a.dec > 0 && !eq(a.x, c) && Math.abs(a.x - c) <= 1.01 * Math.pow(10, -a.dec) && Math.abs(c * 1e4 - Math.round(c * 1e4)) > 1e-6;
+      const read = (allCommas) => {
+        const parts = s.replace(allCommas ? /,/g : /,(?!\d)|(?<!\d),/g, ";").replace(/ (và|and|or|hoặc|hay) /g, ";").split(/[;\n|]/).map((t) => t.trim()).filter(Boolean);
+        const out = [];
+        for (const p of parts) {
+          const cut = p.replace(/^\(|\)$/g, (c, i) => (/\(.*\)/.test(p) && parts.length === 1 ? "" : (p.split("(").length === p.split(")").length ? c : ""))).split("=").map((t) => t.trim());
+          const name = cut.length > 1 ? cut[0].replace(/[\s_{}]/g, "") : "";
+          if (cut.length > 1 && !/^[a-zα-ω]{1,4}\d?$/.test(name) && !/^∠?[a-z]+$/.test(name)) return null;
+          const vals = cut.slice(cut.length > 1 ? 1 : 0).map((t) => {
+            const pm = /^±/.test(t), n = this._num(t.replace(/^±/, ""), b.u === "%");
+            return n && { n, pm };
+          });
+          if (!vals.length || vals.some((t) => !t) || vals.some((t) => !eq(t.n.x, vals[0].n.x) && !near(t.n, vals[0].n.x))) return null;
+          out.push({ name, x: vals[0].n.x, dec: vals[0].n.dec });
+          if (vals[0].pm) out.push({ name, x: -vals[0].n.x, dec: vals[0].n.dec });
+        }
+        return out.length ? out : null;
+      };
+      const judge = (got) => {
+        if (!got) return { r: "unread", why: "form" };
+        if (b.k === "n") {
+          if (got.length !== 1) return { r: "unread", why: "one" };
+          return { r: eq(got[0].x, want[0]) ? "right" : near(got[0], want[0]) ? "exact" : "wrong" };
+        }
+        if (b.k === "l") {
+          if (got.length !== want.length) return { r: "unread", why: "two" };
+          let list = got;
+          if (got.some((g) => g.name)) {
+            list = names.map((nm) => got.find((g) => g.name === nm));
+            if (list.some((g) => !g)) return { r: "unread", why: "form" };
+          }
+          return { r: list.every((g, i) => eq(g.x, want[i])) ? "right" : list.every((g, i) => eq(g.x, want[i]) || near(g, want[i])) ? "exact" : "wrong" };
+        }
+        const has = (test) => got.every((g) => want.some((c) => test(g, c))) && want.every((c) => got.some((g) => test(g, c)));
+        return { r: has((g, c) => eq(g.x, c)) ? "right" : has((g, c) => eq(g.x, c) || near(g, c)) ? "exact" : "wrong" };
+      };
+      // "2,3" is 2.3 or the two numbers 2 and 3
+      const a = judge(read(false));
+      if (a.r === "right" || !/\d,\d/.test(s) || s.includes(";")) return a;
+      const c = judge(read(true));
+      return c.r === "right" || (a.r === "unread" && c.r !== "unread") ? c : a;
+    },
+
+    // ---- the model of the student ----
+    _rng(seed) {
+      let a = seed >>> 0;
+      return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    },
+    // The topics that matter for a grade and a goal (indices into map.list)
+    scope(map, grade, goal) {
+      return map.list.map((t, i) => i).filter((i) => {
+        const t = map.list[i], lv = map.level(t);
+        if (goal === "school") return lv <= Math.min(9, grade);
+        if (lv <= 9) return true;
+        if (goal === "so") return lv === 10 && t.examSo !== "low";
+        return goal === "ptnk" ? lv === 10 : true;
+      });
+    },
+    weightOf(map, t, goal) { return goal === "school" ? 2 : map.WEIGHT[goal === "so" ? t.examSo : goal === "ptnk" ? t.examPtnk : t.exam]; },
+    GROUP: { number: 0, algebra: 0, function: 0, geometry: 1, solid: 1, nt: 2, comb: 3, inequality: 4, stats: 5 },
+    // Possible students. A state = a level, six strand offsets, and one bit of luck per topic, all normal numbers (z);
+    // K: one byte per topic and state (known or not), worked out from the bottom of the map up.
+    states(map, grade, goal, seed, n) {
+      const N = n || this.STATES, list = map.list, T = list.length;
+      const idx = new Map(list.map((t, i) => [t.id, i]));
+      const order = [], seen = new Set();
+      const visit = (i) => { if (seen.has(i)) return; seen.add(i); list[i].uses.forEach((u) => visit(idx.get(u))); order.push(i); };
+      list.forEach((t, i) => visit(i));
+      // Place of a topic in the years of study: its level, plus its place inside that level and strand
+      const count = {}, at = {};
+      list.forEach((t) => { const k = t.grade + t.strand; count[k] = (count[k] || 0) + 1; });
+      const place = list.map((t) => { const k = t.grade + t.strand; at[k] = (at[k] || 0) + 1; return map.level(t) + (at[k] - 0.5) / count[k]; });
+      const B = {
+        idx, order, place, N, seed, evidence: [],
+        uses: list.map((t) => t.uses.map((u) => idx.get(u))), group: list.map((t) => this.GROUP[t.strand]),
+        centre: grade + (grade >= 10 ? 0.2 : 0.5) + (goal === "ptnk" ? 0.4 : goal === "olympiad" ? 0.8 : 0),
+        z: Array.from({ length: T + 7 }, () => new Float32Array(N)),        // topics, then the level, then the offsets
+        leak: list.map(() => new Uint8Array(N)), K: null, w: new Float64Array(N).fill(1 / N)
+      };
+      const rnd = this._rng(seed);
+      B.z.forEach((z) => this._normals(rnd, z));
+      B.leak.forEach((l) => { for (let s = 0; s < N; s++) l[s] = rnd() < 0.15 ? 1 : 0; });
+      B.K = this._known(B, B.z, B.leak);
+      return B;
+    },
+    _normals(rnd, out) {
+      for (let s = 0; s < out.length; s += 2) {
+        const r = Math.sqrt(-2 * Math.log(1 - rnd())), a = 6.283185307179586 * rnd();
+        out[s] = r * Math.cos(a);
+        if (s + 1 < out.length) out[s + 1] = r * Math.sin(a);
+      }
+      return out;
+    },
+    _known(B, z, leak) {
+      const T = B.place.length, N = B.N, K = new Array(T), level = z[T];
+      for (const i of B.order) {
+        const k = new Uint8Array(N), zi = z[i], off = z[T + 1 + B.group[i]], u = B.uses[i].map((j) => K[j]), lk = leak[i], x = B.place[i] - B.centre;
+        for (let s = 0; s < N; s++) {
+          if (x + 0.6 * zi[s] >= 1.2 * level[s] + 0.7 * off[s]) continue;
+          let base = 1;
+          for (let j = 0; j < u.length; j++) if (!u[j][s]) { base = lk[s]; break; }   // rarely known without its base
+          k[s] = base;
+        }
+        K[i] = k;
+      }
+      return K;
+    },
+    _times(B, i, yes, no) {
+      const k = B.K[i], w = B.w;
+      let sum = 0, sq = 0;
+      B.evidence.push([i, yes, no]);
+      for (let s = 0; s < w.length; s++) { w[s] *= k[s] ? yes : no; sum += w[s]; }
+      for (let s = 0; s < w.length; s++) { w[s] /= sum; sq += w[s] * w[s]; }
+      if (1 / sq < B.N / 5) this._renew(B);
+    },
+    // Too few states still fit the answers: copy the likely ones, then move each copy a little. A move keeps the normal
+    // distribution and is accepted by how well the new state fits all the answers so far (pCN Metropolis step).
+    _renew(B) {
+      const N = B.N, rnd = this._rng(B.seed + 104729 * B.evidence.length), pick = new Int32Array(N);
+      for (let s = 0, a = -1, c = 0, u = rnd(); s < N; s++) { while (c < (s + u) / N && a < N - 1) c += B.w[++a]; pick[s] = Math.max(0, a); }
+      const copy = (x) => { const y = x.slice(); for (let s = 0; s < N; s++) y[s] = x[pick[s]]; return y; };
+      B.z = B.z.map(copy); B.leak = B.leak.map(copy); B.K = B.K.map(copy); B.w.fill(1 / N);
+      const fit = (K) => { const f = new Float64Array(N).fill(1); B.evidence.forEach(([i, yes, no]) => { const k = K[i]; for (let s = 0; s < N; s++) f[s] *= k[s] ? yes : no; }); return f; };
+      let f = fit(B.K);
+      for (const keep of [0.8, 0.95]) {
+        const move = Math.sqrt(1 - keep * keep), fresh = new Float32Array(N);
+        const z = B.z.map((x) => { this._normals(rnd, fresh); const y = new Float32Array(N); for (let s = 0; s < N; s++) y[s] = keep * x[s] + move * fresh[s]; return y; });
+        const leak = B.leak.map((x) => { const y = x.slice(); for (let s = 0; s < N; s++) { const r = rnd(); if (r < 0.2) y[s] = r < 0.03 ? 1 : 0; } return y; });
+        const K = this._known(B, z, leak), g = fit(K);
+        const yes = [];
+        for (let s = 0; s < N; s++) if (rnd() * f[s] < g[s]) { yes.push(s); f[s] = g[s]; }
+        [[B.z, z], [B.leak, leak], [B.K, K]].forEach(([old, neu]) => old.forEach((x, i) => { const y = neu[i]; for (const s of yes) x[s] = y[s]; }));
+      }
+    },
+    learn(B, i, r) {
+      if (r === "right") this._times(B, i, 1 - this.SLIP, this.GUESS);
+      else if (r === "wrong") this._times(B, i, this.SLIP, 1 - this.GUESS);
+      else this._times(B, i, this.SKIP[0], this.SKIP[1]);
+    },
+    probs(B) {
+      return B.K.map((k) => { let p = 0; for (let s = 0; s < k.length; s++) if (k[s]) p += B.w[s]; return p; });
+    },
+    // The question topic whose answer is expected to remove the most doubt over the topics in scope (weighted by the exam)
+    pickTopic(map, B, scope, open, goal) {
+      const P = this.probs(B), W = scope.map((j) => this.weightOf(map, map.list[j], goal)), w = B.w;
+      const near = open.slice().sort((a, b) => Math.abs(P[a] - 0.5) - Math.abs(P[b] - 0.5) || a - b).slice(0, 30);
+      const on = new Int32Array(w.length), won = new Float64Array(w.length);
+      let best = -1, top = -1;
+      for (const i of near) {
+        const k = B.K[i];
+        let n = 0;
+        for (let s = 0; s < w.length; s++) if (k[s] && w[s] > 1e-9) { on[n] = s; won[n++] = w[s]; }
+        const pa = P[i] * (1 - this.SLIP) + (1 - P[i]) * this.GUESS;
+        let gain = 0;
+        for (let a = 0; a < scope.length; a++) {
+          const kj = B.K[scope[a]];
+          let both = 0;
+          for (let c = 0; c < n; c++) if (kj[on[c]]) both += won[c];
+          const cov = both - P[i] * P[scope[a]];
+          gain += W[a] * cov * cov;
+        }
+        gain /= pa * (1 - pa);
+        if (gain > top) { top = gain; best = i; }
+      }
+      return best;
+    },
+
+    // ---- one test ----
+    // "What you already know", but not the text of the example the page opens with
+    _bg() {
+      const t = typeof el !== "undefined" && el.background ? String(el.background.value || "").trim() : "";
+      const demo = q("#demo-background");
+      return demo && t === demo.textContent.trim() ? "" : t;
+    },
+    _map() { return TopicMap.load((x) => Learner._norm(x)); },
+    _belief() {
+      const c = this.cur, map = this._map();
+      const key = [c.seed, c.grade, c.goal].join("|");
+      if (!this.belief || this.belief.key !== key || this.belief.done > c.answers.length) {
+        this.belief = Object.assign(this.states(map, c.grade, c.goal, c.seed), { key, done: 0 });
+        this.belief.before = this.probs(this.belief);
+        // What the app already knows about the student counts a little
+        (c.ev.known || []).forEach((id) => { if (this.belief.idx.has(id)) this._times(this.belief, this.belief.idx.get(id), 1, 0.35); });
+        (c.ev.weak || []).forEach((id) => { if (this.belief.idx.has(id)) this._times(this.belief, this.belief.idx.get(id), 0.35, 1); });
+      }
+      const B = this.belief;
+      while (B.done < c.answers.length) {
+        const a = c.answers[B.done++], b = this.bank.get(a.q);
+        if (b && B.idx.has(b.t)) this.learn(B, B.idx.get(b.t), a.r);
+      }
+      return B;
+    },
+    begin(opts) {
+      this.load();
+      const o = opts || {}, map = this._map();
+      let ev = { known: [], weak: [] };
+      try {
+        const t = Learner.sets({ bgText: o.bgText != null ? o.bgText : this._bg(), noPlacement: true }).topics;
+        const tops = [...t.named].filter((id) => ![...t.named].some((x) => x !== id && map.below([x]).has(id)));
+        ev = { known: tops.slice(0, 12), weak: [...t.weak].slice(0, 12) };
+      } catch (e) {}
+      this.belief = null;
+      this.cur = { seed: o.seed != null ? o.seed : Math.floor(Math.random() * 1e9), grade: o.grade, goal: o.goal, max: o.max, startedAt: o.now || Date.now(), ev, answers: [], next: null };
+      // One question a topic: grade 6 has only 10 topics with questions
+      const scope = new Set(this.scope(map, o.grade, o.goal).map((i) => map.list[i].id));
+      this.cur.max = Math.min(o.max, new Set([...this.bank.values()].map((b) => b.t).filter((t) => scope.has(t))).size);
+      this.advance();
+      return this.cur;
+    },
+    // Chooses the next question, or null when the test is over
+    advance() {
+      const c = this.cur, map = this._map(), B = this._belief();
+      c.next = null;
+      if (c.answers.length >= c.max) return null;
+      const scope = this.scope(map, c.grade, c.goal), inScope = new Set(scope);
+      const asked = new Set(c.answers.map((a) => (this.bank.get(a.q) || {}).t));
+      const byTopic = new Map();
+      for (const b of this.bank.values()) {
+        const i = B.idx.get(b.t);
+        if (i == null || !inScope.has(i) || asked.has(b.t)) continue;
+        if (!byTopic.has(i)) byTopic.set(i, []);
+        byTopic.get(i).push(b);
+      }
+      if (!byTopic.size) return null;
+      const i = this.pickTopic(map, B, scope, [...byTopic.keys()], c.goal);
+      // A version not used in earlier tests when there is one
+      const all = byTopic.get(i).flatMap((b) => b.v.map((x, v) => ({ q: b.id, v })));
+      const used = new Set(this.results.flatMap((r) => r.asked || []).map((a) => a.q + "#" + a.v));
+      const fresh = all.filter((x) => !used.has(x.q + "#" + x.v));
+      const pool = fresh.length ? fresh : all;
+      c.next = pool[Math.floor(this._rng(c.seed + 7919 * (c.answers.length + 1))() * pool.length)];
+      return c.next;
+    },
+    answer(r, text) {
+      const c = this.cur;
+      if (!c || !c.next) return null;
+      c.answers.push({ q: c.next.q, v: c.next.v, r, text: String(text || "").slice(0, 80) });
+      return this.advance();
+    },
+    // known: found solid; review: should be known by this grade but isn't; new topics are left to the learner's "next" list
+    outcome() {
+      const c = this.cur, map = this._map(), B = this._belief(), P = this.probs(B);
+      const told = new Map(c.answers.map((a) => [(this.bank.get(a.q) || {}).t, a.r]));
+      const known = {}, weak = {}, r2 = (p) => Math.round(Math.max(0.1, Math.min(0.9, p)) * 100) / 100;
+      this.scope(map, c.grade, c.goal).forEach((i) => {
+        const t = map.list[i], r = told.get(t.id), lv = map.level(t);
+        // A topic answered wrong or "not learnt" is never called solid, whatever the other answers say
+        if (P[i] >= this.SOLID && r !== "wrong" && r !== "skip") known[t.id] = r2(P[i]);
+        else if (P[i] <= this.SHAKY && r !== "skip" && r !== "right" && (r === "wrong" ? lv <= c.grade : lv < c.grade && B.before[i] - P[i] >= 0.25)) weak[t.id] = r2(P[i]);
+      });
+      return { known, weak, P };
+    },
+    finish(now) {
+      const c = this.cur;
+      if (!c) return null;
+      const at = now || Date.now();
+      let res = null;
+      if (c.answers.length) {
+        const o = this.outcome();
+        res = { at, grade: c.grade, goal: c.goal, asked: c.answers, known: Object.keys(o.known), weak: Object.keys(o.weak) };
+        Learner.setPlacement({ at, grade: c.grade, goal: c.goal, asked: c.answers.length, known: o.known, weak: o.weak });
+        this.results = [res].concat(this.results).slice(0, 10);
+      }
+      this.cur = null; this.belief = null; this.draft = ""; this.msg = "";
+      this.save();
+      return res;
+    },
+    // What to show for a result: the most useful topics first
+    lists(res, bgText) {
+      const map = this._map(), inScope = new Set(this.scope(map, res.grade, res.goal).map((i) => map.list[i].id));
+      const T = (id) => map.byId.get(id), w = (id) => this.weightOf(map, T(id), res.goal), lv = (id) => map.level(T(id));
+      const known = res.known.filter(T), weak = res.weak.filter(T);
+      // Solid: only the highest topics; everything under them is included
+      const under = map.below(known);
+      const solid = known.filter((id) => !under.has(id)).sort((a, b) => lv(b) - lv(a) || w(b) - w(a));
+      const review = weak.sort((a, b) => w(b) - w(a) || lv(a) - lv(b));
+      const sets = Learner.sets({ bgText }).topics;
+      const next = Learner._topicFrontier(map, sets, res.goal).map((t) => t.id).filter((id) => inScope.has(id) && !weak.includes(id));
+      return { solid, review, next, known };
+    },
+
+    // ---- saving ----
+    async init() {
+      this.cur = null; this.results = []; this.belief = null; this.shown = "";
+      if (typeof Store === "undefined" || Store.mode === "none") return;
+      try {
+        const res = await Store.readKV("placement-v1");
+        const v = res && res.ok ? res.v : null;
+        if (!v || v.version !== this.VERSION) return;
+        this.results = (Array.isArray(v.results) ? v.results : []).filter((r) => r && r.at && Array.isArray(r.asked) && Array.isArray(r.known) && Array.isArray(r.weak));
+        const c = v.cur;
+        if (c && this.GRADES.includes(c.grade) && this.GOALS.includes(c.goal) && Array.isArray(c.answers) && c.seed != null) this.cur = Object.assign({ max: 15, ev: {} }, c);
+      } catch (e) {}
+    },
+    save() {
+      if (typeof Store === "undefined" || Store.mode === "none") return;
+      return Store.setKV("placement-v1", { version: this.VERSION, cur: this.cur, results: this.results });
+    },
+
+    // ---- the Hub section ----
+    goalName(g, vi) {
+      return ({ school: vi ? "Học tốt ở lớp" : "School work", so: vi ? "Thi vào 10 (đề Sở GD)" : "Grade-10 entrance exam (Sở GD)", ptnk: vi ? "Thi chuyên (PTNK)" : "Specialised school (PTNK)", olympiad: vi ? "Học sinh giỏi / olympiad" : "Olympiad" })[g] || g;
+    },
+    gradeName(g, vi) { return g >= 10 ? (vi ? "Đã học xong lớp 9" : "Finished grade 9") : (vi ? "Lớp " : "Grade ") + g; },
+    nameOf(id, vi) { const t = this._map().byId.get(id); return t ? (vi ? t.vi : t.en) : id; },
+    _node(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; },
+    _btn(text, cls, act, fn) { const b = this._node("button", cls, text); b.type = "button"; b.dataset.act = act; b.addEventListener("click", fn); return b; },
+    refresh() { this.shown = ""; this.renderHubSection(); },
+    renderHubSection() {
+      const box = q("#placementBox");
+      if (!box) return;
+      const vi = uiVi();
+      // The Hub redraws often: leave the box alone (and the answer being typed) when nothing here changed
+      const key = [vi, this.cur ? "t" + this.cur.seed + "/" + this.cur.answers.length : "r" + (this.results[0] ? this.results[0].at : 0), this.msg].join("|");
+      if (this.shown === key && box.firstChild) return;
+      this.shown = key;
+      q("#placementTitle").textContent = vi ? "Kiểm tra đầu vào" : "Placement test";
+      box.innerHTML = "";
+      if (this.cur) this._renderQuestion(box, vi);
+      else {
+        if (this.results.length) this._renderResult(box, vi, this.results[0]);
+        this._renderSetup(box, vi);
+      }
+    },
+    _renderSetup(box, vi) {
+      const S = this.setup, again = this.results.length > 0;
+      if (!S.grade) {
+        const m = this._bg().match(/(?:lớp|grade)\s*(\d{1,2})/i);
+        S.grade = this.results[0] ? this.results[0].grade : m ? Math.max(6, Math.min(10, +m[1])) : 9;
+        if (this.results[0]) S.goal = this.results[0].goal;
+      }
+      box.appendChild(this._node("p", "footnote", again
+        ? (vi ? "Làm lại bất cứ lúc nào; kết quả mới thay kết quả cũ, còn bài bạn đã làm thì giữ nguyên." : "Take it again any time: the new result replaces the old one, and your work is kept.")
+        : (vi ? "10–15 câu trả lời ngắn để biết bạn đã vững phần nào và nên học gì tiếp. Không bắt buộc, dừng lúc nào cũng được, không tốn lượt " + BRAND + "."
+          : "10–15 short-answer questions to find what you know well and what to learn next. Optional, stop whenever you like, no " + BRAND + " calls.")));
+      const row = this._node("div", "coach-actions");
+      const pick = (id, label, opts, val, set) => {
+        const s = this._node("select"); s.id = id; s.setAttribute("aria-label", label);
+        opts.forEach(([v, t]) => { const o = this._node("option", "", t); o.value = String(v); s.appendChild(o); });
+        s.value = String(val); s.addEventListener("change", () => set(s.value)); row.appendChild(s);
+      };
+      pick("plGrade", vi ? "Lớp" : "Grade", this.GRADES.map((g) => [g, this.gradeName(g, vi)]), S.grade, (v) => { S.grade = +v; });
+      pick("plGoal", vi ? "Mục tiêu" : "Goal", this.GOALS.map((g) => [g, this.goalName(g, vi)]), S.goal, (v) => { S.goal = v; });
+      pick("plMax", vi ? "Số câu" : "Number of questions", this.LENGTHS.map((n) => [n, n + (vi ? " câu" : " questions")]), S.max, (v) => { S.max = +v; });
+      row.appendChild(this._btn(again ? (vi ? "Làm lại" : "Take it again") : (vi ? "Bắt đầu" : "Start"), again ? "ghost small" : "primary small", "pl-start", () => {
+        this.begin({ grade: S.grade, goal: S.goal, max: S.max });
+        this.draft = ""; this.msg = ""; this.save(); this.refresh(); this._focus();
+      }));
+      box.appendChild(row);
+    },
+    _focus() { const i = q("#plInput"); if (i) { try { i.focus({ preventScroll: true }); } catch (e) {} } },
+    _hint(b, vi) {
+      if (b.k === "s") return vi ? "Nếu có nhiều giá trị, ngăn cách bằng dấu chấm phẩy, ví dụ: 1; -2" : "If there are several values, separate them with semicolons, e.g. 1; -2";
+      if (b.k === "l") return (vi ? "Viết theo thứ tự " : "In the order ") + b.n.join("; ") + (vi ? ", ví dụ: 1; -2" : ", e.g. 1; -2");
+      return vi ? "Ví dụ: 12, -3/4, 0,5 hoặc 2√3" : "E.g. 12, -3/4, 0.5 or 2√3";
+    },
+    _renderQuestion(box, vi) {
+      const c = this.cur;
+      this.load();
+      if (c.next && !(this.bank.get(c.next.q) && this.bank.get(c.next.q).v[c.next.v])) c.next = null;   // a question removed from the bank
+      if (!c.next && !this.advance()) { this._end(); return; }
+      const b = this.bank.get(c.next.q), k = c.answers.length;
+      const bar = this._node("div", "mbar-row");
+      bar.innerHTML = '<span class="mbar" aria-hidden="true"><span class="mbar-fill"></span></span>';
+      bar.querySelector(".mbar-fill").style.width = Math.round(100 * k / c.max) + "%";
+      const pos = this._node("span", "", (vi ? "Câu " : "Question ") + (k + 1) + "/" + c.max); pos.id = "plPos";
+      bar.appendChild(pos);
+      const qd = this._node("div", "md pl-q"); qd.id = "plQ";
+      setMD(qd, this.textOf(b, c.next.v, vi));
+      const inp = this._node("input", "grow"); inp.type = "text"; inp.id = "plInput"; inp.autocomplete = "off"; inp.spellcheck = false;
+      inp.setAttribute("autocapitalize", "off"); inp.setAttribute("aria-label", vi ? "Đáp số" : "Answer"); inp.placeholder = vi ? "Đáp số" : "Answer";
+      inp.value = this.draft;
+      inp.addEventListener("input", () => { this.draft = inp.value; });
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); this._submit(); } });
+      const keys = this._node("div", "chips");
+      ["√", "/", "-", ";"].forEach((ch) => keys.appendChild(this._btn(ch, "chip", "pl-key", () => {
+        const at = inp.selectionStart == null ? inp.value.length : inp.selectionStart, to = inp.selectionEnd == null ? at : inp.selectionEnd;
+        inp.value = inp.value.slice(0, at) + ch + inp.value.slice(to); this.draft = inp.value;
+        inp.focus(); inp.setSelectionRange(at + 1, at + 1);
+      })));
+      const row = this._node("div", "coach-actions pl-row");
+      row.append(inp, this._btn(vi ? "Trả lời" : "Answer", "primary small", "pl-answer", () => this._submit()));
+      const st = this._node("p", "footnote", this.msg || this._hint(b, vi)); st.id = "plStatus"; st.setAttribute("role", "status"); st.setAttribute("aria-live", "polite");
+      const row2 = this._node("div", "coach-actions");
+      row2.append(this._btn(vi ? "Em chưa học phần này" : "I haven't learnt this", "ghost small", "pl-skip", () => this._record("skip", "")),
+        this._node("span", "grow"),
+        this._btn(k ? (vi ? "Dừng và xem kết quả" : "Stop and see the result") : (vi ? "Thôi" : "Cancel"), "textbtn", "pl-stop", () => this._end()));
+      box.append(bar, qd, row, keys, st, row2);
+    },
+    _submit() {
+      const c = this.cur;
+      if (!c || !c.next) return;
+      const vi = uiVi(), b = this.bank.get(c.next.q), g = this.check(b, c.next.v, this.draft);
+      if (g.r === "right" || g.r === "wrong") { this._record(g.r, this.draft); return; }
+      // Not counted: the student writes it again
+      this.msg = g.r === "exact" ? (vi ? "Hãy viết giá trị đúng (phân số hoặc căn), không làm tròn." : "Please write the exact value (a fraction or a root), not a rounded one.")
+        : g.why === "empty" ? (vi ? "Hãy nhập đáp số, hoặc bấm “Em chưa học phần này”." : "Type your answer, or press “I haven't learnt this”.")
+        : g.why === "one" ? (vi ? "Câu này chỉ có một đáp số." : "This question has a single answer.")
+        : g.why === "two" ? (vi ? "Câu này cần đủ " : "This question needs all of ") + b.n.join("; ") + "."
+        : (vi ? "Chưa đọc được đáp số, câu này chưa bị tính. Hãy viết kết quả cuối cùng. " : "That couldn't be read, and nothing was counted. Write the final value only. ") + this._hint(b, vi);
+      this.refresh(); this._focus();
+    },
+    _record(r, text) {
+      this.answer(r, text);
+      this.draft = ""; this.msg = "";
+      if (!this.cur.next) { this._end(); return; }
+      this.save(); this.refresh(); this._focus();
+    },
+    _end() { this.finish(); this.refresh(); renderHubSoon(); },
+    _renderResult(box, vi, res) {
+      const L = this.lists(res, this._bg()), count = (r) => res.asked.filter((a) => a.r === r).length;
+      const head = this._node("p", "", (vi ? "Kết quả ngày " : "Result of ") + new Date(res.at).toLocaleDateString(vi ? "vi-VN" : "en-GB") + " · " + this.gradeName(res.grade, vi) + " · " + this.goalName(res.goal, vi) + ". " +
+        (vi ? "Đúng " + count("right") + "/" + res.asked.length + " câu" + (count("skip") ? ", chưa học " + count("skip") : "") + "." : count("right") + " of " + res.asked.length + " right" + (count("skip") ? ", " + count("skip") + " not learnt yet" : "") + "."));
+      head.id = "plHead"; box.appendChild(head);
+      const part = (id, title, ids, none, max) => {
+        const d = this._node("div", "block"); d.id = id;
+        d.appendChild(this._node("div", "label", title));
+        if (!ids.length) d.appendChild(this._node("p", "footnote", none));
+        const ul = this._node("ul", "pl-list");
+        ids.slice(0, max).forEach((t) => ul.appendChild(this._node("li", "", this.nameOf(t, vi))));
+        if (ids.length) d.appendChild(ul);
+        if (ids.length > max) {
+          const more = this._node("details"); more.appendChild(this._node("summary", "footnote", (vi ? "Thêm " : "") + (ids.length - max) + (vi ? " phần" : " more")));
+          const u2 = this._node("ul", "pl-list"); ids.slice(max).forEach((t) => u2.appendChild(this._node("li", "", this.nameOf(t, vi))));
+          more.appendChild(u2); d.appendChild(more);
+        }
+        box.appendChild(d);
+      };
+      part("plSolid", vi ? "Có vẻ đã vững" : "Looks solid", L.solid, vi ? "Chưa đủ câu đúng để kết luận." : "Not enough right answers to tell yet.", 8);
+      if (L.solid.length) box.lastChild.appendChild(this._node("p", "footnote", vi ? "Gồm cả các phần nền tảng bên dưới (" + L.known.length + " chủ đề)." : "Including the basics under them (" + L.known.length + " topics)."));
+      part("plReview", vi ? "Nên ôn lại" : "Worth reviewing", L.review, vi ? "Không thấy lỗ hổng rõ ràng." : "No clear gaps found.", 6);
+      part("plNext", vi ? "Nên học tiếp" : "Learn next", L.next, vi ? "Chưa có gợi ý." : "No suggestion yet.", 6);
+      box.appendChild(this._node("p", "footnote", vi
+        ? "Đây là ước lượng từ ít câu hỏi nên có thể sai ở vài phần; bài bạn làm sau này sẽ điều chỉnh lại. “Dạy em một phương pháp mới” ở bên dưới bắt đầu từ danh sách “Nên học tiếp”."
+        : "This is an estimate from a few questions and can be wrong in places; your later work corrects it. “Teach me a new method” below starts from the “Learn next” list."));
+      // Never added without the student's yes
+      const add = L.solid.filter((id) => !this._inBackground(id)).slice(0, 12);
+      if (add.length && !res.added) {
+        const d = this._node("details"); d.id = "plAddBox";
+        d.appendChild(this._node("summary", "", vi ? "Thêm phần đã vững vào “Những gì bạn đã học”?" : "Add the solid topics to “What I've learnt”?"));
+        add.forEach((id) => {
+          const l = this._node("label", "toggle compact"), i = this._node("input"); i.type = "checkbox"; i.checked = true; i.value = id;
+          l.append(i, this._node("span", "", this.nameOf(id, vi))); d.appendChild(l);
+        });
+        d.appendChild(this._btn(vi ? "Đúng, thêm các phần đã chọn" : "Yes, add the ticked ones", "primary small", "pl-add", () => {
+          this.addToBackground([...d.querySelectorAll("input:checked")].map((i) => i.value), vi);
+          res.added = true; this.save(); this.refresh();
+        }));
+        box.appendChild(d);
+      } else if (res.added) box.appendChild(this._node("p", "footnote", vi ? "Đã thêm vào “Những gì bạn đã học”." : "Added to “What I've learnt”."));
+      const det = this._node("details"); det.id = "plAnswers";
+      det.appendChild(this._node("summary", "", vi ? "Xem lại các câu đã làm" : "See the questions and answers"));
+      det.addEventListener("toggle", () => {
+        if (!det.open || det.dataset.ready) return;
+        det.dataset.ready = "1";
+        const ol = this._node("ol");
+        this.load();
+        res.asked.forEach((a) => {
+          const b = this.bank.get(a.q);
+          if (!b || !b.v[a.v]) return;
+          const li = this._node("li"), t = this._node("div", "md");
+          setMD(t, this.textOf(b, a.v, vi));
+          const mark = this._node("span", "badge " + (a.r === "right" ? "ok" : a.r === "wrong" ? "bad" : ""), a.r === "right" ? (vi ? "đúng" : "right") : a.r === "wrong" ? (vi ? "sai" : "wrong") : (vi ? "chưa học" : "not learnt"));
+          const p = this._node("p", "footnote");
+          p.append(mark, document.createTextNode((a.r === "skip" ? " " : " " + (vi ? "Bạn trả lời: " : "You answered: ") + a.text + " · ") + (vi ? "Đáp án: " : "Answer: ") + this.answerOf(b, a.v) + (b.u || "")));
+          li.append(t, p); ol.appendChild(li);
+        });
+        det.appendChild(ol);
+      });
+      box.appendChild(det);
+    },
+    _inBackground(id) {
+      const map = this._map(), bg = Learner._norm(this._bg());
+      return map.find(bg).includes(id);
+    },
+    addToBackground(ids, vi) {
+      if (!ids.length || !el.background) return;
+      const cur = this._bg();
+      // On its own line: a "chưa học …" before it must not swallow it
+      el.background.value = (cur ? cur + "\n" : "") + (vi ? "Đã học: " : "Learnt: ") + ids.map((id) => this.nameOf(id, vi)).join("; ");
+      try { el.background.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) {}
     }
   };
   // ---------- personalized lessons (Job 12): "Bài học mới / Teach me a new method" ----------
@@ -37558,7 +39359,9 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     // Gap finder: rank top 3 methods useful to THIS student from (a) current problem, (b) Learner frontier, (c) curriculum/materials
     pickCandidates(R) {
       const vi = uiVi();
-      const bgText = (R && R.ctx && R.ctx.bg) || (el.background && el.background.value) || "";
+      let bgText = (R && R.ctx && R.ctx.bg) || (el.background && el.background.value) || "";
+      // After a placement test, the example the page opens with no longer stands in for the student
+      if (typeof Placement !== "undefined" && Learner.placement && (!R || R.demo)) { bgText = Placement._bg(); R = null; }
       const sets = typeof Learner !== "undefined" ? Learner.sets({ bgText }) : { known: new Set(), frontier: [] };
       const isKnown = (name, kbId) => (kbId && sets.known.has(kbId)) || sets.known.has(Hub.norm(name));
       const cands = [];

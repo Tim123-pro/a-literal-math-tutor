@@ -34,8 +34,10 @@
   }
   // Fast mode can't wait for a first download of the engines: start it as soon as the student types a problem.
   // Deep (2.2.0) too: its solve calls hand small jobs to the engines (engine tools), so they should be warm.
+  // Normal (answer-key style): only when the typed text is a routine problem, which the engine solves alone (03c).
   function fastWarm() {
-    if (["fast", "deep"].includes(solveMode()) && el.useAG.checked && el.problem.value.trim().length > 3 && ALG.state === "idle") ALG.start();
+    const alone = () => solveMode() === "normal" && el.presentSel.value === "key" && !!routineIntake(el.problem.value);
+    if ((["fast", "deep"].includes(solveMode()) || (ALG.state === "idle" && alone())) && el.useAG.checked && el.problem.value.trim().length > 3 && ALG.state === "idle") ALG.start();
   }
 
   // ---------- the prompts ----------

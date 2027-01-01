@@ -661,6 +661,9 @@ def run_json(s):
             elif job.get("mode") == "solve":
                 import solver
                 out = solver.run_solve(job)
+            elif job.get("mode") == "routine":
+                import routine
+                out = routine.run(job)
             elif job.get("mode") == "variants":
                 import variants
                 out = variants.run(job)

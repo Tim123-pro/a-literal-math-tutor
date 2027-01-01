@@ -180,6 +180,12 @@
           <small data-i18n="setUseAGDesc">AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then {{brand}}'s proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Symmetric three-variable inequalities with roots can be proved by an SOS method (sum of squares) with exact certificates. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
         </span>
       </label>
+      <label class="toggle" for="useRoutine">
+        <input type="checkbox" id="useRoutine" checked>
+        <span><span data-i18n="setRoutine">Built-in solver for routine problems</span>
+          <small data-i18n="setRoutineDesc">Quadratic and biquadratic equations, expressions in the roots, find the parameter m…: the engine in your browser solves them in answer-key style and checks them, with no {{brand}} call. Used in Fast mode, and in Normal mode with the exam answer-key style, when “What you already know” is empty or only names grade 9 or higher. Problems with an unusual condition still go to {{brand}}. Off: {{brand}} solves every problem.</small>
+        </span>
+      </label>
       <label class="toggle" for="useWeb">
         <input type="checkbox" id="useWeb" checked>
         <span><span data-i18n="setUseWeb">Web search</span>
@@ -458,6 +464,10 @@
   </section>
   <p class="footnote" id="hubEmpty"></p>
   <ol class="mlist" id="hubList"></ol>
+  <section class="card" id="hubPlacementSec" aria-labelledby="placementTitle">
+    <h3 id="placementTitle">Placement test</h3>
+    <div id="placementBox"></div>
+  </section>
   <section class="card" id="hubHomeworkSec" aria-label="Homework">
     <div class="coach-actions">
       <h3 class="grow" id="hubHwTitle">Homework</h3>
@@ -536,6 +546,7 @@
 <script type="application/json" id="selftest-suite">{{include:src/data/selftest-suite.json}}</script>
 <script type="application/json" id="kb-prereqs">{{include:src/data/kb-prereqs.json}}</script>
 <script type="application/json" id="topic-map">{{include:src/data/topic-map.json}}</script>
+<script type="application/json" id="placement-bank">{{include:src/data/placement-bank.json}}</script>
 <script type="text/plain" data-pyfile="parse.py">{{include:engine-src/parse.py}}</script>
 <script type="text/plain" data-pyfile="numericals.py">{{include:engine-src/numericals.py}}</script>
 <script type="text/plain" data-pyfile="elimination.py">{{include:engine-src/elimination.py}}</script>
@@ -576,6 +587,8 @@
 {{include:engine-src/termwise.py}}</script>
 <script type="text/plain" data-pyfile="diffsub.py">
 {{include:engine-src/diffsub.py}}</script>
+<script type="text/plain" data-pyfile="routine.py">
+{{include:engine-src/routine.py}}</script>
 <script type="text/plain" data-pyfile="theorem_kb.py">
 {{include:engine-src/theorem_kb.py}}</script>
 <script type="text/plain" data-pyfile="solver.py">
