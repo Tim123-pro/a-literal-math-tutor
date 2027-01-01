@@ -266,6 +266,7 @@
     //     proof was checked line by line against our givens and our figures; a goal the exact check calls false is never
     //     asked. All proved: no need to wait for the lemmas. Nothing found: at most lateMs later than without it.
     const ask = PORISM.on ? goals.filter((g) => !synthetic(g) && !g.exactFalse) : [];
+    R.mining = mineP;          // not saved with the run; the tool geo_ideas waits for it
     let porismDone = !ask.length;
     if (ask.length) {
       const P = porismStage(R, form, ask, ex && ex.status === "done" ? ex : null, check.coords, (g) => {

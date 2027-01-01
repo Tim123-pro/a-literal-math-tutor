@@ -52,6 +52,22 @@ python3 run_browser.py engine-new /tmp/chrome.json && python3 grade.py /tmp/chro
 `--quick` gives Quick mode's budgets. `--only m08,h04` runs some problems. `--flow v1` runs the app's sequence as it was
 before the sliced auxiliary-point search (use it for engines from before that change).
 
+## Results (1 Jan 2027, E2): porism after the exact check
+
+Flow `porism` (the app now) against flow `mining` (main 8cf4315: the same sequence with the lemma mining counted, as the
+student waits for it). 118 problems, 148 goals, Chrome, 3 runs each, medians per problem:
+
+| | Before | With porism |
+|---|---|---|
+| right, **WRONG** | 148, 0 | 148, 0 |
+| true goals with a real proof (DDAR, new points, porism) | 116 of 128 | **128 of 128** |
+| true goals only confirmed (exact check 11, coordinates 1) | 12 | **0** |
+| Total waiting time | 92.0 s | **74.6 s** |
+| the 11 problems DDAR leaves open | about 22 s | **about 7 s** |
+| Slowest problem | 4.6 s | 3.4 s |
+
+Natively both flows give 148 right, 0 WRONG (times don't compare there: the native runner does the two jobs one after the other).
+
 ## Results (11 Dec 2026, 2.1.0): the exact random checker, lemma mining, and 18 new problems
 
 `engine-src/exact_check.py` rebuilds the figure from the construction at random positions in exact arithmetic

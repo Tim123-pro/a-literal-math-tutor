@@ -30031,10 +30031,12 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         return [r, String(input.goal).slice(0, 60) + (assume.length ? " (assuming " + assume.length + ")" : "") + " → " + r.status];
       }
     });
-    if (geo && ((R.ag.lemmas || []).length || (R.ag.mineAux || []).length || (R.ag.goals || []).some((g) => g.chain))) list.push({
+    if (geo && ((R.ag.lemmas || []).length || (R.ag.mineAux || []).length || (R.ag.goals || []).some((g) => g.chain || g.method === "porism"))) list.push({
       name: "geo_ideas",
       description: "Instant: the lemmas the engine found to hold in THIS figure (beyond the givens, ranked most useful first), the auxiliary points ranked by how many coincidences they create, and any synthetic route the engine found. Use it when you need the key idea.",
       run: async () => {
+        // with porism's proofs at hand the solving starts before the lemma mining is done: wait for it here
+        if (R.mining) await Promise.race([R.mining, new Promise((res) => setTimeout(res, 8000))]);
         const lem = (R.ag.lemmas || []).filter((l) => l && l.pred && l.status !== "known").slice(0, 10).map((l) => ({ pred: l.pred, say: l.text }));
         const aux = (R.ag.mineAux || []).slice(0, 6).map((a) => ({ construction: a.construction, points: a.points, facts: a.facts, why: a.why || a.text }));
         const routes = (R.ag.goals || []).filter((g) => g.chain).map((g) => ({ part: g.part, status: g.chain.status, steps: (g.chain.steps || []).slice(0, 6).map((x) => x.text || x.lemma) }));
@@ -34835,6 +34837,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     //     proof was checked line by line against our givens and our figures; a goal the exact check calls false is never
     //     asked. All proved: no need to wait for the lemmas. Nothing found: at most lateMs later than without it.
     const ask = PORISM.on ? goals.filter((g) => !synthetic(g) && !g.exactFalse) : [];
+    R.mining = mineP;          // not saved with the run; the tool geo_ideas waits for it
     let porismDone = !ask.length;
     if (ask.length) {
       const P = porismStage(R, form, ask, ex && ex.status === "done" ? ex : null, check.coords, (g) => {

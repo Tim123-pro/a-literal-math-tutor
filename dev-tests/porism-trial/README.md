@@ -18,3 +18,24 @@ Read with care:
 - Not translated: 21 goals with a given ratio or angle number, 2 that ask for an angle value.
 - Not tested: phones, real Claude, real student problems, how well the proofs read.
 - porism reads at most 64 points, draws its own figure from constructions with at most two conditions per point, and accepts a picture through `at` / `places`.
+
+# In the app (E2, 1 Jan 2027)
+
+The app does not rewrite a figure as porism's constructions any more (`rev.py`): `vendor/porism/app.c` gives the engine our
+givens and our picture as they stand, so nothing is lost or strengthened. Given lengths and angles work too. A given that
+can't be written (an angle that is not a whole number of degrees, or between lines without a common point; a ratio with a
+prime above 7) is left out, which only makes a proof harder to find.
+
+| Test, 1 Jan 2027 | Result |
+|---|---|
+| Our 148 goals, worker code in Node | 127 of 128 true goals proved and accepted (trial: 100), 0 of 20 traps and false goals; g07 open |
+| The trial's 57 olympiad problems, same code | 55 proved and accepted; 2 without a figure (typed coordinates of a tangent point that can't be moved) |
+| Prover time per goal | median 0.002 s (ours), 0.033 s (olympiad); slowest proof 1.1 s |
+| Checking a proof | median 0.002 s and 0.004 s, at most 0.02 s |
+| Our checker against porism's own `check.py` | 2,149 steps as they are: all accepted; 3,795 with one premise removed: 54 accepted (the premise was not needed). On 654 of these, every one of the 54 among them, both checkers gave the same answer |
+| One given taken away at a time (1,045 weaker statements, `drop_given.mjs`) | 142 still proved; none false on figures rebuilt without that given (6 could not be rebuilt) |
+
+Scripts: `eval_app.mjs JOBS.json OUT.json` (jobs: points, facts, goals, expect, and the answer of `exact_check.run_exact`
+with `figures: true`, or coords), `show.mjs OUT.json vi ids` prints the prompt text, `one.mjs` runs one job. The test that
+runs in CI is `dev-tests/test_porism.mjs`; in the browser `dev-tests/e2e_porism.py`.
+The 57 problems are not in the repository: `export.py` makes them from porism's `data/` and `scripts/fetch_benchmarks.py`.
