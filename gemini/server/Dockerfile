@@ -7,6 +7,7 @@ COPY src/platform/gemini-models.js ./src/platform/gemini-models.js
 COPY gemini/server ./gemini/server
 COPY pyodide ./pyodide
 COPY engine-src ./engine-src
+COPY porism ./porism
 
 ENV NODE_ENV=production
 ENV PORT=8080

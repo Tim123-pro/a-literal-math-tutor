@@ -10,6 +10,12 @@ flow "sliced" (the app since the sliced search): the coordinate prover's results
 auxiliary-point search runs in slices (1.5 s while the coordinate prover is pending, then 3 s, then 6 s) and stops for a goal the coordinate prover has proved; the app waits
 for the coordinate prover only while open goals remain. flow "v1" is the app before that change.
 
+flow "porism" (the app since E2, Jan 2027): after the exact check, the lemma mining (first worker) and porism (its own
+worker, 07b-porism.js) at the same time; the app goes on when porism has proved every goal DDAR left open, else when the
+mining is done and porism has had PORISM_LATE seconds more. flow "mining" is "exact" with the mining counted, as in the
+app before E2, so the two walls compare. `eng.beside(mine_job, porism_job, late)` does that step: (porism's answer or
+None, seconds waited, {"mine": s, "porism": s}).
+
 `eng.call(module, job)` runs one engine job in the first worker and returns (result, seconds);
 `eng.start(module, job)` starts one in the second worker and returns a handle whose .join() gives (result, seconds) and
 whose .poll() gives the same, or None while it runs. The native runner and the browser runner provide `eng`.
@@ -18,6 +24,9 @@ Returns the per-goal outcome plus stage timings; `wall` is what the student wait
 import time
 
 FLOW = "exact"
+PORISM_LATE = 0.6
+PORISM_TRIES = [{"use": 2, "attempts": 0, "seconds": 1}, {"use": 3, "attempts": 0, "seconds": 1}, {"use": 2, "attempts": 256, "seconds": 0.8},
+                {"use": 3, "attempts": 4000, "seconds": 2.5}]      # as porismStage without a knowledge limit
 
 def run_problem(p, eng, quick=False, flow=None):
     flow = flow or FLOW
@@ -41,18 +50,30 @@ def run_problem(p, eng, quick=False, flow=None):
     open_goals = lambda: [g for g in goals if g["status"] == "not_proven"]
     # 1b) since 2.1.0 (flow "exact", the app now): the exact random checker right after DDAR, in the first worker; a
     #     goal true at random exact figures is settled (by "exact"), a goal false there is a trap (stays not proven)
-    if flow == "exact" and open_goals():
-        ex, s = eng.call("ag_runner", dict(base, mode="exact", goals=p["goals"]))
+    app = flow in ("porism", "mining")
+    ex = None
+    if app or (flow == "exact" and open_goals()):       # the app runs the exact check on every goal
+        ex, s = eng.call("ag_runner", dict(base, mode="exact", goals=p["goals"], **({"figures": True} if flow == "porism" else {})))
         out["stages"]["exact"] = s
         if ex.get("status") == "done":
             for g, x in zip(goals, ex.get("results") or []):
-                g["exact"] = x.get("status")
+                g["exact"] = x.get("status"); g["angle"] = x.get("value_deg")
                 if g["status"] != "not_proven": continue
                 if x.get("status") == "true" and x.get("exact") and (not g["pred"].startswith("acompute") or x.get("value_deg")):
                     g.update(status="proven", by="exact")
                     if x.get("value_deg"): g["value_deg"] = x["value_deg"]
                 elif x.get("status") == "false" and x.get("exact"):
                     g.update(status="false", by="exact")   # false at a random exact figure: no search can prove it
+    if app:
+        ask = [g for g in goals if g["by"] not in ("ddar",) and g["status"] != "false" and g.get("exact") != "false"] if flow == "porism" else []
+        said = [("aconst" + g["pred"][8:] + " " + str(g.get("value_deg") or g["angle"])) if g["pred"].startswith("acompute") and (g.get("value_deg") or g.get("angle")) else g["pred"] for g in ask]
+        ans, s, parts = eng.beside(dict(base, mode="mine", goals=p["goals"], seconds=3, closure_seconds=8, max_lemmas=14, max_aux=6),
+                                   dict(points=p["points"], facts=p["facts"], goals=said, figures=(ex or {}).get("figures"), coords=coords, tries=PORISM_TRIES) if ask else None, PORISM_LATE)
+        quiet = parts.pop("quiet", 0); t0 += quiet       # the bench lets the unneeded mining finish; the student doesn't wait for it
+        out["stages"].update({"beside": s}, **parts)
+        for g, r in zip(ask, (ans or {}).get("results") or []):
+            g["porism"] = r["status"]
+            if r["status"] == "proved": g.update(status="proven", by="porism", value_deg=g.get("value_deg") or (g.get("angle") if g["pred"].startswith("acompute") else None), aux=[c for x in r["parts"] for c in x["auxiliary"]])
     open_goals = lambda: [g for g in goals if g["status"] == "not_proven"]
     aux = []
     # 2a) coordinate prover, in the second worker
@@ -94,7 +115,7 @@ def run_problem(p, eng, quick=False, flow=None):
     searchable = lambda: [g for g in goals if g["status"] in ("not_proven", "verified")]
     for g in list(open_goals()):
         if g["status"] == "proven": continue
-        share = max(15, round(budget / max(1, len(searchable() if flow in ("sliced", "exact") else open_goals()))))
+        share = max(15, round(budget / max(1, len(searchable() if flow in ("sliced", "exact", "porism", "mining") else open_goals()))))
         if flow == "v1":
             r, s = eng.call("ag_runner", dict(base, goal=g["pred"], mode="auto", aux=aux, seconds=share))
             tried += r.get("tried") or 0

@@ -181,6 +181,7 @@
     runStage(R, "geometry");
     runStatus(R, "Translating the problem for AlphaGeometry 2 and loading its engine in your browser…");
     AG.start();
+    if (PORISM.on) PORISM.start().catch(() => {});
     // the coordinate prover (algebra engine) loads now too, while Claude translates: on a first visit both share one
     // worker, and loading it later, between slices of the auxiliary-point search, would take far longer
     ALG.start();
@@ -241,7 +242,7 @@
     const refuted = (g) => !!(g.exactFalse && g.exact && g.exact.exact);
     const wantSynth = (g) => !refuted(g) && (R.pure ? !synthetic(g) : g.status !== "proven");
     runStatus(R, "Checking every part exactly at random figures…");
-    const ex = await AG.run(Object.assign(base(), { mode: "exact", goals: goals.map((g) => g.pred) }), 60000).catch(() => null);
+    const ex = await AG.run(Object.assign(base(), { mode: "exact", goals: goals.map((g) => g.pred), figures: PORISM.on }), 60000).catch(() => null);
     if (signal.aborted) throw { code: "cancelled" };
     if (ex && ex.status === "done") {
       R.ag.exact = { exact: !!ex.exact, why: ex.why_not_exact || "", rigid: ex.rigid || [], seconds: ex.seconds };
@@ -258,9 +259,25 @@
       refresh();
     }
     runStatus(R, "Looking for the lemmas that hold in the figure…");
-    const mined = await AG.run(Object.assign(base(), { mode: "mine", goals: goals.map((g) => g.pred), seconds: 3, closure_seconds: R.quick ? 4 : 8, max_lemmas: 14, max_aux: 6 }), 90000).catch(() => null);
+    const mineP = AG.run(Object.assign(base(), { mode: "mine", goals: goals.map((g) => g.pred), seconds: 3, closure_seconds: R.quick ? 4 : 8, max_lemmas: 14, max_aux: 6 }), 90000).catch(() => null).then((mined) => {
+      if (mined && mined.status === "done" && !signal.aborted) { R.ag.lemmas = mined.lemmas || []; R.ag.mineAux = mined.aux || []; R.ag.lemmaSeconds = mined.seconds; }
+    });
+    // 1c) porism (07b-porism.js), at the same time as the mining, for the goals DDAR left without a synthetic proof. Its
+    //     proof was checked line by line against our givens and our figures; a goal the exact check calls false is never
+    //     asked. All proved: no need to wait for the lemmas. Nothing found: at most lateMs later than without it.
+    const ask = PORISM.on ? goals.filter((g) => !synthetic(g) && !g.exactFalse) : [];
+    let porismDone = !ask.length;
+    if (ask.length) {
+      const P = porismStage(R, form, ask, ex && ex.status === "done" ? ex : null, check.coords, (g) => {
+        if (signal.aborted || g.exactFalse) return;
+        g.status = "proven"; g.method = "porism"; refresh();
+      }).catch(() => {}).then(() => { porismDone = true; });
+      const late = mineP.then(() => new Promise((res) => setTimeout(res, ask.some(wantSynth) ? PORISM.hardMs : PORISM.lateMs)));
+      await Promise.race([P, late]);
+      if (signal.aborted) throw { code: "cancelled" };
+    }
+    if (!(ask.length && porismDone && ask.every((g) => g.method === "porism"))) await mineP;
     if (signal.aborted) throw { code: "cancelled" };
-    if (mined && mined.status === "done") { R.ag.lemmas = mined.lemmas || []; R.ag.mineAux = mined.aux || []; R.ag.lemmaSeconds = mined.seconds; }
     // After an auxiliary point is found for one goal, re-check the others with it (it often helps them too).
     const recheck = async () => {
       const open = goals.filter(wantSynth);
@@ -405,11 +422,13 @@
       if (g.status === "proven" && g.value_deg) lines.push(head + "the engine CERTIFIED the directed angle = " + g.value_deg + "° (mod 180°); your answer must match it (the undirected angle is that value or 180° minus it; decide from the figure).");
       else if (g.status === "proven" && g.method === "coords") lines.push(head + "PROVEN TRUE by an exact coordinate computation (no synthetic proof found by the engine). Write a synthetic proof the student can follow; coordinates are a last resort.");
       else if (g.status === "proven" && g.method === "exact") lines.push(head + "CERTAINLY TRUE: the figure was rebuilt at random positions in exact arithmetic and the statement held every time (no synthetic proof found by the engine yet). Write a synthetic proof the student can follow; the lemmas below are the stepping stones.");
+      else if (g.status === "proven" && g.method === "porism") lines.push(head + "PROVEN synthetically, every step checked" + (g.porism && g.porism.beyond ? ", with a theorem outside what the student has learnt: find another way." : "."));
       else if (g.status === "proven" && g.method === "chain") lines.push(head + "PROVEN synthetically by the engine through the lemmas listed under 'Synthetic route'.");
       else if (g.status === "proven") lines.push(head + "PROVEN" + (g.aux && g.aux.length ? " with the auxiliary point(s) " + g.aux.map((a) => a.points.join(", ")).join("; ") : " from the givens alone") + (g.theorem ? "; this is " + g.theorem.name + " (points " + g.theorem.points.join(", ") + "): a well-known theorem the solution may cite" : "") + ".");
       else if (g.verified) lines.push(head + "TRUE: confirmed at random figures to 22+ digits (no symbolic proof yet). Prove it with care.");
       else if (g.exactFalse) lines.push(head + "FALSE in general figures of this construction (it held only in the drawn one): the translation or the statement is suspect; check the problem's hypotheses carefully.");
       else lines.push(head + "NOT PROVEN by the engine within its search (this does not make it false; prove it with extra care).");
+      if (g.method === "porism") lines.push(...porismPrompt(g));
       if (g.chain && (g.chain.steps || []).length) {
         lines.push("  Synthetic route for part " + (g.part || "?") + (g.chain.status === "synthetic" ? " (every step checked by the deduction engine)" : " (the goal follows from these lemmas by the deduction engine; steps marked OPEN still need your own proof)") + ":");
         g.chain.steps.forEach((st, i) => lines.push("   " + (i + 1) + ". " + st.text + " (" + st.lemma + ") — " + (st.by === "ddar" ? "follows from the givens and the steps before" : st.by === "aux" ? "follows with the auxiliary point " + ((st.aux && st.aux.why) || (st.aux && st.aux.construction) || "") : "OPEN: true (checked exactly) but not derived by the engine")));
@@ -417,11 +436,15 @@
       }
     });
     if ((ag.theorems || []).length) lines.push("Named theorems the deduction engine used here (premises proven from the givens): " + ag.theorems.map((t) => t.name + " (" + t.points.join(", ") + (t.fact ? ": " + t.fact : "") + ")").join("; ") + ".");
-    if ((ag.lemmas || []).length) {
+    const shown = (g) => g.method === "porism" && !(g.porism || {}).beyond;
+    if (goals.some(shown)) lines.push("(Checked proofs are private: the solution must stand on its own; write ordinary angles for ∡, the angle between two lines, and take a shorter human argument when there is one.)");
+    // with a checked proof for everything DDAR left open, the list of lemmas would only add tokens
+    const routed = goals.some(shown) && goals.every((g) => shown(g) || (g.status === "proven" && !g.method));
+    if (!routed && (ag.lemmas || []).length) {
       lines.push("LEMMAS THAT HOLD IN THIS FIGURE (found by testing every relation among the points at random exact figures; all are TRUE, none follows directly from the givens by the deduction engine; private stepping stones for you, never mention how they were found; a lemma you use still needs its own proof in the solution):");
       ag.lemmas.slice(0, 12).forEach((l) => lines.push("- " + l.text + (l.pred ? " (" + l.pred + ")" : "")));
     }
-    if ((ag.mineAux || []).length) {
+    if (!routed && (ag.mineAux || []).length) {
       lines.push("Auxiliary points that create the most coincidences in this figure (may unlock the lemmas): " + ag.mineAux.slice(0, 3).map((a) => a.why + (a.relations && a.relations.length ? " [" + a.relations.slice(0, 3).join("; ") + "]" : "")).join(" · ") + ".");
     }
     (ag.aux || []).forEach((a) => lines.push("Auxiliary " + a.points.join(", ") + ": " + a.facts + (a.why ? " — " + a.why : "") + (a.forPart ? " (found for part " + a.forPart + ")" : "")));

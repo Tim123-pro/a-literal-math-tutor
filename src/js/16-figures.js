@@ -31,7 +31,7 @@
         li.innerHTML = '<span class="badge"></span> <span class="md"></span>';
         li.querySelector(".badge").className = "badge " + (ok ? "ok" : "bad");
         li.querySelector(".badge").className = "badge " + (ok ? "ok" : g.verified ? "" : "bad");
-        li.querySelector(".badge").textContent = ok ? (g.value_deg ? "Angle = " + g.value_deg + "°" : g.method === "coords" ? "Proved (coordinates)" : g.method === "exact" ? "True (exact check)" : g.method === "chain" ? "Proved (lemmas)" : g.aux && g.aux.length ? "Proved (aux)" : "Proved") : g.verified ? "True (30-digit check)" : "Not proved";
+        li.querySelector(".badge").textContent = ok ? (g.value_deg ? "Angle = " + g.value_deg + "°" : g.method === "coords" ? "Proved (coordinates)" : g.method === "exact" ? "True (exact check)" : g.method === "chain" ? "Proved (lemmas)" : g.method === "porism" ? "Proved (porism)" : g.aux && g.aux.length ? "Proved (aux)" : "Proved") : g.verified ? "True (30-digit check)" : "Not proved";
         setMD(li.querySelector(".md"), (g.part ? "**" + g.part + ")** " : "") + (g.say || "") + " `" + g.pred + "`", true);
         ul.appendChild(li);
       });
@@ -46,6 +46,20 @@
     }
     if ((ag.goals || []).some((g) => g.method === "coords")) say("Where AlphaGeometry 2 found no synthetic proof, the algebra engine proved the statement exactly with symbolic coordinates (marked “Proved (coordinates)”). The written solution still gives a proof by reasoning.");
     if ((ag.goals || []).some((g) => g.method === "exact")) say("“True (exact check)”: the figure was rebuilt at random positions in exact arithmetic (integers modulo a large prime) and the statement held every time; a false statement would pass with probability below 10⁻³⁰. No synthetic proof was found by the engine; the written solution gives one.");
+    (ag.goals || []).filter((g) => g.method === "porism" && g.porism && (g.porism.parts || []).length).forEach((g) => {
+      const vi = uiVi(), d = document.createElement("details");
+      d.className = "geo-claims";
+      d.innerHTML = "<summary></summary><p class=\"footnote\"></p>";
+      d.querySelector("summary").textContent = (vi ? "Chứng minh do porism tìm ra" : "Proof found by porism") + (g.part ? (vi ? ", câu " : ", part ") + g.part : "");
+      d.querySelector("p").textContent = vi ? "porism là một chương trình chứng minh hình học khác, chạy ngay trong trình duyệt. Từng dòng đã được kiểm tra riêng trên các hình ngẫu nhiên. ∡ là góc giữa hai đường thẳng (tính theo modulo 180°)."
+        : "porism is a second geometry prover that runs in your browser. Every line was checked on its own on random figures. ∡ is the angle between two lines (modulo 180°).";
+      g.porism.parts.forEach((p) => {
+        const ul = document.createElement("ul");
+        (p.points || []).concat(p.short ? [vi ? "Các ý chính của một chứng minh " + p.total + " bước:" : "The key facts of a proof of " + p.total + " steps:"] : [], p.lines || []).forEach((t) => { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+        d.appendChild(ul);
+      });
+      body.appendChild(d);
+    });
     if ((ag.goals || []).some((g) => g.exactFalse)) say("A part marked “Not proved” failed at random figures of this construction: it held only in the drawn figure, so the translation (or the statement) is suspect.");
     if ((ag.lemmas || []).length) {
       const box = document.createElement("div");
@@ -62,8 +76,8 @@
     if ((ag.goals || []).some((g) => g.verified && g.status !== "proven")) say("“True (30-digit check)”: the statement holds at random figures to more than 22 digits, which makes it almost certainly true, but no proof was found.");
     if (ag.timeLimited) say("The figure is large, so the engine stopped at its time limit. Parts marked “Not proved” may still be true; the written proof covers them.");
     if (ag.status === "partial") say("The engine proved the parts marked above. The solution builds on them and proves the rest by hand.");
-    if (ag.status === "proven" && ag.goals && ag.goals.length > 1) say("The engine proved every part it could express" + ((ag.aux || []).length ? ", using the auxiliary points below where needed." : " from the givens alone."));
-    else if (ag.status === "proven") say(ag.value_deg ? "The engine certified the angle **" + ag.value_deg + "°** (measured between lines, so it may be written as 180° minus this)." : ag.aux.length ? "The givens alone weren't enough. With the auxiliary points below, the engine proved the statement. The solution below is built around them." : "The engine proved the statement from the givens alone." + (ag.seconds != null ? " (" + ag.seconds + " s)" : ""));
+    if (ag.status === "proven" && ag.goals && ag.goals.length > 1) say("The engine proved every part it could express" + ((ag.aux || []).length ? ", using the auxiliary points below where needed." : (ag.goals || []).some((g) => g.method === "porism") ? "." : " from the givens alone."));
+    else if (ag.status === "proven") say(ag.value_deg ? "The engine certified the angle **" + ag.value_deg + "°** (measured between lines, so it may be written as 180° minus this)." : (ag.goals || []).some((g) => g.method === "porism") ? "The engine proved the statement (porism, below)." : ag.aux.length ? "The givens alone weren't enough. With the auxiliary points below, the engine proved the statement. The solution below is built around them." : "The engine proved the statement from the givens alone." + (ag.seconds != null ? " (" + ag.seconds + " s)" : ""));
     if (ag.status === "not_proven") say("The engine couldn't finish the proof" + (ag.auto ? ", even after trying " + ag.auto.tried + " standard auxiliary points" : "") + (R.quick ? "" : (ag.auto ? " and" : ", even after") + " " + BRAND + "'s proposals") + ". That doesn't make the statement false; the solution was checked in the usual way.");
     (ag.aux || []).forEach((a, i) => {
       const d = document.createElement("div");

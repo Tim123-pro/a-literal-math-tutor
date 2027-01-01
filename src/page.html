@@ -177,7 +177,7 @@
       <label class="toggle" for="useAG">
         <input type="checkbox" id="useAG" checked>
         <span><span data-i18n="setUseAG">Use the proof engines</span>
-          <small data-i18n="setUseAGDesc">AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then {{brand}}'s proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Symmetric three-variable inequalities with roots can be proved by an SOS method (sum of squares) with exact certificates. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
+          <small data-i18n="setUseAGDesc">AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then {{brand}}'s proposals; a second prover, porism, looks for a proof where it finds none; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Symmetric three-variable inequalities with roots can be proved by an SOS method (sum of squares) with exact certificates. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
         </span>
       </label>
       <label class="toggle" for="useRoutine">
@@ -310,6 +310,7 @@
         <div class="geo-head"><h3>AlphaGeometry 2 engine</h3><span class="badge geo-status"></span></div>
         <div class="geo-body" id="geoBody"></div>
         <p class="footnote geo-credit">Runs Google DeepMind's open-source AlphaGeometry 2 symbolic engine (DDAR, Apache 2.0) inside your browser. AlphaGeometry 2's language model wasn't released, so {{brand}} translates the problem. Auxiliary points come first from the engine's own search over standard constructions, then from {{brand}}.</p>
+        <p class="footnote geo-credit" data-i18n="porismCredit">Statements AlphaGeometry 2's engine leaves open also go to porism, a geometry prover by Andrei Vasile Ciubara (MIT licence), which runs in your browser too; every proof it finds is checked line by line before it counts.</p>
       </section>
       <section class="card geopanel" id="algPanel" hidden aria-label="Algebra engine">
         <div class="geo-head"><h3>Algebra engine</h3><span class="badge alg-status"></span></div>
@@ -597,6 +598,10 @@
 {{include:engine-src/variants.py}}</script>
 <script type="text/plain" data-pyfile="alg_runner.py">
 {{include:engine-src/alg_runner.py}}</script>
+<!-- porism, a geometry prover by Andrei Ciubara (MIT licence): porism/porism.wasm, and the worker that runs it and checks its proofs -->
+<script type="text/plain" id="porism-worker">
+{{include:src/worker/porism-worker.js}}</script>
+<script type="text/plain" id="porism-license">{{include:vendor/porism/LICENSE}}</script>
 <script type="text/plain" id="ag2-license">{{include:src/data/ag2-license.txt}}</script>
 
 <!-- Example content, in the same formats Claude returns -->

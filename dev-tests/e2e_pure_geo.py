@@ -95,12 +95,13 @@ with sync_playwright() as p:
     C, r, shown, secs = run(pg, "normal", True)
     solves = [c for c in C if "You are an outstanding, careful mathematics teacher" in c["prompt"]]
     check("Normal: the solve prompt has the PURE GEOMETRY rule", solves and "PURE GEOMETRY (the student asked for it)" in solves[0]["prompt"])
-    check("Normal: the mined lemmas are private facts in the solve prompt (IJ ⊥ AG)", solves and "LEMMAS THAT HOLD IN THIS FIGURE" in solves[0]["prompt"] and re.search(r"perp (a g i j|i j a g|a g j i|g a i j)", solves[0]["prompt"]))
+    proofs = lambda c: "PROVEN synthetically, every step checked" in c["prompt"] and "New points: " in c["prompt"]      # porism (E2)
+    check("Normal: a checked proof, or the mined lemmas (IJ ⊥ AG), are private facts in the solve prompt", solves and proofs(solves[0]) or solves and "LEMMAS THAT HOLD IN THIS FIGURE" in solves[0]["prompt"] and re.search(r"perp (a g i j|i j a g|a g j i|g a i j)", solves[0]["prompt"]))
     revB = [c for c in C if "You are reviewer B of 2" in c["prompt"]]
     check("Normal: reviewer B checks 5. PURE GEOMETRY", revB and "5. PURE GEOMETRY" in revB[0]["prompt"])
     goals = (r.get("ag") or {}).get("goals") or []
     check("the engines certify both parts exactly: " + str([g.get("method") for g in goals]), len(goals) == 2 and all(g.get("status") == "proven" for g in goals))
-    check("the engine looked for a synthetic route through the lemmas: " + str([(g.get("chain") or {}).get("status") for g in goals]), any(g.get("chain") for g in goals))
+    check("the engine looked for a synthetic route through the lemmas: " + str([(g.get("chain") or {}).get("status") for g in goals]), any(g.get("chain") or g.get("method") == "porism" for g in goals))
     check("the synthetic solution is shown, with no fallback line", "MARK-PURE" in shown and "Chưa tìm được lời giải hình học thuần" not in shown)
     check("saved with pure: true", r.get("pure") is True)
     print("   Normal pure: %d calls, %.1f s" % (len(C), secs))
@@ -118,7 +119,7 @@ with sync_playwright() as p:
     C, r, shown, secs = run(pg, "normal", False)
     check("pure off: no PURE GEOMETRY rule in any prompt", not any("PURE GEOMETRY (the student asked for it)" in c["prompt"] for c in C))
     check("pure off: no fallback line, coordinates allowed", "MARK-COORD" in shown and "Chưa tìm được lời giải hình học thuần" not in shown)
-    check("pure off: lemmas still reach the solve prompt", any("LEMMAS THAT HOLD IN THIS FIGURE" in c["prompt"] for c in C if "You are an outstanding" in c["prompt"]))
+    check("pure off: a proof or the lemmas reach the solve prompt", any("LEMMAS THAT HOLD IN THIS FIGURE" in c["prompt"] or proofs(c) for c in C if "You are an outstanding" in c["prompt"]))
     check("pure off: no lemma chain in Normal (cheaper)", not any(g.get("chain") for g in ((r.get("ag") or {}).get("goals") or [])))
     print("   Normal, pure off: %d calls, %.1f s" % (len(C), secs))
 
@@ -128,7 +129,7 @@ with sync_playwright() as p:
     check("Fast: the one call carries the PURE GEOMETRY rule", fp and "PURE GEOMETRY (the student asked for it)" in fp[0]["prompt"])
     C, r, shown, secs = run(pg, "deep", True)
     ds = [c for c in C if "You are an outstanding, careful mathematics teacher" in c["prompt"]]
-    check("Deep: the solve prompt carries the PURE GEOMETRY rule and the lemmas", ds and "PURE GEOMETRY (the student asked for it)" in ds[0]["prompt"] and "LEMMAS THAT HOLD IN THIS FIGURE" in ds[0]["prompt"])
+    check("Deep: the solve prompt carries the PURE GEOMETRY rule and the lemmas", ds and "PURE GEOMETRY (the student asked for it)" in ds[0]["prompt"] and ("LEMMAS THAT HOLD IN THIS FIGURE" in ds[0]["prompt"] or proofs(ds[0])))
     check("Deep: the synthetic solution, no fallback line", "MARK-PURE" in shown and "Chưa tìm được" not in shown)
     print("   Deep pure: %d calls, %.1f s" % (len(C), secs))
     check("no page errors " + str(errs[:3]), not errs)

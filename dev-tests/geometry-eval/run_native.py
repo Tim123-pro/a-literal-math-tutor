@@ -37,6 +37,14 @@ class Native:
             def poll(_): return box.get("r")
         return H()
 
+    def beside(self, mine_job, porism_job, late):
+        """One after the other here: the waiting time is what it would be side by side (see pipeline.py)."""
+        _, m = self.call("ag_runner", mine_job)
+        if not porism_job: return None, m, {"mine": m}
+        cp = subprocess.run(["node", os.path.join(HERE, "..", "porism-trial", "one.mjs")], input=json.dumps(porism_job), capture_output=True, text=True, timeout=120)
+        r = json.loads(cp.stdout); s = round(r["seconds"], 3)
+        return r, s if all(x["status"] == "proved" for x in r["results"]) else max(m, min(s, m + late)), {"mine": m, "porism": s}
+
 def bash_all(p, eng, quick=False):
     """The coordinate prover alone on every goal of the problem, independent of DDAR."""
     check, _ = eng.call("ag_runner", {"construction": p["construction"], "points": p["points"], "facts": p["facts"],
@@ -65,7 +73,7 @@ def args():
     ap.add_argument("engine"); ap.add_argument("out")
     ap.add_argument("--quick", action="store_true"); ap.add_argument("--label", default="")
     ap.add_argument("--only", default=""); ap.add_argument("--bash-all", action="store_true")
-    ap.add_argument("--flow", default="exact", help="the app's engine sequence: exact (2.1.0: the exact checker after DDAR), sliced (2.0.0) or v1 (before the sliced search)")
+    ap.add_argument("--flow", default="exact", help="the app's engine sequence: porism (the app since E2), mining (the app before it, lemma mining counted), exact (2.1.0: the exact checker after DDAR), sliced (2.0.0) or v1 (before the sliced search)")
     return ap
 
 if __name__ == "__main__":

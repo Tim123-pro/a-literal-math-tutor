@@ -353,7 +353,7 @@ function createServer(opts = {}) {
       rel = path.join("gemini", pathname.slice(1));
     } else if (pathname.startsWith("/pyodide/")) {
       rel = pathname.slice(1);
-    } else if (pathname.startsWith("/engine-src/")) {
+    } else if (pathname.startsWith("/engine-src/") || pathname === "/porism/porism.wasm") {
       rel = pathname.slice(1);
     } else {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
@@ -366,6 +366,8 @@ function createServer(opts = {}) {
       ? path.resolve(repoRoot, "pyodide")
       : pathname.startsWith("/engine-src/")
         ? path.resolve(repoRoot, "engine-src")
+        : pathname.startsWith("/porism/")
+          ? path.resolve(repoRoot, "porism")
         : path.resolve(repoRoot, "gemini");
 
     if (abs !== allowedPrefix && !abs.startsWith(allowedPrefix + path.sep)) {

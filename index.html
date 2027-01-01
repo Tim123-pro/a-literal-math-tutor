@@ -1013,7 +1013,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
       <label class="toggle" for="useAG">
         <input type="checkbox" id="useAG" checked>
         <span><span data-i18n="setUseAG">Use the proof engines</span>
-          <small data-i18n="setUseAGDesc">AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Claude's proposals; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Symmetric three-variable inequalities with roots can be proved by an SOS method (sum of squares) with exact certificates. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
+          <small data-i18n="setUseAGDesc">AlphaGeometry 2's symbolic engine tries to prove geometry statements: it knows well-known theorems by name (Simson line, Miquel, nine-point circle, Euler line, Ceva, Menelaus, …) and tries auxiliary points in an order learned from training, then Claude's proposals; a second prover, porism, looks for a proof where it finds none; it also checks the key steps of the written proof. Problems it can't express (numeric lengths, areas, trigonometry, inequalities, loci), and "prove that … ≥ …" problems, go to an algebra engine (SymPy) that certifies inequalities, including ones with square and cube roots, using a library of 134 checked lemmas (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), and that checks every inequality step of the solution, with a counterexample when a step is false. Symmetric three-variable inequalities with roots can be proved by an SOS method (sum of squares) with exact certificates. Problems it has solved before (and the lemmas of their proofs) are recognised in a bank of verified proofs, which are re-checked before use. Both run in your browser; the first use downloads about 10–20 MB.</small>
         </span>
       </label>
       <label class="toggle" for="useRoutine">
@@ -1140,6 +1140,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <div class="geo-head"><h3>AlphaGeometry 2 engine</h3><span class="badge geo-status"></span></div>
         <div class="geo-body" id="geoBody"></div>
         <p class="footnote geo-credit">Runs Google DeepMind's open-source AlphaGeometry 2 symbolic engine (DDAR, Apache 2.0) inside your browser. AlphaGeometry 2's language model wasn't released, so Claude translates the problem. Auxiliary points come first from the engine's own search over standard constructions, then from Claude.</p>
+        <p class="footnote geo-credit" data-i18n="porismCredit">Statements AlphaGeometry 2's engine leaves open also go to porism, a geometry prover by Andrei Vasile Ciubara (MIT licence), which runs in your browser too; every proof it finds is checked line by line before it counts.</p>
       </section>
       <section class="card geopanel" id="algPanel" hidden aria-label="Algebra engine">
         <div class="geo-head"><h3>Algebra engine</h3><span class="badge alg-status"></span></div>
@@ -4768,6 +4769,45 @@ def project(S, facts, n=3, seconds=3.0):
     T.projected = True
     return T
 
+def near_figures(S, fixed, seed=11, n=4):
+    """Real figures for a proof about ONE configuration (porism.js): the drawn figure with its free parameters moved, so
+    that the accidents of the typed coordinates are gone, and up to n more around that one. Each list has the same
+    left / right turns as the drawn figure. [{name: [x, y]}] as 50-digit strings, the first is the base; [] if none."""
+    def turns(P):
+        q = [(float(x), float(y)) for x, y in P.values()]; out = []
+        for k in range(2, len(q)):
+            for j in range(1, k):
+                for i in range(j):
+                    u = (q[j][0] - q[i][0]) * (q[k][1] - q[i][1]); v = (q[j][1] - q[i][1]) * (q[k][0] - q[i][0])
+                    out.append(0 if abs(u - v) <= 1e-9 * (abs(u) + abs(v)) else 1 if u > v else -1)
+        return out
+    getcontext().prec = DPS
+    if getattr(S, "projected", False): figs = list(S.real)
+    else:
+        rnd = random.Random(seed)
+        def build(x):
+            try:
+                B = DecB(rnd, 0, values=x); return B, Figure(S.stmts, B).P
+            except (Missing, Degenerate, ZeroDivisionError, ArithmeticError): return None, None
+        B, P0 = build([])
+        if P0 is None: return []
+        x0, want, figs = list(B.used), turns(P0), []
+        if fixed: x0 = [_dec(Fraction(float(v)).limit_denominator(10 ** 6)) if i in fixed else v for i, v in enumerate(x0)]
+        def moved(x, j):
+            # an angle on a circle is in degrees, everything else in the units of the figure
+            return [v if i in fixed else v + _dec(rnd.uniform(-j, j) * (60 if S.kinds[i] == "circle" else 1 + abs(float(v)))) for i, v in enumerate(x)]
+        for j in (0.05, 0.05, 0.02, 0.02, 0.008, 0.003, 0.001):
+            x1 = moved(x0, j); _, P = build(x1)
+            # three points in line only by accident may turn either way
+            if P is not None and (len(P0) > 40 or all(t == w or w == 0 for t, w in zip(turns(P), want))): figs.append(P); break
+        if not figs: return []
+        want = turns(figs[0])
+        for j in (0.02, 0.02, 0.005, 0.005, 0.001, 0.001, 0.0002, 0.0002):
+            if len(figs) > n: break
+            _, P = build(moved(x1, j))
+            if P is not None and (len(P0) > 40 or turns(P) == want): figs.append(P)
+    return [{k: [format(v[0], ".52e"), format(v[1], ".52e")] for k, v in P.items()} for P in figs] if len(figs) >= 2 else []
+
 def describe_fixed(S, fixed):
     return ["%s parameter %d" % (S.kinds[i] if i < len(S.kinds) else "?", i) for i in sorted(fixed)]
 
@@ -4804,7 +4844,11 @@ def run_exact(job):
             r = {"pred": g, "status": "unknown", "exact": False, "value_deg": r.get("value_deg"),
                  "message": "holds in the drawn figure only; the construction does not encode: " + ", ".join(rigid[:3])}
         res.append(r)
-    return {"status": "done", "results": res, "rigid": rigid, "exact": bool(S.mod) and not rigid, "why_not_exact": S.why_not_exact,
+    figs = []
+    if job.get("figures") and not rigid:
+        try: figs = near_figures(S, fixed)
+        except Exception: figs = []          # only the proof search needs them
+    return {"status": "done", "results": res, "figures": figs, "rigid": rigid, "exact": bool(S.mod) and not rigid, "why_not_exact": S.why_not_exact,
             "fixed": describe_fixed(S, fixed),
             "seconds": round(time.time() - t0, 3)}
 </script>
@@ -21184,6 +21228,449 @@ def run_json(s):
         return o
     return json.dumps(clean(out))
 </script>
+<!-- porism, a geometry prover by Andrei Ciubara (MIT licence): porism/porism.wasm, and the worker that runs it and checks its proofs -->
+<script type="text/plain" id="porism-worker">
+// ---------- porism (github.com/AndreiCiubara/porism, MIT) in its own worker ----------
+// The prover is porism's C code compiled to WebAssembly (porism/porism.wasm, built by tools/build_porism.py from
+// vendor/porism). Nothing it says is believed here: `check` below, a port of porism's own independent checker
+// (src/porism/check.py), goes through every proof against OUR givens and OUR figures, and a proof it does not accept
+// is thrown away. This file runs as the source of a worker and, for the tests, in Node (dev-tests/porism-trial).
+"use strict";
+const Porism = (() => {
+  // ---- numbers: fixed point, 208 bits after the point (62 digits). Jacobians are ordinary doubles.
+  const F = 208n, ONE = 1n << F, TWO_F = 2 ** 208;
+  const num = (x) => Number(x) / TWO_F;
+  const fix = (d) => BigInt(Math.trunc(d * TWO_F));
+  const mul = (a, b) => (a * b) >> F;
+  const div = (a, b) => (a << F) / b;
+  function sqrt(a) {
+    if (a <= 0n) return 0n;
+    let r = fix(Math.sqrt(num(a)));
+    if (r <= 0n) r = 1n;
+    for (let i = 0; i < 4; i++) r = (r + div(a, r)) >> 1n;
+    return r;
+  }
+  function parseDecimal(s) {
+    const m = /^([+-]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(String(s).trim());
+    if (!m) throw new Error("not a number: " + s);
+    const d = BigInt(m[2] + (m[3] || "")), e = Number(m[4] || 0) - (m[3] || "").length;
+    const v = e >= 0 ? d * 10n ** BigInt(e) * ONE : d * ONE / 10n ** BigInt(-e);
+    return m[1] === "-" ? -v : v;
+  }
+  let PI = 0n;
+  function pi() {
+    if (PI) return PI;
+    const inv = (n) => { let t = ONE / n, s = t, k = 1n; const q = n * n; while (t) { t = -t / q; k += 2n; s += t / k; } return s; };
+    return (PI = 4n * (4n * inv(5n) - inv(239n)));
+  }
+  const TURN = new Map();
+  function turn(deg) {            // cos, sin of a whole number of degrees
+    if (TURN.has(deg)) return TURN.get(deg);
+    const x = pi() * BigInt(deg) / 180n, xx = mul(x, x);
+    let c = ONE, s = x, tc = ONE, ts = x;
+    for (let k = 2n; tc || ts; k += 2n) { tc = -mul(tc, xx) / ((k - 1n) * k); ts = -mul(ts, xx) / (k * (k + 1n)); c += tc; s += ts; if (k > 400n) break; }
+    TURN.set(deg, [c, s]);
+    return [c, s];
+  }
+  let seed = 1;
+  function random() { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+
+  // ---- exact rationals
+  const gcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
+  const Q = (n, d = 1n) => { n = BigInt(n); d = BigInt(d); if (d < 0n) { n = -n; d = -d; } const g = gcd(n, d) || 1n; return [n / g, d / g]; };
+  const qadd = (a, b) => Q(a[0] * b[1] + b[0] * a[1], a[1] * b[1]);
+  const qmul = (a, b) => Q(a[0] * b[0], a[1] * b[1]);
+
+  // ---- relations: sum of c * u = 0 over the unknowns of one system (dir, log, len, sqr). Keys: "a b" for a pair of
+  // points, "#1" one degree (dir), "#2" "#3" "#5" "#7" logarithms of primes (log). dir is meant modulo 180 degrees.
+  const pair = (a, b) => (a < b ? a + " " + b : b + " " + a);
+  function relation(sys, list) {
+    const t = new Map();
+    for (const [c, k] of list) { const q = qadd(t.get(k) || [0n, 1n], Array.isArray(c) ? c : Q(c)); if (q[0]) t.set(k, q); else t.delete(k); }
+    return { sys, t };
+  }
+  const fromJson = (r) => relation(r.sys, r.terms.map(([c, ...w]) => [c, w.length === 1 ? "#" + w[0] : pair(w[0], w[1])]));
+  const pointsOf = (r) => { const s = new Set(); for (const k of r.t.keys()) if (k[0] !== "#") k.split(" ").forEach((p) => s.add(p)); return s; };
+  function same(x, y) {           // the same statement: up to a factor, and up to half-turns
+    if (x.sys !== y.sys) return false;
+    const turns = x.sys === "dir", keys = (r) => [...r.t.keys()].filter((k) => !(turns && k === "#1"));
+    const a = keys(x), b = keys(y);
+    if (!a.length || a.length !== b.length || a.some((k) => !y.t.has(k))) return false;
+    const inv = (q) => Q(q[1], q[0]), f = qmul(x.t.get(a[0]), inv(y.t.get(a[0])));
+    if (a.some((k) => { const q = qmul(f, y.t.get(k)), p = x.t.get(k); return q[0] !== p[0] || q[1] !== p[1]; })) return false;
+    if (!turns) return true;
+    if (f[1] !== 1n || (f[0] !== 1n && f[0] !== -1n)) return false;
+    const d = qadd(x.t.get("#1") || [0n, 1n], qmul([-f[0], 1n], y.t.get("#1") || [0n, 1n]));
+    return d[1] === 1n && d[0] % 180n === 0n;
+  }
+
+  // ---- what OUR predicates mean (the AlphaGeometry 2 language of 14-geometry.js): a list of statements, each with its
+  // equivalent forms. null: this kind of fact can't be used (it is then left out of the givens, never changed).
+  const dirs = (list, deg = 0) => relation("dir", list.map(([c, a, b]) => [c, pair(a, b)]).concat([[-deg, "#1"]]));
+  function logs(list, n = 1, d = 1) {
+    const extra = [];
+    for (let [x, s] of [[n, -1], [d, 1]]) { for (const p of [2, 3, 5, 7]) while (x % p === 0) { x /= p; extra.push([s, "#" + p]); } if (x !== 1) return null; }
+    return relation("log", list.map(([c, a, b]) => [c, pair(a, b)]).concat(extra));
+  }
+  function degrees(s) {           // 4pi/9, pi/2, 60 → whole degrees, or null
+    const m = /^(-?\d*)pi\/(\d+)$/.exec(s), v = m ? Number(m[1] === "" ? 1 : m[1] === "-" ? -1 : m[1]) * 180 / Number(m[2]) : Number(s);
+    return Number.isInteger(v) ? ((v % 180) + 180) % 180 : null;
+  }
+  function ratio(s) { const m = /^(\d+)(?:\/(\d+))?$/.exec(s); return m && +m[1] && (!m[2] || +m[2]) ? [+m[1], +(m[2] || 1)] : null; }
+  const split = (pred) => { const w = pred.trim().split(/\s+/); const isNum = (x) => /^-?\d/.test(x) || /^-?\d*pi\//.test(x); return { name: w[0], p: w.slice(1).filter((x) => !isNum(x)), n: w.slice(1).filter(isNum) }; };
+  const combos = (a) => [[a[0], a[1]], [a[0], a[2]], [a[1], a[2]]];
+  function statements(pred) {
+    const { name, p, n } = split(pred);
+    if (name === "coll" && p.length >= 3) return p.slice(2).map((c) => combos([[p[0], p[1]], [p[0], c], [p[1], c]]).map(([s, t]) => dirs([[1, ...s], [-1, ...t]])));
+    if (name === "cyclic" && p.length >= 4) return p.slice(3).map((d) => combos([[[p[0], p[1]], [p[2], d]], [[p[0], p[2]], [p[1], d]], [[p[0], d], [p[1], p[2]]]]).map(([s, t]) => dirs([[1, ...s[0]], [1, ...s[1]], [-1, ...t[0]], [-1, ...t[1]]])));
+    if (name === "para" && p.length === 4) return [[dirs([[1, p[0], p[1]], [-1, p[2], p[3]]])]];
+    if (name === "perp" && p.length === 4) return [[dirs([[1, p[0], p[1]], [-1, p[2], p[3]]], 90)]];
+    if (name === "cong" && p.length === 4) return [[logs([[1, p[0], p[1]], [-1, p[2], p[3]]])]];
+    if (name === "eqangle" && p.length === 8) return [[dirs([[1, p[2], p[3]], [-1, p[0], p[1]], [-1, p[6], p[7]], [1, p[4], p[5]]])]];
+    if (name === "eqratio" && p.length === 8) return [[logs([[1, p[0], p[1]], [-1, p[2], p[3]], [-1, p[4], p[5]], [1, p[6], p[7]]])]];
+    if (name === "rconst" && p.length === 4 && n.length === 1) { const r = ratio(n[0]), s = r && logs([[1, p[0], p[1]], [-1, p[2], p[3]]], r[0], r[1]); return s ? [[s]] : null; }
+    if (name === "aconst" && p.length === 4 && n.length === 1) { const d = degrees(n[0]); return d == null ? null : [[dirs([[1, p[0], p[1]], [-1, p[2], p[3]]], d)]]; }
+    if (name === "cyclic_with_centers" && n.length === 1) {
+      const k = Number(n[0]), on = p.slice(k);
+      return on.length < 2 ? null : p.slice(0, k).flatMap((o) => on.slice(1).map((x) => [logs([[1, o, on[0]], [-1, o, x]])]));
+    }
+    return null;
+  }
+  // The same facts in porism's language (a list of its predicates), or null: then it is left out.
+  function translate(pred) {
+    const { name, p, n } = split(pred);
+    if (!statements(pred)) return null;
+    if (name === "coll") return p.slice(2).map((c) => "coll " + p[0] + " " + p[1] + " " + c);
+    if (name === "cyclic") return p.slice(3).map((d) => "cyclic " + p.slice(0, 3).join(" ") + " " + d);
+    if (["para", "perp", "cong", "eqangle", "eqratio"].includes(name)) return [name + " " + p.join(" ")];
+    if (name === "rconst") { const r = ratio(n[0]); return r[0] < 100 && r[1] < 100 ? ["rconst " + p.join(" ") + " " + r[0] + " " + r[1]] : null; }
+    if (name === "cyclic_with_centers") { const k = Number(n[0]), on = p.slice(k); return p.slice(0, k).flatMap((o) => on.slice(1).map((x) => "cong " + [o, on[0], o, x].join(" "))); }
+    if (name === "aconst") {
+      const d = degrees(n[0]), v = [p[0], p[1]].find((x) => x === p[2] || x === p[3]);
+      if (d === 0) return ["para " + p.join(" ")];
+      if (d === 90) return ["perp " + p.join(" ")];
+      // porism's angle has a vertex: dir(vertex, last) - dir(vertex, first)
+      return v ? ["aconst " + [p[2] === v ? p[3] : p[2], v, p[0] === v ? p[1] : p[0], d].join(" ")] : null;
+    }
+    return null;
+  }
+  // What each construction of a new point grants (read from porism's definitions.inc; only those its search uses).
+  const GRANTS = {
+    on_line: ["x a b", "coll x a b"], on_circum: ["x a b c", "cyclic a b c x"], on_circle: ["x o a", "cong o x o a"], on_pline: ["x a b c", "para x a b c"],
+    on_tline: ["x a b c", "perp x a b c"], on_bline: ["x a b", "cong x a x b"], foot: ["x a b c", "perp x a b c, coll x b c"], midpoint: ["x a b", "coll x a b, cong x a x b"],
+    circle: ["x a b c", "cong x a x b, cong x b x c"], reflect: ["x a b c", "cong b a b x, cong c a c x"], mirror: ["x a b", "coll x a b, cong b a b x"],
+    parallelogram: ["a b c x", "para a b c x, para a x b c"], incenter: ["x a b c", "eqangle a b a x a x a c, eqangle c a c x c x c b, eqangle b c b x b x b a"]
+  };
+  function readAux(clause) {      // "x1 = on_line x1 a b, on_circum x1 c d e" → { point, calls, facts }
+    const [left, right] = clause.split("="), point = left.trim(), calls = right.split(",").map((c) => c.trim().split(/\s+/)), facts = [];
+    for (const [name, ...args] of calls) {
+      const g = GRANTS[name];
+      if (!g) throw new Error("unknown construction " + name);
+      const at = new Map(g[0].split(" ").map((k, i) => [k, args[i]]));
+      if (at.get("x") !== point || args.length !== at.size) throw new Error("can't read " + clause);
+      g[1].split(", ").forEach((f) => facts.push(f.split(" ").map((w, i) => (i ? at.get(w) : w)).join(" ")));
+    }
+    return { point, calls, facts };
+  }
+
+  // ---- measuring a relation on a figure (Map point → [x, y] in fixed point). Returns [how far from true, gradient];
+  // the value is a double computed from the 62-digit one, so a tiny residual keeps its 16 digits.
+  function measure(r, at, index) {
+    const grad = index ? new Float64Array(2 * index.size) : null;
+    let re = ONE, im = 0n, up = ONE, dn = ONE, e = 0, sum = 0n;
+    const grow = (x, y) => { let v = mul(x, y); const s = v.toString(2).length - 209; if (s > 0) v >>= BigInt(s); else if (s < 0) v <<= BigInt(-s); return [v, s]; };
+    for (const [key, q] of r.t) {
+      const c = Number(q[0]) / Number(q[1]), n = Number(q[0]);
+      if (q[1] !== 1n) throw new Error("fractions in a claim");
+      if (key[0] === "#") {
+        if (r.sys === "dir") { const [co, si] = turn(((n % 360) + 360) % 360); [re, im] = [mul(re, co) - mul(im, si), mul(re, si) + mul(im, co)]; }
+        else { const p = BigInt(key.slice(1)) ** BigInt(2 * Math.abs(n)) * ONE; const g = grow(c > 0 ? up : dn, p); if (c > 0) { up = g[0]; e += g[1]; } else { dn = g[0]; e -= g[1]; } }
+        continue;
+      }
+      const sp = key.indexOf(" "), a = key.slice(0, sp), b = key.slice(sp + 1), A = at.get(a), B = at.get(b);
+      const x = B[0] - A[0], y = B[1] - A[1], dx = num(x), dy = num(y), sq = dx * dx + dy * dy;
+      let gx, gy;
+      if (r.sys === "dir") {
+        const s = fix(1 / Math.sqrt(sq)), ux = mul(x, s), uy = c > 0 ? mul(y, s) : -mul(y, s);
+        for (let i = Math.abs(n); i > 0; i--) [re, im] = [mul(re, ux) - mul(im, uy), mul(re, uy) + mul(im, ux)];
+        gx = -dy / sq; gy = dx / sq;
+      } else if (r.sys === "log") {
+        const s = mul(x, x) + mul(y, y);
+        for (let i = Math.abs(n); i > 0; i--) { const g = grow(c > 0 ? up : dn, s); if (c > 0) { up = g[0]; e += g[1]; } else { dn = g[0]; e -= g[1]; } }
+        gx = dx / sq; gy = dy / sq;
+      } else if (r.sys === "len") {
+        const l = Math.sqrt(sq); sum += BigInt(n) * sqrt(mul(x, x) + mul(y, y)); gx = dx / l; gy = dy / l;
+      } else { sum += BigInt(n) * (mul(x, x) + mul(y, y)); gx = 2 * dx; gy = 2 * dy; }
+      if (grad) for (const [name, s] of [[a, -c], [b, c]]) { const i = index.get(name); if (i != null) { grad[2 * i] += s * gx; grad[2 * i + 1] += s * gy; } }
+    }
+    let v;
+    if (r.sys === "dir") { const t = re ? num(div(im, re)) : Infinity; v = Math.abs(t) < 1e-3 ? t - t * t * t / 3 : Math.atan(t); }
+    else if (r.sys === "log") {
+      const E = BigInt(Math.abs(e)), a = e > 0 ? up << E : up, b = e < 0 ? dn << E : dn;
+      if (!a || !b) v = Infinity;
+      else { const t = num(div(a - b, a + b)); v = Math.abs(t) < 1e-3 ? t + t * t * t / 3 : Math.atanh(t); }   // log(a/b)/2
+    } else v = num(sum);
+    return [v, grad];
+  }
+
+  // ---- moving points until relations hold (Gauss-Newton, least change), as in porism's checker
+  const TOL = 1e-40, SLOW = 1e-18, DEPENDENT = [1e-9, 1e-3], MOVES = [0.05, 0.02, 0.01, 0.004, 0.001, 0.0002, 0.00002, 0.000002], CROSSING = 20;
+  const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+  function independent(measured, limit) {     // an orthonormal basis of the gradients, each with its target
+    const rows = [];
+    for (let [v, g] of measured) {
+      const size = Math.sqrt(dot(g, g));
+      if (!size) continue;
+      g = g.slice();
+      for (let twice = 0; twice < 2; twice++) for (const [h, t] of rows) { const d = dot(g, h); if (d) { for (let i = 0; i < g.length; i++) g[i] -= d * h[i]; v -= d * t; } }
+      const l = Math.sqrt(dot(g, g));
+      if (l > size * limit) { for (let i = 0; i < g.length; i++) g[i] /= l; rows.push([g, v / l]); }
+    }
+    return rows;
+  }
+  function correct(at, rels, movable) {
+    const names = [...(movable || at.keys())], index = new Map(names.map((n, i) => [n, i]));
+    for (const limit of DEPENDENT) {
+      const now = new Map(at);
+      for (let round = 0; round < 90; round++) {
+        const M = rels.map((r) => measure(r, now, index));
+        let size = 0;
+        for (const [v] of M) size = Math.max(size, Math.abs(v));
+        if (size < TOL / 1000) return [now, round < 15 ? TOL : SLOW];
+        if (!(size <= 3) || (round === 14 && size > 1e-6)) break;
+        const step = new Float64Array(2 * names.length);
+        for (const [g, t] of independent(M, limit)) for (let i = 0; i < step.length; i++) step[i] += g[i] * t;
+        names.forEach((n, i) => { const [x, y] = now.get(n); now.set(n, [x - fix(step[2 * i]), y - fix(step[2 * i + 1])]); });
+      }
+    }
+    return null;
+  }
+  const shake = (at, s) => new Map([...at].map(([n, [x, y]]) => [n, [x + fix(gauss() * s), y + fix(gauss() * s)]]));
+  const flat = (at) => [...at.values()].map(([x, y]) => [num(x), num(y)]);
+  function collapsed(before, after) {
+    const p = flat(before), q = flat(after);
+    for (let i = 0; i < p.length; i++) for (let j = 0; j < i; j++) { const d = Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]); if (d > 1e-12 && Math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]) < d / 3) return true; }
+    return false;
+  }
+  function turns(at) {
+    const p = flat(at), out = [];
+    for (let k = 2; k < p.length; k++) for (let j = 1; j < k; j++) for (let i = 0; i < j; i++) { const u = (p[j][0] - p[i][0]) * (p[k][1] - p[i][1]), v = (p[j][1] - p[i][1]) * (p[k][0] - p[i][0]); out.push(Math.abs(u - v) <= 1e-9 * (Math.abs(u) + Math.abs(v)) ? 0 : u > v ? 1 : -1); }
+    return out.join();
+  }
+
+  class Wrong extends Error {}
+  function combination(target, parts, claims, where) {
+    const list = [];
+    for (const [i, n, d] of parts) {
+      if (!(i >= 0 && i < claims.length)) throw new Wrong(where + " uses a claim before it is proved");
+      if (claims[i].sys !== target.sys) throw new Wrong(where + " mixes systems");
+      for (const [k, c] of claims[i].t) list.push([qmul(c, Q(n, d)), k]);
+    }
+    const got = relation(target.sys, list);
+    if (got.t.size !== target.t.size || [...target.t].some(([k, c]) => { const g = got.t.get(k); return !g || g[0] !== c[0] || g[1] !== c[1]; })) throw new Wrong(where + ": the combination does not give the premise");
+  }
+  const rank = (rels, at) => { const index = new Map([...at.keys()].map((n, i) => [n, i])); return independent(rels.map((r) => [0, measure(r, at, index)[1]]), 1e-10).length; };
+  // One step is a theorem on its own: its points are moved at random, only its premises repaired, and the claim must hold.
+  function theorem(premises, claim, base, number) {
+    const names = new Set(pointsOf(claim));
+    premises.forEach((p) => pointsOf(p).forEach((n) => names.add(n)));
+    const start = new Map([...names].map((n) => [n, base.get(n)]));
+    let trials = 0, r0 = null;
+    for (const move of MOVES) {
+      let agreed = 0, wanted = 2;
+      for (let i = 0; i < 3 * CROSSING; i++) {
+        trials++;
+        const found = correct(shake(start, move), premises);
+        if (!found || collapsed(start, found[0])) { if (trials % 3 === 0 && !agreed) break; continue; }
+        if (Math.abs(measure(claim, found[0])[0]) >= found[1]) break;
+        if (++agreed === 1) { if (r0 == null) r0 = rank(premises, start); if (found[1] === SLOW || r0 < rank(premises, found[0])) wanted = CROSSING; }
+        if (agreed === wanted) return;
+      }
+    }
+    throw new Wrong("step " + number + " does not follow from its premises");
+  }
+
+  const nearest = (forms, at) => forms.reduce((b, r) => { const d = Math.abs(measure(r, at)[0]); return !b || d < b[1] ? [r, d] : b; }, null)[0];
+  // Another figure of the same kind, a little away: every point moved, then all givens put right again.
+  function another(at, facts, move) {
+    const got = correct(shake(at, move), facts.flatMap((f) => (statements(f) || []).map((forms) => nearest(forms, at))));
+    return got && got[1] === TOL && !collapsed(at, got[0]) ? got[0] : null;
+  }
+  const AGAIN = [0.01, 0.01, 0.003, 0.003, 0.001, 0.001, 0.0003, 0.0003, 0.0001, 0.0001];
+
+  /** Every line of a proof, against our givens, our goal (its statements) and our figures. Throws Wrong. Returns how
+   *  much was looked at. */
+  function check(proof, auxiliary, facts, wanted, figures) {
+    seed = 20270101;
+    const given = facts.flatMap((f) => statements(f) || []);
+    const aux = auxiliary.map(readAux), granted = given.concat(aux.flatMap((a) => a.facts.flatMap((f) => statements(f))));
+    // the new points: where the prover drew them, turned back into our figure, then placed exactly by their own facts
+    const own = figures[0], names = [...own.keys()], P = (n) => proof.points[n];
+    let far = [names[0], names[1]], top = -1;
+    for (const a of names) for (const b of names) { const d = Math.hypot(P(a)[0] - P(b)[0], P(a)[1] - P(b)[1]); if (d > top) { top = d; far = [a, b]; } }
+    const at2 = (n) => own.get(n).map(num), [u, v] = far, w = [P(v)[0] - P(u)[0], P(v)[1] - P(u)[1]], z = [at2(v)[0] - at2(u)[0], at2(v)[1] - at2(u)[1]], l = w[0] * w[0] + w[1] * w[1];
+    const k = [(z[0] * w[0] + z[1] * w[1]) / l, (z[1] * w[0] - z[0] * w[1]) / l];
+    const back = (n) => { const x = P(n)[0] - P(u)[0], y = P(n)[1] - P(u)[1]; return [at2(u)[0] + k[0] * x - k[1] * y, at2(u)[1] + k[1] * x + k[0] * y]; };
+    for (const n of names) { const b = back(n), o = at2(n); if (Math.hypot(b[0] - o[0], b[1] - o[1]) > 1e-6) throw new Wrong("the proof is about another figure"); }
+    function draw(points, guess) {
+      const at = new Map(points);
+      for (const a of aux) {
+        at.set(a.point, guess(a.point));
+        const got = correct(at, a.facts.flatMap((f) => statements(f).map((forms) => nearest(forms, at))), [a.point]);
+        if (!got) return null;
+        at.set(a.point, got[0].get(a.point));
+      }
+      return at;
+    }
+    const base = draw(own, (n) => back(n).map(fix));
+    if (!base || aux.some((a) => { const b = back(a.point), o = base.get(a.point).map(num); return Math.hypot(b[0] - o[0], b[1] - o[1]) > 1e-5; })) throw new Wrong("a new point is not where it should be");
+    const claims = [], rep = { givens: 0, steps: 0, figures: 0 };
+    proof.steps.forEach((s, i) => {
+      const claim = fromJson(s.claim);
+      if (s.rule === "given") {
+        if (!granted.some((forms) => forms.some((r) => same(claim, r)))) throw new Wrong("step " + i + " is not a given");
+        rep.givens++;
+      } else {
+        const prem = s.premises.map((p) => { const r = fromJson(p.claim); combination(r, p.from, claims, "step " + i); return r; });
+        theorem(prem, claim, base, i);
+        rep.steps++;
+      }
+      claims.push(claim);
+    });
+    const end = proof.goal.map((g) => { const r = fromJson(g.claim); combination(r, g.from, claims, "the goal"); return r; });
+    for (const forms of wanted) if (!forms.some((f) => end.some((r) => same(r, f)))) throw new Wrong("the proof does not end with the goal");
+    // on fresh figures of the whole problem every claim holds
+    const shape = turns(base);
+    const fresh = figures.slice(1), more = AGAIN.slice();
+    for (let fig = base; fig || rep.figures < 3; fig = fresh.shift()) {
+      if (!fig && !more.length) break;
+      if (!fig) { fig = another(own, facts, more.shift()); if (!fig) continue; }
+      const full = fig === base ? base : draw(fig, (n) => base.get(n));
+      if (!full || turns(full) !== shape || collapsed(base, full)) continue;
+      for (const r of claims.concat(end)) if (!(Math.abs(measure(r, full)[0]) < TOL)) throw new Wrong("a claim fails on a fresh figure");
+      for (const forms of given) if (!(Math.abs(measure(nearest(forms, full), full)[0]) < TOL)) throw new Wrong("a given fails on a fresh figure");
+      rep.figures++;
+    }
+    if (rep.figures < 3) throw new Wrong("no fresh figures to test on");
+    return rep;
+  }
+
+  // ---- figures: 50-digit strings from exact_check.py, brought to size one. Without them (coordinates typed by hand)
+  // the drawn figure is moved a little and put back onto the givens here.
+  function figuresOf(job, facts) {
+    let list = (job.figures || []).map((f) => new Map(job.points.map((n) => [n, f[n].map(parseDecimal)])));
+    if (!list.length && job.coords) {
+      const rough = new Map(job.points.map((n) => [n, job.coords[n].map(fix)]));
+      list = [rough];
+    }
+    if (!list.length) return [];
+    const p = flat(list[0]), cx = p.reduce((s, q) => s + q[0], 0) / p.length, cy = p.reduce((s, q) => s + q[1], 0) / p.length;
+    const d = []; for (let i = 0; i < p.length; i++) for (let j = 0; j < i; j++) d.push(Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]));
+    d.sort((a, b) => a - b);
+    const s = fix(1 / Math.min(d[d.length - 1], 5 * d[d.length >> 1] || Infinity)), ox = fix(cx), oy = fix(cy);
+    list = list.map((f) => new Map([...f].map(([n, [x, y]]) => [n, [mul(x - ox, s), mul(y - oy, s)]])));
+    if (job.figures && job.figures.length) return list;
+    seed = 7;
+    const want = turns(list[0]).split(","), out = [];
+    for (const m of AGAIN) {
+      if (out.length > 3) break;
+      const got = another(out[0] || list[0], facts, m);
+      if (!got) continue;
+      const t = turns(got);
+      if (out.length ? t === turns(out[0]) : t.split(",").every((x, i) => x === want[i] || want[i] === "0")) out.push(got);
+    }
+    return out;
+  }
+
+  // ---- the prover
+  let c = null;
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  async function load(module) {
+    let mem = null;
+    const clock = (id, precision, at) => { new DataView(mem.buffer).setBigUint64(at, BigInt(Math.round(performance.now() * 1e6)), true); return 0; };
+    const inst = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: { clock_time_get: clock } });
+    c = (inst.instance || inst).exports; mem = c.memory; c._initialize();
+  }
+  function prove(points, givens, goal, at, o) {
+    const text = (s) => { const b = enc.encode(s + "\0"), p = c.alloc(b.length); new Uint8Array(c.memory.buffer, p, b.length).set(b); return p; };
+    const ins = [text(points.join(" ")), text(givens.join(";")), text(goal), c.alloc(8 * 128)];
+    new Float64Array(c.memory.buffer, ins[3], 128).fill(0).set(points.flatMap((n) => at.get(n).map(num)));
+    const out = c.app_solve(...ins, o.attempts, o.seconds, 4, o.seed || 1, o.use);
+    const m = new Uint8Array(c.memory.buffer), s = dec.decode(m.subarray(out, m.indexOf(0, out)));
+    c.release(out); ins.forEach((p) => c.release(p));
+    return JSON.parse(s);
+  }
+
+  /** job: points, facts (string), goals [pred], figures | coords, tries [{attempts, seconds, use}]. Per goal:
+   *  { status: proved | open | false | skipped | rejected, proof, auxiliary, use, seconds, check_seconds, why }. */
+  function run(job) {
+    const t0 = performance.now(), facts = String(job.facts || "").split(/[,;\n]/).map((f) => f.trim()).filter(Boolean);
+    if (!c) return { status: "unavailable" };
+    if (job.points.length > 40) return { status: "done", results: job.goals.map(() => ({ status: "skipped", why: "too many points" })) };
+    const left = [], givens = facts.flatMap((f) => { const t = translate(f); if (!t) left.push(f); return t || []; });
+    const figs = figuresOf(job, facts), results = [];
+    for (const goal of job.goals) {
+      const t = translate(goal), r = { status: "skipped" };
+      results.push(r);
+      if (!figs.length) { r.why = "no figure"; continue; }
+      if (!t || (job.skip || []).includes(goal)) { r.why = "the goal can't be written for the prover"; continue; }
+      // a list of points ("coll a b c d") is proved point by point; only then is the whole goal proved
+      const parts = [], wanted = statements(goal);
+      if (wanted.length !== t.length) { r.why = "the goal can't be split"; continue; }
+      for (const [i, g] of t.entries()) {
+        let got = null;
+        for (const o of job.tries) {
+          const s0 = performance.now(), ans = prove(job.points, givens, g, figs[0], o);
+          r.seconds = (r.seconds || 0) + (performance.now() - s0) / 1000; r.attempts = ans.attempts;
+          if (ans.status !== "proved" || !ans.proof) { r.status = ans.status === "proved" ? "open" : ans.status; r.why = ans.message; if (r.status !== "open") break; continue; }
+          const s1 = performance.now();
+          try { got = { goal: g, proof: ans.proof, auxiliary: ans.auxiliary, use: o.use, checked: check(ans.proof, ans.auxiliary, facts, [wanted[i]], figs) }; }
+          catch (e) { if (!(e instanceof Wrong)) r.error = String(e && e.stack || e).slice(0, 300); r.status = "rejected"; r.why = e.message; }
+          r.check_seconds = (r.check_seconds || 0) + (performance.now() - s1) / 1000;
+          if (got) break;
+        }
+        if (!got) break;
+        parts.push(got);
+      }
+      if (parts.length === t.length) { r.status = "proved"; r.parts = parts; delete r.why; }
+    }
+    return { status: "done", results, dropped: left, seconds: (performance.now() - t0) / 1000 };
+  }
+  return { load, run, check, statements, translate, figuresOf, prove, fromJson, same, measure, Wrong };
+})();
+if (typeof self !== "undefined" && typeof self.postMessage === "function" && typeof window === "undefined") {
+  self.onmessage = async (e) => {
+    const { id, type, bytes, job } = e.data;
+    try {
+      if (type === "init") { await Porism.load(bytes); self.postMessage({ id, ok: true }); return; }
+      self.postMessage({ id, ok: true, result: Porism.run(job) });
+    } catch (err) { self.postMessage({ id, ok: false, error: String((err && err.message) || err).slice(0, 300) }); }
+  };
+}
+</script>
+<script type="text/plain" id="porism-license">MIT License
+
+Copyright (c) 2026 Andrei Vasile Ciubara
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</script>
 <script type="text/plain" id="ag2-license">AlphaGeometry 2 DDAR engine files (parse.py, numericals.py, elimination.py, ddar.py)
 Copyright 2025 Google LLC. https://github.com/google-deepmind/alphageometry2
 
@@ -28399,6 +28886,221 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
   const AG = engineFacade("geo", "ag_runner");
   const ALG = engineFacade("alg", "alg_runner");
 
+  // ---------- porism: a second geometry prover (github.com/AndreiCiubara/porism, MIT) ----------
+  // It finds synthetic proofs DDAR misses (law of sines, Pythagoras, new points) in hundredths of a second. It runs in its
+  // own worker (src/worker/porism-worker.js) on porism/porism.wasm, 236 KB (90 KB compressed), only when a geometry problem is
+  // solved. Every proof is checked line by line there by code that doesn't know the prover's theorems; a proof that
+  // fails, a file that doesn't load or a search that takes too long leaves everything as it was without porism.
+  const PORISM = {
+    on: true, seconds: 2.5, attempts: 4000, hardMs: 9000, lateMs: 600, maxLines: 12, maxChars: 1000,      // of the proofs of one problem, in the prompts
+   
+    worker: null, ready: null, seq: 0, waiting: new Map(), log: [],
+    url() {
+      if (window.__PORISM_URL) return window.__PORISM_URL;
+      try { return /^https?:$/.test(location.protocol) ? new URL((/\/gemini\/[^/]*$/.test(location.pathname) ? "../" : "") + "porism/porism.wasm", location.href).href : ""; } catch (e) { return ""; }
+    },
+    stop(why) {
+      try { if (this.worker) this.worker.terminate(); } catch (e) {}
+      this.worker = null; this.ready = null;
+      const w = [...this.waiting.values()]; this.waiting.clear();
+      w.forEach((x) => { clearTimeout(x.timer); x.reject(new Error(why)); });
+    },
+    call(msg, ms, move) {
+      const id = ++this.seq;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => this.stop("took too long"), ms);
+        this.waiting.set(id, { resolve, reject, timer });
+        this.worker.postMessage(Object.assign({ id }, msg), move || []);
+      });
+    },
+    start() {
+      if (this.ready) return this.ready;
+      const p = (async () => {
+        const url = this.on && typeof WebAssembly === "object" && typeof BigInt === "function" ? this.url() : "";
+        if (!url) throw new Error("not available here");
+        const r = await fetch(url);
+        if (!r.ok) throw new Error("porism.wasm: " + r.status);
+        const bytes = await r.arrayBuffer();
+        this.worker = new Worker(URL.createObjectURL(new Blob([q("#porism-worker").textContent], { type: "text/javascript" })));
+        this.worker.onmessage = (e) => { const d = e.data || {}, w = this.waiting.get(d.id); if (!w) return; this.waiting.delete(d.id); clearTimeout(w.timer); if (d.ok) w.resolve(d.result); else w.reject(new Error(d.error)); };
+        this.worker.onerror = () => this.stop("the worker stopped");
+        await this.call({ type: "init", bytes }, 20000, [bytes]);
+      })();
+      this.ready = p;
+      p.catch(() => { this.ready = null; });
+      return p;
+    },
+    // one goal → { status, parts } or null; never throws
+    async prove(job) {
+      try { await this.start(); const r = await this.call({ type: "run", job }, this.hardMs); return (r && r.results && r.results[0]) || null; }
+      catch (e) { return { status: "unavailable", why: String((e && e.message) || e) }; }
+    }
+  };
+
+  // What the prover may use for this student. Without any limit: everything, the law of sines only when nothing simpler is
+  // found. A student who told us what they know: the law of sines only if it is on their list, or they are in grade 10 or
+  // higher and it isn't on the list of gaps ("thi vào lớp 10" is a grade-9 student). The pure-geometry option never gets it.
+  function porismLevel(ctx) {
+    if (noLimits(ctx)) return { sines: !ctx.pure, stewart: true };
+    const text = (x) => (typeof x === "string" ? x.normalize("NFC") : ""), [have, rest = ""] = text(ctx.profileText).split(/^Not yet learned/m);
+    const bg = text(ctx.bg), known = [bg, have, text(ctx.matsDigest), text(ctx.mats)].join("\n"), gaps = rest.split(/^Conventions:/m)[0];
+    const grade = (x) => {
+      const g = [...x.replace(/(?:vào|lên|tuyển sinh|thi|into|entering|for)\s+(?:lớp\s+|grade\s+)?10/gi, "").matchAll(/(?:lớp|khối|grade|year)\s*(\d{1,2})/gi)].map((m) => +m[1]);
+      return g.length ? Math.min(...g) : /THPT|trung học phổ thông|đại học|university/i.test(x) && !/vào THPT|tuyển sinh/i.test(x) ? 10 : 0;
+    };
+    const learnt = (re, from) => !re.test(gaps) && (re.test(known) || (from > 0 && (grade(bg) || grade(have.split("\n")[0])) >= from));
+    return { sines: !ctx.pure && learnt(/định l[íý]\s+(?:hàm\s+)?sin(?!\p{L})|law of sines|sine (?:rule|law)/iu, 10), stewart: learnt(/stewart/i, 0) };
+  }
+  const PORISM_SINES = new Set(["sines", "arcsine", "ceva"]);
+  const PORISM_STEWART = new Set(["stewart", "stewart-converse"]);
+
+  // Names of the prover's theorems, as a teacher says them.
+  const PORISM_NAMES = {
+    line: ["qua một điểm chỉ có một đường thẳng song song (tiên đề Euclid)", "parallels through one point"],
+    circle: ["góc nội tiếp", "inscribed angles"],
+    isosceles: ["tam giác cân", "isosceles triangle"], "base-angles": ["hai góc đáy bằng nhau", "equal base angles"],
+    centre: ["góc ở tâm và góc nội tiếp", "central and inscribed angles"], "on-circle": ["góc ở tâm, phần đảo", "central angle, converse"],
+    "perpendicular-bisector": ["đường trung trực", "perpendicular bisector"], median: ["trung tuyến ứng với cạnh huyền", "median to the hypotenuse"],
+    AA: ["đồng dạng g.g", "similar, AA"], SAS: ["đồng dạng c.g.c", "similar, SAS"], SSS: ["đồng dạng c.c.c", "similar, SSS"],
+    bisector: ["tính chất đường phân giác", "angle bisector theorem"], "bisector-converse": ["tính chất đường phân giác, phần đảo", "angle bisector theorem, converse"],
+    split: ["tỉ số trên một đường thẳng", "ratios on a line"], thales: ["định lí Thalès", "Thales"], "thales-converse": ["định lí Thalès đảo", "Thales, converse"],
+    between: ["cộng đoạn thẳng", "a point between two others"], straight: ["ba điểm thẳng hàng vì AB + BC = AC", "equality in the triangle inequality"],
+    scale: ["tỉ số đã biết", "a known ratio"], pythagoras: ["định lí Pythagore (hai lần)", "Pythagoras, twice"],
+    "pythagoras-converse": ["hiệu bình phương bằng nhau thì vuông góc", "equal differences of squares: perpendicular"],
+    "median-length": ["công thức độ dài đường trung tuyến", "length of a median"],
+    stewart: ["định lí Stewart", "Stewart's theorem"], "stewart-converse": ["định lí Stewart, phần đảo", "Stewart's theorem, converse"],
+    power: ["phương tích của một điểm", "power of a point"], "power-converse": ["phương tích, phần đảo", "power of a point, converse"],
+    sines: ["định lí sin trong các tam giác liên tiếp", "law of sines around a chain of triangles"], arcsine: ["hai góc có sin bằng nhau", "equal sines, equal angles"],
+    "same-point": ["hai đường cắt nhau tại một điểm duy nhất ở đây", "two curves meet only once here"], ceva: ["định lí Ceva dạng sin", "Ceva, sine form"]
+  };
+
+  // A claim of the proof in words: "AB ⊥ CD", "∡BAC = ∡BDC" (angles between lines), "AB·CD = AC·BD", "AB² − AC² = …"
+  const pName = (s) => s[0].toUpperCase() + s.slice(1);
+  function porismClaim(r, vi) {
+    const seg = (t) => [pName(t[1]), pName(t[2])].sort().join("");
+    const two = r.terms.filter((t) => t.length === 3), k = r.terms.filter((t) => t.length === 2);
+    const plus = two.filter((t) => t[0] > 0).flatMap((t) => Array(r.sys === "dir" ? t[0] : 1).fill(t)), minus = two.filter((t) => t[0] < 0).flatMap((t) => Array(r.sys === "dir" ? -t[0] : 1).fill(t));
+    if (r.sys === "dir") {
+      const deg = ((-k.reduce((s, t) => s + t[0], 0) % 180) + 180) % 180;      // plus − minus = deg
+      const shared = (a, b) => [a[1], a[2]].filter((x) => x === b[1] || x === b[2]);
+      const ang = (m, p) => { const v = shared(m, p); const o = (t) => pName(t[1] === v[0] ? t[2] : t[1]); return v.length === 1 ? "∡" + o(m) + pName(v[0]) + o(p) : "∡(" + seg(m) + "," + seg(p) + ")"; };
+      if (plus.length === 1 && minus.length === 1) {
+        const [p, m] = [plus[0], minus[0]];
+        if (deg === 0) return shared(p, m).length ? [...new Set([p[1], p[2], m[1], m[2]])].map(pName).sort().join(", ") + (vi ? " thẳng hàng" : " collinear") : seg(p) + " ∥ " + seg(m);
+        return deg === 90 ? seg(p) + " ⊥ " + seg(m) : ang(m, p) + " = " + deg + "°";
+      }
+      if (plus.length === 2 && minus.length === 2) {
+        // AB, CD against AC, BD: four points on a circle
+        const apart = (x, y) => !shared(x, y).length, all = new Set(two.flatMap((t) => [t[1], t[2]]));
+        if (!deg && all.size === 4 && apart(plus[0], plus[1]) && apart(minus[0], minus[1])) return [...all].map(pName).sort().join(", ") + (vi ? " cùng thuộc một đường tròn" : " concyclic");
+        const score = (x, y) => Math.min(1, shared(x, y).length);
+        const a = score(minus[0], plus[0]) + score(plus[1], minus[1]), b = score(minus[0], plus[1]) + score(plus[0], minus[1]);
+        const [x, y] = a >= b ? [0, 1] : [1, 0];
+        return ang(minus[0], plus[x]) + " = " + ang(plus[y], minus[1]) + (deg ? " + " + deg + "°" : "");
+      }
+      const sum = (l) => l.map((t) => "(" + seg(t) + ")").join(" + ");
+      return sum(plus) + " = " + sum(minus) + (deg ? " + " + deg + "°" : "") + (vi ? " (góc định hướng)" : " (directions)");
+    }
+    const sup = (c) => (c === 1 ? "" : c === 2 ? "²" : c === 3 ? "³" : "^" + c);
+    if (r.sys === "log") {
+      const half = two.every((t) => Math.abs(t[0]) === 2);          // AB² : CD² = 2 : 1, said as AB = √2·CD
+      let n = 1, d = 1;
+      k.forEach(([c, p]) => { if (c > 0) n *= p ** c; else d *= p ** -c; });
+      const num = (v) => (v === 1 ? [] : half ? [Number.isInteger(Math.sqrt(v)) ? String(Math.sqrt(v)) : "√" + v] : [String(v)]);
+      const side = (l, v) => num(v).concat(l.map((t) => seg(t) + sup(half ? 1 : Math.abs(t[0])))).join("·") || "1";
+      return side(plus, n) + " = " + side(minus, d);
+    }
+    if (r.sys === "sqr" && two.length === 2 && two.every((t) => Number.isInteger(Math.sqrt(Math.abs(t[0]))))) return porismClaim({ sys: "len", terms: two.map((t) => [Math.sign(t[0]) * Math.sqrt(Math.abs(t[0])), t[1], t[2]]) }, vi);
+    const mark = r.sys === "sqr" ? "²" : "", term = (t) => (Math.abs(t[0]) === 1 ? "" : Math.abs(t[0])) + seg(t) + mark;
+    if (mark && plus.length === 2 && minus.length === 2 && two.every((t) => Math.abs(t[0]) === 1)) return term(plus[0]) + " − " + term(minus[0]) + " = " + term(minus[1]) + " − " + term(plus[1]);
+    return (plus.map(term).join(" + ") || "0") + " = " + (minus.map(term).join(" + ") || "0");
+  }
+  function porismPoint(clause, vi) {        // "x1 = on_line x1 a b, on_circum x1 c d e" → X1 = AB ∩ (CDE)
+    const [x, rest] = clause.split("=").map((s) => s.trim());
+    const calls = rest.split(",").map((c) => { const [f, ...a] = c.trim().split(/\s+/); return [f, a.map(pName)]; });
+    const W = (a, b) => (vi ? a : b);
+    const one = {
+      foot: (a) => W("chân đường vuông góc từ ", "foot from ") + a[1] + W(" xuống ", " to ") + a[2] + a[3], midpoint: (a) => W("trung điểm ", "midpoint of ") + a[1] + a[2],
+      circle: (a) => W("tâm đường tròn (", "centre of circle (") + a.slice(1).join("") + ")", reflect: (a) => W("đối xứng của ", "reflection of ") + a[1] + W(" qua đường thẳng ", " in line ") + a[2] + a[3],
+      mirror: (a) => W("đối xứng của ", "reflection of ") + a[1] + W(" qua điểm ", " in point ") + a[2], parallelogram: (a) => W("đỉnh thứ tư của hình bình hành ", "fourth vertex of parallelogram ") + a.join(""),
+      incenter: (a) => W("giao các phân giác của tam giác ", "meeting point of bisectors of triangle ") + a.slice(1).join("")
+    };
+    const curve = {
+      on_line: (a) => a[1] + a[2], on_circum: (a) => "(" + a.slice(1).join("") + ")", on_circle: (a) => W("đường tròn tâm ", "circle centre ") + a[1] + W(" qua ", " through ") + a[2],
+      on_pline: (a) => W("đường qua ", "line through ") + a[1] + " ∥ " + a[2] + a[3], on_tline: (a) => W("đường qua ", "line through ") + a[1] + " ⊥ " + a[2] + a[3], on_bline: (a) => W("trung trực của ", "perpendicular bisector of ") + a[1] + a[2]
+    };
+    return pName(x) + " = " + (one[calls[0][0]] ? one[calls[0][0]](calls[0][1]) : calls.map(([f, a]) => (curve[f] ? curve[f](a) : f + " " + a.join(" "))).join(" ∩ "));
+  }
+
+  // A checked proof → { points, lines, total, short, theorems }: one line per use of a theorem, the givens left out. A
+  // long proof keeps the lines that say something about the figure (not the ratios and angles in between).
+  function porismText(part, vi, room) {
+    const steps = part.proof.steps, groups = [], of = [], byKey = new Map(), L = vi ? 0 : 1;
+    // the engine's Stewart covers easier things: a multiple of a length, and the length of a median
+    const ruleOf = (s) => {
+      if (s.rule !== "stewart") return s.rule;
+      const c = s.claim.terms.map((t) => Math.abs(t[0])).sort().join();
+      return c.split(",").length === 2 ? "scale" : c === "1,2,2,4" ? "median-length" : "stewart";
+    };
+    steps.forEach((s, i) => {
+      if (s.rule === "given") { of[i] = 0; return; }
+      const key = s.rule + JSON.stringify(s.points) + JSON.stringify(s.premises);
+      let g = byKey.get(key);
+      if (!g) { g = { rule: ruleOf(s), says: [], from: new Set(), n: groups.length + 1, tri: /^(AA|SAS|SSS)$/.test(s.rule) ? s.points : null, plain: false }; groups.push(g); byKey.set(key, g); }
+      of[i] = g.n;
+      const t = porismClaim(s.claim, vi);
+      if (!g.says.includes(t)) g.says.push(t);
+      if (/thẳng hàng|collinear|đường tròn|concyclic|⊥|∥/.test(t) || /^[A-Z]\w*[A-Z]\w* = [A-Z]\w*[A-Z]\w*$/.test(t) || g.tri) g.plain = true;
+      s.premises.forEach((p) => p.from.forEach(([j]) => { if (of[j] && of[j] !== g.n) g.from.add(of[j]); }));
+    });
+    const name = (r) => (PORISM_NAMES[r] || [r, r])[L];
+    const line = (g) => g.n + ". " + (g.tri ? "△" + g.tri.slice(0, 3).map(pName).join("") + " ∽ △" + g.tri.slice(3, 6).map(pName).join("") + ": " : "") + g.says.join("; ") + " [" + name(g.rule) + (g.from.size ? "; " + [...g.from].sort((a, b) => a - b).join(", ") : "") + "]";
+    let lines = groups.map(line), short = false;
+    const size = () => lines.join("\n").length;
+    room = room || 700;
+    if (lines.length > PORISM.maxLines || size() > room) {
+      short = true;
+      lines = groups.filter((g) => g.plain && g.rule !== "line").map((g) => line(g).replace(/;( \d+,?)+\]$/, "]"));
+      while (lines.length > PORISM.maxLines || (lines.length > 3 && size() > room)) lines.shift();     // the first ones are the easy ones
+    }
+    return { points: part.auxiliary.map((a) => porismPoint(a, vi)), lines, short, total: groups.length, theorems: [...new Set(groups.map((g) => g.rule))] };
+  }
+
+  /** The goals DDAR left without a synthetic proof, one after the other. Resolves when all are done; `settle(g)` is told
+   *  about each proof. goals: of R.ag; ex: the answer of exact_check.py (its figures). */
+  async function porismStage(R, form, goals, ex, coords, settle) {
+    const room = Math.max(350, Math.min(700, Math.round(PORISM.maxChars / goals.length)));
+    const level = porismLevel(R.ctx), vi = /vietnam/i.test(R.ctx.lang || "");
+    const tries = [{ use: 2, attempts: 0 }].concat(level.sines ? [{ use: 3, attempts: 0 }] : [], { use: 2, attempts: 256, seconds: 0.8 }, level.sines ? { use: 3, attempts: PORISM.attempts, seconds: PORISM.seconds } : { use: 2, attempts: PORISM.attempts, seconds: PORISM.seconds });
+    for (const g of goals) {
+      const deg = g.value_deg || (g.exact && g.exact.value_deg) || null;      // an angle to find: the value the exact check measured
+      const ang = /^acompute\b/.test(g.pred) ? (deg ? g.pred.replace("acompute", "aconst") + " " + deg : "") : g.pred;
+      if (!ang) continue;
+      const r = await PORISM.prove({ points: form.points, facts: form.facts, goals: [ang], figures: ex && ex.figures, coords, tries: tries.map((t) => Object.assign({ seconds: 1 }, t)) });
+      if (!r || r.status === "unavailable") { PORISM.log.push({ goal: g.pred, status: "unavailable", why: r && r.why }); return; }
+      // a proof the checker refused is dropped here, and noted
+      PORISM.log.push({ goal: g.pred, status: r.status, why: r.why, seconds: r.seconds, check: r.check_seconds });
+      g.porism = { status: r.status, seconds: Math.round(1000 * ((r.seconds || 0) + (r.check_seconds || 0))) / 1000, why: r.status === "rejected" ? String(r.why || "").slice(0, 120) : undefined };
+      if (r.status !== "proved") continue;
+      const texts = r.parts.map((p) => porismText(p, vi, Math.round(room / r.parts.length))), rules = [...new Set(texts.flatMap((t) => t.theorems))];
+      g.porism.parts = texts.map(({ points, lines, short, total }) => ({ points, lines, short, total }));
+      // outside what the student has learnt: the proof counts, its steps stay out of the prompts
+      if ((!level.stewart && rules.some((x) => PORISM_STEWART.has(x))) || (!level.sines && rules.some((x) => PORISM_SINES.has(x)))) g.porism.beyond = true;
+      if (deg && /^acompute\b/.test(g.pred)) g.value_deg = deg;
+      settle(g);
+    }
+  }
+  // The proof for the prompts. Private facts, like the lemmas: the solution must still be a human proof.
+  function porismPrompt(g) {
+    const P = g.porism, out = [];
+    if (P.beyond) return out;
+    (P.parts || []).forEach((p, i) => {
+      if (p.points.length) out.push("  New points: " + p.points.join("; ") + ".");
+      out.push("  " + (p.short ? "Key facts of a " + p.total + "-step proof" : "Proof") + (P.parts.length > 1 ? " (" + (i + 1) + " of " + P.parts.length + ")" : "") + ":");
+      p.lines.forEach((l) => out.push("  " + l));
+    });
+    return out;
+  }
   // ---------- PDF of the write-up ----------
   const PDF_LIBS = [
     "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
@@ -32045,6 +32747,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     runStage(R, "geometry");
     runStatus(R, "Translating the problem for AlphaGeometry 2 and loading its engine in your browser…");
     AG.start();
+    if (PORISM.on) PORISM.start().catch(() => {});
     // the coordinate prover (algebra engine) loads now too, while Claude translates: on a first visit both share one
     // worker, and loading it later, between slices of the auxiliary-point search, would take far longer
     ALG.start();
@@ -32105,7 +32808,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     const refuted = (g) => !!(g.exactFalse && g.exact && g.exact.exact);
     const wantSynth = (g) => !refuted(g) && (R.pure ? !synthetic(g) : g.status !== "proven");
     runStatus(R, "Checking every part exactly at random figures…");
-    const ex = await AG.run(Object.assign(base(), { mode: "exact", goals: goals.map((g) => g.pred) }), 60000).catch(() => null);
+    const ex = await AG.run(Object.assign(base(), { mode: "exact", goals: goals.map((g) => g.pred), figures: PORISM.on }), 60000).catch(() => null);
     if (signal.aborted) throw { code: "cancelled" };
     if (ex && ex.status === "done") {
       R.ag.exact = { exact: !!ex.exact, why: ex.why_not_exact || "", rigid: ex.rigid || [], seconds: ex.seconds };
@@ -32122,9 +32825,25 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       refresh();
     }
     runStatus(R, "Looking for the lemmas that hold in the figure…");
-    const mined = await AG.run(Object.assign(base(), { mode: "mine", goals: goals.map((g) => g.pred), seconds: 3, closure_seconds: R.quick ? 4 : 8, max_lemmas: 14, max_aux: 6 }), 90000).catch(() => null);
+    const mineP = AG.run(Object.assign(base(), { mode: "mine", goals: goals.map((g) => g.pred), seconds: 3, closure_seconds: R.quick ? 4 : 8, max_lemmas: 14, max_aux: 6 }), 90000).catch(() => null).then((mined) => {
+      if (mined && mined.status === "done" && !signal.aborted) { R.ag.lemmas = mined.lemmas || []; R.ag.mineAux = mined.aux || []; R.ag.lemmaSeconds = mined.seconds; }
+    });
+    // 1c) porism (07b-porism.js), at the same time as the mining, for the goals DDAR left without a synthetic proof. Its
+    //     proof was checked line by line against our givens and our figures; a goal the exact check calls false is never
+    //     asked. All proved: no need to wait for the lemmas. Nothing found: at most lateMs later than without it.
+    const ask = PORISM.on ? goals.filter((g) => !synthetic(g) && !g.exactFalse) : [];
+    let porismDone = !ask.length;
+    if (ask.length) {
+      const P = porismStage(R, form, ask, ex && ex.status === "done" ? ex : null, check.coords, (g) => {
+        if (signal.aborted || g.exactFalse) return;
+        g.status = "proven"; g.method = "porism"; refresh();
+      }).catch(() => {}).then(() => { porismDone = true; });
+      const late = mineP.then(() => new Promise((res) => setTimeout(res, ask.some(wantSynth) ? PORISM.hardMs : PORISM.lateMs)));
+      await Promise.race([P, late]);
+      if (signal.aborted) throw { code: "cancelled" };
+    }
+    if (!(ask.length && porismDone && ask.every((g) => g.method === "porism"))) await mineP;
     if (signal.aborted) throw { code: "cancelled" };
-    if (mined && mined.status === "done") { R.ag.lemmas = mined.lemmas || []; R.ag.mineAux = mined.aux || []; R.ag.lemmaSeconds = mined.seconds; }
     // After an auxiliary point is found for one goal, re-check the others with it (it often helps them too).
     const recheck = async () => {
       const open = goals.filter(wantSynth);
@@ -32269,11 +32988,13 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       if (g.status === "proven" && g.value_deg) lines.push(head + "the engine CERTIFIED the directed angle = " + g.value_deg + "° (mod 180°); your answer must match it (the undirected angle is that value or 180° minus it; decide from the figure).");
       else if (g.status === "proven" && g.method === "coords") lines.push(head + "PROVEN TRUE by an exact coordinate computation (no synthetic proof found by the engine). Write a synthetic proof the student can follow; coordinates are a last resort.");
       else if (g.status === "proven" && g.method === "exact") lines.push(head + "CERTAINLY TRUE: the figure was rebuilt at random positions in exact arithmetic and the statement held every time (no synthetic proof found by the engine yet). Write a synthetic proof the student can follow; the lemmas below are the stepping stones.");
+      else if (g.status === "proven" && g.method === "porism") lines.push(head + "PROVEN synthetically, every step checked" + (g.porism && g.porism.beyond ? ", with a theorem outside what the student has learnt: find another way." : "."));
       else if (g.status === "proven" && g.method === "chain") lines.push(head + "PROVEN synthetically by the engine through the lemmas listed under 'Synthetic route'.");
       else if (g.status === "proven") lines.push(head + "PROVEN" + (g.aux && g.aux.length ? " with the auxiliary point(s) " + g.aux.map((a) => a.points.join(", ")).join("; ") : " from the givens alone") + (g.theorem ? "; this is " + g.theorem.name + " (points " + g.theorem.points.join(", ") + "): a well-known theorem the solution may cite" : "") + ".");
       else if (g.verified) lines.push(head + "TRUE: confirmed at random figures to 22+ digits (no symbolic proof yet). Prove it with care.");
       else if (g.exactFalse) lines.push(head + "FALSE in general figures of this construction (it held only in the drawn one): the translation or the statement is suspect; check the problem's hypotheses carefully.");
       else lines.push(head + "NOT PROVEN by the engine within its search (this does not make it false; prove it with extra care).");
+      if (g.method === "porism") lines.push(...porismPrompt(g));
       if (g.chain && (g.chain.steps || []).length) {
         lines.push("  Synthetic route for part " + (g.part || "?") + (g.chain.status === "synthetic" ? " (every step checked by the deduction engine)" : " (the goal follows from these lemmas by the deduction engine; steps marked OPEN still need your own proof)") + ":");
         g.chain.steps.forEach((st, i) => lines.push("   " + (i + 1) + ". " + st.text + " (" + st.lemma + ") — " + (st.by === "ddar" ? "follows from the givens and the steps before" : st.by === "aux" ? "follows with the auxiliary point " + ((st.aux && st.aux.why) || (st.aux && st.aux.construction) || "") : "OPEN: true (checked exactly) but not derived by the engine")));
@@ -32281,11 +33002,15 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       }
     });
     if ((ag.theorems || []).length) lines.push("Named theorems the deduction engine used here (premises proven from the givens): " + ag.theorems.map((t) => t.name + " (" + t.points.join(", ") + (t.fact ? ": " + t.fact : "") + ")").join("; ") + ".");
-    if ((ag.lemmas || []).length) {
+    const shown = (g) => g.method === "porism" && !(g.porism || {}).beyond;
+    if (goals.some(shown)) lines.push("(Checked proofs are private: the solution must stand on its own; write ordinary angles for ∡, the angle between two lines, and take a shorter human argument when there is one.)");
+    // with a checked proof for everything DDAR left open, the list of lemmas would only add tokens
+    const routed = goals.some(shown) && goals.every((g) => shown(g) || (g.status === "proven" && !g.method));
+    if (!routed && (ag.lemmas || []).length) {
       lines.push("LEMMAS THAT HOLD IN THIS FIGURE (found by testing every relation among the points at random exact figures; all are TRUE, none follows directly from the givens by the deduction engine; private stepping stones for you, never mention how they were found; a lemma you use still needs its own proof in the solution):");
       ag.lemmas.slice(0, 12).forEach((l) => lines.push("- " + l.text + (l.pred ? " (" + l.pred + ")" : "")));
     }
-    if ((ag.mineAux || []).length) {
+    if (!routed && (ag.mineAux || []).length) {
       lines.push("Auxiliary points that create the most coincidences in this figure (may unlock the lemmas): " + ag.mineAux.slice(0, 3).map((a) => a.why + (a.relations && a.relations.length ? " [" + a.relations.slice(0, 3).join("; ") + "]" : "")).join(" · ") + ".");
     }
     (ag.aux || []).forEach((a) => lines.push("Auxiliary " + a.points.join(", ") + ": " + a.facts + (a.why ? " — " + a.why : "") + (a.forPart ? " (found for part " + a.forPart + ")" : "")));
@@ -32791,7 +33516,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         li.innerHTML = '<span class="badge"></span> <span class="md"></span>';
         li.querySelector(".badge").className = "badge " + (ok ? "ok" : "bad");
         li.querySelector(".badge").className = "badge " + (ok ? "ok" : g.verified ? "" : "bad");
-        li.querySelector(".badge").textContent = ok ? (g.value_deg ? "Angle = " + g.value_deg + "°" : g.method === "coords" ? "Proved (coordinates)" : g.method === "exact" ? "True (exact check)" : g.method === "chain" ? "Proved (lemmas)" : g.aux && g.aux.length ? "Proved (aux)" : "Proved") : g.verified ? "True (30-digit check)" : "Not proved";
+        li.querySelector(".badge").textContent = ok ? (g.value_deg ? "Angle = " + g.value_deg + "°" : g.method === "coords" ? "Proved (coordinates)" : g.method === "exact" ? "True (exact check)" : g.method === "chain" ? "Proved (lemmas)" : g.method === "porism" ? "Proved (porism)" : g.aux && g.aux.length ? "Proved (aux)" : "Proved") : g.verified ? "True (30-digit check)" : "Not proved";
         setMD(li.querySelector(".md"), (g.part ? "**" + g.part + ")** " : "") + (g.say || "") + " `" + g.pred + "`", true);
         ul.appendChild(li);
       });
@@ -32806,6 +33531,20 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     }
     if ((ag.goals || []).some((g) => g.method === "coords")) say("Where AlphaGeometry 2 found no synthetic proof, the algebra engine proved the statement exactly with symbolic coordinates (marked “Proved (coordinates)”). The written solution still gives a proof by reasoning.");
     if ((ag.goals || []).some((g) => g.method === "exact")) say("“True (exact check)”: the figure was rebuilt at random positions in exact arithmetic (integers modulo a large prime) and the statement held every time; a false statement would pass with probability below 10⁻³⁰. No synthetic proof was found by the engine; the written solution gives one.");
+    (ag.goals || []).filter((g) => g.method === "porism" && g.porism && (g.porism.parts || []).length).forEach((g) => {
+      const vi = uiVi(), d = document.createElement("details");
+      d.className = "geo-claims";
+      d.innerHTML = "<summary></summary><p class=\"footnote\"></p>";
+      d.querySelector("summary").textContent = (vi ? "Chứng minh do porism tìm ra" : "Proof found by porism") + (g.part ? (vi ? ", câu " : ", part ") + g.part : "");
+      d.querySelector("p").textContent = vi ? "porism là một chương trình chứng minh hình học khác, chạy ngay trong trình duyệt. Từng dòng đã được kiểm tra riêng trên các hình ngẫu nhiên. ∡ là góc giữa hai đường thẳng (tính theo modulo 180°)."
+        : "porism is a second geometry prover that runs in your browser. Every line was checked on its own on random figures. ∡ is the angle between two lines (modulo 180°).";
+      g.porism.parts.forEach((p) => {
+        const ul = document.createElement("ul");
+        (p.points || []).concat(p.short ? [vi ? "Các ý chính của một chứng minh " + p.total + " bước:" : "The key facts of a proof of " + p.total + " steps:"] : [], p.lines || []).forEach((t) => { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+        d.appendChild(ul);
+      });
+      body.appendChild(d);
+    });
     if ((ag.goals || []).some((g) => g.exactFalse)) say("A part marked “Not proved” failed at random figures of this construction: it held only in the drawn figure, so the translation (or the statement) is suspect.");
     if ((ag.lemmas || []).length) {
       const box = document.createElement("div");
@@ -32822,8 +33561,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     if ((ag.goals || []).some((g) => g.verified && g.status !== "proven")) say("“True (30-digit check)”: the statement holds at random figures to more than 22 digits, which makes it almost certainly true, but no proof was found.");
     if (ag.timeLimited) say("The figure is large, so the engine stopped at its time limit. Parts marked “Not proved” may still be true; the written proof covers them.");
     if (ag.status === "partial") say("The engine proved the parts marked above. The solution builds on them and proves the rest by hand.");
-    if (ag.status === "proven" && ag.goals && ag.goals.length > 1) say("The engine proved every part it could express" + ((ag.aux || []).length ? ", using the auxiliary points below where needed." : " from the givens alone."));
-    else if (ag.status === "proven") say(ag.value_deg ? "The engine certified the angle **" + ag.value_deg + "°** (measured between lines, so it may be written as 180° minus this)." : ag.aux.length ? "The givens alone weren't enough. With the auxiliary points below, the engine proved the statement. The solution below is built around them." : "The engine proved the statement from the givens alone." + (ag.seconds != null ? " (" + ag.seconds + " s)" : ""));
+    if (ag.status === "proven" && ag.goals && ag.goals.length > 1) say("The engine proved every part it could express" + ((ag.aux || []).length ? ", using the auxiliary points below where needed." : (ag.goals || []).some((g) => g.method === "porism") ? "." : " from the givens alone."));
+    else if (ag.status === "proven") say(ag.value_deg ? "The engine certified the angle **" + ag.value_deg + "°** (measured between lines, so it may be written as 180° minus this)." : (ag.goals || []).some((g) => g.method === "porism") ? "The engine proved the statement (porism, below)." : ag.aux.length ? "The givens alone weren't enough. With the auxiliary points below, the engine proved the statement. The solution below is built around them." : "The engine proved the statement from the givens alone." + (ag.seconds != null ? " (" + ag.seconds + " s)" : ""));
     if (ag.status === "not_proven") say("The engine couldn't finish the proof" + (ag.auto ? ", even after trying " + ag.auto.tried + " standard auxiliary points" : "") + (R.quick ? "" : (ag.auto ? " and" : ", even after") + " " + BRAND + "'s proposals") + ". That doesn't make the statement false; the solution was checked in the usual way.");
     (ag.aux || []).forEach((a, i) => {
       const d = document.createElement("div");
@@ -34948,7 +35687,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     setModel: "Mô hình",
     setLang: "Ngôn ngữ lời giải",
     setUseAG: "Dùng máy chứng minh toán học",
-    setUseAGDesc: "Máy suy luận hình học AlphaGeometry 2 cố gắng chứng minh các bài toán hình học: nhận biết các định lý quen thuộc theo tên (đường thẳng Simson, Miquel, đường tròn chín điểm, đường thẳng Euler, Ceva, Menelaus, …), thử thêm điểm phụ theo thứ tự học được từ dữ liệu huấn luyện rồi đến các gợi ý của " + BRAND + ", đồng thời kiểm tra các bước chính trong lời giải. Những bài không biểu diễn được bằng hình học thuần (độ dài số, diện tích, lượng giác, bất đẳng thức, quỹ tích) và các bài “chứng minh … ≥ …” sẽ chuyển sang máy đại số (SymPy) để chứng minh bất đẳng thức — kể cả bài có căn bậc hai, căn bậc ba — bằng thư viện 134 bổ đề đã kiểm chứng (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), và kiểm tra từng bước bất đẳng thức trong lời giải, đưa ra phản ví dụ nếu có bước sai. Bất đẳng thức đối xứng ba biến có căn có thể được chứng minh bằng phương pháp SOS (tổng bình phương) với chứng chỉ chính xác. Những bài đã giải được trước đây (cùng các bổ đề trong lời giải) được nhận ra nhờ kho lời giải đã kiểm chứng, và được kiểm tra lại trước khi dùng. Cả hai đều chạy ngay trong trình duyệt; lần dùng đầu tải khoảng 10–20 MB.",
+    porismCredit: "Những điều máy AlphaGeometry 2 chưa chứng minh được còn được chuyển cho porism, chương trình chứng minh hình học của Andrei Vasile Ciubara (giấy phép MIT), cũng chạy trong trình duyệt của bạn; mỗi chứng minh nó tìm được đều được kiểm tra từng dòng rồi mới tính.",
+    setUseAGDesc: "Máy suy luận hình học AlphaGeometry 2 cố gắng chứng minh các bài toán hình học: nhận biết các định lý quen thuộc theo tên (đường thẳng Simson, Miquel, đường tròn chín điểm, đường thẳng Euler, Ceva, Menelaus, …), thử thêm điểm phụ theo thứ tự học được từ dữ liệu huấn luyện rồi đến các gợi ý của " + BRAND + "; chỗ nào máy chưa chứng minh được thì porism, một máy chứng minh thứ hai, tìm tiếp; đồng thời kiểm tra các bước chính trong lời giải. Những bài không biểu diễn được bằng hình học thuần (độ dài số, diện tích, lượng giác, bất đẳng thức, quỹ tích) và các bài “chứng minh … ≥ …” sẽ chuyển sang máy đại số (SymPy) để chứng minh bất đẳng thức — kể cả bài có căn bậc hai, căn bậc ba — bằng thư viện 134 bổ đề đã kiểm chứng (AM-GM, Cauchy–Schwarz, Hölder, Schur, …), và kiểm tra từng bước bất đẳng thức trong lời giải, đưa ra phản ví dụ nếu có bước sai. Bất đẳng thức đối xứng ba biến có căn có thể được chứng minh bằng phương pháp SOS (tổng bình phương) với chứng chỉ chính xác. Những bài đã giải được trước đây (cùng các bổ đề trong lời giải) được nhận ra nhờ kho lời giải đã kiểm chứng, và được kiểm tra lại trước khi dùng. Cả hai đều chạy ngay trong trình duyệt; lần dùng đầu tải khoảng 10–20 MB.",
     setRoutine: "Máy tự giải bài dạng quen thuộc",
     setRoutineDesc: "Phương trình bậc hai, trùng phương, hệ thức Vi-ét, tìm tham số m…: máy trong trình duyệt tự giải theo mẫu đáp án và kiểm lại, không tốn lượt gọi " + BRAND + ". Dùng ở chế độ Nhanh, và ở chế độ Bình thường với kiểu đáp án thi vào lớp 10, khi ô “Những gì bạn đã học” để trống hoặc chỉ ghi lớp 9 trở lên. Bài có điều kiện lạ vẫn do " + BRAND + " giải. Tắt: mọi bài đều do " + BRAND + " giải.",
     setUseWeb: "Tìm kiếm trên web",

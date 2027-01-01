@@ -116,16 +116,21 @@ try { if (localStorage.getItem("mpt-auto-path") === null && !window.__DEFER_PATH
   const user = { id: async () => "u1", can: async () => true };
 
   window.__workerInit = null;
+  // porism's own worker (07b-porism.js) runs for real, with the wasm file from server2.py; scenario porism: false = without it
+  const RealWorker = window.Worker, usePorism = !(window.__SCENARIO && window.__SCENARIO.porism === false);
+  window.__PORISM_URL = usePorism ? "http://127.0.0.1:8766/porism.wasm" : "http://127.0.0.1:8766/none";
   class FakeWorker {
-    constructor() {}
-    postMessage(msg) {
+    constructor(url) { this.url = url; }
+    postMessage(msg, move) {
+      if (msg.type === "init" && msg.bytes) { this.real = new RealWorker(this.url); this.real.onmessage = (e) => { if (e.data && e.data.result) (window.__porism = window.__porism || []).push(e.data.result); this.onmessage(e); }; this.real.onerror = (e) => this.onerror && this.onerror(e); }
+      if (this.real) { this.real.postMessage(msg, move || []); return; }
       if (msg.type !== "init") (window.__posted = window.__posted || []).push([msg.job.mode || "", Date.now()]);
       if (msg.type === "init") { window.__workerInit = Object.fromEntries(Object.entries(msg.files).map(([k, v]) => [k, v.length])); setTimeout(() => this.onmessage({ data: { id: msg.id, ok: true } }), 30); return; }
       fetch("http://127.0.0.1:8766/" + (msg.module ? (msg.module === "alg_runner" ? "alg" : "ag") : ("params" in msg.job || "model" in msg.job || msg.job.mode === "bash" || msg.job.mode === "solve" || msg.job.mode === "routine") ? "alg" : "ag"), { method: "POST", body: JSON.stringify(msg.job) })
         .then((r) => r.json()).then((res) => { (window.__jobs = window.__jobs || []).push([msg.job.mode || msg.job.kind || "prove", res.status, res]); this.onmessage({ data: { id: msg.id, ok: true, result: res } }); })
         .catch((e) => this.onmessage({ data: { id: msg.id, ok: false, error: String(e) } }));
     }
-    terminate() {}
+    terminate() { if (this.real) this.real.terminate(); }
   }
   if (!window.__REAL_WORKER) window.Worker = FakeWorker;
   // web search (2.9.0): only when the scenario has web: {routes: [[needle in the queries/objective, payload]], fallback}
