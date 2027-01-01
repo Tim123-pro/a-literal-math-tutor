@@ -31,8 +31,10 @@
       this.bank = new Map((Array.isArray(list) ? list : []).map((b) => [b.id, b]));
       return this.bank;
     },
-    textOf(b, v, vi) { return String(vi ? b.vi : b.en).replace(/@(\d)/g, (m, i) => b.v[v][+i]); },
-    answerOf(b, v) { const r = b.v[v]; return r[r.length - 1]; },
+    // Versions: b.v (this test), then b.x (only the mistake loop, 24b)
+    ver(b, v) { return v < b.v.length ? b.v[v] : (b.x || [])[v - b.v.length]; },
+    textOf(b, v, vi) { const r = this.ver(b, v); return String(vi ? b.vi : b.en).replace(/@(\d)/g, (m, i) => r[+i]); },
+    answerOf(b, v) { const r = this.ver(b, v); return r[r.length - 1]; },
 
     // ---- reading an answer: one number is ± a, a/b, a,b, "1 1/2", a√b, a√b/c (with or without π); never an unfinished calculation ----
     _tidy(s) {
@@ -335,6 +337,7 @@
         res = { at, grade: c.grade, goal: c.goal, asked: c.answers, known: Object.keys(o.known), weak: Object.keys(o.weak) };
         Learner.setPlacement({ at, grade: c.grade, goal: c.goal, asked: c.answers.length, known: o.known, weak: o.weak });
         this.results = [res].concat(this.results).slice(0, 10);
+        try { if (typeof FixLoop !== "undefined") FixLoop.fromPlacement(res, at); } catch (e) {}
       }
       this.cur = null; this.belief = null; this.draft = ""; this.msg = "";
       this.save();
@@ -468,12 +471,15 @@
       const vi = uiVi(), b = this.bank.get(c.next.q), g = this.check(b, c.next.v, this.draft);
       if (g.r === "right" || g.r === "wrong") { this._record(g.r, this.draft); return; }
       // Not counted: the student writes it again
-      this.msg = g.r === "exact" ? (vi ? "Hãy viết giá trị đúng (phân số hoặc căn), không làm tròn." : "Please write the exact value (a fraction or a root), not a rounded one.")
+      this.msg = this._unread(g, b, vi);
+      this.refresh(); this._focus();
+    },
+    _unread(g, b, vi) {
+      return g.r === "exact" ? (vi ? "Hãy viết giá trị đúng (phân số hoặc căn), không làm tròn." : "Please write the exact value (a fraction or a root), not a rounded one.")
         : g.why === "empty" ? (vi ? "Hãy nhập đáp số, hoặc bấm “Em chưa học phần này”." : "Type your answer, or press “I haven't learnt this”.")
         : g.why === "one" ? (vi ? "Câu này chỉ có một đáp số." : "This question has a single answer.")
         : g.why === "two" ? (vi ? "Câu này cần đủ " : "This question needs all of ") + b.n.join("; ") + "."
         : (vi ? "Chưa đọc được đáp số, câu này chưa bị tính. Hãy viết kết quả cuối cùng. " : "That couldn't be read, and nothing was counted. Write the final value only. ") + this._hint(b, vi);
-      this.refresh(); this._focus();
     },
     _record(r, text) {
       this.answer(r, text);

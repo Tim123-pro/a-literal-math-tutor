@@ -1,11 +1,12 @@
 """Check every answer of the placement-test bank (src/data/placement-bank.json) with the app's algebra engine.
 
-    python3 dev-tests/placement/verify_bank.py            (repository root; needs sympy, about 2 minutes)
+    python3 dev-tests/placement/verify_bank.py            (repository root; needs sympy, under a minute)
 
 For each question a task is written here from the question text, NOT from the stored answer: a native engine task
 (equation, system, integer, evaluate, extremum) or a small program that the engine runs (kind "code": brute force,
 coordinates, direct counting). The engine's answer must equal the stored one exactly (SymPy). @0, @1 ... are the
-numbers of each version of a question. The last part puts wrong answers in on purpose: all must be caught.
+numbers of each version of a question ("v": placement test; "x": more versions for the mistake loop, written by
+make_versions.py with closed formulas). The last part puts wrong answers in on purpose: all must be caught.
 """
 import json, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -222,7 +223,7 @@ def main():
     n = bad = caught = seeded = 0
     how = {}
     for b in bank:
-        for i, v in enumerate(b["v"]):
+        for i, v in enumerate(b["v"] + b.get("x", [])):
             sub = lambda x: re.sub(r"@(\d)", lambda m: v[int(m.group(1))], x) if isinstance(x, str) else [sub(y) for y in x] if isinstance(x, list) else x
             task = {k: sub(x) for k, x in CHECK[b["id"]].items()}
             if task["kind"] in ("evaluate", "equation"): task["goal"] = re.sub(r"--", "+", task["goal"])

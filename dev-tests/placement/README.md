@@ -1,6 +1,7 @@
 # Placement test (T2)
 
 - `verify_bank.py`: every answer of `src/data/placement-bank.json` against the app's algebra engine (run after any change to the bank).
+- `make_versions.py`: writes the extra versions (`"x"`) used by the mistake loop (T3, `src/js/24b-fix-loop.js`), from closed formulas; the placement test uses only `"v"`.
 - `simulate.js [students per profile] [seed]`: simulated students (hand-written profiles, not the test's own model). About 10 minutes with 20.
 - `load.js`: the learner and the test without the page, for node.
 - `../test_placement.js` (node), `../e2e_placement.py` (browser, Vietnamese and English).

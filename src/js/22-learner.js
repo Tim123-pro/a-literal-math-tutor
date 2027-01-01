@@ -84,6 +84,10 @@
     mistakes: new Map(),    // mistake tag -> { tag, count, lastAt, recent, examples }
     confirmedKnown: new Set(), // method ids/norms confirmed by student after completing a lesson
     placement: null,        // newest placement test (22b): { at, grade, goal, asked, known: { topic id: p }, weak: { topic id: p } }
+    // Right work on an advanced topic is also a partial review of the topics it directly uses, and half of that one level lower
+    REVIEW_CREDIT: [0.5, 0.25],
+    REVIEW_CREDIT_MAX: 2,      // never more than this many intervals after the last direct answer: then a real review is due
+    REVIEW_CREDIT_LEVELS: ["understand", "apply", "grade", "explain", "hard"],
     PLACEMENT_WEIGHT: 2,    // it counts like this many practised answers, so later work overrules it
     ready: false,
     saveTimer: null,
@@ -229,10 +233,46 @@
         s.ease = Math.round(this._clamp(s.ease - 0.2, 1.3, 2.8) * 100) / 100;
       }
       s.dueAt = now + Math.round(s.intervalDays * this.DAY_MS);
+      if (rawScore >= 0.7 && q >= 3 && this.REVIEW_CREDIT_LEVELS.includes(lv)) { try { this._creditBelow(s, now); } catch (e) {} }
 
       this.saveSoon();
       if (typeof renderHubSoon === "function") renderHubSoon();
       return s;
+    },
+
+    _map() { return TopicMap.load((x) => this._norm(x)); },
+    // { id: the topic a practised method belongs to (or null), kid: its theorem when that is certain }
+    _topicOf(s, map, kbGraph) {
+      const n = this._norm(s.name);
+      const info = s.kbId && kbGraph[s.kbId];
+      // kbId may be a loose name match: trust it only for lessons and exact names
+      const kid = info && (s.completedLesson || n === this._norm(info.en) || n === this._norm(info.vi)) ? s.kbId : null;
+      return { kid, id: map.byId.has(s.kbId) ? s.kbId : (kid && map.byKb.get(kid)) || map.resolve(n) };
+    },
+    // Partial review credit for the topics under a method just used correctly: their next review moves later, nothing else
+    // changes (mastery, interval). Weak topics and topics last answered wrong get none: they need their own practice.
+    _creditBelow(s, now) {
+      const map = this._map();
+      if (!map.list.length) return 0;
+      const kbGraph = typeof KBPrereqs !== "undefined" ? KBPrereqs.load() : {};
+      const top = this._topicOf(s, map, kbGraph).id;
+      if (!top) return 0;
+      const credit = new Map();
+      let level = [top];
+      this.REVIEW_CREDIT.forEach((f) => {
+        level = level.flatMap((id) => map.byId.get(id).uses).filter((id) => id !== top && !credit.has(id));
+        level.forEach((id) => credit.set(id, f));
+      });
+      if (!credit.size) return 0;
+      let n = 0;
+      for (const x of this.mechs.values()) {
+        if (x === s || !x.dueAt || !x.reps || !(x.attempts > 0) || x.mastery < this.WEAK_THRESHOLD) continue;
+        const f = credit.get(this._topicOf(x, map, kbGraph).id);
+        if (!f) continue;
+        const due = Math.round(Math.min(now + f * x.intervalDays * this.DAY_MS, x.lastAt + this.REVIEW_CREDIT_MAX * x.intervalDays * this.DAY_MS));
+        if (due > x.dueAt) { x.dueAt = due; n++; }
+      }
+      return n;
     },
 
     // Record a completed lesson (Rule 5: only enters confirmedKnown when student explicitly confirms)
@@ -485,11 +525,7 @@
         const good = s.completedLesson || (s.attempts > 0 && s.mastery >= this.KNOWN_THRESHOLD);
         const bad = s.attempts > 0 && s.mastery < this.WEAK_THRESHOLD;
         if (!good && !bad && !(placement && s.attempts > 0)) continue;
-        const n = this._norm(s.name);
-        const info = s.kbId && kbGraph[s.kbId];
-        // kbId may be a loose name match: trust it only for lessons and exact names
-        const kid = info && (s.completedLesson || n === this._norm(info.en) || n === this._norm(info.vi)) ? s.kbId : null;
-        const id = map.byId.has(s.kbId) ? s.kbId : (kid && map.byKb.get(kid)) || map.resolve(n);
+        const { kid, id } = this._topicOf(s, map, kbGraph);
         if (id && s.attempts > 0) {
           const o = work.get(id) || { n: 0, sum: 0 };
           o.n += s.attempts; o.sum += s.attempts * s.mastery;
