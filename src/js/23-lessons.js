@@ -48,7 +48,9 @@
     // Gap finder: rank top 3 methods useful to THIS student from (a) current problem, (b) Learner frontier, (c) curriculum/materials
     pickCandidates(R) {
       const vi = uiVi();
-      const bgText = (R && R.ctx && R.ctx.bg) || (el.background && el.background.value) || "";
+      let bgText = (R && R.ctx && R.ctx.bg) || (el.background && el.background.value) || "";
+      // After a placement test, the example the page opens with no longer stands in for the student
+      if (typeof Placement !== "undefined" && Learner.placement && (!R || R.demo)) { bgText = Placement._bg(); R = null; }
       const sets = typeof Learner !== "undefined" ? Learner.sets({ bgText }) : { known: new Set(), frontier: [] };
       const isKnown = (name, kbId) => (kbId && sets.known.has(kbId)) || sets.known.has(Hub.norm(name));
       const cands = [];

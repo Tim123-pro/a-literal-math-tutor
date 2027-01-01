@@ -723,6 +723,7 @@
     History.list = History.list.concat(probs.filter((p) => p && p.id && !seen.has(p.id)));
     mechs.forEach((m) => { if (m && m.id) Hub.mechs.set(m.id, normalizeMech(m)); });
     try { if (typeof Learner !== "undefined" && Learner) await Learner.init(); } catch (e) {}
+    try { if (typeof Placement !== "undefined" && Placement) await Placement.init(); } catch (e) {}
     try { if (typeof Lessons !== "undefined" && Lessons) await Lessons.init(); } catch (e) {}
     try { if (typeof Mistakes !== "undefined" && Mistakes) await Mistakes.init(); } catch (e) {}
     try { if (typeof Homework !== "undefined" && Homework) await Homework.init(); } catch (e) {}
