@@ -76,7 +76,7 @@ A GitHub check runs on every push and pull request: it fails if `index.html` doe
 - **AlphaGeometry 2 DDAR** (`parse.py`, `numericals.py`, `elimination.py`, `ddar.py`, `ag_runner.py`): synthetic geometry deduction with a time budget, plus the angle bisector theorem (both ways), a rule AlphaGeometry 2 lacks, after Newclid's rules r11/r12.
 - **Coordinate prover** (`bash_engine.py`): rebuilds a construction with symbolic coordinates and proves goals exactly.
 - **Algebra solver** (`solver.py`, `alg_runner.py`): equations and systems, integer equations, inequalities (solving and proving: positive coefficients, Sturm, Buffalo Way, exact SOS, difference substitution, Bernstein subdivision), extrema, sums, sequences, functional equations, combinatorics patterns, parameter ("find m") problems.
-- **Routine exam problems** (`routine.py`, read by `src/js/03c-routine.js`): common grade-9/10 equations, systems, simple inequalities, Vi-ét and "find m" problems are solved, written in answer-key style and checked twice without a Claude call; anything the reader does not know word for word goes to Claude. Measured in `dev-tests/routine-eval/`.
+- **Routine exam problems** (`routine.py`, read by `src/js/03c-routine.js`): common grade-9/10 equations, systems, simple inequalities, Vi-ét and "find m" problems are solved, written in answer-key style and checked twice without a Claude call; anything the reader does not know word for word goes to Claude. Measured in `dev-tests/routine-eval/`. Setting "Built-in solver for routine problems" (`#useRoutine`) turns it off.
 - **Time guard** (`guard.py`): hard time limits inside Python via `sys.monitoring`, so nothing hangs.
 
 ## Running it

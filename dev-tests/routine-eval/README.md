@@ -19,5 +19,15 @@ Metric: share solved and checked with 0 Claude calls. A wrong answer, or any ans
 | `holdout.json`, first try | 30 | 18 (60 %) | 0 | 10 of 10 |
 | `holdout.json`, after adding the missing wordings | 30 | 29 | 0 | 10 of 10 |
 
+| `blind1.json` (E4a: half English, short forms), #154's reader | 45 | 27 (60 %) | 0 | 40 of 40 |
+| `blind1.json`, after adding wordings from it | 45 | 42 | 0 | 40 of 40 |
+| `blind2.json` (written after that), #154's reader | 40 | 13 (33 %) | 0 | 44 of 44 |
+| `blind2.json`, new reader, **first try** | 40 | **31 (78 %)** | 0 | 44 of 44 |
+| `blind2.json`, after adding four more wordings | 40 | 35 | 0 | 44 of 44 |
+
+`blind1` / `blind2` were written before looking at the reader (`blind1`) and before tuning on them; `read.js` now reads a text
+as the page does, also without `$`. English texts that say "two distinct roots" without "real" are refused on purpose.
+Extra engine check with random parameters: `python3 dev-tests/test_routine_more.py`.
+
 The 60 % is the honest estimate for new texts of these types; real papers also have geometry and word problems, which are
 not covered. Correctness of the written lines: `python3 dev-tests/test_routine.py`; the page: `dev-tests/e2e_routine.py`.
