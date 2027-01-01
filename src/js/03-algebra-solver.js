@@ -258,6 +258,7 @@
   }
 
   async function runPipeline(R) {
+    if (await routineRun(R)) return;                         // a routine exam problem: the engine solves and writes it (03c)
     if (R.mode === "fast") return runFast(R);
     if (R.mode === "deep") return runDeep(R);
     R.status = "running";
