@@ -8,7 +8,7 @@ Setup (server root ROOT, default /home/claude, served with `python3 -m http.serv
   ROOT/bench-worker.js  written by this script from src/js/07-engine-loader.js (the app's own worker)
 Usage: python3 run_browser.py ENGINE_DIR_NAME OUT.json [--quick] [--label text] [--only id,id] [--bash-all] [--port 8770] [--root DIR]
 """
-import json, os, sys, time, subprocess
+import json, os, shutil, sys, time, subprocess
 from playwright.sync_api import sync_playwright
 from run_native import run_all, args
 
@@ -31,11 +31,16 @@ class Browser:
                 return (r[0], r[1]) if r else None
         return H()
 
+    def beside(self, mine_job, porism_job, late):
+        return tuple(self.pg.evaluate("([m, j, l]) => window.beside(m, j, l)", [mine_job, porism_job, late]))
+
 ap = args()
 ap.add_argument("--port", type=int, default=8770); ap.add_argument("--root", default="/home/claude")
 a = ap.parse_args()
 subprocess.run(["node", os.path.join(HERE, "..", "solver-eval", "extract_worker.js"), os.path.join(HERE, "..", "..", "src", "js", "07-engine-loader.js"),
                 os.path.join(a.root, "bench-worker.js")], check=True)
+for f in ("src/worker/porism-worker.js", "porism/porism.wasm"):
+    shutil.copy(os.path.join(HERE, "..", "..", f), os.path.join(a.root, "bench-" + os.path.basename(f)))
 P = json.load(open(os.path.join(HERE, "problems.json")))
 url = "http://127.0.0.1:%d/geometry-eval/bench.html?engine=/%s&worker=/bench-worker.js" % (a.port, a.engine)
 with sync_playwright() as p:

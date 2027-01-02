@@ -30,6 +30,8 @@ jobs:
         run: node dev-tests/test_gw_save_state.js
       - name: the Python engines compile
         run: python3 -m py_compile engine-src/*.py
+      - name: porism - proofs, the checker and the prompt text
+        run: node dev-tests/test_porism.mjs
       - name: run stale grading version regressions
         run: node dev-tests/test_gw_stale_grades.js
       - name: run grading PDF report state regressions

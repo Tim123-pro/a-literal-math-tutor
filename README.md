@@ -13,6 +13,9 @@ Live version (Claude artifact): https://claude.ai/artifact/8kMqhLxt2Zdn2LEhnPxSV
 | `src/page.html` | The page template: the HTML of every page, with `{{include:…}}` markers where the styles, scripts, engines and data go |
 | `src/styles.css` | All the styles |
 | `src/head.js` | The small script that runs before the page (MathJax set-up) |
+| `src/worker/` | `porism-worker.js`: runs porism in its own worker and checks every proof it gives |
+| `porism/` | `porism.wasm`, the geometry prover porism as WebAssembly (236 KB), shipped with the page like `pyodide/`; built by `tools/build_porism.py`. Without it the app works as before, only without these proofs |
+| `vendor/porism/` | The C sources of porism the file is built from (MIT licence, unchanged, commit recorded) and our entry point `app.c` |
 | `src/js/` | The app's script in numbered pieces, one per area (see below) |
 | `src/data/` | The engine self-test suite, the worked demo shown on first load, and the AlphaGeometry licence text |
 | `engine-src/` | The 9 Python engines — the only copy; the build embeds them into the page |
@@ -38,6 +41,7 @@ Live version (Claude artifact): https://claude.ai/artifact/8kMqhLxt2Zdn2LEhnPxSV
 | `06d-normal-review.js` | Normal mode's check: engines first, then 2 independent reviewers, one repair, "not fully verified" if still blocked |
 | `06e-meta-verify.js` | DeepSeekMath-V2-style checking shared by Normal and Deep: the 0 / 0.5 / 1 score a reviewer gives after listing its flags, and the meta-verifier that rules whether a reviewer's flag is real and as serious as it says before it may block |
 | `07-engine-loader.js` | Loading Pyodide and the engines in a worker (shared download, cache, time limits) |
+| `07b-porism.js` | porism, the second geometry prover: loading it, which goals it gets, what it may use for this student, and its proofs as short text for the prompts |
 | `08-pdf.js` | PDF of the write-up |
 | `09-explanations.js` | Guided walkthrough of a verified solution |
 | `10-grading-works.js` | The Grading works page (teacher mode) |
@@ -63,7 +67,7 @@ The pieces are consecutive parts of **one** script that runs inside a single fun
 3. Run `python3 tools/build.py` to rebuild `index.html`.
 4. Commit both the source change and the rebuilt `index.html`.
 
-A GitHub check runs on every push and pull request: it fails if `index.html` doesn't match the sources, if the script doesn't parse, or if a Python engine doesn't compile. On pull requests a second check (`tools/check_removed.py`) fails if functions were removed by accident. The published Claude artifact is `index.html` plus `pyodide/`.
+A GitHub check runs on every push and pull request: it fails if `index.html` doesn't match the sources, if the script doesn't parse, or if a Python engine doesn't compile. On pull requests a second check (`tools/check_removed.py`) fails if functions were removed by accident. The published Claude artifact is `index.html` plus `pyodide/` and `porism/porism.wasm`.
 
 ## The pages
 
@@ -74,6 +78,7 @@ A GitHub check runs on every push and pull request: it fails if `index.html` doe
 ## The engines (all in the browser, in a Web Worker)
 
 - **AlphaGeometry 2 DDAR** (`parse.py`, `numericals.py`, `elimination.py`, `ddar.py`, `ag_runner.py`): synthetic geometry deduction with a time budget, plus the angle bisector theorem (both ways), a rule AlphaGeometry 2 lacks, after Newclid's rules r11/r12.
+- **porism** (`porism/porism.wasm`, `src/worker/porism-worker.js`): a prover by Andrei Vasile Ciubara with the law of sines, Pythagoras and its own search for new points. It gets the goals AlphaGeometry 2's engine leaves open, right after the exact check. A proof counts only if our checker accepts every line: each given is one of ours, each step holds as a theorem on its own at random figures (60 digits), everything holds on fresh figures of the problem. Measured in `dev-tests/porism-trial/` and `dev-tests/geometry-eval/`.
 - **Coordinate prover** (`bash_engine.py`): rebuilds a construction with symbolic coordinates and proves goals exactly.
 - **Algebra solver** (`solver.py`, `alg_runner.py`): equations and systems, integer equations, inequalities (solving and proving: positive coefficients, Sturm, Buffalo Way, exact SOS, difference substitution, Bernstein subdivision), extrema, sums, sequences, functional equations, combinatorics patterns, parameter ("find m") problems.
 - **Routine exam problems** (`routine.py`, read by `src/js/03c-routine.js`): common grade-9/10 equations, systems, simple inequalities, Vi-ét and "find m" problems are solved, written in answer-key style and checked twice without a Claude call; anything the reader does not know word for word goes to Claude. Measured in `dev-tests/routine-eval/`. Setting "Built-in solver for routine problems" (`#useRoutine`) turns it off.
@@ -98,5 +103,6 @@ Every file of a published artifact is reviewed before people outside the owner's
 ## Credits and licences
 
 - AlphaGeometry DDAR code adapted from Google DeepMind's AlphaGeometry (Apache License 2.0). The angle bisector step follows the rule list of Newclid (Apache License 2.0); no Newclid code is included.
+- porism by Andrei Vasile Ciubara (MIT License, `vendor/porism/LICENSE`, also inside the page), https://github.com/AndreiCiubara/porism, commit 41196d0.
 - Pyodide (MPL 2.0), numpy (BSD), SymPy (BSD), mpmath (BSD) bundled unchanged (their archives unpacked, see `pyodide/`).
 - MathJax, marked, DOMPurify, math.js, pdf.js, jsPDF and html2canvas load from public CDNs.

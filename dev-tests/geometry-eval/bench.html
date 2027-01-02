@@ -37,6 +37,27 @@ window.run = async (k, module, job) => {
 };
 window.start = (module, job) => { window.__bgres = null; window.__bg = window.run(1, module, job); window.__bg.then((r) => { window.__bgres = r; }); return true; };
 window.join = () => window.__bg;
+// the lemma mining and porism at the same time, as geometryStage does (pipeline.py, flow "porism")
+let PW = null; const pw = new Map();
+const porism = (msg, move) => new Promise((res, rej) => { const id = ++seq; pw.set(id, { res, rej }); PW.postMessage(Object.assign({ id }, msg), move || []); });
+window.porismBoot = async () => {
+  PW = new Worker(URL.createObjectURL(new Blob([await (await fetch("/bench-porism-worker.js")).text()], { type: "text/javascript" })));
+  PW.onmessage = (e) => { const d = e.data, w = pw.get(d.id); pw.delete(d.id); d.ok ? w.res(d.result) : w.rej(new Error(d.error)); };
+  const bytes = await (await fetch("/bench-porism.wasm")).arrayBuffer(); await porism({ type: "init", bytes }, [bytes]);
+};
+window.beside = async (mineJob, porismJob, late) => {
+  const t0 = performance.now(), at = () => Math.round(performance.now() - t0) / 1000, parts = {};
+  const mine = window.run(0, "ag_runner", mineJob).then((r) => { parts.mine = at(); return r; });
+  if (!porismJob) { await mine; return [null, at(), parts]; }
+  const results = [];
+  const P = (async () => { for (const g of porismJob.goals) results.push((await porism({ type: "run", job: Object.assign({}, porismJob, { goals: [g] }) })).results[0]); parts.porism = at(); })();
+  await Promise.race([P, mine.then(() => new Promise((r) => setTimeout(r, late * 1000)))]);
+  if (!(results.length === porismJob.goals.length && results.every((r) => r.status === "proved"))) await mine;
+  const waited = at(), got = porismJob.goals.map((g, i) => results[i] || { status: "late" });
+  await mine; await P;          // the next problem starts on a quiet machine
+  parts.quiet = at() - waited;
+  return [{ results: got }, waited, parts];
+};
 (async () => {
   files = {};
   for (const f of FILES) files[f] = await (await fetch(ENGINE + "/" + f)).text();
@@ -46,6 +67,7 @@ window.join = () => window.__bg;
   await boot(0);
   window.__load = (performance.now() - t0) / 1000;
   await boot(1);
+  await window.porismBoot();
   log("engines loaded in " + window.__load.toFixed(1) + " s");
   window.__ready = true;
 })();

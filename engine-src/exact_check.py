@@ -700,6 +700,45 @@ def project(S, facts, n=3, seconds=3.0):
     T.projected = True
     return T
 
+def near_figures(S, fixed, seed=11, n=4):
+    """Real figures for a proof about ONE configuration (porism.js): the drawn figure with its free parameters moved, so
+    that the accidents of the typed coordinates are gone, and up to n more around that one. Each list has the same
+    left / right turns as the drawn figure. [{name: [x, y]}] as 50-digit strings, the first is the base; [] if none."""
+    def turns(P):
+        q = [(float(x), float(y)) for x, y in P.values()]; out = []
+        for k in range(2, len(q)):
+            for j in range(1, k):
+                for i in range(j):
+                    u = (q[j][0] - q[i][0]) * (q[k][1] - q[i][1]); v = (q[j][1] - q[i][1]) * (q[k][0] - q[i][0])
+                    out.append(0 if abs(u - v) <= 1e-9 * (abs(u) + abs(v)) else 1 if u > v else -1)
+        return out
+    getcontext().prec = DPS
+    if getattr(S, "projected", False): figs = list(S.real)
+    else:
+        rnd = random.Random(seed)
+        def build(x):
+            try:
+                B = DecB(rnd, 0, values=x); return B, Figure(S.stmts, B).P
+            except (Missing, Degenerate, ZeroDivisionError, ArithmeticError): return None, None
+        B, P0 = build([])
+        if P0 is None: return []
+        x0, want, figs = list(B.used), turns(P0), []
+        if fixed: x0 = [_dec(Fraction(float(v)).limit_denominator(10 ** 6)) if i in fixed else v for i, v in enumerate(x0)]
+        def moved(x, j):
+            # an angle on a circle is in degrees, everything else in the units of the figure
+            return [v if i in fixed else v + _dec(rnd.uniform(-j, j) * (60 if S.kinds[i] == "circle" else 1 + abs(float(v)))) for i, v in enumerate(x)]
+        for j in (0.05, 0.05, 0.02, 0.02, 0.008, 0.003, 0.001):
+            x1 = moved(x0, j); _, P = build(x1)
+            # three points in line only by accident may turn either way
+            if P is not None and (len(P0) > 40 or all(t == w or w == 0 for t, w in zip(turns(P), want))): figs.append(P); break
+        if not figs: return []
+        want = turns(figs[0])
+        for j in (0.02, 0.02, 0.005, 0.005, 0.001, 0.001, 0.0002, 0.0002):
+            if len(figs) > n: break
+            _, P = build(moved(x1, j))
+            if P is not None and (len(P0) > 40 or turns(P) == want): figs.append(P)
+    return [{k: [format(v[0], ".52e"), format(v[1], ".52e")] for k, v in P.items()} for P in figs] if len(figs) >= 2 else []
+
 def describe_fixed(S, fixed):
     return ["%s parameter %d" % (S.kinds[i] if i < len(S.kinds) else "?", i) for i in sorted(fixed)]
 
@@ -736,6 +775,10 @@ def run_exact(job):
             r = {"pred": g, "status": "unknown", "exact": False, "value_deg": r.get("value_deg"),
                  "message": "holds in the drawn figure only; the construction does not encode: " + ", ".join(rigid[:3])}
         res.append(r)
-    return {"status": "done", "results": res, "rigid": rigid, "exact": bool(S.mod) and not rigid, "why_not_exact": S.why_not_exact,
+    figs = []
+    if job.get("figures") and not rigid:
+        try: figs = near_figures(S, fixed)
+        except Exception: figs = []          # only the proof search needs them
+    return {"status": "done", "results": res, "figures": figs, "rigid": rigid, "exact": bool(S.mod) and not rigid, "why_not_exact": S.why_not_exact,
             "fixed": describe_fixed(S, fixed),
             "seconds": round(time.time() - t0, 3)}

@@ -64,7 +64,7 @@ self.addEventListener("fetch", (event) => {
   if (p === "/sw.js") return;
 
   // Cache-first for Pyodide, engine Python files, manifest, and icon (0 network requests on 2nd visit).
-  if (p.startsWith("/pyodide/") || p.startsWith("/engine-src/") || p === "/manifest.webmanifest" || p === "/icon.svg") {
+  if (p.startsWith("/pyodide/") || p.startsWith("/engine-src/") || p.startsWith("/porism/") || p === "/manifest.webmanifest" || p === "/icon.svg") {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const hit = await cache.match(req);

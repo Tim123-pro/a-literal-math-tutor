@@ -148,6 +148,7 @@ Use this checklist whenever publishing an updated Gemini build from `main`:
 For users who want to run Math Path Tutor directly in their browser with **their own Gemini API key** (no server required):
 
 - **Build:** `python3 tools/build.py --provider gemini-byok` writes a single self-contained HTML file at `gemini/byok.html` (~2.29 MB).
+- **porism (optional):** the geometry prover is a separate file. Put the repository's `porism/` folder beside the page to use it; without it geometry works as before, with the other engines only.
 - **Direct to Google (header-only):** calls `https://generativelanguage.googleapis.com/v1beta/models/<id>:generateContent` and `:streamGenerateContent?alt=sse` directly from the browser using the `x-goog-api-key` HTTP header (verified CORS-allowed by Google with HTTP 200). The key is never placed in any URL (`?key=`), never stored in History, IndexedDB, backups/exports, logs, or error messages, and is shown only as `AIza…last4`.
 - **On-device controls:** Settings → **Your Gemini API key** provides **Save**, **Forget my key**, and a per-device daily spending limit (default `$1/day`, calculated with `gemini/models.json` pricing; calls on a key known to be free count as $0). On a paid key Carbon can use $1 in one or two long solves: raise the limit, or pick Neon or Helium.
 - **Canvas & GitHub Pages + Add to Home Screen:**

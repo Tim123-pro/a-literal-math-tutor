@@ -119,12 +119,16 @@ if __name__ == "__main__":
     progs = (dr.get("tir") or {}).get("programs") or []
     ag = R["record"].get("ag") or {}
     ex = [g.get("method") for g in (ag.get("goals") or [])]
+    # since E2 (Jan 2027) porism proves both parts, with new points; each proof is checked line by line.
     # since 2.1.0 the exact random checker certifies both parts in the geometry stage, so the SymPy programs are not
     # needed (Deep skips them when the engines have certified the problem); before, a program checked both parts
     check("both parts certified: by the exact checker in the geometry stage " + str(ex) + ", or by the computing program " + str(progs),
-          (ex and all(m in ("exact", "chain") or m is None for m in ex) and ag.get("status") == "proven" and "exact" in ex) or (progs and progs[0]["status"] == "ok" and progs[0]["answer"] == "True"))
+          (ex and all(m in ("exact", "chain", "porism") or m is None for m in ex) and ag.get("status") == "proven" and ("exact" in ex or "porism" in ex)) or (progs and progs[0]["status"] == "ok" and progs[0]["answer"] == "True"))
     ctxag = ((R["record"].get("ctx") or {}).get("agText") or "")
-    check("the mined lemmas reach the prompts (IJ ⊥ AG among them)", "LEMMAS THAT HOLD IN THIS FIGURE" in ctxag and ("perp a g i j" in ctxag or "perp i j a g" in ctxag or "perp a g j i" in ctxag))
+    if ex and all(x == "porism" for x in ex):
+        check("both proofs reach the prompts, instead of the list of lemmas", ctxag.count("PROVEN synthetically, every step checked") == 2 and ctxag.count("New points: ") == 2 and "LEMMAS THAT HOLD" not in ctxag)
+        check("the panel's proof is saved with the run", all((g.get("porism") or {}).get("parts") for g in ag["goals"]))
+    else: check("the mined lemmas reach the prompts (IJ ⊥ AG among them)", "LEMMAS THAT HOLD IN THIS FIGURE" in ctxag and ("perp a g i j" in ctxag or "perp i j a g" in ctxag or "perp a g j i" in ctxag))
     check("far fewer calls than the 40-call cap of v1 (%d)" % R["calls"], R["calls"] <= 14)
     check("no page errors " + str(R["errors"]), not R["errors"])
     print("ALL PASS" if ok else "SOME FAILED")
