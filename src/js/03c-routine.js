@@ -1,7 +1,8 @@
 
-  // ---------- routine exam problems, solved and written by the engine: 0 Claude calls (step E4, part 1) ----------
+  // ---------- routine exam problems, solved and written by the engine: 0 Claude calls (step E4) ----------
   // readRoutine(text) reads the usual wording of school exam problems: equations, systems of two, simple inequalities,
-  // Vi-ét expressions, "find m so that …", sums of square roots, with parts a), b), …. The rule that keeps it safe: the
+  // Vi-ét expressions, "find m so that …" (also for a parabola and a line, and for a linear system with a parameter), sums of
+  // square roots, with parts a), b), …. The rule that keeps it safe: the
   // WHOLE text must be one of the known sentences around its formulas. One word more (an extra condition, another
   // question) → null, and the problem goes to Claude as before. engine-src/routine.py then writes the lines of the
   // solution and checks every answer by a second route; if one part has no template or fails a check → Claude as before.
@@ -109,6 +110,24 @@
       const t = [...String(s).matchAll(/⟦(\d+)⟧/g)].map((k) => at(k[1])).join(",").replace(/[\s{}]/g, "").replace(/;/g, ",");
       return t === "x_1,x_2";
     };
+    const M0 = ":? M";
+    const numberOf = (t) => { const v = t == null ? null : scoutTex(t); return v != null && !lettersOf(v).length ? v : null; };
+    const flat = (t) => String(t).replace(/\\(?:left|right)(?![a-zA-Z])|\\[,;:! ]|[\s{}]/g, "");
+    const relation = (t, e, mm, cond) => {                   // a condition on x1, x2 (an equation, ≤, ≥, <, >, or x1 < k < x2)
+      const mid = String(t).match(/^\s*x_(?:1|\{1\})\s*<\s*([^<>=]+?)\s*<\s*x_(?:2|\{2\})\s*$/);
+      const base = { type: "param", var: e.var, param: mm, eq: e.eq };
+      if (mid) { const k = numberOf(mid[1]); return k ? Object.assign(base, { cond: "between", at: k }) : null; }
+      if (/[pq]/.test(mm) || /[pq]/.test(t.replace(/\\[a-zA-Z]+/g, ""))) return null;      // p and q stand for the roots below
+      const w = rel(roots(t)); if (!w || !w.vars.some((c) => c === "p" || c === "q") || w.vars.some((c) => c !== "p" && c !== "q" && c !== mm)) return null;
+      return Object.assign(base, { cond, rel: w.text });
+    };
+    const systemIn = (t, letter) => {                        // a system in x, y and one parameter
+      const k = String(t).match(/^(?:\\left\s*\\\{\s*)?\\begin\{(cases|array|aligned|matrix)\}(?:\{[lcr| ]*\})?([\s\S]*?)\\end\{\1\}(?:\s*\\right\s*\.)?$/); if (!k) return null;
+      const rows = k[2].split(/\\\\/).map((r) => r.replace(/&/g, " ").trim().replace(/[,;.]$/, "")).filter(Boolean); if (rows.length !== 2) return null;
+      const r = rows.map(rel); if (r.some((w) => !w || w.rel !== "=")) return null;
+      const v = [...new Set(r.flatMap((w) => w.vars))], par = v.filter((c) => c !== "x" && c !== "y");
+      return v.includes("x") && v.includes("y") && par.length === 1 && isM(par[0]) && (!letter || letter === par[0]) ? { sys: true, vars: ["x", "y"], param: par[0], eqs: r.map((w) => w.text) } : null;
+    };
     // ---- sentences
     const RN = "(M(?: (?:,|;|và|and) M)?)", KIND = "(phương trình|bất phương trình|hệ phương trình|phương trình và hệ phương trình|hệ phương trình và phương trình|equations?|inequalit(?:y|ies)|systems?(?: of equations)?)";
     const NOCALC = "(?:không (?:sử dụng|dùng) máy tính(?: cầm tay| bỏ túi)? ,? )?";
@@ -162,15 +181,96 @@
       if ((r = find(s, HEAD + PT + " có " + TWO + " nghiệm( phân biệt)?(?: là)? " + RN + " " + SAT))) { mm = isM(at(r[1])); e = mm && eqOf(r[2], mm); dist = !!r[3]; relT = rootNames(r[4]) ? at(r[7]) : null; }
       else if ((r = find(s, HEAD + TWO + " nghiệm " + RN + " của phương trình(?: đã cho)?" + NUM + " " + SAT))) { mm = isM(at(r[1])); e = mm && eqOf(undefined, mm); relT = rootNames(r[2]) ? at(r[5]) : null; }
       if (e && relT) {
-        const w = rel(roots(relT)); if (!w || w.rel !== "=" || !w.vars.length || w.vars.some((c) => c !== "p" && c !== "q")) return null;
-        return { type: "param", cond: dist ? "rel_distinct" : "rel", var: e.var, param: mm, eq: e.eq, rel: w.text };
+        return relation(relT, e, mm, dist ? "rel_distinct" : "rel");
       }
+      return more(s, ctx, { find, HEAD, ASK, PT, RN, SAT, eqOf });
+    };
+    // The further questions: roots compared with a number, one root known, the smallest value of an expression, a parabola
+    // and a line, a system with a parameter.
+    const more = (s, ctx, { find, HEAD, ASK, PT, RN, SAT, eqOf }) => {
+      let r;
+      const OF = "(?:(?: của)? phương trình(?: đã cho| trên)?(?: \\(1\\))?)?", param = (e, mm, cond, k) => ({ type: "param", cond, var: e.var, param: mm, eq: e.eq, at: k });
+      if (ctx && ctx.sys) {
+        const HPT = "hệ(?: phương trình)?(?: đã cho| trên)?", xy = (k) => /^\(?x[;,]y\)?$/.test(flat(at(k)));
+        if ((r = find(s, "giải (?:hệ|hệ phương trình)(?: đã cho| trên)? (?:khi|với) M"))) { const v = at(r[1]).match(/^([a-z])\s*=\s*([\s\S]+)$/), e = v && v[1] === ctx.param ? numberOf(v[2]) : null; return e ? { type: "sys_at_m", vars: ctx.vars, param: ctx.param, eqs: ctx.eqs, value: e } : null; }
+        const job = (k, cond, rels) => (at(k) === ctx.param ? { type: "sys_param", cond, vars: ctx.vars, param: ctx.param, eqs: ctx.eqs, rels } : null);
+        if ((r = find(s, HEAD + HPT + " có nghiệm duy nhất"))) return job(r[1], "unique", []);
+        if ((r = find(s, HEAD + HPT + " vô nghiệm"))) return job(r[1], "none", []);
+        if ((r = find(s, HEAD + HPT + " có nghiệm( duy nhất)? M (?:(?:thỏa|thoả)(?: mãn)?(?: (?:điều kiện|hệ thức|đẳng thức))?|sao cho) :? M(?: (?:và|,) M)?"))) {
+          if (!xy(r[3])) return null;
+          const w = [r[4], r[5]].filter((k) => k !== undefined).map((k) => rel(at(k))); if (w.some((q) => !q || !q.vars.some((c) => c === "x" || c === "y") || q.vars.some((c) => c !== "x" && c !== "y" && c !== ctx.param))) return null;
+          const j = job(r[1], "rel", w.map((q) => q.text)); return j && Object.assign(j, { unique: !!r[2] });
+        }
+        return null;
+      }
+      const g = ctx && ctx.graph;
+      if (g) {
+        const LINE = "(?:đường thẳng )?M", CURVE = "(?:parabol |đồ thị (?:hàm số )?)?M", two = (a, b) => { const k = [flat(at(a)).replace(/[()]/g, ""), flat(at(b)).replace(/[()]/g, "")].sort().join(); return k === "P,d"; };
+        const base = { var: "x", param: ctx.param, eq: ctx.eq, graph: g }, cut = LINE + " cắt " + CURVE + " tại " + TWO + " điểm(?: phân biệt)?";
+        if ((r = find(s, "tìm (?:tọa|toạ) độ(?: các)?(?: giao)? điểm(?: chung)? của " + LINE + " và " + CURVE + "(?: (?:khi|với) M)?"))) {
+          if (!two(r[1], r[2])) return null;
+          if (r[3] === undefined) return ctx.param ? null : Object.assign({ type: "meet" }, base);
+          const v = at(r[3]).match(/^([a-z])\s*=\s*([\s\S]+)$/), e = v && v[1] === ctx.param ? numberOf(v[2]) : null; return e ? Object.assign({ type: "meet", value: e }, base) : null;
+        }
+        if (!ctx.param) return null;
+        const EVERY = "(?:với|khi) mọi(?: giá trị(?: của)?)?(?: tham số)? M";
+        if ((r = find(s, "(?:chứng minh|chứng tỏ)(?: rằng)? :? (?:" + EVERY + " ,? (?:thì )?)?" + LINE + "( luôn(?: luôn)?)? cắt " + CURVE + " tại " + TWO + " điểm phân biệt(?: " + EVERY + ")?"))) {
+          const e = [r[1], r[5]].filter((k) => k !== undefined); return two(r[2], r[4]) && e.length === 1 && at(e[0]) === ctx.param ? Object.assign({ type: "always_two" }, base) : null;
+        }
+        const C = [[cut.replace("(?: phân biệt)?", " phân biệt"), "distinct"], [LINE + " (?:tiếp xúc|tiếp xúc với) " + CURVE, "double"], [LINE + " không cắt " + CURVE, "none"], [LINE + " và " + CURVE + " không có điểm chung", "none"], [LINE + " và " + CURVE + " có điểm chung", "real"],
+          [LINE + " và " + CURVE + " có " + TWO + " điểm chung(?: phân biệt)?", "distinct"], [LINE + " (?:cắt|và) " + CURVE + " (?:tại|có) " + TWO + " điểm phân biệt (?:cùng |đều )?nằm (?:ở )?bên phải(?: của)? trục tung", "pos2"], [LINE + " cắt " + CURVE + " tại " + TWO + " điểm phân biệt (?:cùng |đều )?nằm (?:ở )?bên trái(?: của)? trục tung", "neg2"],
+          [LINE + " cắt " + CURVE + " tại " + TWO + " điểm(?: phân biệt)? (?:nằm )?(?:ở |về )?hai phía(?: của)?(?: đối với| so với)? trục tung", "opposite"]];
+        for (const [q, cond] of C) for (const h of [HEAD, ASK]) if ((r = find(s, h + q + " \\??"))) return at(r[1]) === ctx.param && two(r[2], r[3]) ? Object.assign({ type: "param", cond }, base) : null;
+        const on = (t, cond) => { const j = relation(t, { var: "x", eq: ctx.eq }, ctx.param, cond); return j && Object.assign(j, { graph: g }); };
+        if ((r = find(s, HEAD + cut + " có hoành độ(?: lần lượt)?(?: là)? " + RN + " " + SAT))) return at(r[1]) === ctx.param && two(r[2], r[3]) && rootNames(r[4]) ? on(at(r[7]), "rel_distinct") : null;
+        const X = "gọi " + RN + " là hoành độ(?: của)?(?: các| hai)? giao điểm(?: của " + LINE + " và " + CURVE + ")? [.,] ";
+        if ((r = find(s, X + HEAD.replace("để|sao cho", "để|sao cho|để có") + ":? M"))) return rootNames(r[1]) && (r[4] === undefined || two(r[4], r[5])) && at(r[6]) === ctx.param ? on(at(r[7]), "rel_both") : null;
+        return null;
+      }
+      const K = "(?:M|(-?\\d+))", num = (a, b) => (a !== undefined ? numberOf(at(a)) : b);
+      for (const h of [HEAD, ASK]) for (const [w, cond] of [["lớn", "gt2"], ["nhỏ|bé", "lt2"]]) if ((r = find(s, h + PT + " có " + TWO + " nghiệm phân biệt (?:cùng |đều )?(?:" + w + ") hơn " + K + " \\??"))) {
+        const mm = isM(at(r[1])), e = mm && eqOf(r[2], mm), k = num(r[3], r[4]); return e && k ? param(e, mm, cond, k) : null;
+      }
+      // one root is known
+      const ONE = " có(?: một| 1)? nghiệm(?: (?:bằng|là))? " + K, REST = "( ?[.,;]?(?: và)?(?: khi đó ,?)?(?: hãy)? (?:tìm|tính) nghiệm (?:còn lại|kia)" + OF + ")?";
+      const known = (a, b, ctx) => { if (a === undefined) return b; const t = at(a).match(/^([a-z])\s*=\s*([\s\S]+)$/); return t ? (t[1] === "x" ? numberOf(t[2]) : null) : numberOf(at(a)); };
+      if ((r = find(s, HEAD + PT + ONE + REST))) { const mm = isM(at(r[1])), e = mm && eqOf(r[2], mm), k = known(r[3], r[4]); return e && k ? param(e, mm, r[5] ? "root_other" : "root", k) : null; }
+      if (!ctx && (r = find(s, "(?:cho|biết)(?: rằng)? phương trình M" + ONE + " [.,] (?:hãy )?tìm(?: giá trị(?: của)?)? M và(?: tìm)? nghiệm (?:còn lại|kia)" + OF))) { const mm = isM(at(r[4])), e = mm && equationIn(at(r[1]), mm), k = known(r[2], r[3]); return e && k ? param(e, mm, "root_other", k) : null; }
+      // the two roots are the legs of a right triangle
+      if ((r = find(s, HEAD + PT + " có " + TWO + " nghiệm(?: phân biệt)?(?: " + RN + ")? là(?: số đo)?(?: độ dài)?(?: của)? " + TWO + " cạnh góc vuông của(?: một)? tam giác vuông có(?: độ dài)? cạnh huyền(?: bằng| là)? " + K))) {
+        const mm = isM(at(r[1])), e = mm && eqOf(r[2], mm), k = num(r[6], r[7]); if (r[3] !== undefined && !rootNames(r[3])) return null;
+        return e && k && !/phân biệt/.test(s) ? param(e, mm, "legs", k) : e && k ? param(e, mm, "legs2", k) : null;
+      }
+      // "x1, x2 are the two roots. Find m so that …"
+      const NAMED = "gọi " + RN + " là " + TWO + " nghiệm( phân biệt)?" + OF + " [.,] ";
+      if (ctx && ctx.positive) return null;                    // "has two positive roots x1, x2": a condition more on m
+      if (ctx && ctx.param && (r = find(s, "(?:" + NAMED + ")?" + HEAD + M0))) {
+        const named = r[1] !== undefined ? rootNames(r[1]) : ctx.named; if (!named || at(r[5]) !== ctx.param) return null;
+        return relation(at(r[6]), ctx, ctx.param, r[4] ? "rel_distinct" : "rel_both");
+      }
+      // the smallest or largest value of an expression in the roots
+      const BEST = " đạt(?: giá trị)? (nhỏ nhất|lớn nhất|gtnn|gtln)", WITH = "(?: ,? (?:với|trong đó|biết) " + RN + " là " + TWO + " nghiệm( phân biệt)?" + OF + ")?", want = (t) => (/nhỏ|nn/.test(t) ? "min" : "max");
+      const best = (k, w, e, mm, ask, distinct, unsure) => { const t = /[pq]/.test(mm) ? null : exprOf(at(k)); if (!t) return null; const L = lettersOf(t.expr); return L.length && L.every((c) => c === "p" || c === "q") ? { type: "optimum", var: e.var, param: mm, eq: e.eq, target: t.expr, name: t.name, want: want(w), ask, distinct, unsure } : null; };
+      if ((r = find(s, HEAD + PT + " có " + TWO + " nghiệm( phân biệt)?(?: là)? " + RN + " (?:(?:thỏa|thoả)(?: mãn)?|sao cho|để)(?: giá trị(?: của)?)?(?: biểu thức)? M" + BEST))) { const mm = isM(at(r[1])), e = mm && eqOf(r[2], mm); return e && rootNames(r[4]) ? best(r[7], r[8], e, mm, "m", !!r[3]) : null; }
+      if (ctx && ctx.param && (r = find(s, "(?:" + NAMED + ")?" + HEAD + "(?: ?giá trị(?: của)? )?(?:biểu thức )?M" + BEST + WITH))) { if (at(r[5]) !== ctx.param || ![r[1], r[8]].some((k) => k !== undefined && rootNames(k)) && !ctx.named) return null; return best(r[6], r[7], ctx, ctx.param, "m", !!(r[4] || r[11]), true); }
+      if (ctx && ctx.param && (r = find(s, "(?:" + NAMED + ")?tìm(?: giá trị)? (nhỏ nhất|lớn nhất|gtnn|gtln) của(?: biểu thức)? M" + WITH))) { if (![r[1], r[7]].some((k) => k !== undefined && rootNames(k)) && !ctx.named) return null; return best(r[6], r[5], ctx, ctx.param, "value", !!(r[4] || r[10]), true); }
       return null;
     };
     const given = (s0) => { const s = routineWords(s0, tex);                                  // "Cho phương trình …": the equation, and whether x1, x2 are its roots
       const ROOTS = "(?: ,? có " + TWO + " nghiệm(?: phân biệt| dương phân biệt)?(?: là)? " + RN + ")?";
       let r = find(s, "(?:(?:cho|xét|biết) )?phương trình(?: bậc hai)? :? M" + NUM + DECL + ROOTS);
       let eq, par, names;
+      // a linear system with a parameter; a parabola y = ax^2 and a line
+      let g = find(s, "(?:cho|xét) hệ phương trình :? M" + DECL);
+      if (g) { const k = systemIn(at(g[1]), g[3] === undefined ? null : at(g[3])); return k && (g[2] === undefined) ? k : null; }
+      const PLANE = "(?:trong|trên) mặt phẳng(?: với)?(?: hệ)?(?: trục)?(?: (?:tọa|toạ) độ)?(?: (?:M|oxy))? ,? ";
+      if ((g = find(s, "(?:" + PLANE + ")?cho(?: hàm số)?(?: parabol)? M (?:và|,)(?: đường thẳng)? M" + DECL))) {
+        if (g[1] !== undefined && !/^O_?xy$/.test(flat(at(g[1])))) return null;
+        const P = at(g[2]).match(/^(?:\\left)?\(\s*P\s*(?:\\right)?\)\s*:?\s*y\s*=\s*([\s\S]+)$/), d = at(g[3]).match(/^(?:\\left)?\(?\s*d\s*(?:\\right)?\)?\s*:?\s*y\s*=\s*([\s\S]+)$/); if (!P || !d || g[4] !== undefined) return null;
+        const a = scoutTex(P[1]), b = scoutTex(d[1]); if (a == null || b == null || lettersOf(a).join() !== "x") return null;
+        const v = lettersOf(b), pr = v.filter((c) => c !== "x"); if (!v.includes("x") || pr.length > 1 || (pr.length && !isM(pr[0])) || (g[5] !== undefined && at(g[5]) !== pr[0])) return null;
+        return { graph: { P: a, d: b }, param: pr[0] || null, var: "x", eq: a + " = " + b, named: false };
+      }
       let un;
       if (r) { eq = r[1]; un = r[2]; par = r[3]; names = r[4]; }
       else if ((r = find(s, "(?:gọi|biết|cho) " + RN + " là " + TWO + " nghiệm(?: phân biệt)? của phương trình(?: bậc hai)? :? M" + NUM + DECL))) { names = r[1]; eq = r[4]; un = r[5]; par = r[6]; }
@@ -181,7 +281,7 @@
       if (par !== undefined && !param) return null;
       if (!param) { const w = rel(t.replace(/\s*\(\d\)\s*$/, "")); if (w && w.vars.length === 2 && w.vars.includes("m")) param = "m"; }
       const e = equationIn(t, param); if (!e || e.var !== "x") return null;
-      return Object.assign(e, { param, named: !!names });
+      return Object.assign(e, { param, named: !!names, positive: / dương phân biệt/.test(s) });
     };
     const done = (list) => (list.length && list.every(Boolean) ? { parts: list } : null);
     if (parts.length) {
@@ -197,10 +297,12 @@
     const called = stem.match(new RegExp("[.,;]\\s+(gọi " + RN.replace(/M/g, M).replace(/ /g, "\\s*") + "\\s+là\\s+(?:hai|2)\\s+nghiệm\\s+của\\s+phương\\s+trình(?:\\s+(?:trên|đã\\s+cho))?)(?=[.,])"));
     let rootsNamed = false;
     if (called && rootNames(called[2])) { rootsNamed = true; stem = clean(stem.replace(called[0], "")); }
+    const inSystem = stem.match(new RegExp("^(tìm .*?(?:để|sao cho) hệ phương trình) " + M + "( .+)$"));
+    if (inSystem) { const k = systemIn(at(inSystem[2]), null), j = k && job(clean(inSystem[1] + inSystem[3]), k); return j ? done([Object.assign({ part: "" }, j)]) : null; }
     const alone = job(stem, null);
     if (alone) return done([Object.assign({ part: "" }, alone)]);
     // "Cho phương trình … . <question>" in one paragraph: split at a sentence end or a comma before the question
-    const cut = /[.,;]\s+(?=(?:không giải|hãy|tính|tìm|xác định|chứng minh|giải|find|determine|compute|calculate|evaluate|without|show|prove|solve))/g;
+    const cut = /[.,;]\s+(?=(?:không giải|hãy|với giá trị|gọi|tính|tìm|xác định|chứng minh|giải|find|determine|compute|calculate|evaluate|without|show|prove|solve))/g;
     while ((m = cut.exec(stem))) {
       const ctx = given(clean(stem.slice(0, m.index)));
       if (ctx && rootsNamed) ctx.named = true;
@@ -273,6 +375,10 @@
     always_real: ["chứng minh biệt thức không âm với mọi giá trị của tham số.", "show that the discriminant is never negative."],
     always_two: ["chứng minh biệt thức luôn dương.", "show that the discriminant is always positive."],
     two_distinct: ["tính biệt thức và chỉ ra nó dương.", "compute the discriminant and see that it is positive."],
+    optimum: ["viết biểu thức theo tham số nhờ định lí Vi-ét rồi tìm giá trị lớn nhất, nhỏ nhất của tam thức bậc hai.", "write the expression in terms of the parameter with Vieta's formulas, then find the extreme value of the quadratic."],
+    meet: ["giải phương trình hoành độ giao điểm.", "solve the equation for the x-coordinates of the common points."],
+    sys_at_m: ["thay giá trị của tham số rồi giải hệ.", "put the value of the parameter in and solve the system."],
+    sys_param: ["rút một ẩn theo ẩn kia để được phương trình bậc nhất một ẩn có tham số.", "express one unknown by the other to get a linear equation with the parameter."],
     at_m: ["thay giá trị của tham số rồi giải phương trình bậc hai.", "put the value of the parameter in and solve."]
   };
   function routineMarks(lines, points) {                     // quarter points on the graded lines, adding up to the total
@@ -289,7 +395,7 @@
     const name = (l) => (l ? l + ") " : "");
     const ans = out.parts.map((p) => name(p.part) + (p.answer.kind === "proof" ? (vi ? "đã chứng minh" : "proved") : p.answer.text || "$" + p.answer.tex + "$"));
     const md = ["## Problem", R.ctx.problemRaw || R.ctx.problem, "", "## Answer", ans.join("\n\n"), "", "## Solution"];
-    const TITLE = { equation: ["Giải phương trình", "Solve the equation"], system: ["Giải hệ phương trình", "Solve the system"], inequality: ["Giải bất phương trình", "Solve the inequality"], evaluate: ["Tính giá trị", "Compute"], vieta: ["Tính giá trị biểu thức", "Find the value"], param: ["Tìm tham số", "Find the parameter"], always_two: ["Chứng minh", "Proof"], always_real: ["Chứng minh", "Proof"], two_distinct: ["Chứng minh", "Proof"], at_m: ["Giải phương trình", "Solve the equation"] };
+    const TITLE = { equation: ["Giải phương trình", "Solve the equation"], system: ["Giải hệ phương trình", "Solve the system"], inequality: ["Giải bất phương trình", "Solve the inequality"], evaluate: ["Tính giá trị", "Compute"], vieta: ["Tính giá trị biểu thức", "Find the value"], param: ["Tìm tham số", "Find the parameter"], always_two: ["Chứng minh", "Proof"], always_real: ["Chứng minh", "Proof"], two_distinct: ["Chứng minh", "Proof"], at_m: ["Giải phương trình", "Solve the equation"], optimum: ["Giá trị lớn nhất, nhỏ nhất", "Extreme value"], meet: ["Tọa độ giao điểm", "Common points"], sys_at_m: ["Giải hệ phương trình", "Solve the system"], sys_param: ["Tìm tham số", "Find the parameter"] };
     out.parts.forEach((p, i) => {
       const type = job.parts[i].type, marks = R.ctx.examPoints ? routineMarks(p.lines, each) : null;
       if (many) md.push("", "### " + name(p.part) + W(TITLE[type]) + (marks ? (vi ? " (" + pts(each) + " điểm)" : " (" + pts(each) + " points)") : ""));

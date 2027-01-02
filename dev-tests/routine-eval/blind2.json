@@ -802,21 +802,39 @@
  },
  {
   "id": "s35",
-  "group": "trap",
+  "group": "e4b",
   "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $|x_1| + |x_2| = 6$.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(-5)"
+   }
+  ]
  },
  {
   "id": "s36",
-  "group": "trap",
+  "group": "e4b",
   "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $|x_1 - x_2| = m$.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(-2 + 2*sqrt(5))"
+   }
+  ]
  },
  {
   "id": "s37",
-  "group": "trap",
+  "group": "e4b",
   "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $|x_1 - x_2| \\ge 2$.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval(-oo, 3)"
+   }
+  ]
  },
  {
   "id": "s38",
@@ -856,8 +874,14 @@
  },
  {
   "id": "s44",
-  "group": "trap",
+  "group": "e4b",
   "text": "Tìm giá trị của $m$ để phương trình $x^2 - 2x + m = 0$ có nghiệm $x = 3$.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(-3)"
+   }
+  ]
  }
 ]

@@ -1016,9 +1016,15 @@
  },
  {
   "id": "t03",
-  "group": "trap",
+  "group": "e4b",
   "text": "Tìm $m$ để phương trình $x^2 - 2x + m = 0$ có hai nghiệm phân biệt lớn hơn $\\frac{1}{2}$.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(Rational(3,4), 1)"
+   }
+  ]
  },
  {
   "id": "t04",
@@ -1040,9 +1046,15 @@
  },
  {
   "id": "t07",
-  "group": "trap",
+  "group": "e4b",
   "text": "Cho phương trình $x^2 - 2mx + 2m - 3 = 0$. Tìm giá trị nhỏ nhất của $x_1^2 + x_2^2$ với $x_1, x_2$ là hai nghiệm.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "value",
+    "answer": "5"
+   }
+  ]
  },
  {
   "id": "t08",

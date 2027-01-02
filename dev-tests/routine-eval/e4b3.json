@@ -1,0 +1,218 @@
+[
+ {
+  "id": "u01",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ có hai nghiệm dương phân biệt $x_1, x_2$. Tìm $m$ để $x_1^2 + x_2^2 = 6$.",
+  "parts": []
+ },
+ {
+  "id": "u02",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để $x_1^2 + x_2^2 = 6$.",
+  "parts": []
+ },
+ {
+  "id": "u03",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Gọi $x_1, x_2$ là hai nghiệm nguyên của phương trình. Tìm $m$ để $x_1^2 + x_2^2 = 6$.",
+  "parts": []
+ },
+ {
+  "id": "u04",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để phương trình có hai nghiệm phân biệt lớn hơn $1$ đơn vị so với nhau.",
+  "parts": []
+ },
+ {
+  "id": "u05",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để phương trình có hai nghiệm phân biệt lớn hơn $m$.",
+  "parts": []
+ },
+ {
+  "id": "u06",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_2 < 1 < x_1 + 3$.",
+  "parts": []
+ },
+ {
+  "id": "u07",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $|x_1| < |x_2|$.",
+  "parts": []
+ },
+ {
+  "id": "u08",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1 > 0$.",
+  "parts": []
+ },
+ {
+  "id": "u09",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để phương trình có đúng một nghiệm bằng $0$.",
+  "parts": []
+ },
+ {
+  "id": "u10",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để phương trình không có nghiệm bằng $1$.",
+  "parts": []
+ },
+ {
+  "id": "u11",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để phương trình có một nghiệm bằng $1$ và $m > 0$.",
+  "parts": []
+ },
+ {
+  "id": "u12",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để phương trình có một nghiệm bằng $1$. Tính tổng bình phương hai nghiệm.",
+  "parts": []
+ },
+ {
+  "id": "u13",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để phương trình có một nghiệm bằng bình phương nghiệm kia.",
+  "parts": []
+ },
+ {
+  "id": "u14",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để biểu thức $A = x_1^2 + x_2^2$ đạt giá trị nhỏ nhất.",
+  "parts": []
+ },
+ {
+  "id": "u15",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để phương trình có hai nghiệm $x_1, x_2$ sao cho $A = x_1^2 + x_2^2 + m$ đạt giá trị nhỏ nhất.",
+  "parts": []
+ },
+ {
+  "id": "u16",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - m = 0$ . Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ sao cho $A = x_1^2 + x_2^2$ đạt giá trị nhỏ nhất.",
+  "parts": []
+ },
+ {
+  "id": "u17",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2px + p - 1 = 0$ ($p$ là tham số). Tìm $p$ để phương trình có hai nghiệm $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 = p + 8$.",
+  "parts": []
+ },
+ {
+  "id": "u18",
+  "group": "trap",
+  "text": "Cho phương trình $mx^2 - 2x + 1 = 0$. Tìm $m$ để phương trình có hai nghiệm phân biệt lớn hơn $1$.",
+  "parts": []
+ },
+ {
+  "id": "u19",
+  "group": "trap",
+  "text": "Cho phương trình $mx^2 - 2x + 1 = 0$. Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1 < 1 < x_2$.",
+  "parts": []
+ },
+ {
+  "id": "u20",
+  "group": "trap",
+  "text": "Cho hệ phương trình $\\begin{cases} mx + y = 2 \\\\ x + my = 1 \\end{cases}$. Tìm $m$ để hệ có nghiệm $(x; y)$ thỏa mãn $x = y$.",
+  "parts": []
+ },
+ {
+  "id": "u21",
+  "group": "trap",
+  "text": "Cho hệ phương trình $\\begin{cases} mx + y = 2 \\\\ x + my = 1 \\end{cases}$. Tìm $m$ để hệ có nghiệm duy nhất $(x; y)$ thỏa mãn $x > 0$ hoặc $y > 0$.",
+  "parts": []
+ },
+ {
+  "id": "u22",
+  "group": "trap",
+  "text": "Cho hệ phương trình $\\begin{cases} mx + y = 2 \\\\ x + my = 1 \\end{cases}$. Tìm $m$ để hệ có vô số nghiệm.",
+  "parts": []
+ },
+ {
+  "id": "u23",
+  "group": "trap",
+  "text": "Cho hệ phương trình $\\begin{cases} mx + y = 2 \\\\ x + my = 1 \\end{cases}$. Tìm $m$ để hệ có nghiệm duy nhất là số nguyên.",
+  "parts": []
+ },
+ {
+  "id": "u24",
+  "group": "trap",
+  "text": "Cho hệ phương trình $\\begin{cases} mx + y = 2 \\\\ x + my = 1 \\end{cases}$. Giải hệ phương trình.",
+  "parts": []
+ },
+ {
+  "id": "u25",
+  "group": "trap",
+  "text": "Cho hệ phương trình $\\begin{cases} mx + y = 2n \\\\ x + my = 1 \\end{cases}$. Tìm $m$ để hệ có nghiệm duy nhất.",
+  "parts": []
+ },
+ {
+  "id": "u26",
+  "group": "trap",
+  "text": "Giải hệ phương trình $\\begin{cases} x^2 + y^2 = 5 \\\\ xy = 2 \\end{cases}$ trên tập số nguyên.",
+  "parts": []
+ },
+ {
+  "id": "u27",
+  "group": "trap",
+  "text": "Tìm nghiệm $(x; y)$ với $x > y$ của hệ phương trình $\\begin{cases} x + y = 5 \\\\ xy = 6 \\end{cases}$.",
+  "parts": []
+ },
+ {
+  "id": "u28",
+  "group": "trap",
+  "text": "Cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2x + m$. Tìm $m$ để $(d)$ cắt $(P)$ tại hai điểm phân biệt có hoành độ nguyên.",
+  "parts": []
+ },
+ {
+  "id": "u29",
+  "group": "trap",
+  "text": "Cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2x + m$. Tìm $m$ để $(d)$ cắt $(P)$ tại hai điểm phân biệt $A, B$ có hoành độ $x_A, x_B$ thỏa mãn $x_A + x_B = 2$.",
+  "parts": []
+ },
+ {
+  "id": "u30",
+  "group": "trap",
+  "text": "Cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2x + m$. Tìm $m$ để $(d)$ cắt trục hoành tại điểm có hoành độ bằng $3$.",
+  "parts": []
+ },
+ {
+  "id": "u31",
+  "group": "trap",
+  "text": "Cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2x + m$. Tìm $m$ để $(d)$ cắt $(P)$ tại điểm có hoành độ bằng $3$.",
+  "parts": []
+ },
+ {
+  "id": "u32",
+  "group": "trap",
+  "text": "Cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2x + m$. Tìm tọa độ giao điểm của $(d)$ và $(P)$.",
+  "parts": []
+ },
+ {
+  "id": "u33",
+  "group": "trap",
+  "text": "Cho parabol $(P): y = x^2$ và đường thẳng $(d)$ đi qua $A(0; 1)$ có hệ số góc $m$. Chứng minh $(d)$ luôn cắt $(P)$ tại hai điểm phân biệt.",
+  "parts": []
+ },
+ {
+  "id": "u34",
+  "group": "trap",
+  "text": "Cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2x + m$ với $m > 0$. Tìm $m$ để $(d)$ tiếp xúc với $(P)$.",
+  "parts": []
+ },
+ {
+  "id": "u35",
+  "group": "trap",
+  "text": "Find $m$ such that the equation $x^2 - 4x + m = 0$ has two distinct real roots $x_1, x_2$ satisfying $x_1 > 2x_2$.",
+  "parts": []
+ },
+ {
+  "id": "u36",
+  "group": "trap",
+  "text": "Find $m$ such that the equation $x^2 - 4x + m = 0$ has two distinct real roots $x_1, x_2$ satisfying $x_1^2 + x_2^2 > 10$ and $m > 0$.",
+  "parts": []
+ }
+]

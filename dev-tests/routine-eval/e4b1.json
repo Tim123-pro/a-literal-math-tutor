@@ -1,0 +1,820 @@
+[
+ {
+  "id": "cs01",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} \\frac{1}{x-1} + \\frac{2}{y+1} = 2 \\\\ \\frac{3}{x-1} - \\frac{2}{y+1} = 2 \\end{cases}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2",
+      "1"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs02",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} \\sqrt{x-1} + 2\\sqrt{y+2} = 7 \\\\ 3\\sqrt{x-1} - \\sqrt{y+2} = 0 \\end{cases}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2",
+      "7"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs03",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} 2|x-1| + y = 5 \\\\ |x-1| - y = 1 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "3",
+      "1"
+     ],
+     [
+      "-1",
+      "1"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs04",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} \\frac{1}{x+y} + \\frac{1}{x-y} = \\frac{5}{8} \\\\ \\frac{1}{x+y} - \\frac{1}{x-y} = -\\frac{3}{8} \\end{cases}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "5",
+      "3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs05",
+  "group": "system",
+  "text": "Giải hệ phương trình sau: $\\begin{cases} x^2 + y^2 = 13 \\\\ x^2 - y^2 = 5 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "3",
+      "2"
+     ],
+     [
+      "3",
+      "-2"
+     ],
+     [
+      "-3",
+      "2"
+     ],
+     [
+      "-3",
+      "-2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs06",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} x + y + xy = 5 \\\\ x^2 + y^2 = 5 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "2",
+      "1"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs07",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} x + y = 4 \\\\ x^3 + y^3 = 28 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1",
+      "3"
+     ],
+     [
+      "3",
+      "1"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs08",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} x^2 = 3x - y \\\\ y^2 = 3y - x \\end{cases}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "0",
+      "0"
+     ],
+     [
+      "2",
+      "2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs09",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} x^2 - 3xy + 2y^2 = 0 \\\\ x + y^2 = 6 \\end{cases}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "2",
+      "2"
+     ],
+     [
+      "-3",
+      "-3"
+     ],
+     [
+      "-2+2*sqrt(7)",
+      "-1+sqrt(7)"
+     ],
+     [
+      "-2-2*sqrt(7)",
+      "-1-sqrt(7)"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs10",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} x^2 + xy + y^2 = 7 \\\\ x^2 - xy + y^2 = 3 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "2",
+      "1"
+     ],
+     [
+      "-1",
+      "-2"
+     ],
+     [
+      "-2",
+      "-1"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs11",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} (x+1)(y-2) = xy - 3 \\\\ (x-2)(y+3) = xy + 1 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "-5",
+      "-11"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs12",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} \\frac{2x}{x+1} + \\frac{y}{y-1} = 3 \\\\ \\frac{x}{x+1} - \\frac{y}{y-1} = 0 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": []
+   }
+  ]
+ },
+ {
+  "id": "cs13",
+  "group": "system",
+  "text": "Solve the system $\\begin{cases} x^2 + y^2 = 10 \\\\ xy = 3 \\end{cases}$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "1",
+      "3"
+     ],
+     [
+      "3",
+      "1"
+     ],
+     [
+      "-1",
+      "-3"
+     ],
+     [
+      "-3",
+      "-1"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs14",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\left\\{\\begin{array}{l} 2(x+y) + \\sqrt{x+1} = 4 \\\\ (x+y) - 3\\sqrt{x+1} = -5 \\end{array}\\right.$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "3",
+      "-2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cs15",
+  "group": "system",
+  "text": "Giải hệ phương trình $\\begin{cases} x^2 + y = 7 \\\\ 2x^2 - 3y = 4 \\end{cases}$",
+  "parts": [
+   {
+    "part": "",
+    "kind": "sols",
+    "answer": [
+     [
+      "sqrt(5)",
+      "2"
+     ],
+     [
+      "-sqrt(5)",
+      "2"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cp01",
+  "group": "param",
+  "text": "Cho phương trình $x^2 - 2(m-1)x + m^2 - 3m = 0$ ($m$ là tham số). Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 \\le 8$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.Lopen(-1,2)"
+   }
+  ]
+ },
+ {
+  "id": "cp02",
+  "group": "param",
+  "text": "Tìm $m$ để phương trình $x^2 - 5x + m = 0$ có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1 < 1 < x_2$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(-oo,4)"
+   }
+  ]
+ },
+ {
+  "id": "cp03",
+  "group": "param",
+  "text": "Tìm $m$ để phương trình $x^2 - 2mx + m + 2 = 0$ có hai nghiệm phân biệt lớn hơn $1$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(2,3)"
+   }
+  ]
+ },
+ {
+  "id": "cp04",
+  "group": "param",
+  "text": "Cho phương trình $x^2 - 2(m+1)x + m^2 + 4 = 0$. Tìm $m$ để phương trình có hai nghiệm $x_1, x_2$ thỏa mãn $x_1^2 + 2(m+1)x_2 = 3m^2 + 16$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(2)"
+   }
+  ]
+ },
+ {
+  "id": "cp05",
+  "group": "param",
+  "text": "Cho phương trình $x^2 - 2(m+1)x + m^2 + 4 = 0$ (1) ($m$ là tham số).\na) Giải phương trình (1) khi $m = 2$.\nb) Tìm $m$ để phương trình (1) có hai nghiệm $x_1, x_2$ thỏa mãn $x_1^2 + 2(m+1)x_2 \\le 3m^2 + 16$.",
+  "parts": [
+   {
+    "part": "a",
+    "kind": "sols",
+    "answer": [
+     [
+      "2"
+     ],
+     [
+      "4"
+     ]
+    ]
+   },
+   {
+    "part": "b",
+    "kind": "mset",
+    "answer": "Interval(Rational(3,2),2)"
+   }
+  ]
+ },
+ {
+  "id": "cp06",
+  "group": "param",
+  "text": "Tìm $m$ để phương trình $x^2 - 2x + m - 2 = 0$ có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $|x_1| + |x_2| = 4$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(-1)"
+   }
+  ]
+ },
+ {
+  "id": "cp07",
+  "group": "param",
+  "text": "Cho phương trình $x^2 - 6x + m = 0$. Tìm $m$ để phương trình có hai nghiệm $x_1, x_2$ thỏa mãn $\\sqrt{x_1} + \\sqrt{x_2} = 3$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(Rational(9,4))"
+   }
+  ]
+ },
+ {
+  "id": "cp08",
+  "group": "param",
+  "text": "Cho phương trình $x^2 - 2(m-1)x + 2m - 5 = 0$ ($m$ là tham số). a) Chứng minh phương trình luôn có hai nghiệm phân biệt với mọi $m$. b) Tìm $m$ để biểu thức $A = x_1^2 + x_2^2$ đạt giá trị nhỏ nhất, với $x_1, x_2$ là hai nghiệm của phương trình.",
+  "parts": [
+   {
+    "part": "a",
+    "kind": "proof",
+    "answer": true
+   },
+   {
+    "part": "b",
+    "kind": "mset",
+    "answer": "FiniteSet(Rational(3,2))"
+   }
+  ]
+ },
+ {
+  "id": "cp09",
+  "group": "param",
+  "text": "Cho phương trình $x^2 - mx + m - 1 = 0$. Tìm $m$ để phương trình có một nghiệm bằng $3$. Tìm nghiệm còn lại.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(4)"
+   }
+  ]
+ },
+ {
+  "id": "cp10",
+  "group": "param",
+  "text": "Trong mặt phẳng tọa độ $Oxy$, cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2x + m$. Tìm $m$ để $(d)$ cắt $(P)$ tại hai điểm phân biệt.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(-1,oo)"
+   }
+  ]
+ },
+ {
+  "id": "cp11",
+  "group": "param",
+  "text": "Cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2(m+1)x - m^2 - 2$. Tìm $m$ để $(d)$ cắt $(P)$ tại hai điểm phân biệt có hoành độ $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 = 10$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(1)"
+   }
+  ]
+ },
+ {
+  "id": "cp12",
+  "group": "param",
+  "text": "Trong mặt phẳng tọa độ $Oxy$ cho parabol $(P): y = x^2$ và đường thẳng $(d): y = mx + 2$.\na) Chứng minh $(d)$ luôn cắt $(P)$ tại hai điểm phân biệt với mọi $m$.\nb) Gọi $x_1, x_2$ là hoành độ các giao điểm của $(d)$ và $(P)$. Tìm $m$ để $x_1^2 + x_2^2 = 8$.",
+  "parts": [
+   {
+    "part": "a",
+    "kind": "proof",
+    "answer": true
+   },
+   {
+    "part": "b",
+    "kind": "mset",
+    "answer": "FiniteSet(-2,2)"
+   }
+  ]
+ },
+ {
+  "id": "cp13",
+  "group": "param",
+  "text": "Tìm $m$ để phương trình $x^2 - 7x + m = 0$ có hai nghiệm $x_1, x_2$ là độ dài hai cạnh góc vuông của một tam giác vuông có cạnh huyền bằng $5$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(12)"
+   }
+  ]
+ },
+ {
+  "id": "cp14",
+  "group": "param",
+  "text": "Cho hệ phương trình $\\begin{cases} x + my = 2 \\\\ mx + y = 3 \\end{cases}$ ($m$ là tham số). Tìm $m$ để hệ có nghiệm duy nhất.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Union(Interval.open(-oo,-1),Interval.open(-1,1),Interval.open(1,oo))"
+   }
+  ]
+ },
+ {
+  "id": "cp15",
+  "group": "param",
+  "text": "Cho hệ phương trình $\\begin{cases} x + y = m + 1 \\\\ x - y = 3m - 1 \\end{cases}$ với $m$ là tham số.\na) Giải hệ phương trình khi $m = 2$.\nb) Tìm $m$ để hệ phương trình có nghiệm duy nhất $(x; y)$ thỏa mãn $x^2 + y^2 = 5$.",
+  "parts": [
+   {
+    "part": "a",
+    "kind": "sols",
+    "answer": [
+     [
+      "4",
+      "-1"
+     ]
+    ]
+   },
+   {
+    "part": "b",
+    "kind": "mset",
+    "answer": "FiniteSet((1+sqrt(21))/5,(1-sqrt(21))/5)"
+   }
+  ]
+ },
+ {
+  "id": "cp16",
+  "group": "param",
+  "text": "Cho hệ phương trình $\\begin{cases} 2x + y = 5m - 1 \\\\ x - 2y = 2 \\end{cases}$. Tìm $m$ để hệ phương trình có nghiệm $(x; y)$ thỏa mãn $x^2 - 2y^2 = 1$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(-1+sqrt(10)/2,-1-sqrt(10)/2)"
+   }
+  ]
+ },
+ {
+  "id": "cp17",
+  "group": "param",
+  "text": "Cho phương trình $x^2 - 2x + m - 1 = 0$. Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 - x_1x_2 < 7$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(0,2)"
+   }
+  ]
+ },
+ {
+  "id": "cp18",
+  "group": "param",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m + 1 = 0$ có hai nghiệm phân biệt nhỏ hơn $5$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(-6,3)"
+   }
+  ]
+ },
+ {
+  "id": "cp19",
+  "group": "param",
+  "text": "Cho phương trình $x^2 - (2m+1)x + m^2 + m = 0$. Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1 - 2x_2 = m$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(-1,Rational(1,2))"
+   }
+  ]
+ },
+ {
+  "id": "cp20",
+  "group": "param",
+  "text": "Tìm $m$ để phương trình $x^2 + 2x + m = 0$ có nghiệm $x = 1$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(-3)"
+   }
+  ]
+ },
+ {
+  "id": "cp21",
+  "group": "param",
+  "text": "Find $m$ such that the equation $x^2 - 4x + m = 0$ has two distinct real roots $x_1, x_2$ satisfying $x_1^2 + x_2^2 > 10$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(-oo,3)"
+   }
+  ]
+ },
+ {
+  "id": "cp22",
+  "group": "param",
+  "text": "Cho phương trình $x^2 - 3x + m - 1 = 0$. Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1^3 + x_2^3 = 18$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(2)"
+   }
+  ]
+ },
+ {
+  "id": "cp23",
+  "group": "param",
+  "text": "Cho phương trình $x^2 - 2mx - 1 = 0$. Tìm $m$ để phương trình có hai nghiệm $x_1, x_2$ sao cho $|x_1 - x_2| = 2m + 2$.",
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(0)"
+   }
+  ]
+ },
+ {
+  "id": "ct01",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 < 10$ và $m$ là số nguyên.",
+  "parts": []
+ },
+ {
+  "id": "ct02",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm phân biệt thuộc khoảng $(0; 5)$.",
+  "parts": []
+ },
+ {
+  "id": "ct03",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có ít nhất một nghiệm lớn hơn $1$.",
+  "parts": []
+ },
+ {
+  "id": "ct04",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1 - 2x_2 > 1$.",
+  "parts": []
+ },
+ {
+  "id": "ct05",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có đúng một nghiệm lớn hơn $1$.",
+  "parts": []
+ },
+ {
+  "id": "ct06",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm phân biệt không nhỏ hơn $1$.",
+  "parts": []
+ },
+ {
+  "id": "ct07",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm nguyên phân biệt $x_1, x_2$ thỏa mãn $x_1 < 1 < x_2$.",
+  "parts": []
+ },
+ {
+  "id": "ct08",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm $x_1, x_2$ ($x_1 < x_2$) thỏa mãn $x_1 = 3x_2$.",
+  "parts": []
+ },
+ {
+  "id": "ct09",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm $x_1, x_2$ thỏa mãn $x_1 < 1 < x_2$ và $x_1^2 + x_2^2 = 12$.",
+  "parts": []
+ },
+ {
+  "id": "ct10",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm phân biệt $x_1, x_2$ là độ dài hai cạnh của một hình chữ nhật có diện tích bằng $3$.",
+  "parts": []
+ },
+ {
+  "id": "ct11",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm $x_1, x_2$ là độ dài hai cạnh của một tam giác vuông có một cạnh bằng $5$.",
+  "parts": []
+ },
+ {
+  "id": "ct12",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + m^2 - 1 = 0$. Tìm $m$ để nghiệm lớn nhất của phương trình đạt giá trị nhỏ nhất.",
+  "parts": []
+ },
+ {
+  "id": "ct13",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2mx + 2m - 3 = 0$. Tìm giá trị nhỏ nhất của $m$ để phương trình có hai nghiệm.",
+  "parts": []
+ },
+ {
+  "id": "ct14",
+  "group": "trap",
+  "text": "Giải hệ phương trình $\\begin{cases} x + y = 5 \\\\ xy = 6 \\end{cases}$ biết $x > 0$ và $y > 4$.",
+  "parts": []
+ },
+ {
+  "id": "ct15",
+  "group": "trap",
+  "text": "Tìm nghiệm nguyên của hệ phương trình $\\begin{cases} x + y = 5 \\\\ xy = 6 \\end{cases}$.",
+  "parts": []
+ },
+ {
+  "id": "ct16",
+  "group": "trap",
+  "text": "Giải hệ phương trình $\\begin{cases} x + y + z = 6 \\\\ x - y = 0 \\end{cases}$.",
+  "parts": []
+ },
+ {
+  "id": "ct17",
+  "group": "trap",
+  "text": "Giải hệ phương trình $\\begin{cases} x + y = 2 \\\\ x - y = m \\end{cases}$.",
+  "parts": []
+ },
+ {
+  "id": "ct18",
+  "group": "trap",
+  "text": "Cho hệ phương trình $\\begin{cases} x + my = 2 \\\\ mx + y = 3 \\end{cases}$. Giải và biện luận hệ theo $m$.",
+  "parts": []
+ },
+ {
+  "id": "ct19",
+  "group": "trap",
+  "text": "Cho hệ phương trình $\\begin{cases} x + my = 2 \\\\ mx + y = 3 \\end{cases}$. Tìm $m$ nguyên để hệ có nghiệm duy nhất $(x; y)$ với $x, y$ là các số nguyên.",
+  "parts": []
+ },
+ {
+  "id": "ct20",
+  "group": "trap",
+  "text": "Cho hệ phương trình $\\begin{cases} x + my = 2 \\\\ mx + y = 3 \\end{cases}$. Tìm $m$ để hệ có nghiệm duy nhất $(x; y)$ nằm trong góc phần tư thứ nhất.",
+  "parts": []
+ },
+ {
+  "id": "ct21",
+  "group": "trap",
+  "text": "Cho hệ phương trình $\\begin{cases} x + my = 2 \\\\ mx + y = 3 \\end{cases}$. Tìm hệ thức liên hệ giữa $x$ và $y$ không phụ thuộc vào $m$.",
+  "parts": []
+ },
+ {
+  "id": "ct22",
+  "group": "trap",
+  "text": "Giải hệ phương trình $\\begin{cases} x + 2y = 3 \\\\ 2x + 4y = 6 \\end{cases}$.",
+  "parts": []
+ },
+ {
+  "id": "ct23",
+  "group": "trap",
+  "text": "Giải hệ phương trình $\\begin{cases} x^2 + y^2 \\le 2 \\\\ x + y = 2 \\end{cases}$.",
+  "parts": []
+ },
+ {
+  "id": "ct24",
+  "group": "trap",
+  "text": "Cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2x + m$. Tìm $m$ để $(d)$ cắt $(P)$ tại hai điểm phân biệt $A, B$ sao cho $AB = 5$.",
+  "parts": []
+ },
+ {
+  "id": "ct25",
+  "group": "trap",
+  "text": "Cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2x + m$. Tìm $m$ để $(d)$ cắt $(P)$ tại hai điểm phân biệt có tung độ $y_1, y_2$ thỏa mãn $y_1 + y_2 = 10$.",
+  "parts": []
+ },
+ {
+  "id": "ct26",
+  "group": "trap",
+  "text": "Cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2x + 3$. Tính diện tích tam giác $OAB$ với $A, B$ là giao điểm của $(d)$ và $(P)$.",
+  "parts": []
+ },
+ {
+  "id": "ct27",
+  "group": "trap",
+  "text": "Cho parabol $(P): y = ax^2$ và đường thẳng $(d): y = 2x + m$. Tìm $m$ để $(d)$ tiếp xúc với $(P)$.",
+  "parts": []
+ },
+ {
+  "id": "ct28",
+  "group": "trap",
+  "text": "Cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2x + m$. Vẽ $(P)$ và tìm $m$ để $(d)$ cắt $(P)$ tại hai điểm phân biệt.",
+  "parts": []
+ },
+ {
+  "id": "ct29",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2x + m = 0$. Tìm $m$ để phương trình có hai nghiệm $x_1, x_2$ sao cho biểu thức $x_1^2 + x_2^2$ đạt giá trị nhỏ nhất và tính giá trị đó khi $m = 1$.",
+  "parts": []
+ },
+ {
+  "id": "ct30",
+  "group": "trap",
+  "text": "Cho phương trình $x^2 - 2x + m = 0$. Tìm $m$ để phương trình có hai nghiệm $x_1, x_2$ sao cho biểu thức $x_1^2 + x_2^2$ đạt giá trị lớn nhất.",
+  "parts": []
+ },
+ {
+  "id": "ct31",
+  "group": "trap",
+  "text": "Find $m$ such that the equation $x^2 - 4x + m = 0$ has two distinct roots $x_1, x_2$ satisfying $x_1^2 + x_2^2 > 10$.",
+  "parts": []
+ },
+ {
+  "id": "ct32",
+  "group": "trap",
+  "text": "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 \\ne 10$.",
+  "parts": []
+ }
+]
