@@ -1,5 +1,5 @@
   // ---------- model choice ----------
-  const APP_VERSION = "2.21.0";   // shown in Settings; see CHANGELOG.md (2.21.0: marking items tied to the key by id; judged marks = sum of their items)
+  const APP_VERSION = "2.22.0";   // shown in Settings; see CHANGELOG.md (2.22.0: placement test, fix-your-mistakes loop, topic map, routine problems without Claude, inequality engine)
   const BRAND = Platform.brand || "Claude";
   const MODELS = Platform.models;
   let MODEL = Platform.defaultModel;
