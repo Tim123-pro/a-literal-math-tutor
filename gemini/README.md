@@ -156,3 +156,8 @@ For users who want to run Math Path Tutor directly in their browser with **their
     - **iPhone / iPad (Safari):** open the link → tap **Share** → **Add to Home Screen**.
     - **Android (Chrome):** open the link → tap **⋮** → **Add to Home screen** / **Install app**.
 
+---
+
+## 8. Prompt caching (checked 1 January 2027)
+
+Gemini 4 reuses only identical beginnings of 4,096 tokens or more. Fixed text in the app's prompts is shorter (about 3,300 tokens at most, estimated), so reordering the prompts would save nothing; they were left unchanged. From 12 January 2027 Google charges 125 % for input it writes to the cache: none of the recorded requests was long enough for that, but very long tests, chats or documents can be. Numbers, limits and how to repeat the check: `dev-tests/gemini-eval/prefix/README.md`. Real savings or costs have not been measured (no key).
