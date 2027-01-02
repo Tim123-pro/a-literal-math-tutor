@@ -26,5 +26,5 @@ for p in P:
     tally[v] = tally.get(v, 0) + 1; print("%-5s %-18s %-24s %.2fs %s" % (p["id"], p["group"], v, dt, why[:120]))
     if p["id"] in show and r and r["status"] == "solved":
         for q in r["parts"]: print("  [%s]" % q["part"]); [print("   ", "*" if l["graded"] else " ", l["text"]) for l in q["lines"]]
-n = sum(1 for p in P if p["parts"]); print("TOTAL", tally, "| 0-call rate %d/%d = %.0f%% | %.1f s" % (tally.get("right", 0), n, 100 * tally.get("right", 0) / n, tot))
+n = sum(1 for p in P if p["parts"]); print("TOTAL", tally, "| 0-call rate %d/%d = %.0f%% | %.1f s" % (tally.get("right", 0), n, 100 * tally.get("right", 0) / max(n, 1), tot))
 sys.exit(1 if tally.get("WRONG") else 0)

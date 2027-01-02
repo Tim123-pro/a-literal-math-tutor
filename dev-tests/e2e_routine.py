@@ -19,6 +19,11 @@ CASES = [   # name, language, presentation, mode, background, text, expected cal
     ("Normal, detailed", "vi", "detail", "normal", "", "Giải phương trình $x^2 - 7x + 6 = 0$.", 1, "CLAUDE-WROTE-THIS"),
     ("grade 9 named as background", "vi", "key", "normal", "Lớp 9 (Việt Nam)", "Tìm m để pt x^2 - 8x + m = 0 có hai nghiệm phân biệt cùng dấu", 0, "cùng dấu khi và chỉ khi"),
     ("English, find m", "en", "key", "fast", "", "For which values of $m$ does the equation $x^2 - 4x + m = 0$ have no real roots?", 0, "Therefore"),
+    ("system, new unknowns", "vi", "key", "normal", "", "Giải hệ phương trình $\\begin{cases} \\frac{1}{x-1} + \\frac{2}{y+1} = 2 \\\\ \\frac{3}{x-1} - \\frac{2}{y+1} = 2 \\end{cases}$.", 0, "nghiệm duy nhất"),
+    ("parabola and line", "vi", "key", "normal", "", "Trong mặt phẳng tọa độ $Oxy$ cho parabol $(P): y = x^2$ và đường thẳng $(d): y = mx + 2$.\na) Chứng minh $(d)$ luôn cắt $(P)$ tại hai điểm phân biệt với mọi $m$.\nb) Gọi $x_1, x_2$ là hoành độ các giao điểm của $(d)$ và $(P)$. Tìm $m$ để $x_1^2 + x_2^2 = 8$.", 0, "đpcm"),
+    ("system with a parameter", "vi", "key", "fast", "", "Cho hệ phương trình $\\begin{cases} x + y = 3m \\\\ 2x - y = 3 \\end{cases}$. Tìm $m$ để hệ phương trình có nghiệm $(x; y)$ thỏa mãn $x > y$.", 0, "rút gọn"),
+    ("roots and a number, English", "en", "key", "normal", "", "Find $m$ such that the equation $x^2 - 4x + m = 0$ has two distinct real roots $x_1, x_2$ satisfying $x_1^2 + x_2^2 > 10$.", 0, "Therefore"),
+    ("which root is x1 matters", "vi", "key", "normal", "", "Tìm $m$ để phương trình $x^2 - 4x + m = 0$ có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1 > 2x_2$.", 1, "CLAUDE-WROTE-THIS"),
     ("background given", "vi", "key", "normal", "Lớp 8", "Giải phương trình $x^2 - 7x + 10 = 0$.", 1, "CLAUDE-WROTE-THIS"),
 ]
 shots = sys.argv[1] if len(sys.argv) > 1 else None

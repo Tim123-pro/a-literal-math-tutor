@@ -738,9 +738,15 @@
  },
  {
   "id": "r16",
-  "group": "trap",
+  "group": "e4b",
   "text": "Tìm $m$ để phương trình $x^2 - 2mx + m + 2 = 0$ có hai nghiệm phân biệt lớn hơn 1.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(2, 3)"
+   }
+  ]
  },
  {
   "id": "r17",
@@ -774,9 +780,15 @@
  },
  {
   "id": "r22",
-  "group": "trap",
+  "group": "e4b",
   "text": "Cho phương trình $x^2 - 2(m+1)x + m^2 = 0$. Tìm $m$ để phương trình có hai nghiệm $x_1, x_2$ sao cho $x_1^2 + x_2^2$ đạt giá trị nhỏ nhất.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(-Rational(1,2))"
+   }
+  ]
  },
  {
   "id": "r23",
@@ -786,9 +798,15 @@
  },
  {
   "id": "r24",
-  "group": "trap",
+  "group": "e4b",
   "text": "Tìm $m$ để phương trình $x^2 - 7x + m = 0$ có hai nghiệm là độ dài hai cạnh góc vuông của tam giác vuông có cạnh huyền bằng 5.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(12)"
+   }
+  ]
  },
  {
   "id": "r25",

@@ -478,9 +478,15 @@
  },
  {
   "id": "k01",
-  "group": "trap",
+  "group": "e4b",
   "text": "Cho phương trình $x^2 - 2x + m = 0$. Tìm $m$ để phương trình có hai nghiệm phân biệt đều nhỏ hơn $3$.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Interval.open(-3, 1)"
+   }
+  ]
  },
  {
   "id": "k02",
@@ -502,9 +508,15 @@
  },
  {
   "id": "k05",
-  "group": "trap",
+  "group": "e4b",
   "text": "Cho phương trình $x^2 - mx + 2 = 0$. Tìm $m$ để phương trình có một nghiệm bằng $1$, tìm nghiệm còn lại.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "FiniteSet(3)"
+   }
+  ]
  },
  {
   "id": "k06",
@@ -520,15 +532,27 @@
  },
  {
   "id": "k08",
-  "group": "trap",
+  "group": "e4b",
   "text": "Cho hệ phương trình $\\begin{cases} x + my = 2 \\\\ mx + y = 3 \\end{cases}$. Tìm $m$ để hệ có nghiệm duy nhất.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Union(Interval.open(-oo, -1), Interval.open(-1, 1), Interval.open(1, oo))"
+   }
+  ]
  },
  {
   "id": "k09",
-  "group": "trap",
+  "group": "e4b",
   "text": "Tìm $m$ để phương trình $x^2 - 2mx + 1 = 0$ có hai nghiệm $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 \\ge 4$.",
-  "parts": []
+  "parts": [
+   {
+    "part": "",
+    "kind": "mset",
+    "answer": "Union(Interval(-oo, -sqrt(6)/2), Interval(sqrt(6)/2, oo))"
+   }
+  ]
  },
  {
   "id": "k10",

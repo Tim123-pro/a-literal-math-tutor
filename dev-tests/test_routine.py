@@ -1,5 +1,5 @@
 """Routine problems written by the engine (engine-src/routine.py). Run from the repo root:
-    python3 dev-tests/test_routine.py [random cases per type, default 60]
+    python3 dev-tests/test_routine.py [random cases per type, default 60] [seed]
 1. The set dev-tests/routine-eval must have 0 WRONG (needs node for the reader).
 2. Random problems of every type: whatever is answered is compared with an independent calculation here.
 3. Text audit: every chain "A = B = C" in the written lines is evaluated number by number, so a wrong formula in a
@@ -78,7 +78,7 @@ def audit(lines, env, title):
 
 def run(part, lang="vi"):
     r = routine.run({"parts": [part], "lang": lang}); return r["parts"][0] if r["status"] == "solved" else None
-rnd = random.Random(11); R = lambda lo, hi: rnd.randint(lo, hi); nz = lambda lo, hi: rnd.choice([k for k in range(lo, hi + 1) if k])
+rnd = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 11); R = lambda lo, hi: rnd.randint(lo, hi); nz = lambda lo, hi: rnd.choice([k for k in range(lo, hi + 1) if k])
 def q(a, b, c, v="x"): return "%d*%s**2 + (%s)*%s + (%s)" % (a, v, b, v, c)
 def n(v): return mp.mpf(sp.N(sp.sympify(v), 30))
 count = {}
@@ -174,11 +174,124 @@ for k in range(N):
     if r:
         if abs(n(e) - n(r["answer"]["value"])) > 1e-15: check(False, "evaluate", e)
         audit(r["lines"], {"A": n(e)}, "evaluate " + e)
+N4 = max(8, N // 3)                                       # the checks below are slower per problem
+# ---- step E4b: conditions on the roots, decided from numeric roots at many m and next to every end of the answer
+from fractions import Fraction as Fr
+KINDS = ["between", "gt2", "lt2", "root", "legs", "p**2 + q**2 %s K", "p*q - p - q %s K", "(p - q)**2 %s K", "Abs(p - q) %s K", "Abs(p) + Abs(q) = K", "sqrt(p) + sqrt(q) = K", "p**2 + (S)*q %s K", "p**2 - 2*p*q + 3*q = K", "p**2 + q**2 %s m + K", "Abs(p - q) = m + K", "1/p + 1/q = K"]
+for k in range(N4 * 6):
+    kind = KINDS[k % len(KINDS)]; cf = [nz(-3, 3), R(-4, 4), rnd.choice([0, 0, 1]), nz(-3, 3), R(-6, 6)]; A_ = rnd.choice([1, 1, 1, 2, -1]); B, C = "%d*m + (%d)" % (cf[0] if k % 3 else 0, cf[1]), "%d*m**2 + (%d)*m + (%d)" % tuple(cf[2:]); eq = "%d*x**2 + (%s)*x + (%s) = 0" % (A_, B, C); K = R(1, 6) if kind in ("legs",) or "= K" in kind else R(-3, 8)
+    op = rnd.choice(["=", "<", ">", "<=", ">="]); distinct = k % 2 == 0; part = {"type": "param", "var": "x", "param": "m", "eq": eq}
+    if " " in kind: rl = kind.replace("%s", op).replace("K", str(K)).replace("(S)", "-(%s)/(%d)" % (B, A_)); part.update(cond="rel_distinct" if distinct else "rel", rel=rl)
+    else: rl = None; part.update(cond=kind, at=str(K))
+    r = run(part, rnd.choice(["vi", "en"])); tick("E4b " + kind, r)
+    if not r: continue
+    S = sp.sympify(r["answer"]["value"], locals={"m": M}); fb, fc = (sp.lambdify(sp.Symbol("m"), sp.sympify(t), "mpmath") for t in (B, C))
+    if rl: o = re.search(r"<=|>=|<|>|=", rl).group(0); l_, r_ = rl.split(o); g = sp.lambdify(sp.symbols("p q m"), sp.sympify(l_) - sp.sympify(r_), "mpmath")
+    def holds(mv):
+        b, c = fb(mv), fc(mv); D = b * b - 4 * A_ * c; D = mp.mpf(0) if abs(D) < 1e-22 else D
+        if D < 0: return False
+        w = [(-b + s * mp.sqrt(D)) / (2 * A_) for s in (1, -1)]; lo, hi = sorted(w); e = mp.mpf("1e-11")
+        if kind == "between": return lo < K - e and hi > K + e
+        if kind == "gt2": return D > 0 and lo > K + e
+        if kind == "lt2": return D > 0 and hi < K - e
+        if kind == "root": return min(abs(lo - K), abs(hi - K)) < e
+        if kind == "legs": return lo > e and abs(lo ** 2 + hi ** 2 - K * K) < e
+        if distinct and D == 0: return False
+        for t in (w, w[::-1]):
+            try: z = g(t[0], t[1], mv)
+            except ZeroDivisionError: continue
+            if abs(mp.im(z)) > e: continue
+            z = mp.re(z); eqv = abs(z) < e
+            if {"=": eqv, "<": z < 0 and not eqv, ">": z > 0 and not eqv, "<=": z < 0 or eqv, ">=": z > 0 or eqv}[o]: return True
+        return False
+    ends = [v for v in (S if isinstance(S, sp.FiniteSet) else [] if S == sp.S.EmptySet else S.boundary) if v.is_finite]
+    for mv in [sp.Rational(R(-300, 300), 13) for _ in range(40)] + [sp.Integer(j) for j in range(-8, 9)] + ends + [sp.Rational(str(sp.N(v, 25))) + d for v in ends for d in (sp.Rational(1, 10 ** 4), -sp.Rational(1, 10 ** 4))]:
+        if holds(n(mv)) != bool(S.contains(mv)): check(False, "E4b " + kind, (part, str(S), str(mv))); break
+    if kind.endswith("= K") or op == "=" and rl:                # an equation in m: no solution may be missing (sign changes of the relation)
+        zs = [mp.mpf(j) / 23 for j in range(-460, 461)]
+        def h(z):
+            b, c = fb(z), fc(z); D = b * b - 4 * A_ * c
+            if D < 0: return None
+            w = [(-b + s * mp.sqrt(D)) / (2 * A_) for s in (1, -1)]
+            try: t = [g(w[0], w[1], z), g(w[1], w[0], z)]
+            except ZeroDivisionError: return None
+            return None if any(abs(mp.im(u)) > 1e-20 for u in t) else [mp.re(u) for u in t]
+        hs = [h(z) for z in zs]
+        for z0, z1, h0, h1 in zip(zs, zs[1:], hs, hs[1:]):
+            if h0 and h1 and any(a * b < 0 and abs(a) + abs(b) < 20 for a, b in zip(h0, h1)) and not any(z0 - 1e-9 <= n(v) <= z1 + 1e-9 for v in ends): check(False, "E4b missed m", (part, str(S), float(z0)))
+    for mv in [mp.mpf(j) / 3 for j in (-7, 2, 5, 11)]:             # the written lines, at a few m where the roots exist
+        b, c = fb(mv), fc(mv); D = b * b - 4 * A_ * c
+        if D > 0 and A_ == 1: audit([{"text": re.sub(r"\\Leftrightarrow.*|=[^=$]*(?:<|>|\\ge|\\le)[^=$]*", "", f)} for l in r["lines"] for f in re.findall(r"\$[^$]*Delta'? = [^$]*\$|\$\$.*?\$\$|\$\\left\(x_1 [-+] \d+\\right\)[^$]*\$", l["text"]) if "a + b" not in f] if cf[0] else [], {"m": mv, "a": mp.mpf(1), "b": b, "c": c, "x_1": (-b + mp.sqrt(D)) / 2, "x_2": (-b - mp.sqrt(D)) / 2, "\\Delta": D, "\\Delta'": D / 4}, "E4b " + str(part))
+# ---- systems of E4b, built from a known solution, every solution found again by Newton's method from many starts
+XS, YS = sp.symbols("x y")
+def newton(F, x, y):                                           # (mpmath's own version can loop for ever next to the end of a square root)
+    h = mp.mpf("1e-12")
+    for _ in range(25):
+        try:
+            f, g = F[0](x, y), F[1](x, y)
+            if max(abs(f), abs(g)) < mp.mpf("1e-17"): return x, y
+            a, b, c, d = (F[0](x + h, y) - f) / h, (F[0](x, y + h) - f) / h, (F[1](x + h, y) - g) / h, (F[1](x, y + h) - g) / h; D = a * d - b * c
+            x, y = x - (f * d - b * g) / D, y - (a * g - c * f) / D
+        except ZeroDivisionError: return None
+        if max(abs(x), abs(y)) > 1e6 or abs(mp.im(x)) + abs(mp.im(y)) > 1e-9: return None
+    return None
+def sysrun(eqs, name):
+    r = run({"type": "system", "vars": ["x", "y"], "eqs": eqs, "tex": "E"}, rnd.choice(["vi", "en"])); tick(name, r)
+    if not r: return
+    F = [sp.lambdify((XS, YS), sp.sympify(e.split("=")[0]) - sp.sympify(e.split("=")[1]), "mpmath") for e in eqs]; V = [tuple(n(v) for v in s) for s in r["answer"]["value"]]
+    for s in V:
+        if any(abs(f(*s)) > 1e-18 for f in F): check(False, name + ": not a solution", (eqs, s))
+    for _ in range(25):
+        t = newton(F, mp.mpf(R(-60, 60)) / 7 + mp.mpf(1) / 97, mp.mpf(R(-60, 60)) / 7 + mp.mpf(1) / 89)
+        if t is None: continue
+        if any(abs(mp.im(v)) > 1e-12 for v in t): continue
+        try:
+            if any(abs(f(mp.re(t[0]), mp.re(t[1]))) > 1e-15 for f in F): continue
+        except ZeroDivisionError: continue
+        if not any(abs(t[0] - s[0]) + abs(t[1] - s[1]) < 1e-5 for s in V): check(False, name + ": solution missed", (eqs, [mp.nstr(v, 12) for v in t]))
+for k in range(N4):
+    a, b, c, d = nz(-4, 4), nz(-4, 4), nz(-4, 4), nz(-4, 4); h1, h2 = R(-3, 3), R(-3, 3); X0, Y0 = R(-5, 5), R(-5, 5); sq = lambda v: v * v
+    BL = {"1/(x + (%d))" % h1: None if X0 + h1 == 0 else Fr(1, X0 + h1), "sqrt(x + (%d))" % h1: None, "Abs(x + (%d))" % h1: Fr(abs(X0 + h1)), "x**2": Fr(X0 * X0), "1/(x + y)": None if X0 + Y0 == 0 else Fr(1, X0 + Y0)}
+    BR = {"1/(y + (%d))" % h2: None if Y0 + h2 == 0 else Fr(1, Y0 + h2), "Abs(y + (%d))" % h2: Fr(abs(Y0 + h2)), "y**2": Fr(Y0 * Y0), "y": Fr(Y0), "1/(x - y)": None if X0 == Y0 else Fr(1, X0 - Y0)}
+    g1, g2 = rnd.choice(list(BL)), rnd.choice(list(BR)); u, v = BL[g1], BR[g2]
+    if u is None and g1.startswith("sqrt"): u = Fr(R(-1, 4))
+    if u is not None and v is not None: sysrun(["%d*%s + (%d)*%s = (%s)" % (a, g1, b, g2, a * u + b * v), "%d*%s + (%d)*%s = (%s)" % (c, g1, d, g2, c * u + d * v)], "two blocks")
+    S0, P0 = X0 + Y0, X0 * Y0; e1, e2 = rnd.sample([("x + y + x*y", S0 + P0), ("x**2 + y**2", S0 ** 2 - 2 * P0), ("x*y", P0), ("x**2 + y**2 + x*y", S0 ** 2 - P0), ("x**2 + y**2 + x + y", S0 ** 2 - 2 * P0 + S0), ("x**2*y + x*y**2", S0 * P0), ("x**2 + y**2 - 3*x*y", S0 ** 2 - 5 * P0)], 2)
+    sysrun(["%s = %d" % (e1[0], e1[1]), "%s = %d" % (e2[0], e2[1])], "symmetric")
+    sysrun(["x**2 = (%d)*x + (%d)*y + (%d)" % (a, b, h1), "y**2 = (%d)*y + (%d)*x + (%d)" % (a, b, h1)], "swapped")
+    sysrun(["(x - (%d)*y)*(x + (%d)*y) = 0" % (a, h1), "x**2 + (%d)*x*y + (%d)*y = %d" % (b, c, R(-5, 9))], "product")
+    sysrun(["x**2 + (%d)*x*y = %d" % (a, X0 * X0 + a * X0 * Y0), "y**2 + (%d)*x*y = %d" % (b, Y0 * Y0 + b * X0 * Y0)], "homogeneous")
+    if X0 and Y0: sysrun(["x + (%d)*y = %d" % (a, X0 + a * Y0), "%d/x + (%d)/y = (%s)" % (b, c, Fr(b, X0) + Fr(c, Y0))], "line and fractions")
+# ---- a linear system with a parameter, by Cramer's rule in exact fractions
+for k in range(N4 * 2):
+    lin = lambda: (R(-2, 2) if rnd.random() < .5 else 0, R(-4, 4)); co = [lin() for _ in range(6)]; co[rnd.choice([0, 1, 3, 4])] = (0, rnd.choice([1, -1, 1, 2]))
+    eqs = ["(%d*m + (%d))*x + (%d*m + (%d))*y = %d*m + (%d)" % sum((co[i] for i in t), ()) for t in ((0, 1, 2), (3, 4, 5))]; cond = rnd.choice(["unique", "none", "rel", "rel"]); rl = rnd.choice(["x + y = %d", "x**2 + y**2 = %d", "x - 2*y = %d", "x > %d", "x*y = %d", "x + y <= %d", "y < x + %d"]) % R(-3, 6)
+    r = run({"type": "sys_param", "vars": ["x", "y"], "param": "m", "eqs": eqs, "cond": cond, "rels": [rl] if cond == "rel" else []}, rnd.choice(["vi", "en"])); tick("system with m: " + cond, r)
+    if not r: continue
+    S = sp.sympify(r["answer"]["value"], locals={"m": M}); ends = [v for v in (S if isinstance(S, sp.FiniteSet) else [] if S == sp.S.EmptySet else S.boundary) if v.is_finite]; o = re.search(r"<=|<|>|=", rl).group(0); g = sp.lambdify((XS, YS), sp.sympify(rl.split(o)[0]) - sp.sympify(rl.split(o)[1]), "mpmath")
+    for mv in [sp.Rational(R(-200, 200), 11) for _ in range(20)] + [sp.Rational(j, 2) for j in range(-16, 17)] + ends:
+        z = n(mv); a, b, c, d, e, f = [p * z + q_ for p, q_ in co]; D = a * e - b * d; small = mp.mpf("1e-18")
+        if abs(D) < small:
+            t = cond == "none" and (any(abs(w) > small for w in (c * e - b * f, a * f - c * d)) or (abs(a) < small and abs(b) < small and abs(c) > small) or (abs(d) < small and abs(e) < small and abs(f) > small))
+        elif cond == "rel": w = g((c * e - b * f) / D, (a * f - c * d) / D); t = {"=": abs(w) < 1e-12, "<": w < -1e-12, ">": w > 1e-12, "<=": w < 1e-12}[o]
+        else: t = cond == "unique"
+        if t != bool(S.contains(mv)): check(False, "system with m: " + cond, (eqs, rl, str(S), str(mv))); break
+# ---- smallest / largest value
+for k in range(N4):
+    B, C = "%d*m + (%d)" % (rnd.choice([-2, 2, -4, 1]), R(-4, 4)), rnd.choice(["%d*m + (%d)" % (nz(-4, 4), R(-6, 6)), "m**2 + (%d)*m + (%d)" % (R(-3, 3), R(-6, 6))]); e, w_ = rnd.choice([("p**2 + q**2", "min"), ("p*q", "min"), ("p**2 + q**2 - 6*p*q", "max"), ("(p - 1)**2 + (q - 1)**2", "min"), ("p**2 + q**2 - p - q", "min")])
+    r = run({"type": "optimum", "var": "x", "param": "m", "eq": "x**2 + (%s)*x + (%s) = 0" % (B, C), "target": e, "want": w_, "ask": "value", "name": "A", "distinct": False}); tick("optimum", r)
+    if not r: continue
+    v = n(r["answer"]["value"]); fb, fc = (sp.lambdify(sp.Symbol("m"), sp.sympify(t), "mpmath") for t in (B, C)); g = sp.lambdify(sp.symbols("p q"), sp.sympify(e), "mpmath"); best = None
+    edge = [n(t) for t in sp.real_roots(sp.Poly(sp.expand(sp.sympify(B) ** 2 - 4 * sp.sympify(C)), sp.Symbol("m")))] if sp.expand(sp.sympify(B) ** 2 - 4 * sp.sympify(C)).free_symbols else []
+    for z in [mp.mpf(j) / 200 for j in range(-6000, 6001)] + edge:         # the ends of the range of m too
+        b, c = fb(z), fc(z); D = b * b - 4 * c; D = mp.mpf(0) if abs(D) < 1e-20 else D
+        if D >= 0: t = g((-b + mp.sqrt(D)) / 2, (-b - mp.sqrt(D)) / 2); best = t if best is None else min(best, t) if w_ == "min" else max(best, t)
+    if (best - v) * (1 if w_ == "min" else -1) < -1e-9 or abs(best - v) > 0.001: check(False, "optimum", (B, C, e, w_, str(v), str(best)))
 print("answered by type:", {k: "%d/%d" % (v[1], v[0]) for k, v in count.items()})
 check(audited > 500, "text audit", "%d equalities evaluated" % audited)
 
 E = os.path.join(H, "routine-eval"); tmp = os.path.join(tempfile.mkdtemp(), "jobs.json")
-for f in ("problems.json", "holdout.json"):
+for f in ("problems.json", "holdout.json", "blind1.json", "blind2.json", "e4b1.json", "e4b2.json", "e4b3.json"):
     if not os.path.exists(os.path.join(E, f)): continue
     subprocess.run(["node", os.path.join(E, "read.js"), os.path.join(E, f), tmp], check=True)
     r = subprocess.run([sys.executable, os.path.join(E, "run.py"), os.path.join(E, f), tmp], capture_output=True, text=True); check(r.returncode == 0, "routine-eval " + f, r.stdout.strip().splitlines()[-1])
