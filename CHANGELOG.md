@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.22.0 (2 Jan 2027): placement test, mistake loop, routine problems without Claude
+
+- **Placement test** (Hub, #155): 10 or 15 short questions chosen from the topic map find what is solid, what to
+  review and what to learn next. Optional, resumable, 0 Claude calls. 423 original questions on 137 topics, every
+  answer checked by the algebra engine. The result is limited evidence that later work overrules.
+- **Fix your mistakes** (Hub, #157): see your own error, get 3 of the same kind right in a row, then be asked again
+  after 2, 7 and 21 days. 0 Claude calls; one light call only when the student asks for an explanation. Right work on
+  an advanced topic now counts as a partial review of the topics under it.
+- **Topic map** (#152): 266 topics from grade 6 to the chuyên entrance exam and olympiad basics, with prerequisites,
+  exam weight and typical mistakes. "Teach me a new method" suggests the next topic from it.
+- **Routine exam problems** (#154, #156): quadratic and biquadratic equations, Viète, find m, systems of two, … are
+  solved and checked by the engine with no Claude call, in Vietnamese and English. A button lets Claude solve them
+  instead, and a setting turns it off.
+- **Inequalities** (#153): two new exact methods (difference substitution, Bernstein subdivision) and power weights;
+  solver eval 119 → 122 of 125. Vietnamese notes for the new certificates in the step check.
+- **Fixed** (#153): a strict inequality (>) that is an equality at some point was reported as proven.
+- Gemini builds: prompt order measured, nothing to gain, prompts unchanged (#159).
+- Not tried yet with real students, and the placement and review numbers come from simulated students only.
+
 ## 2.21.0 (24 Dec 2026): Grading works, marks tied to the key (grading audit, finding 4)
 
 - Every marking item of the key gets a short id (k1, k2, …). The grader names the key item it awards, and the marks
