@@ -209,6 +209,11 @@
     el.attemptBtn.disabled = !!c.busy || !R.solutionFinal;
     el.attemptBtn.textContent = c.busy ? T(R, "Đang kiểm tra…", "Checking…") : c.result ? T(R, "Kiểm tra lại các bước", "Check my steps again") : T(R, "Kiểm tra các bước của em", "Check my steps");
     box.innerHTML = "";
+    const ideaBox = q("#attemptIdea");
+    if (ideaBox) {
+      const ctx = R.ctx || {}, idea = IdeaCards.node({ text: ctx.problemRaw || ctx.problem, geo: looksGeometric(ctx), key: "run:" + R.id, vi: isVi(R) });
+      ideaBox.replaceChildren(...(idea ? [idea] : []));
+    }
     const say = (parent, md, cls) => { const d = document.createElement("div"); d.className = "md " + (cls || ""); setMD(d, md); parent.appendChild(d); return d; };
     if (!R.solutionFinal) { say(box, T(R, "_Phần này mở khi lời giải đã được kiểm tra xong._", "_This opens once the solution has been checked._")); return; }
     if (c.error) say(box, c.error, "coach-err");

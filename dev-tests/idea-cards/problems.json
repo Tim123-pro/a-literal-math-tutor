@@ -1,0 +1,324 @@
+[
+ {
+  "id": "v01",
+  "card": [
+   "radical"
+  ],
+  "q": "Giải phương trình $\\sqrt{x+3} + \\sqrt{6-x} = 3$."
+ },
+ {
+  "id": "v02",
+  "card": [
+   "radical"
+  ],
+  "q": "Giải phương trình: $x^2 + 3x + 1 = (x+3)\\sqrt{x^2+1}$"
+ },
+ {
+  "id": "v03",
+  "card": [
+   "system"
+  ],
+  "q": "Giải hệ phương trình $\\begin{cases} x^2 + y^2 = 13 \\\\ x + y + xy = 11 \\end{cases}$"
+ },
+ {
+  "id": "v04",
+  "card": [
+   "system"
+  ],
+  "q": "Tìm các số thực $x, y$ thỏa mãn đồng thời $x^3 + y^3 = 9$ và $x^2y + xy^2 = 6$."
+ },
+ {
+  "id": "v05",
+  "card": [
+   "vieta"
+  ],
+  "q": "Cho phương trình $x^2 - 2(m+1)x + m^2 + 2 = 0$. Tìm $m$ để phương trình có hai nghiệm phân biệt $x_1, x_2$ thỏa mãn $x_1^2 + x_2^2 = 10$."
+ },
+ {
+  "id": "v06",
+  "card": [
+   "vieta"
+  ],
+  "q": "Cho parabol $(P): y = x^2$ và đường thẳng $(d): y = 2x - m + 3$. Tìm $m$ để $(d)$ cắt $(P)$ tại hai điểm nằm bên phải trục tung."
+ },
+ {
+  "id": "v07",
+  "card": [
+   "dioph"
+  ],
+  "q": "Tìm tất cả các cặp số nguyên $(x; y)$ thỏa mãn $x^2 + xy - 2y^2 = 7$."
+ },
+ {
+  "id": "v08",
+  "card": [
+   "dioph"
+  ],
+  "q": "Giải phương trình nghiệm nguyên $3x^2 + 5y^2 = 2027$."
+ },
+ {
+  "id": "v09",
+  "card": [
+   "square"
+  ],
+  "q": "Tìm số tự nhiên $n$ để $n^2 + 3n + 11$ là số chính phương."
+ },
+ {
+  "id": "v10",
+  "card": [
+   "square"
+  ],
+  "q": "Tìm các số nguyên tố $p$ sao cho $2p + 1$ là lập phương của một số tự nhiên."
+ },
+ {
+  "id": "v11",
+  "card": [
+   "divis"
+  ],
+  "q": "Chứng minh $n^3 + 11n$ chia hết cho 6 với mọi số nguyên $n$."
+ },
+ {
+  "id": "v12",
+  "card": [
+   "divis"
+  ],
+  "q": "Tìm số dư khi chia $2^{2027}$ cho 7."
+ },
+ {
+  "id": "v13",
+  "card": [
+   "extremum"
+  ],
+  "q": "Cho $x, y > 0$ và $x + 2y = 3$. Tìm giá trị nhỏ nhất của $P = \\frac1x + \\frac2y$."
+ },
+ {
+  "id": "v14",
+  "card": [
+   "extremum"
+  ],
+  "q": "Cho $a, b, c \\ge 0$, $a + b + c = 3$. Tìm GTLN của $ab + bc + 2ca$."
+ },
+ {
+  "id": "v15",
+  "card": [
+   "ineq"
+  ],
+  "q": "Cho $a, b, c > 0$. Chứng minh $\\frac{a^2}{b} + \\frac{b^2}{c} + \\frac{c^2}{a} \\ge a + b + c$."
+ },
+ {
+  "id": "v16",
+  "card": [
+   "ineq"
+  ],
+  "q": "Cho các số dương $x, y, z$ thỏa mãn $xyz = 1$. Chứng minh rằng $x^2 + y^2 + z^2 \\geq x + y + z$."
+ },
+ {
+  "id": "v17",
+  "card": [
+   "word"
+  ],
+  "q": "Một ca nô xuôi dòng 48 km rồi ngược dòng 48 km hết 5 giờ. Biết vận tốc dòng nước là 4 km/h, tính vận tốc riêng của ca nô."
+ },
+ {
+  "id": "v18",
+  "card": [
+   "word"
+  ],
+  "q": "Hai đội công nhân làm chung một công việc trong 12 ngày thì xong. Nếu làm riêng, đội một nhanh hơn đội hai 10 ngày. Hỏi mỗi đội làm riêng mất bao lâu?"
+ },
+ {
+  "id": "v19",
+  "card": [
+   "simplify"
+  ],
+  "q": "Rút gọn biểu thức $A = \\left(\\frac{1}{\\sqrt{x}-1} - \\frac{1}{x-\\sqrt{x}}\\right) : \\frac{1}{\\sqrt{x}}$ với $x > 0, x \\ne 1$."
+ },
+ {
+  "id": "v20",
+  "card": [
+   "simplify"
+  ],
+  "q": "Cho $ab + bc + ca = 1$. Tính giá trị biểu thức $\\frac{(a+b)^2(b+c)^2(c+a)^2}{(1+a^2)(1+b^2)(1+c^2)}$."
+ },
+ {
+  "id": "v21",
+  "card": [
+   "sequence"
+  ],
+  "q": "Tính tổng $S = \\frac{1}{1\\cdot 2} + \\frac{1}{2 \\cdot 3} + \\cdots + \\frac{1}{2026 \\cdot 2027}$."
+ },
+ {
+  "id": "v22",
+  "card": [
+   "funceq"
+  ],
+  "q": "Tìm tất cả các hàm số $f: \\mathbb{R} \\to \\mathbb{R}$ thỏa mãn $f(x + y) = f(x) + f(y) + 2xy$."
+ },
+ {
+  "id": "v23",
+  "card": [
+   "game"
+  ],
+  "q": "Trên bảng ghi các số $1, 2, \\ldots, 10$. Mỗi bước xóa hai số $a, b$ và viết $|a - b|$. Hỏi số cuối cùng có thể là 2 không?"
+ },
+ {
+  "id": "v24",
+  "card": [
+   "game"
+  ],
+  "q": "Hai bạn An và Bình lần lượt bốc 1, 2 hoặc 3 viên sỏi từ đống 30 viên. Ai bốc viên cuối thì thắng. Ai có chiến lược thắng?"
+ },
+ {
+  "id": "v25",
+  "card": [
+   "exist"
+  ],
+  "q": "Cho 7 số nguyên bất kì. Chứng minh luôn tìm được hai số có hiệu chia hết cho 6."
+ },
+ {
+  "id": "v26",
+  "card": [
+   "exist"
+  ],
+  "q": "Trong hình vuông cạnh 2 cho 5 điểm. Chứng minh tồn tại hai điểm có khoảng cách không quá $\\sqrt2$."
+ },
+ {
+  "id": "v27",
+  "card": [
+   "count"
+  ],
+  "q": "Có bao nhiêu số tự nhiên có 4 chữ số khác nhau và chia hết cho 5?"
+ },
+ {
+  "id": "v28",
+  "card": [
+   "poly"
+  ],
+  "q": "Giải phương trình $(x+1)(x+2)(x+3)(x+4) = 24$."
+ },
+ {
+  "id": "v29",
+  "card": [
+   "g_cyclic"
+  ],
+  "q": "Cho tam giác $ABC$ nhọn nội tiếp đường tròn $(O)$, các đường cao $BE, CF$ cắt nhau tại $H$. Chứng minh tứ giác $BCEF$ nội tiếp."
+ },
+ {
+  "id": "v30",
+  "card": [
+   "g_product"
+  ],
+  "q": "Cho đường tròn $(O)$ và điểm $M$ nằm ngoài. Kẻ tiếp tuyến $MA$ và cát tuyến $MBC$. a) Chứng minh tam giác $MAB$ đồng dạng với tam giác $MCA$. b) Chứng minh $MA^2 = MB \\cdot MC$."
+ },
+ {
+  "id": "v31",
+  "card": [
+   "g_line"
+  ],
+  "q": "Cho tam giác $ABC$ nội tiếp $(O)$, trực tâm $H$, $M$ là trung điểm $BC$, $AD$ là đường kính. a) Chứng minh $BHCD$ là hình bình hành. b) Chứng minh $H, M, D$ thẳng hàng."
+ },
+ {
+  "id": "v32",
+  "card": [
+   "g_fixed"
+  ],
+  "q": "Cho đường tròn $(O)$ và dây $BC$ cố định, $A$ di động trên cung lớn $BC$. a) Chứng minh tứ giác $AEHF$ nội tiếp. b) Chứng minh đường tròn ngoại tiếp tam giác $AEF$ có bán kính không đổi."
+ },
+ {
+  "id": "v33",
+  "card": [
+   "g_tangent"
+  ],
+  "q": "Cho nửa đường tròn đường kính $AB$, $C$ thuộc nửa đường tròn. Tiếp tuyến tại $A$ cắt $BC$ tại $D$, $I$ là trung điểm $AD$. Chứng minh $IC$ là tiếp tuyến của nửa đường tròn."
+ },
+ {
+  "id": "v34",
+  "card": [
+   "g_cyclic"
+  ],
+  "q": "Cho tam giác $ABC$ vuông tại $A$, đường cao $AH$. Chứng minh $DE$ song song với $BC$."
+ },
+ {
+  "id": "e01",
+  "card": [
+   "radical"
+  ],
+  "q": "Solve $\\sqrt{2x+1} + \\sqrt{x} = 5$ over the reals."
+ },
+ {
+  "id": "e02",
+  "card": [
+   "system"
+  ],
+  "q": "Solve the system $x^2 + y = 7$, $x + y^2 = 11$."
+ },
+ {
+  "id": "e03",
+  "card": [
+   "vieta"
+  ],
+  "q": "Find all values of the parameter $k$ for which $x^2 - kx + k + 3 = 0$ has two distinct positive roots."
+ },
+ {
+  "id": "e04",
+  "card": [
+   "dioph"
+  ],
+  "q": "Find all integer solutions of $xy - 3x - 2y = 1$."
+ },
+ {
+  "id": "e05",
+  "card": [
+   "square"
+  ],
+  "q": "Find all primes $p$ such that $p^2 + 2$ is also prime."
+ },
+ {
+  "id": "e06",
+  "card": [
+   "divis"
+  ],
+  "q": "Prove that $7^n - 1$ is divisible by 6 for every positive integer $n$."
+ },
+ {
+  "id": "e07",
+  "card": [
+   "ineq"
+  ],
+  "q": "Let $a, b, c$ be positive reals with $abc = 1$. Prove that $\\frac{1}{1+a+b} + \\frac{1}{1+b+c} + \\frac{1}{1+c+a} \\leq 1$."
+ },
+ {
+  "id": "e08",
+  "card": [
+   "extremum"
+  ],
+  "q": "Find the minimum value of $x^2 + \\frac{16}{x}$ for $x > 0$."
+ },
+ {
+  "id": "e09",
+  "card": [
+   "count"
+  ],
+  "q": "In how many ways can 8 people sit in a row if two of them refuse to sit together?"
+ },
+ {
+  "id": "e10",
+  "card": [
+   "g_line"
+  ],
+  "q": "Triangle $ABC$ has incenter $I$. The incircle touches the sides at $D, E, F$. Prove that $AD, BE, CF$ are concurrent."
+ },
+ {
+  "id": "e11",
+  "card": [
+   "g_cyclic"
+  ],
+  "q": "Let $ABCD$ be a parallelogram and let $P$ lie inside it with $\\angle APB + \\angle CPD = 180^\\circ$. Prove that $\\angle PBC = \\angle PDC$."
+ },
+ {
+  "id": "e12",
+  "card": [
+   "g_product"
+  ],
+  "q": "In a circle, chords $AB$ and $CD$ meet at $P$. Prove that $PA \\cdot PB = PC \\cdot PD$."
+ }
+]

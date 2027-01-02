@@ -121,7 +121,7 @@
         ? [...Learner.mistakes.values()].sort((a, b) => b.count - a.count).slice(0, 4).map((m) => m.tag + (m.examples[0] ? ": " + m.examples[0].text : "")).join("; ")
         : "";
       return [
-        "Write a personalized, self-contained math LESSON FILE teaching a NEW method to this student.",
+        "Write a personalized, self-contained math LESSON FILE teaching a NEW method.",
         "METHOD TO TEACH: " + methodName,
         "STUDENT BACKGROUND (What I've learnt): " + (bg || "(not given — assume a strong high-school student)"),
         mats,
@@ -139,7 +139,7 @@
         ' "proof": "3. Proof or sketch at their level using only known methods",',
         ' "recognise": "4. How to recognise when to use it (cues, and when NOT to use it)",',
         ' "examples": [',
-        '   {"level": "understand", "q": "Easy worked example", "answer": "exact final answer or proof", "solution": "complete solution", "engine": {"kind": "equation|evaluate|extremum|prove|system|inequality_solve|integer", "vars": [...], "goal": "...", "given": []} or null},',
+        '   {"level": "understand", "q": "Easy worked example", "answer": "exact final answer or proof", "solution": "complete, one step per line", "engine": {"kind": "equation|evaluate|extremum|prove|system|inequality_solve|integer", "vars": [...], "goal": "...", "given": []} or null},',
         '   {"level": "apply", "q": "Standard worked example", "answer": "...", "solution": "...", "engine": {...}},',
         '   {"level": "hard", "q": "Exam-level worked example", "answer": "...", "solution": "...", "engine": {...}}',
         ' ],',
@@ -403,6 +403,183 @@
       return lines.join("\n");
     },
 
+    // ---- help that fades (T4): example 1 in full, example 2 without its last steps, the others alone. Code only, 0 Claude calls;
+    // it works on the solutions as written, so lessons saved earlier get it too. Downloads keep every full solution. ----
+    // Where each step of a solution ends (positions in the text): its lines, or its sentences when it is one line
+    stepEnds(sol) {
+      const s = String(sol || "");
+      const mask = s.replace(/```[\s\S]*?(```|$)|\$\$[\s\S]*?(\$\$|$)|\$[^$\n]*\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\\begin\{(\w+)\}[\s\S]*?\\end\{\3\}/g, (m) => "$".repeat(m.length));
+      const cut = (re) => {
+        const ends = [];
+        let from = 0;
+        const add = (to) => {
+          const t = s.slice(from, to).trim();
+          if (!t) return;
+          // a formula on its own line belongs to the line before it; a title or "… :" to what follows
+          if (ends.length && /^(\$\$|\\\[)/.test(t)) ends[ends.length - 1] = to;
+          else ends.push(to);
+          from = to;
+        };
+        for (const m of mask.matchAll(re)) {
+          const t = s.slice(from, m.index).trim();
+          if (/^#|[:：]\**$/.test(t) && !/^(\$\$|\\\[)/.test(t)) continue;
+          add(m.index);
+        }
+        add(s.length);
+        return ends;
+      };
+      const lines = cut(/\n+/g);
+      return lines.length > 1 ? lines : cut(/(?<=[^\s\d][.;!?])\s+(?=[\p{Lu}$(])/gu);
+    },
+    // The values of a short answer: [{ name, x }], or null when it is not just one or a few numbers
+    valuesOf(text) {
+      const s = Placement._tidy(text).replace(/[.\s]+$/, "");
+      if (!s || s.length > 120 || /\([^()]*[;,][^()]*\)/.test(s) || /[≠≥≤<>∈]|\\(ne|ge|le|in|neq|geq|leq|geqslant|leqslant)(?![a-z])|không|vô nghiệm|(^|\s)(not?|t|k)(\s|$)/.test(s)) return null;
+      const read = (sep) => {
+        const out = [];
+        for (const raw of s.replace(sep, ";").replace(/\s(và|and|or|hoặc|hay)\s/g, ";").split(/[;\n]/)) {
+          const p = raw.trim();
+          if (!p) continue;
+          const m = p.match(/^(.*(?:=|:|\sis|\slà|\sbằng))\s*([^=:]+)$/);
+          const num = (m ? m[2] : p).replace(/^(is|là|bằng)\s/, "").trim();
+          const n = Placement._num(num.replace(/^±\s*/, ""), true);
+          if (!n) return null;
+          const name = m ? m[1].replace(/(=|:|\sis|\slà|\sbằng)$/, "").trim() : "";
+          out.push({ name, x: n.x });
+          if (/^±/.test(num)) out.push({ name, x: -n.x });
+        }
+        return out.length ? out : null;
+      };
+      return [read(/,(?!\d)|(?<!\d),/g), /\d,\d/.test(s) ? read(/,/g) : null].filter(Boolean);
+    },
+    // The student's answer against the lesson's: "right" | "differs" | "unread" (not comparable: nothing is claimed)
+    compareAnswer(it, text) {
+      const want = this.valuesOf(it && it.answer), got = this.valuesOf(text);
+      if (!want || !got || !want.length || !got.length) return "unread";
+      const vars = ((it.engine && it.engine.vars) || []).map((v) => String(v).toLowerCase());
+      const flat = (t) => Placement._tidy(t).replace(/[\s{}]/g, "");
+      const q0 = "|" + flat(String(it.q || "").replace(/\$+/g, "|")) + "|", short = (n) => n.replace(/[\s_{}]/g, "");
+      const unknown = (n) => (/^[a-zα-ω](\d{1,2}|')?$/.test(short(n)) ? short(n).replace(/\d+$/, "") : "");
+      const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+      // A value of the quantity asked for: "8", "x = 8" for an equation, "min A = 8"; not "x = 8" when a minimum is asked
+      const fits = (v) => {
+        if (!v.name) return true;
+        const u = unknown(v.name);
+        if (u) return !(vars.includes(u) && ["extremum", "evaluate", "prove"].includes(it.engine.kind));
+        const nm = flat(v.name), at = nm ? q0.indexOf(nm) : -1;   // the whole expression in the question, not a piece of it
+        return (at > 0 && !/[-+*/^=(\\√]/.test(q0[at - 1]) && !/[-+*/^(\d]/.test(q0[at + nm.length])) || /^((the |its )?(answer|min(imum)?|max(imum)?|gtnn|gtln|giá trị (lớn|nhỏ) nhất|đáp số|kết quả)( value)?( of| của)?( [a-z])?)$/.test(v.name);
+      };
+      const same = (w, g) => {
+        const names = (l) => new Set(l.map((v) => unknown(v.name)).filter(Boolean));
+        const nw = names(w), ng = names(g);
+        if (nw.size > 1 || ng.size > 1) {
+          // several unknowns: every value must carry its name on both sides
+          if (w.concat(g).some((v) => !unknown(v.name))) return null;
+          const has = (a, b) => a.every((v) => b.some((u) => unknown(u.name) === unknown(v.name) && near(u.x, v.x)));
+          return has(w, g) && has(g, w);
+        }
+        if (nw.size && ng.size && [...nw][0] !== [...ng][0]) return null;
+        const has = (a, b) => a.every((v) => b.some((u) => near(u.x, v.x)));
+        return has(w, g) && has(g, w);
+      };
+      let seen = false;
+      for (const w of want) for (const g of got) {
+        if (!g.every(fits)) continue;
+        const r = same(w, g);
+        if (r) return "right";
+        if (r === false) seen = true;
+      }
+      return seen ? "differs" : "unread";
+    },
+    // Does this part of the solution already state the final answer?
+    _tells(text, answer) {
+      const flat = (t) => String(t || "").replace(/\$|\\left|\\right|\\[,;! ]|\\displaystyle|[\s{}]/g, "").replace(/\\[dt]frac/g, "\\frac").toLowerCase();
+      const parts = String(answer || "").split(/;|,(?!\d)|\s(?:và|and|or|hoặc|hay)\s/).map((p) => flat(p.replace(/\.\s*$/, "").split("=").pop())).filter(Boolean);
+      if (!parts.length || /^(proof|chứngminh|đpcm)/.test(flat(answer))) return false;
+      // "|" = the end of a formula, or a word: "$x = 2$ or", "= 2 khi" state the value 2; "= 2x" does not
+      const t = flat(String(text || "").replace(/\$+/g, "|").replace(/\s(?=\p{L}{2,}(\s|$))/gu, "|"));
+      return parts.every((p) => {
+        for (let i = t.indexOf(p); i >= 0; i = t.indexOf(p, i + 1)) {
+          if (p.length > 6 || (/(=|≥|≤|\\geq?|\\leq?|\\geqslant|\\leqslant|là|is|bằng|:|\\in)\|?$/.test(t.slice(0, i)) && !/^(\d|[.,]\d|[\^/*+√a-z\\(-])/.test(t.slice(i + p.length)))) return true;
+        }
+        return false;
+      });
+    },
+    // How example i is shown: { kind: "full" | "fade" | "alone", ends, shown }
+    stageOf(ls, i) {
+      const ex = ls.examples[i], ends = this.stepEnds(ex.solution), n = ends.length;
+      if (i === 0 || !n) return { kind: "full", ends, shown: n };
+      let keep = i === 1 ? n - Math.ceil(n / 3) : 0;
+      while (keep > 0 && this._tells(ex.solution.slice(0, ends[keep - 1]), ex.answer)) keep--;
+      const st = (ls.fade || {})[i] || {};
+      return { kind: keep ? "fade" : "alone", ends, shown: Math.min(n, Math.max(keep, Number(st.shown) || 0)) };
+    },
+    renderExample(ls, i, vi) {
+      const ex = ls.examples[i], S = this.stageOf(ls, i), n = S.ends.length;
+      ls.fade = ls.fade || {};
+      const st = (ls.fade[i] = ls.fade[i] || {});
+      const box = document.createElement("div");
+      box.className = "lesson-ex"; box.dataset.stage = S.kind; box.dataset.ex = i;
+      const md = (text, cls) => { const d = document.createElement("div"); d.className = "md" + (cls ? " " + cls : ""); setMD(d, text); box.appendChild(d); return d; };
+      const note = (text, cls) => { const p = document.createElement("p"); p.className = "footnote" + (cls ? " " + cls : ""); p.textContent = text; box.appendChild(p); return p; };
+      const btn = (label, act, fn, cls) => { const b = document.createElement("button"); b.type = "button"; b.className = cls || "ghost small"; b.dataset.act = act; b.textContent = label; b.addEventListener("click", fn); return b; };
+      const redo = () => { this.saveSoon(); this.renderHubSection(); };
+      const kind = { full: vi ? "lời giải đầy đủ" : "full solution", fade: vi ? "em làm tiếp các bước cuối" : "you finish the last steps", alone: vi ? "em tự làm" : "on your own" }[S.kind];
+      md("### " + (vi ? "Ví dụ " : "Example ") + (i + 1) + " (" + kind + ")\n" + (ex.q || ""));
+      if (S.kind === "alone") { const idea = IdeaCards.node({ text: ex.q, key: "ls:" + ls.id + ":" + i, vi }); if (idea) box.appendChild(idea); }
+      if (S.shown) md("**" + (vi ? "Lời giải:" : "Solution:") + "**\n\n" + String(ex.solution || "").slice(0, S.ends[S.shown - 1]), "lesson-steps");
+      if (S.kind === "full") return box;
+      if (S.shown < n) {
+        const ta = document.createElement("textarea");
+        ta.rows = 2; ta.value = st.text || "";
+        ta.placeholder = vi ? "Viết các bước còn lại ra giấy, rồi nhập đáp số ở đây…" : "Work out the remaining steps on paper, then type your final answer here…";
+        ta.setAttribute("aria-label", vi ? "Đáp số của em" : "Your final answer");
+        ta.addEventListener("input", () => { st.text = ta.value; });
+        const row = document.createElement("div");
+        row.className = "coach-actions";
+        row.append(
+          btn(vi ? "So đáp số" : "Compare my answer", "lesson-compare", () => { if (!ta.value.trim()) return; st.r = this.compareAnswer(ex, ta.value); redo(); }, "primary small"),
+          btn(vi ? "Mở thêm một bước (" + S.shown + "/" + n + ")" : "Show one more step (" + S.shown + "/" + n + ")", "lesson-step", () => { st.shown = S.shown + 1; redo(); }),
+          btn(vi ? "Xem hết lời giải" : "Show the whole solution", "lesson-all", () => { st.shown = n; redo(); }));
+        box.append(ta, row);
+      }
+      if (st.r) {
+        const unsure = ex.keyCheck === "checked" ? "" : (vi ? " (Engine chưa kiểm được đáp số này.)" : " (The engine couldn't check that answer.)");
+        note({
+          right: (vi ? "Khớp với đáp số của bài học. Mở lời giải để so cách làm." : "Same as the lesson's answer. Open the solution to compare the working.") + unsure,
+          differs: (vi ? "Khác đáp số của bài học. Xem lại các bước của em, hoặc mở thêm một bước." : "Different from the lesson's answer. Go over your steps, or show one more.") + unsure,
+          unread: vi ? "Không so tự động được câu trả lời này. Mở từng bước rồi tự đối chiếu." : "This answer can't be compared automatically. Show the steps one at a time and check it yourself."
+        }[st.r] || "", "lesson-said").dataset.r = st.r;
+      }
+      return box;
+    },
+    // One "why?" question after the full example; the student compares with sections 2 and 4, nobody grades it
+    renderWhy(ls, vi) {
+      ls.fade = ls.fade || {};
+      const st = (ls.fade.why = ls.fade.why || {});
+      const box = document.createElement("div");
+      box.className = "lesson-why";
+      const p = document.createElement("div");
+      p.className = "md";
+      setMD(p, "**" + (vi ? "Vì sao?" : "Why?") + "** " + (vi ? "Điều gì trong đề của Ví dụ 1 cho phép dùng phương pháp này? Trả lời bằng một câu, rồi so với bài học." : "What in Example 1 allows you to use this method? Answer in one sentence, then compare with the lesson."));
+      const inp = document.createElement("textarea");
+      inp.rows = 2; inp.value = st.text || "";
+      inp.setAttribute("aria-label", vi ? "Câu trả lời của em" : "Your answer");
+      inp.addEventListener("input", () => { st.text = inp.value; });
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "ghost small"; b.dataset.act = "lesson-why";
+      b.textContent = st.open ? (vi ? "Ẩn phần so sánh" : "Hide the comparison") : (vi ? "So với bài học" : "Compare with the lesson");
+      b.addEventListener("click", () => { st.open = !st.open; this.saveSoon(); this.renderHubSection(); });
+      box.append(p, inp, b);
+      if (st.open) {
+        const d = document.createElement("div");
+        d.className = "md lesson-why-open";
+        setMD(d, "**" + (vi ? "Điều kiện cần có:" : "What must hold:") + "** " + (ls.statement || "") + "\n\n**" + (vi ? "Dấu hiệu nhận biết:" : "How to recognise it:") + "** " + (ls.recognise || ""));
+        box.appendChild(d);
+      }
+      return box;
+    },
+
     async downloadMd(lesson) {
       if (!lesson) return;
       const vi = this._langKey(lesson.lang) === "vi";
@@ -620,8 +797,20 @@
           card.appendChild(actions);
 
           const body = document.createElement("div");
-          body.className = "md lesson-body";
-          setMD(body, this.toMarkdown(ls).replace(/^# .*\n+/, "").replace(/## 7\.[\s\S]*$/, ""));
+          body.className = "lesson-body";
+          const part = (text) => { const d = document.createElement("div"); d.className = "md"; setMD(d, text); body.appendChild(d); };
+          const exs = (ls.examples || []).filter(Boolean);
+          const md = this.toMarkdown(Object.assign({}, ls, { examples: [] })).replace(/^# .*\n+/, "").replace(/\n## 7\. [\s\S]*$/, "");
+          const at = md.lastIndexOf("\n## 6. ");
+          part(md.slice(0, at));
+          if (exs.length) {
+            const view = ls.examples.length === exs.length ? ls : Object.assign(ls, { examples: exs });
+            exs.forEach((ex, i) => {
+              body.appendChild(this.renderExample(view, i, vi));
+              if (i === 0 && ex.solution) body.appendChild(this.renderWhy(view, vi));
+            });
+          }
+          part(md.slice(at + 1));
           card.appendChild(body);
 
           // Section 7 interactive Mini Check
@@ -664,7 +853,8 @@
                 if (!ta.value.trim()) return;
                 const exact = String(it.answer || "").replace(/\$/g, "").trim().toLowerCase();
                 const gotTxt = ta.value.replace(/\$/g, "").trim().toLowerCase();
-                if (exact && exact !== "proof" && (gotTxt === exact || gotTxt.includes(exact))) {
+                // the same text or the same number(s); "12" or "x ≠ 2" is not "2"
+                if (exact && exact !== "proof" && (gotTxt === exact || this.compareAnswer(it, ta.value) === "right")) {
                   A.result = { score: Number(it.marks) || 1, verdict: "correct", feedback: vi ? "Chính xác!" : "Correct!" };
                 } else if (sample) {
                   go.disabled = true;

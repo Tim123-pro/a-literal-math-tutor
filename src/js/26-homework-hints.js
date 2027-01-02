@@ -205,6 +205,11 @@
     // Attach revealed hints, coach nudge, unlocked solution, and post-correct explain-back box
     attachPanels(box, set, it, idx, A, vi) {
       const step = Number(A.hintStep || 0);
+      // Hard items: what to try first (not a hint about this item, so it does not count as one)
+      if (typeof IdeaCards !== "undefined" && !A.result && (it.bucket === "challenge" || it.level === "hard")) {
+        const idea = IdeaCards.node({ text: it.q, key: "hw:" + set.id + ":" + idx, vi });
+        if (idea) box.appendChild(idea);
+      }
       const rungNames = vi ? ["Hướng đi", "Bước chính", "Gần xong"] : ["Direction", "Key step", "Nearly done"];
       if (step > 0 && Array.isArray(it.hints)) {
         const hBox = document.createElement("div");

@@ -177,6 +177,13 @@ label.ghost.filebtn:hover { border-color: var(--accent); color: var(--accent); }
 .pr-level h3 { margin: 0; }
 .pr-item { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 8px; }
 .pr-item textarea { width: 100%; }
+.lesson-ex, .lesson-why { display: grid; gap: 8px; margin: 12px 0; }
+.lesson-ex > *, .lesson-why > * { min-width: 0; }
+.lesson-ex textarea, .lesson-why textarea { width: 100%; }
+.lesson-why { border-left: 3px solid var(--line); padding-left: 10px; }
+.lesson-why > button { justify-self: start; }
+.idea-card select { max-width: 100%; }
+#attemptIdea:not(:empty) { margin: 8px 0; }
 .pr-choices { display: grid; gap: 6px; }
 .pr-choice { text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); cursor: pointer; }
 .pr-choice.right { border-color: #1f7a3f; background: rgba(31,122,63,0.08); }
