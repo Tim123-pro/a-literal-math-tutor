@@ -166,6 +166,7 @@
         }
         if (typeof Mistakes !== "undefined" && Mistakes) Mistakes.ingestPractice(R, item, g);
       } catch (e) {}
+      try { if (typeof FixLoop !== "undefined") FixLoop.fromPractice(R, item, A); } catch (e) {}
     } catch (e) {
       A.error = e && e.code === "bad_output" ? T(R, "Chưa chấm được, bấm Nộp lại nhé.", "Couldn't grade it; press Submit again.") : errorCopy(e).replace(" What finished is kept; press Build my path to try again.", "");
     }
@@ -212,6 +213,7 @@
             b.addEventListener("click", () => {
               A.pick = ci; A.result = { correct: ci === Number(it.answer) };
               try { if (typeof Learner !== "undefined") Learner.recordPracticeResult(R, it, L.level || "know", A.result.correct ? 1 : 0, 0); } catch (e) {}
+              try { if (typeof FixLoop !== "undefined") FixLoop.fromPractice(R, it, A); } catch (e) {}
               saveRunSoon(R); renderPractice(R);
             });
             ol.appendChild(b);
@@ -255,6 +257,8 @@
           if (A.showSol) { const ms = document.createElement("div"); ms.className = "md pr-model"; setMD(ms, "**" + (vi ? "Đáp số: " : "Answer: ") + "**" + (it.answer || "") + "\n\n" + (it.solution || "")); card.appendChild(ms); }
           if (it.keyCheck === "checked") { const kc = document.createElement("p"); kc.className = "footnote"; kc.textContent = vi ? "Đáp án của câu này đã được engine kiểm tra." : "This answer key was checked by the engine."; card.appendChild(kc); }
         }
+        const fix = A.fix && typeof FixLoop !== "undefined" && FixLoop.link(A.fix, vi);
+        if (fix) card.appendChild(fix);
         sec2.appendChild(card);
       });
       box.appendChild(sec2);

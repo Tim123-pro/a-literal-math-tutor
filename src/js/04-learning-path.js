@@ -113,6 +113,7 @@
     if (!R || R.demo) return;
     const id = R.mechMap[(m.thm || 0) - 1];
     if (id) Hub.recordQuiz(id, ok);
+    if (!ok) try { if (typeof FixLoop !== "undefined") FixLoop.fromQuiz(R, m); } catch (e) {}
     saveRunSoon(R);
   }
 

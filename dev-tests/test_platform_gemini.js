@@ -184,6 +184,7 @@ async function run() {
           steps: [{ say: "x = 2", check: "alg" }],
           lesson: { method: "AM-GM", why: "w", statement: "s", proof: "p", recognise: "r", examples: [{ q: "q", answer: "1", solution: "s" }], mistakes: "m", mini_check: [{ q: "q" }] },
           homework: { items: [{ q: "2x=4", answer: "2", solution: "x=2" }] },
+          fix: { slip: "s", steps: ["a"], answer: "2", tip: "t" },
           tags: ["domain_condition"],
           hints: ["Step 1", "Step 2", "Step 3"],
           explain: { good: true, feedback: "Clear" }
@@ -321,7 +322,7 @@ async function run() {
     // 12. Job 25: Structured output schemas before vs after (fake Gemini returns broken JSON without schema, valid JSON with schema)
     const schemasSrc = fs.readFileSync(path.join(ROOT, "src/js/00-schemas.js"), "utf8");
     const SCHEMAS = new Function(schemasSrc + "\nreturn SCHEMAS;")();
-    const TEST_KEYS = ["gw_grade", "student_grade", "result", "practice", "rules", "adjudicate", "rubric", "steps", "lesson", "homework", "tags", "hints", "explain"];
+    const TEST_KEYS = ["gw_grade", "student_grade", "result", "practice", "rules", "adjudicate", "rubric", "steps", "lesson", "homework", "fix", "tags", "hints", "explain"];
     let failBefore = 0, failAfter = 0;
     for (const k of TEST_KEYS) {
       const sc = SCHEMAS[k];
@@ -331,7 +332,7 @@ async function run() {
       if (!parseJsonTag(rAfter.text, sc.tag)) failAfter++;
     }
     console.log(`SCHEMA_METRICS tags=${TEST_KEYS.length} parse_fail_before=${failBefore}/${TEST_KEYS.length} (${Math.round(100 * failBefore / TEST_KEYS.length)}%) parse_fail_after=${failAfter}/${TEST_KEYS.length} (${Math.round(100 * failAfter / TEST_KEYS.length)}%)`);
-    ok("structured output reduces parse failure rate from 100% -> 0% across all 13 schemas", failBefore === TEST_KEYS.length && failAfter === 0);
+    ok("structured output reduces parse failure rate from 100% -> 0% across all 14 schemas", failBefore === TEST_KEYS.length && failAfter === 0);
 
     // Verify Claude adapter strips Gemini-only opts (schema, __deep, __deepMain) cleanly (Rule 2)
     let claudeSeenOpts = null;

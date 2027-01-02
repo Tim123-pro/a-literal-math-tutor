@@ -589,6 +589,7 @@
             Mistakes.ingest([{ text: g.missing || g.wrong_line, kind: "" }], "homework", set.lang);
           }
         }
+        if (normScore < 0.8) try { if (typeof FixLoop !== "undefined") FixLoop.fromHomework(it, A, g); } catch (e) {}
 
         this.saveSoon();
         return g;
@@ -824,6 +825,8 @@
               }
               if (typeof setMD === "function") setMD(rev, lines.join("\n"));
               else rev.textContent = lines.join("\n");
+              const fix = A.fix && typeof FixLoop !== "undefined" && FixLoop.link(A.fix, vi);
+              if (fix) rev.appendChild(fix);
               box.appendChild(rev);
             }
             if (typeof HomeworkHints !== "undefined" && HomeworkHints && HomeworkHints.attachPanels) {

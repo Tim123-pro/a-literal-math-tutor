@@ -379,6 +379,14 @@
       tag: "tags",
       schema: { type: "array", items: { type: "string" } }
     },
+    fix: {
+      tag: "fix",
+      schema: {
+        type: "object",
+        properties: { slip: { type: "string" }, steps: { type: "array", items: { type: "string" } }, answer: { type: "string" }, tip: { type: "string" } },
+        required: ["slip", "steps", "answer"]
+      }
+    },
     hints: {
       tag: "hints",
       schema: { type: "array", items: { type: "string" } }

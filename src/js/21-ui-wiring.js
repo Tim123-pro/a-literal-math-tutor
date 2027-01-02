@@ -726,6 +726,7 @@
     try { if (typeof Placement !== "undefined" && Placement) await Placement.init(); } catch (e) {}
     try { if (typeof Lessons !== "undefined" && Lessons) await Lessons.init(); } catch (e) {}
     try { if (typeof Mistakes !== "undefined" && Mistakes) await Mistakes.init(); } catch (e) {}
+    try { if (typeof FixLoop !== "undefined") await FixLoop.init(); } catch (e) {}
     try { if (typeof Homework !== "undefined" && Homework) await Homework.init(); } catch (e) {}
     if (!el.pageHistory.hidden) renderHistory();
     if (!el.pageHub.hidden) renderHub();

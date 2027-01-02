@@ -790,4 +790,8 @@ mjx-container.mjx-wide { display: inline-block; max-width: 100%; overflow-x: aut
 #placementBox .block { margin-top: 12px; }
 #placementBox details { margin-top: 10px; }
 #placementBox summary { cursor: pointer; }
+#fixBox .block { margin-top: 10px; }
+.fx-row { margin: 8px 0; }
+.fx-mine { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fx-streak { letter-spacing: 0.04em; }
 .pl-list { margin: 4px 0 0; padding-left: 20px; }
