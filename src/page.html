@@ -380,6 +380,7 @@
         <p class="footnote" id="coachIntro">Write what you have done so far, one step per line, or add a photo of your work. Each step is checked, then the tutor leads you on with questions, the way a teacher would. It won't hand you the answer unless you ask for it.</p>
         <label class="toggle compact" for="studyMode"><input type="checkbox" id="studyMode" checked><span>Study mode: hide the solution while I work</span></label>
       </div>
+      <div id="attemptIdea"></div>
       <textarea id="attemptText" rows="7" spellcheck="false" placeholder="1) …&#10;2) …"></textarea>
       <div class="coach-actions">
         <label class="ghost small filebtn" for="attemptPhoto" id="attemptPhotoLbl">Add a photo of my work</label>
@@ -551,6 +552,7 @@
 <script type="application/json" id="kb-prereqs">{{include:src/data/kb-prereqs.json}}</script>
 <script type="application/json" id="topic-map">{{include:src/data/topic-map.json}}</script>
 <script type="application/json" id="placement-bank">{{include:src/data/placement-bank.json}}</script>
+<script type="application/json" id="idea-cards">{{include:src/data/idea-cards.json}}</script>
 <script type="text/plain" data-pyfile="parse.py">{{include:engine-src/parse.py}}</script>
 <script type="text/plain" data-pyfile="numericals.py">{{include:engine-src/numericals.py}}</script>
 <script type="text/plain" data-pyfile="elimination.py">{{include:engine-src/elimination.py}}</script>

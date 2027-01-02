@@ -1,0 +1,184 @@
+[
+ {
+  "id": "h01",
+  "card": [
+   "radical"
+  ],
+  "q": "Giải phương trình $3\\sqrt{x-1} + \\sqrt{x+2} = x + 3$ trên tập số thực."
+ },
+ {
+  "id": "h02",
+  "card": [
+   "system"
+  ],
+  "q": "Giải hệ: $x^3 = 2y + x$, $y^3 = 2x + y$."
+ },
+ {
+  "id": "h03",
+  "card": [
+   "vieta"
+  ],
+  "q": "Chứng minh phương trình $x^2 - mx - 3 = 0$ luôn có hai nghiệm phân biệt với mọi $m$. Tìm $m$ để $|x_1| + |x_2| = 4$."
+ },
+ {
+  "id": "h04",
+  "card": [
+   "dioph"
+  ],
+  "q": "Tìm nghiệm nguyên dương của phương trình $x^2 - 6xy + 5y^2 = 121$."
+ },
+ {
+  "id": "h05",
+  "card": [
+   "square"
+  ],
+  "q": "Cho $a, b$ nguyên dương sao cho $a + b^2$ chia hết cho $a^2b - 1$. Chứng minh $a+1$ không là số chính phương."
+ },
+ {
+  "id": "h06",
+  "card": [
+   "divis"
+  ],
+  "q": "Chứng minh rằng với mọi số tự nhiên $n$ thì $5^{n+2} + 26 \\cdot 5^n + 8^{2n+1}$ chia hết cho 59."
+ },
+ {
+  "id": "h07",
+  "card": [
+   "extremum"
+  ],
+  "q": "Với $x \\ge 2$, tìm giá trị nhỏ nhất của biểu thức $A = x + \\frac{1}{x}$."
+ },
+ {
+  "id": "h08",
+  "card": [
+   "ineq"
+  ],
+  "q": "Cho ba số thực dương $a, b, c$ có tổng bằng 3. Chứng minh $\\sqrt{a} + \\sqrt{b} + \\sqrt{c} \\ge ab + bc + ca$."
+ },
+ {
+  "id": "h09",
+  "card": [
+   "word"
+  ],
+  "q": "Một mảnh đất hình chữ nhật có chu vi 50 m. Nếu tăng chiều rộng 3 m và giảm chiều dài 2 m thì diện tích tăng 24 m². Tính các kích thước ban đầu."
+ },
+ {
+  "id": "h10",
+  "card": [
+   "word"
+  ],
+  "q": "Giá niêm yết của một tủ lạnh và một máy giặt là 25 triệu đồng. Nhân dịp lễ, tủ lạnh giảm 20%, máy giặt giảm 15% nên chỉ phải trả 20,5 triệu. Hỏi giá niêm yết mỗi loại?"
+ },
+ {
+  "id": "h11",
+  "card": [
+   "simplify"
+  ],
+  "q": "Cho $a + b + c = 0$ và $abc \\ne 0$. Chứng minh $\\frac{a^3+b^3+c^3}{abc} = 3$."
+ },
+ {
+  "id": "h12",
+  "card": [
+   "sequence"
+  ],
+  "q": "Cho dãy số $u_1 = 1$, $u_{n+1} = 2u_n + 3$. Tìm công thức số hạng tổng quát."
+ },
+ {
+  "id": "h13",
+  "card": [
+   "game"
+  ],
+  "q": "Trên bàn cờ $8 \\times 8$ bỏ đi hai ô ở hai góc đối nhau. Có thể lát kín phần còn lại bằng các quân domino không?"
+ },
+ {
+  "id": "h14",
+  "card": [
+   "exist"
+  ],
+  "q": "Chứng minh trong 6 người bất kì luôn có 3 người đôi một quen nhau hoặc 3 người đôi một không quen nhau."
+ },
+ {
+  "id": "h15",
+  "card": [
+   "count"
+  ],
+  "q": "Gieo hai con xúc xắc cân đối. Tính xác suất để tổng số chấm bằng 8."
+ },
+ {
+  "id": "h16",
+  "card": [
+   "poly"
+  ],
+  "q": "Giải phương trình $x^4 - 5x^3 + 8x^2 - 5x + 1 = 0$."
+ },
+ {
+  "id": "h17",
+  "card": [
+   "funceq"
+  ],
+  "q": "Determine all functions $f$ on the reals such that $f(xf(y)) = y f(x)$ for all $x, y$."
+ },
+ {
+  "id": "h18",
+  "card": [
+   "ineq"
+  ],
+  "q": "If $a, b, c$ are the sides of a triangle, prove that $a^2 + b^2 + c^2 < 2(ab + bc + ca)$."
+ },
+ {
+  "id": "h19",
+  "card": [
+   "square"
+  ],
+  "q": "Show that the product of four consecutive positive integers is never a perfect square."
+ },
+ {
+  "id": "h20",
+  "card": [
+   "system"
+  ],
+  "q": "Find all real numbers $x, y, z$ with $x + y + z = 3$, $x^2 + y^2 + z^2 = 3$ and $x^3 + y^3 + z^3 = 3$."
+ },
+ {
+  "id": "h21",
+  "card": [
+   "g_product"
+  ],
+  "q": "Từ điểm $A$ nằm ngoài $(O)$ kẻ hai tiếp tuyến $AB, AC$. $AO$ cắt $BC$ tại $H$. a) Chứng minh tứ giác $ABOC$ nội tiếp. b) Chứng minh $AH \\cdot AO = AB^2$."
+ },
+ {
+  "id": "h22",
+  "card": [
+   "g_line"
+  ],
+  "q": "Cho tam giác $ABC$ nội tiếp $(O)$, đường cao $AD, BE, CF$ cắt nhau tại $H$. $AH$ cắt $(O)$ tại $K$. Chứng minh ba điểm $X, H, Y$ thẳng hàng."
+ },
+ {
+  "id": "h23",
+  "card": [
+   "g_fixed"
+  ],
+  "q": "Cho đoạn $AB$ cố định, điểm $M$ di động trên đoạn $AB$. Dựng các hình vuông $AMCD$, $BMEF$ cùng phía. Chứng minh đường thẳng $DF$ luôn đi qua một điểm cố định."
+ },
+ {
+  "id": "h24",
+  "card": [
+   "g_tangent"
+  ],
+  "q": "Two circles meet at $A$ and $B$. A line through $A$ meets them again at $C$ and $D$. Prove that the line $BT$ is tangent to the circle $BCD$."
+ },
+ {
+  "id": "h25",
+  "card": [
+   "g_cyclic"
+  ],
+  "q": "Cho hình vuông $ABCD$, $M$ trên cạnh $BC$. Chứng minh $AM$ vuông góc với $DN$."
+ },
+ {
+  "id": "h26",
+  "card": [
+   "g_other"
+  ],
+  "q": "Cho tam giác $ABC$ có $AB = AC$, $M$ là trung điểm của $BC$. Chứng minh $BD = CE$."
+ }
+]

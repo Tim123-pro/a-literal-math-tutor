@@ -190,6 +190,13 @@ label.ghost.filebtn:hover { border-color: var(--accent); color: var(--accent); }
 .pr-level h3 { margin: 0; }
 .pr-item { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 8px; }
 .pr-item textarea { width: 100%; }
+.lesson-ex, .lesson-why { display: grid; gap: 8px; margin: 12px 0; }
+.lesson-ex > *, .lesson-why > * { min-width: 0; }
+.lesson-ex textarea, .lesson-why textarea { width: 100%; }
+.lesson-why { border-left: 3px solid var(--line); padding-left: 10px; }
+.lesson-why > button { justify-self: start; }
+.idea-card select { max-width: 100%; }
+#attemptIdea:not(:empty) { margin: 8px 0; }
 .pr-choices { display: grid; gap: 6px; }
 .pr-choice { text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); cursor: pointer; }
 .pr-choice.right { border-color: #1f7a3f; background: rgba(31,122,63,0.08); }
@@ -1258,6 +1265,7 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
         <p class="footnote" id="coachIntro">Write what you have done so far, one step per line, or add a photo of your work. Each step is checked, then the tutor leads you on with questions, the way a teacher would. It won't hand you the answer unless you ask for it.</p>
         <label class="toggle compact" for="studyMode"><input type="checkbox" id="studyMode" checked><span>Study mode: hide the solution while I work</span></label>
       </div>
+      <div id="attemptIdea"></div>
       <textarea id="attemptText" rows="7" spellcheck="false" placeholder="1) …&#10;2) …"></textarea>
       <div class="coach-actions">
         <label class="ghost small filebtn" for="attemptPhoto" id="attemptPhotoLbl">Add a photo of my work</label>
@@ -1838,6 +1846,31 @@ try { const t = localStorage.getItem("mpt-theme"); if (t === "light" || t === "d
 {"id":"t_ceva_menelaus","t":"t_ceva_menelaus","k":"n","vi":"Trong tam giác $ABC$, các điểm $D, E, F$ lần lượt thuộc các cạnh $BC, CA, AB$ sao cho $AD, BE, CF$ đồng quy. Biết $\\frac{BD}{DC} = \\frac{@0}{@1}$, $\\frac{CE}{EA} = \\frac{@2}{@3}$. Tính $\\frac{AF}{FB}$.","en":"In triangle $ABC$, points $D, E, F$ lie on sides $BC, CA, AB$ and $AD, BE, CF$ are concurrent. Given $\\frac{BD}{DC} = \\frac{@0}{@1}$ and $\\frac{CE}{EA} = \\frac{@2}{@3}$, find $\\frac{AF}{FB}$.","v":[["2","3","3","4","2"],["1","2","3","5","10/3"],["3","4","2","9","6"]],"x":[["4","3","1","3","9/4"],["3","4","5","1","4/15"],["3","2","5","4","8/15"],["1","5","3","5","25/3"],["5","3","5","4","12/25"]]},
 {"id":"t_binomial","t":"t_binomial","k":"n","vi":"Tìm hệ số của $x^{@1}$ trong khai triển của $(1 + 2x)^{@0}$.","en":"Find the coefficient of $x^{@1}$ in the expansion of $(1 + 2x)^{@0}$.","v":[["5","2","40"],["6","2","60"],["4","3","32"]],"x":[["4","2","24"],["8","4","1120"],["8","2","112"],["7","3","280"],["7","4","560"]]},
 {"id":"t_func_eq","t":"t_func_eq","k":"n","vi":"Hàm số $f$ thỏa mãn $f(x) + @0f(@1 - x) = x$ với mọi số thực $x$. Tính $f(@2)$.","en":"A function $f$ satisfies $f(x) + @0f(@1 - x) = x$ for every real $x$. Find $f(@2)$.","v":[["2","3","1","1"],["2","6","1","3"],["3","4","2","1/2"]],"x":[["2","3","8","-6"],["2","3","2","0"],["2","3","7","-5"],["2","9","2","4"],["2","12","3","5"]]}
+]
+</script>
+<script type="application/json" id="idea-cards">[
+{"id":"funceq","topics":["t_func_eq"],"cue":"phương trình hàm|functional equation|(tìm|find|determine)[^]*(hàm số|hàm|functions?)[^]*(thỏa mãn|thoả mãn|such that|satisfy)[^]*f *\\(","vi":{"name":"Phương trình hàm","first":["Thử $f(x) = 0$, $f(x) = c$, $f(x) = ax + b$ để biết đáp số có thể là gì.","Thay $0$, $1$, $y = x$, $y = -x$ để tính $f(0)$ và thấy $f$ chẵn hay lẻ.","Đổi vai trò $x$ và $y$ rồi so hai phương trình."],"change":["Thay số mãi chỉ ra điều đã biết: thử chứng minh $f$ đơn ánh, hoặc thay $y$ bằng $f(y)$.","Cuối cùng phải thay đáp số vào phương trình ban đầu để thử lại."]},"en":{"name":"Functional equations","first":["Test $f(x) = 0$, $f(x) = c$, $f(x) = ax + b$ to see what the answer may be.","Put in $0$, $1$, $y = x$, $y = -x$ to find $f(0)$ and see whether $f$ is even or odd.","Swap $x$ and $y$ and compare the two equations."],"change":["Substitutions only give what you know already: try to prove that $f$ is injective, or put $f(y)$ in place of $y$.","At the end, put your answer back into the original equation."]}},
+{"id":"game","topics":["t_games","t_invariant"],"cue":"trò chơi|lần lượt|luân phiên|người (nào )?thắng|\\bgame\\b|\\bplayers?\\b|take turns|winning strategy|tô màu|\\bcolou?r(ed|ing)?\\b|mỗi (bước|lần)[^]*(thay|xóa|xoá|đổi)|each (move|step)|bàn cờ|chessboard","vi":{"name":"Trò chơi, bất biến, tô màu","first":["Chơi thử với số nhỏ và ghi lại các thế thắng, thế thua.","Sau mỗi bước, cái gì không đổi: tính chẵn lẻ, tổng, số dư, số ô mỗi màu?","Trò chơi hai người: tìm cách đi đối xứng hoặc ghép cặp để luôn đáp lại được."],"change":["Đại lượng không đổi có giá trị bằng nhau ở đầu và cuối: nó không chứng minh được là không thể; tìm đại lượng khác, hoặc thử xây dựng cách làm.","Không có gì bất biến: tìm đại lượng chỉ tăng hoặc chỉ giảm."]},"en":{"name":"Games, invariants, colouring","first":["Play with small numbers and write down the winning and losing positions.","What stays the same after each move: parity, a sum, a remainder, the count of each colour?","Two players: look for a symmetric or paired reply that is always possible."],"change":["The invariant has the same value at the start and at the target: it can't prove impossibility; find another, or try to build a way.","Nothing stays the same: look for a quantity that only grows or only shrinks."]}},
+{"id":"exist","topics":["t_pigeonhole","t_extremal","t_comb_average","t_graph_basic"],"cue":"dirichlet|pigeonhole|luôn (tồn tại|tìm được|chọn được|có)|tồn tại (ít nhất|hai|ba)|there (exist|are always)|(some|at least) two of|quen nhau|\\bacquaint|\\bhandshakes?\\b","vi":{"name":"Chứng minh luôn tồn tại","first":["Làm trường hợp nhỏ nhất để hiểu vì sao điều đó phải xảy ra.","Chọn ngăn và vật: cái gì có nhiều hơn số ngăn? Thường ngăn là số dư, đoạn bằng nhau, ô nhỏ hoặc cặp.","Xét phần tử lớn nhất hoặc nhỏ nhất, rồi xem nó buộc các phần tử khác ra sao."],"change":["Số vật không nhiều hơn số ngăn: chia ngăn khác đi, hoặc loại trước một trường hợp đặc biệt.","Không thấy ngăn: giả sử ngược lại rồi cộng hoặc đếm tất cả để ra mâu thuẫn."]},"en":{"name":"Proving something must exist","first":["Do the smallest case to see why it has to happen.","Choose boxes and objects: what is there more of than boxes? Boxes are often remainders, equal intervals, small cells or pairs.","Take the largest or smallest element and see what it forces on the others."],"change":["There are not more objects than boxes: choose the boxes differently, or remove a special case first.","No boxes in sight: suppose the opposite, then add up or count everything to reach a contradiction."]},"not":"phương trình|\\bequation\\b|\\broots?\\b"},
+{"id":"count","topics":["t_count_rules","t_perm_comb","t_count_complement","t_double_count","t_comb_recursion","t_sample_space","t_prob8"],"cue":"bao nhiêu (cách|số|tập|cặp|đường)|có mấy cách|how many|number of ways|xác suất|\\bprobability\\b|hoán vị|tổ hợp|chỉnh hợp|\\\\binom|\\bsubsets?\\b|\\bways to\\b|\\bderangements?\\b|\\bnumber of\\b|số cách|số tập con","vi":{"name":"Đếm và xác suất","first":["Liệt kê hết một trường hợp nhỏ để hiểu mình đang đếm gì.","Hỏi: thứ tự có quan trọng không? Chia thành các bước nối tiếp (nhân) hoặc các trường hợp rời nhau (cộng).","Gặp “ít nhất một”: đếm phần ngược lại rồi lấy tổng trừ đi."],"change":["Các trường hợp chồng lên nhau: chuyển sang phần bù, hoặc cộng rồi trừ phần đếm hai lần.","Công thức không khớp với trường hợp nhỏ đã liệt kê: dừng lại, có chỗ đếm thiếu hoặc đếm lặp."]},"en":{"name":"Counting and probability","first":["List one small case completely, to see what you are counting.","Ask: does order matter? Split into steps in a row (multiply) or separate cases (add).","For “at least one”: count the opposite and subtract from the total."],"change":["The cases overlap: count the opposite, or add and then subtract what was counted twice.","Your formula disagrees with the small case you listed: stop, something was missed or counted twice."]}},
+{"id":"word","topics":["t_word_eq","t_word_system","t_word_quad","t_word_ineq","t_model_expr","t_mixed_percent"],"cue":"km/h|vận tốc|quãng đường|\\bspeed\\b|năng suất|làm chung|làm riêng|vòi nước|lập (hệ )?phương trình|dự định|giảm giá|lãi suất|discount|interest rate|\\btickets?\\b|khởi hành|(chu vi|chiều (dài|rộng))[^]*(tăng|giảm|nếu)|giá niêm yết|giảm \\d+ ?\\\\?%","vi":{"name":"Bài toán có lời văn","first":["Gọi ẩn là đại lượng đề hỏi, ghi đơn vị và điều kiện.","Lập bảng: mỗi dòng một trường hợp (dự định và thực tế, hai xe, hai đội), mỗi cột một đại lượng.","Mỗi câu so sánh trong đề cho một phương trình. Đổi về cùng đơn vị rồi mới viết."],"change":["Phương trình quá rối: gọi ẩn là đại lượng khác, chẳng hạn vận tốc thay cho thời gian, hoặc dùng hai ẩn.","Nghiệm vô lý so với thực tế: đọc lại xem câu so sánh nào bị viết ngược."]},"en":{"name":"Word problems","first":["Let the unknown be what the question asks for; write its unit and its range.","Make a table: one row per case (planned and actual, two vehicles, two teams), one column per quantity.","Each comparison in the text gives one equation. Convert to the same units before writing it."],"change":["The equation is a mess: choose another unknown, such as speed in place of time, or use two unknowns.","The answer makes no sense in real life: check which comparison you wrote the wrong way round."]}},
+{"id":"radical","topics":["t_eq_radical","t_eq_radical_sub","t_eq_radical_conj","t_eq_cbrt","t_ineq_radical"],"cue":"(phương trình|solve|giải|equation)[^]*(\\\\sqrt|sqrt|√|∛|cbrt|căn)","not":"rút gọn|simplify|hệ phương trình|system|chứng minh|prove","vi":{"name":"Phương trình chứa căn","first":["Viết điều kiện, rồi thử vài số làm căn đẹp để đoán một nghiệm.","Có biểu thức nào xuất hiện cả trong và ngoài căn không? Nếu có, đặt ẩn phụ bằng căn đó.","Đoán được nghiệm $x_0$: trừ mỗi căn đi giá trị của nó tại $x_0$ rồi nhân liên hợp để tách nhân tử $x - x_0$."],"change":["Bình phương xong ra bậc bốn mà không thấy nghiệm đẹp: quay lại, thử liên hợp hoặc ẩn phụ.","Đã tách được $x - x_0$ nhưng phần còn lại khó: xét dấu của nó trên tập xác định, hoặc đánh giá hai vế."]},"en":{"name":"Equations with radicals","first":["Write the domain, then try a few numbers that make the radicals nice, to guess one root.","Does some expression appear both inside and outside a radical? If so, let a new variable be that radical.","Once you have a root $x_0$: subtract from each radical its value at $x_0$ and multiply by the conjugate to take out the factor $x - x_0$."],"change":["Squaring gave degree four and no nice root: go back and try the conjugate or a new variable.","You took out $x - x_0$ but the other bracket is hard: study its sign on the domain, or bound the two sides."]}},
+{"id":"system","topics":["t_lin_system","t_lin_system_param","t_sys_subst","t_sys_sym1","t_sys_sym2","t_sys_homog","t_sys_cyclic"],"cue":"hệ phương trình|hệ (hai|ba) phương trình|giải hệ|cho hệ|\\bsystem\\b|begin\\{cases\\}|simultaneous|(giải|\\bsolve\\b|các số thực|all real numbers)[^]*=[^]*(,|;|\\band\\b|\\svà\\s)[^]*=","not":"lập hệ|nguyên|\\bintegers?\\b|\\bnatural\\b|dãy số|\\bsequence\\b","vi":{"name":"Hệ phương trình","first":["Đổi chỗ $x$ và $y$. Hệ giữ nguyên: đặt $S = x + y$, $P = xy$. Hai phương trình đổi cho nhau: trừ vế với vế để có nhân tử $x - y$.","Một phương trình bậc nhất hoặc phân tích được thành tích: rút ra rồi thế vào phương trình kia.","Các hạng tử chứa ẩn cùng bậc: xét $y = 0$ riêng, rồi đặt $x = ty$."],"change":["Thế xong ra phương trình bậc cao không có nghiệm đẹp: thử cộng hoặc trừ hai phương trình (có thể nhân thêm hệ số) để ra tích hoặc bình phương.","Hệ ba ẩn mà thế mãi không gọn: cộng cả ba phương trình, tìm tổng các bình phương."]},"en":{"name":"Systems of equations","first":["Swap $x$ and $y$. If the system stays the same, use $S = x + y$ and $P = xy$. If the two equations change places, subtract them to get the factor $x - y$.","If one equation is linear or factors, solve it for one unknown and substitute.","If all terms with unknowns have the same degree, treat $y = 0$ separately, then put $x = ty$."],"change":["Substitution gave a high degree and no nice root: add or subtract the equations (perhaps after multiplying one) to reach a product or a square.","Three unknowns and substitution keeps growing: add all three equations and look for a sum of squares."]}},
+{"id":"vieta","topics":["t_quad_param","t_quad_sign_roots","t_quad_root_expr","t_vieta","t_common_root","t_parabola_param","t_parabola_line"],"cue":"tham số|\\bparameter\\b|x_\\{?1\\}?\\s*[,;+^]|x₁|hai nghiệm|two (distinct |real |positive |negative )*(roots|solutions)|vi-?[eéè]t|(tìm|find|values? of) *(tất cả |all |các giá trị (của )?|giá trị (của )?)*\\$?m\\b|parabol","vi":{"name":"Phương trình bậc hai có tham số, hệ thức Viète","first":["Viết điều kiện có nghiệm trước: hệ số $a \\ne 0$ và $\\Delta \\ge 0$ (hoặc $> 0$ nếu hai nghiệm phân biệt).","Xem $\\Delta$ có là bình phương không, hoặc $a + b + c = 0$ (khi đó có nghiệm $1$): nếu có, viết thẳng hai nghiệm.","Nếu không, đưa điều kiện của đề về tổng $S$ và tích $P$, rồi đối chiếu $m$ với điều kiện ở bước đầu."],"change":["Điều kiện không đối xứng giữa $x_1$ và $x_2$: dùng phương trình để thay $x_1^2$, hoặc ghép điều kiện đó với $S$ để tính từng nghiệm theo $m$.","Có dấu căn hoặc giá trị tuyệt đối của nghiệm: xét dấu hai nghiệm trước khi bình phương."]},"en":{"name":"Quadratics with a parameter, Vieta","first":["Write the condition for roots first: $a \\ne 0$ and $\\Delta \\ge 0$ (or $> 0$ for two distinct roots).","See whether $\\Delta$ is a perfect square, or $a + b + c = 0$ (then $1$ is a root): if so, write both roots directly.","If not, rewrite the given condition with the sum $S$ and product $P$, then check each $m$ against the first step."],"change":["The condition is not symmetric in $x_1$ and $x_2$: use the equation to replace $x_1^2$, or combine the condition with $S$ to get each root in terms of $m$.","Roots inside a square root or an absolute value: settle the signs of the roots before squaring."]}},
+{"id":"dioph","topics":["t_dioph_factor","t_dioph_linear","t_dioph_mod","t_dioph_bound"],"cue":"nghiệm nguyên|(số|cặp số|bộ số|cặp) (nguyên|tự nhiên)[^]*(thỏa mãn|thoả mãn|sao cho)[^]*=|(integer|natural number)s?[^]*(satisfy|such that|solutions)[^]*=|integer solutions|solve (in|over)( the)?( positive)? integers|\\b(natural|integers)( numbers?)?( \\$?[a-z]\\$?,)[^]*=","not":"chính phương|perfect square|nguyên tố|\\bprimes?\\b|chia hết|divisible|divides|bất đẳng thức","vi":{"name":"Phương trình nghiệm nguyên","first":["Thử các số nhỏ để biết có nghiệm hay không, và nghiệm trông thế nào.","Đưa về dạng tích bằng một hằng số (thêm bớt để nhóm), rồi xét các ước.","Coi là phương trình bậc hai theo một ẩn: $\\Delta$ phải là số chính phương, hoặc $\\Delta \\ge 0$ chặn được ẩn kia.","Nghi vô nghiệm: xét số dư khi chia cho 3, 4, 5, 7, 8."],"change":["Đã tìm được một nghiệm: chỉ xét số dư sẽ không chứng minh được là vô nghiệm; chuyển sang đưa về tích hoặc chặn ẩn.","Không đưa được về tích: sắp thứ tự các ẩn, hoặc so bậc hai vế để chặn ẩn."]},"en":{"name":"Equations in integers","first":["Try small numbers to see whether solutions exist and what they look like.","Rewrite it as a product equal to a constant (add and subtract to group), then go through the divisors.","Read it as a quadratic in one unknown: $\\Delta$ must be a perfect square, or $\\Delta \\ge 0$ bounds the other unknown.","If you suspect there is none: look at remainders modulo 3, 4, 5, 7, 8."],"change":["You already found a solution: remainders alone can't show there is none; move to factoring or bounding.","No product in sight: order the unknowns, or compare the degrees of the two sides, to bound them."]}},
+{"id":"square","topics":["t_squares","t_squares_between","t_primes_adv"],"cue":"chính phương|perfect square|nguyên tố|\\bprimes?\\b","not":"nguyên tố cùng nhau|relatively prime|coprime","vi":{"name":"Số chính phương, số nguyên tố","first":["Thử vài số nhỏ. Với số nguyên tố, xét riêng $p = 2$ và $p = 3$.","Số chính phương: đặt biểu thức bằng $k^2$, chuyển vế thành hiệu hai bình phương rồi tách tích.","Xét số dư: số chính phương chia 3 hoặc chia 4 chỉ dư 0 hoặc 1; số nguyên tố lớn hơn 3 chia 6 dư 1 hoặc 5."],"change":["Không tách được thành tích: kẹp biểu thức giữa hai số chính phương liên tiếp.","Có tích hai số nguyên dương nguyên tố cùng nhau là số chính phương: mỗi thừa số đều là số chính phương."]},"en":{"name":"Perfect squares and primes","first":["Try small numbers. For primes, treat $p = 2$ and $p = 3$ separately.","Perfect squares: set the expression equal to $k^2$, move terms to get a difference of two squares, and factor.","Look at remainders: a square leaves only 0 or 1 modulo 3 and modulo 4; a prime above 3 leaves 1 or 5 modulo 6."],"change":["It doesn't factor: trap the expression between two consecutive squares.","A product of two coprime positive integers is a square: then each factor is a square."]}},
+{"id":"divis","topics":["t_divisible","t_div_expr","t_dioph_divide","t_consecutive","t_congruence","t_last_digits","t_diff_powers","t_flt","t_coprime"],"cue":"chia hết|\\bdivisible\\b|\\bdivides\\b|\\\\vdots|⋮|\\\\mid|số dư(?!ơ)|remainder|chữ số tận cùng|last (two )?digits?|đồng dư|nguyên tố cùng nhau|coprime|\\\\pmod","vi":{"name":"Chia hết, số dư","first":["Tính thử với $n = 1, 2, 3, 4$ để thấy quy luật của số dư.","Tách số chia thành các thừa số nguyên tố cùng nhau và chứng minh chia hết cho từng thừa số.","Phân tích thành tích, tìm các số nguyên liên tiếp; hoặc thêm bớt một bội của số chia.","Tìm $n$ để một phân thức nguyên: chia tử cho mẫu để tử chỉ còn hằng số."],"change":["Không phân tích được: xét từng số dư của $n$ khi chia cho số đó.","Có lũy thừa lớn: tìm lũy thừa nhỏ dư 1 hoặc dư $-1$ rồi nâng lên."]},"en":{"name":"Divisibility and remainders","first":["Compute $n = 1, 2, 3, 4$ to see the pattern of the remainders.","Split the divisor into coprime factors and prove divisibility by each one.","Factor and look for consecutive integers; or add and subtract a multiple of the divisor.","Finding $n$ so that a fraction is an integer: divide so that only a constant is left on top."],"change":["It doesn't factor: go through the remainders of $n$ modulo that number one by one.","Large powers: find a small power that leaves 1 or $-1$, then raise it."]}},
+{"id":"extremum","topics":["t_extremum_quad","t_extremum_cond","t_amgm_point","t_eq_bound","t_amgm2","t_amgm3"],"cue":"giá trị (lớn|nhỏ) nhất|gtln|gtnn|\\b(maximum|minimum|maximi[sz]e|minimi[sz]e|greatest value|least value|largest value|smallest value)\\b|\\\\(max|min)\\b","vi":{"name":"Giá trị lớn nhất, nhỏ nhất","first":["Thử vài bộ số thỏa điều kiện để đoán điểm đạt cực trị.","Dùng điều kiện đưa về một biến; nếu bậc hai thì viết thành bình phương cộng hằng số.","Dùng AM-GM hoặc Cauchy–Schwarz sao cho các số hạng bằng nhau đúng tại điểm vừa đoán.","Cuối cùng chỉ ra bộ số làm dấu bằng xảy ra."],"change":["Dấu bằng không xảy ra được, hoặc trái điều kiện: chặn đó chưa phải đáp số, đoán lại điểm (kể cả ở đầu mút).","Các bất đẳng thức dùng liên tiếp có dấu bằng ở những điểm khác nhau: bỏ cách ghép đó."]},"en":{"name":"Greatest and least values","first":["Try a few sets of numbers that fit the condition, to guess where the extreme value occurs.","Use the condition to reach one variable; if it is quadratic, write it as a square plus a constant.","Use AM-GM or Cauchy–Schwarz so that the terms are equal exactly at the point you guessed.","Finish by giving numbers where equality holds."],"change":["Equality can't occur, or breaks the condition: that bound is not the answer; guess the point again (ends of the range too).","You chained inequalities whose equality cases differ: drop that grouping."]}},
+{"id":"ineq","topics":["t_ineq_sos","t_amgm2","t_amgm3","t_ineq_sum_sq","t_cs","t_engel","t_nesbitt","t_minkowski","t_ineq_range","t_ineq_tangent","t_schur","t_pqr","t_sos_method","t_holder_jensen","t_cyclic_ineq","t_bernoulli_frac","t_ineq_subst"],"cue":"bất đẳng thức|\\binequality\\b|(chứng minh|prove|show)[^]*(\\\\geq?\\b|\\\\leq?\\b|\\\\geqslant|\\\\leqslant|≥|≤|>=|<=|<|>)|(\\bis\\b|với mọi|for (all|every|any))[^]*(\\\\geq?\\b|\\\\leq?\\b|≥|≤|>=|<=|>)[^]*","vi":{"name":"Chứng minh bất đẳng thức","first":["Đoán dấu bằng: thử các biến bằng nhau, rồi thử một biến bằng 0 hoặc ở đầu mút.","Xem bậc hai vế. Nếu lệch bậc, dùng điều kiện của đề để đưa về cùng bậc.","Chọn công cụ có dấu bằng đúng tại điểm đó: AM-GM cho tích, Cauchy–Schwarz dạng cộng mẫu cho tổng phân thức, xét hiệu thành tổng bình phương cho đa thức."],"change":["Dấu bằng của công cụ lệch với điểm đã đoán: bỏ ngay cách đó, hoặc thêm hệ số cho khớp.","Trước khi đi tiếp sau một bước đánh giá, thử số: nếu điều cần chứng minh mới bị sai thì bước đó đã quá tay, hãy quay lại.","Khử mẫu làm biểu thức quá dài: thử đổi biến hoặc đánh giá từng hạng tử."]},"en":{"name":"Proving an inequality","first":["Guess the equality case: try equal variables, then one variable at 0 or at the end of its range.","Compare the degrees of the two sides. If they differ, use the given condition to make them equal.","Pick a tool whose equality case is that point: AM-GM for products, Cauchy–Schwarz in fraction form for sums of fractions, the difference as a sum of squares for polynomials."],"change":["The tool's equality case is not the point you guessed: drop it at once, or add weights to make it fit.","After each bounding step, test numbers before going on: if the new claim fails, that step gave away too much, so go back.","Clearing denominators makes it far too long: try new variables, or bound each term separately."]}},
+{"id":"simplify","topics":["t_sqrt_simplify","t_sqrt_transform","t_alg_frac","t_alg_frac_ops","t_nested_radical","t_id_condition","t_id_three","t_factor"],"cue":"rút gọn|\\bsimplify\\b|tính giá trị (của )?biểu thức|phân tích[^]*nhân tử|\\bfactori[sz]e\\b|chứng minh đẳng thức|(cho|given|if)[^]*(abc *= *1|a *\\+ *b *\\+ *c *= *0|ab *\\+ *bc *\\+ *ca *= *1)|(\\bcompute\\b|\\bevaluate\\b|^tính|\\btính (giá trị|\\$))[^]*(sqrt|cbrt|√|frac)","vi":{"name":"Rút gọn, biến đổi biểu thức","first":["Viết điều kiện xác định, rồi phân tích từng mẫu thành nhân tử trước khi quy đồng.","Có điều kiện như $ab + bc + ca = 1$: thay số 1 vào biểu thức, ví dụ $a^2 + 1 = (a + b)(a + c)$.","Căn lồng nhau: thử viết biểu thức trong căn thành bình phương của một tổng hoặc hiệu."],"change":["Quy đồng làm biểu thức dài thêm: rút gọn riêng từng phân thức, hoặc ghép các phân thức có mẫu gần giống nhau.","Không thấy dùng điều kiện ở đâu: rút một biến từ điều kiện rồi thế vào.","Xong thì thay một số cụ thể vào biểu thức đầu và cuối để kiểm tra."]},"en":{"name":"Simplifying expressions","first":["Write the domain, then factor every denominator before finding a common one.","With a condition such as $ab + bc + ca = 1$: put it in place of the 1, for example $a^2 + 1 = (a + b)(a + c)$.","Nested radicals: try to write the inside as the square of a sum or a difference."],"change":["A common denominator makes it longer: simplify each fraction alone, or pair fractions with similar denominators.","You haven't used the condition anywhere: solve it for one variable and substitute.","At the end, put one number into the first and last expressions to check."]},"not":"\\bfor k\\b|cdots|ldots|\\blimit\\b|tổng"},
+{"id":"sequence","topics":["t_sequence","t_geo_series","t_sum_telescope","t_induction","t_limit"],"cue":"dãy số|\\bsequence\\b|quy nạp|\\binduction\\b|\\\\(cdots|ldots|dots)[^]*(n|20\\d\\d|100|99)|u_\\{?n|a_\\{?n\\s*\\+|tính tổng|\\b(compute|find|evaluate)?( the)? ?\\bsum (of )?[^]*\\bfor k\\b|\\blimit\\b|giới hạn|\\ba\\(n|\\ba\\(\\d\\) *=","vi":{"name":"Dãy số, tổng có quy luật","first":["Tính vài số hạng (hoặc vài tổng) đầu và đoán quy luật.","Viết số hạng tổng quát thành hiệu của hai số hạng liền nhau để khi cộng chúng triệt tiêu.","Đã đoán được công thức: chứng minh bằng quy nạp."],"change":["Không tách được thành hiệu: trục căn thức hoặc tách phân thức trước.","Quy nạp bị kẹt ở bước $n$ sang $n + 1$: chứng minh một điều mạnh hơn, hoặc dùng hai số hạng trước đó."]},"en":{"name":"Sequences and patterned sums","first":["Compute the first few terms (or sums) and guess the pattern.","Write the general term as a difference of two neighbours, so that the sum cancels.","Once you have a formula: prove it by induction."],"change":["It doesn't split into a difference: rationalise, or split the fraction first.","Induction is stuck from $n$ to $n + 1$: prove something stronger, or use the two previous terms."]}},
+{"id":"poly","topics":["t_eq_biquad","t_eq_reciprocal","t_eq_higher","t_eq_product","t_eq_rational","t_poly_bezout","t_poly_root","t_quad_eq","t_eq_abs"],"cue":"giải (các )?phương trình|\\bsolve\\b|phương trình|\\bequation\\b|\\bpolynomial\\b|đa thức","vi":{"name":"Phương trình bậc cao, phương trình có mẫu","first":["Thử các ước của hệ số tự do để tìm nghiệm nguyên, rồi tách nhân tử.","Tìm cụm lặp lại để đặt ẩn phụ. Hệ số đối xứng: chia cho $x^2$ (sau khi thử $x = 0$) rồi đặt $t = x + \\frac1x$.","Tích bốn nhân tử $(x+a)(x+b)(x+c)(x+d)$ với $a + b = c + d$: ghép hai cặp đó để lộ ẩn phụ."],"change":["Không có nghiệm nguyên, không thấy cụm lặp: thêm bớt để đưa về $A^2 = B^2$.","Khai triển làm phương trình rối hơn: quay lại dạng ban đầu, giữ nguyên các cụm."]},"en":{"name":"Higher-degree and rational equations","first":["Try the divisors of the constant term as integer roots, then factor.","Look for a repeated block to rename. Symmetric coefficients: divide by $x^2$ (after testing $x = 0$) and put $t = x + \\frac1x$.","A product $(x+a)(x+b)(x+c)(x+d)$ with $a + b = c + d$: multiply those two pairs to see the new variable."],"change":["No integer root and no repeated block: add and subtract to reach $A^2 = B^2$.","Expanding made it worse: go back to the original form and keep the blocks whole."]}},
+{"id":"g_fixed","geo":1,"topics":["t_locus_fixed","t_geo_extremum","t_geo_ineq"],"cue":"cố định|quỹ tích|\\blocus\\b|\\bfixed (point|line|circle)|(khi|as)[^.]*(di động|di chuyển|thay đổi|moves|varies)|giá trị (lớn|nhỏ) nhất|lớn nhất|nhỏ nhất|\\b(maximum|minimum|maximal|minimal)\\b|không đổi|\\bconstant\\b","vi":{"name":"Điểm cố định, quỹ tích, cực trị hình học","first":["Vẽ hai, ba vị trí khác nhau của điểm di động, gồm cả vị trí đặc biệt, rồi đoán điều không đổi.","Nối điều đoán được với những điểm cố định sẵn có: một góc, một độ dài hay một tích không đổi.","Cực trị: so đại lượng đó với một độ dài cố định, và tìm vị trí xảy ra dấu bằng."],"change":["Đoán sai ở vị trí thứ ba: bỏ dự đoán đó, không cố chứng minh.","Biến đổi góc không đủ: thử tích độ dài (phương tích) hoặc tam giác đồng dạng."]},"en":{"name":"Fixed points, loci, geometric extremes","first":["Draw two or three positions of the moving point, a special one too, and guess what stays the same.","Link your guess to points that are already fixed: a constant angle, length or product.","For an extreme value: compare the quantity with a fixed length, and find the position where they are equal."],"change":["The guess fails in the third position: drop it, don't try to prove it.","Angles are not enough: try products of lengths (power of a point) or similar triangles."]}},
+{"id":"g_line","geo":1,"topics":["t_g_collinear","t_g_concurrent","t_ceva_menelaus","t_simson","t_radical_axis"],"cue":"thẳng hàng|đồng quy|\\bcollinear\\b|\\bconcurrent\\b|cùng (đi qua|nằm trên)|\\bcoll\\b","vi":{"name":"Thẳng hàng, đồng quy","first":["Thẳng hàng: tìm một đường đã biết (trung trực, phân giác, đường nối tâm) và chứng minh cả ba điểm nằm trên đó.","Hoặc tính hai góc kề có tổng $180^\\circ$, hoặc hai tia chung gốc, cùng phía, tạo với một đường thẳng hai góc bằng nhau.","Đồng quy: nhận ra ba đường cao, trung tuyến, phân giác của một tam giác; nếu không, gọi giao điểm của hai đường rồi chứng minh đường thứ ba đi qua."],"change":["Lập luận về góc phải dùng chính điều cần chứng minh: định nghĩa lại một điểm là giao điểm, rồi chứng minh nó trùng với điểm cũ.","Có nhiều tỉ số độ dài: thử Thalès, hoặc Ceva và Menelaus nếu đã học."]},"en":{"name":"Collinear points, concurrent lines","first":["Collinear: find a known line (perpendicular bisector, angle bisector, line of centres) and show that all three points are on it.","Or show that two adjacent angles add to $180^\\circ$, or that two rays from one point, on the same side, make equal angles with a line.","Concurrent: recognise the altitudes, medians or bisectors of a triangle; if not, let two lines meet and show that the third passes through that point."],"change":["Your angle argument uses what you want to prove: define one point again as an intersection, then show it is the old point.","Many ratios of lengths: try Thales, or Ceva and Menelaus if you have learnt them."]}},
+{"id":"g_tangent","geo":1,"topics":["t_g_tangent_prove"],"cue":"(chứng minh|prove|show)[^.]*(là tiếp tuyến|tiếp xúc|\\bis tangent|\\bare tangent|\\btangent to\\b)|tiếp xúc nhau","vi":{"name":"Chứng minh tiếp tuyến","first":["Điểm tiếp xúc đã nằm trên đường tròn: nối với tâm và chứng minh góc vuông.","Không tiện dùng tâm: chứng minh góc tạo với một dây bằng góc nội tiếp chắn cung đó.","Có cát tuyến đi qua $M$: chứng minh $MA^2 = MB \\cdot MC$."],"change":["Chưa biết điểm tiếp xúc: kẻ vuông góc từ tâm xuống đường thẳng và chứng minh khoảng cách bằng bán kính.","Góc ở tâm khó tính: thay bằng hai tam giác bằng nhau để suy ra góc vuông."]},"en":{"name":"Proving a tangent","first":["The touching point is already on the circle: join it to the centre and prove a right angle.","The centre is awkward: show that the angle with a chord equals the inscribed angle on that arc.","There is a secant through $M$: prove $MA^2 = MB \\cdot MC$."],"change":["You don't know the touching point: drop a perpendicular from the centre to the line and show that the distance is the radius.","The angle at the centre is hard to find: use two congruent triangles to get the right angle."]}},
+{"id":"g_product","geo":1,"topics":["t_g_product","t_power_point","t_similar","t_similar_right","t_thales","t_bisector_thm","t_ptolemy"],"cue":"đồng dạng|\\bsimilar\\b","raw":"[A-Z]{2}(\\^ *\\{?2\\}?|²)? *(\\\\cdot|\\\\times|[·*⋅]) *[A-Z]{2}|[A-Z]{2}\\.[A-Z]{2}|frac *\\{ *[A-Z]{2} *\\} *\\{ *[A-Z]{2} *\\}|[A-Z]{2} */ *[A-Z]{2}|[A-Z]{2} *(\\^ *\\{?2\\}?|²) *=","vi":{"name":"Hệ thức tích, tỉ số độ dài","first":["Viết tích thành tỉ số, rồi tìm hai tam giác chứa bốn đoạn thẳng đó.","Chứng minh hai tam giác đồng dạng bằng hai cặp góc bằng nhau (góc nội tiếp, góc chung, góc vuông).","Không có cặp tam giác nào: so cả hai tích với một tích thứ ba, ví dụ phương tích, hoặc đường cao trong tam giác vuông."],"change":["Bốn đoạn nằm trên cùng một đường thẳng: thay một đoạn bằng đoạn khác bằng nó, hoặc dùng tỉ số trung gian nhờ Thalès hay đường phân giác.","Có tổng hai tích: tách một đoạn thành hai phần để dùng hai cặp tam giác đồng dạng."]},"en":{"name":"Products and ratios of lengths","first":["Turn the product into a ratio, then find two triangles that contain those four segments.","Prove the triangles similar with two pairs of equal angles (inscribed, common or right angles).","No such pair: compare both products with a third one, for example the power of a point or the altitude in a right triangle."],"change":["All four segments lie on one line: replace one by an equal segment, or use a ratio in between from Thales or an angle bisector.","There is a sum of two products: cut one segment into two parts and use two pairs of similar triangles."]}},
+{"id":"g_cyclic","geo":1,"topics":["t_cyclic","t_cyclic_adv","t_inscribed","t_angle_chase","t_miquel"],"cue":"nội tiếp|\\bcyclic\\b|\\bconcyclic\\b|cùng (thuộc|nằm trên) (một|1)? ?đường tròn|góc|\\bangles?\\b|\\\\(widehat|angle)|song song|vuông góc|\\bparallel\\b|\\bperpendicular\\b|phân giác|\\bbisect","vi":{"name":"Tứ giác nội tiếp, góc, song song, vuông góc","first":["Vẽ hình lớn, chính xác. Đánh dấu mọi góc vuông: hai góc vuông cùng nhìn một đoạn cho bốn điểm trên một đường tròn.","Đi ngược từ kết luận: cần hai góc nào bằng nhau?","Dùng từng đường tròn để chuyển góc: góc nội tiếp cùng chắn một cung, góc tạo bởi tiếp tuyến và dây."],"change":["Biến đổi góc quay về đẳng thức cũ: chuyển sang độ dài, tìm tam giác đồng dạng hoặc phương tích.","Thiếu chỗ nối các góc: kẻ thêm đường kính, trung điểm, hoặc giao điểm của một đường với đường tròn."]},"en":{"name":"Cyclic quadrilaterals, angles, parallel and perpendicular lines","first":["Draw a large, accurate figure. Mark every right angle: two right angles over the same segment put four points on a circle.","Work back from the goal: which two angles have to be equal?","Use each circle to move angles: inscribed angles on one arc, the angle between a tangent and a chord."],"change":["Your angles lead back to the same equality: turn to lengths, look for similar triangles or the power of a point.","Nothing links the angles: add a diameter, a midpoint, or the second intersection of a line with the circle."]}},
+{"id":"g_other","geo":1,"topics":["t_congruent","t_pythagoras","t_right_trig","t_circle","t_area_method","t_medians"],"cue":".","vi":{"name":"Hình học: chứng minh bằng nhau, tính toán","first":["Vẽ hình lớn, ghi mọi dữ kiện lên hình và đánh dấu các đoạn, các góc bằng nhau.","Hai đoạn bằng nhau: tìm hai tam giác bằng nhau, một tam giác cân, hoặc cùng so với đoạn thứ ba.","Tính độ dài: tìm tam giác vuông, rồi dùng Pythagore hoặc tỉ số lượng giác."],"change":["Chưa dùng hết giả thiết: hỏi giả thiết chưa dùng cho góc, độ dài hay tỉ số nào.","Không có tam giác phù hợp: kẻ thêm đường cao, trung điểm hoặc đường song song; hoặc tính diện tích bằng hai cách."]},"en":{"name":"Geometry: equal lengths and calculations","first":["Draw a large figure, write every given on it, and mark equal segments and angles.","Two equal segments: look for congruent triangles, an isosceles triangle, or a third segment equal to both.","Finding a length: look for a right triangle, then use Pythagoras or a trigonometric ratio."],"change":["Some given is still unused: ask which angle, length or ratio it gives.","No suitable triangle: add an altitude, a midpoint or a parallel line, or compute an area in two ways."]}}
 ]
 </script>
 <script type="text/plain" data-pyfile="parse.py"># Copyright 2026 Google LLC
@@ -33173,6 +33206,11 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     el.attemptBtn.disabled = !!c.busy || !R.solutionFinal;
     el.attemptBtn.textContent = c.busy ? T(R, "Đang kiểm tra…", "Checking…") : c.result ? T(R, "Kiểm tra lại các bước", "Check my steps again") : T(R, "Kiểm tra các bước của em", "Check my steps");
     box.innerHTML = "";
+    const ideaBox = q("#attemptIdea");
+    if (ideaBox) {
+      const ctx = R.ctx || {}, idea = IdeaCards.node({ text: ctx.problemRaw || ctx.problem, geo: looksGeometric(ctx), key: "run:" + R.id, vi: isVi(R) });
+      ideaBox.replaceChildren(...(idea ? [idea] : []));
+    }
     const say = (parent, md, cls) => { const d = document.createElement("div"); d.className = "md " + (cls || ""); setMD(d, md); parent.appendChild(d); return d; };
     if (!R.solutionFinal) { say(box, T(R, "_Phần này mở khi lời giải đã được kiểm tra xong._", "_This opens once the solution has been checked._")); return; }
     if (c.error) say(box, c.error, "coach-err");
@@ -33311,6 +33349,74 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     box.appendChild(card);
   }
 
+  // ---------- "how to find the idea" cards (T4): what to try first, when to switch (src/data/idea-cards.json, 0 Claude calls) ----------
+  // One card: { id, geo, topics (ids of topic-map.json), cue / not (regex on the lower-case text), raw (regex on the text
+  // as written), vi / en: { name, first: [...], change: [...] } }. Order in the file = priority. A card speaks about a KIND
+  // of problem and never about the answer, so reading one is not counted as a hint. A wrong guess is harmless: the student
+  // can pick another kind.
+  var IdeaCards = {
+    list: null,
+    seen: new Map(),   // key of the place -> { open, id }: what the student opened and picked, for this visit
+    load() {
+      if (this.list) return this.list;
+      let a = [];
+      try { const n = q("#idea-cards"); if (n && n.textContent) a = JSON.parse(n.textContent); } catch (e) { a = []; }
+      return this.use(a);
+    },
+    use(a) {
+      this.list = (Array.isArray(a) ? a : []).map((c) => Object.assign({}, c, { re: new RegExp(c.cue), no: c.not ? new RegExp(c.not) : null, rx: c.raw ? new RegExp(c.raw) : null }));
+      return this.list;
+    },
+    _hit(c, text) { const low = text.toLowerCase(); return (c.re.test(low) || !!(c.rx && c.rx.test(text))) && !(c.no && c.no.test(low)); },
+    // The best card for a problem, or null. geo: true / false when the page already knows
+    pick(text, geo) {
+      const s = String(text || "").normalize("NFC");
+      if (!s.trim()) return null;
+      const isGeo = geo == null ? GEO_WORDS.test(s) : geo;
+      const cards = this.load().filter((c) => !!c.geo === !!isGeo);
+      if (!isGeo) return cards.find((c) => this._hit(c, s)) || null;
+      // Geometry: the last question is usually the hard one, so read what is asked from the end
+      const asks = s.split(/(?=chứng minh|chứng tỏ|\bcmr\b|\bprove\b|\bshow\b|\bfind\b|\btìm\b|\btính\b)/i).slice(1).reverse().concat([s]);
+      for (const a of asks) { const c = cards.find((x) => x.cue !== "." && this._hit(x, a)); if (c) return c; }
+      return cards[cards.length - 1] || null;
+    },
+    // A closed fold with the card; null when no kind fits. o: { text, geo, key, vi }
+    node(o) {
+      const best = this.pick(o.text, o.geo);
+      if (!best) return null;
+      const st = this.seen.get(o.key) || {};
+      const vi = o.vi;
+      const det = document.createElement("details");
+      det.className = "fold idea-card";
+      det.open = !!st.open;
+      const sum = document.createElement("summary");
+      sum.textContent = vi ? "Cách tìm ý: thử gì trước, khi nào đổi hướng" : "How to find the idea: what to try first, when to switch";
+      const row = document.createElement("label");
+      row.className = "footnote";
+      row.textContent = (vi ? "Dạng bài: " : "Kind of problem: ");
+      const sel = document.createElement("select");
+      sel.dataset.act = "idea-kind";
+      this.list.forEach((c) => { const op = document.createElement("option"); op.value = c.id; op.textContent = c[vi ? "vi" : "en"].name; sel.appendChild(op); });
+      sel.value = this.list.some((c) => c.id === st.id) ? st.id : best.id;
+      row.appendChild(sel);
+      const body = document.createElement("div");
+      body.className = "md";
+      const fill = () => {
+        const c = this.list.find((x) => x.id === sel.value)[vi ? "vi" : "en"];
+        setMD(body, "**" + (vi ? "Thử trước, theo thứ tự" : "Try first, in this order") + "**\n\n" + c.first.map((x, i) => (i + 1) + ". " + x).join("\n") +
+          "\n\n**" + (vi ? "Đổi hướng khi" : "Switch when") + "**\n\n" + c.change.map((x) => "- " + x).join("\n") +
+          "\n\n" + (vi ? "Lâu lâu dừng lại hỏi: mình đang tính gì, để làm gì? Không trả lời được thì ghi lại điều đã có rồi thử ý tiếp theo." : "Stop now and then and ask: what am I working out, and what for? If you can't say, note what you have and try the next idea."));
+      };
+      const keep = () => this.seen.set(o.key, { open: det.open, id: sel.value });
+      let filled = false;
+      const show = () => { if (det.open && !filled) { filled = true; fill(); } };
+      det.addEventListener("toggle", () => { show(); keep(); });
+      sel.addEventListener("change", () => { fill(); keep(); });
+      det.append(sum, row, body);
+      show();
+      return det;
+    }
+  };
   // ---------- engine self-test (no Claude usage) ----------
   async function runSelfTest() {
     let suite;
@@ -38922,7 +39028,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         ? [...Learner.mistakes.values()].sort((a, b) => b.count - a.count).slice(0, 4).map((m) => m.tag + (m.examples[0] ? ": " + m.examples[0].text : "")).join("; ")
         : "";
       return [
-        "Write a personalized, self-contained math LESSON FILE teaching a NEW method to this student.",
+        "Write a personalized, self-contained math LESSON FILE teaching a NEW method.",
         "METHOD TO TEACH: " + methodName,
         "STUDENT BACKGROUND (What I've learnt): " + (bg || "(not given — assume a strong high-school student)"),
         mats,
@@ -38940,7 +39046,7 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
         ' "proof": "3. Proof or sketch at their level using only known methods",',
         ' "recognise": "4. How to recognise when to use it (cues, and when NOT to use it)",',
         ' "examples": [',
-        '   {"level": "understand", "q": "Easy worked example", "answer": "exact final answer or proof", "solution": "complete solution", "engine": {"kind": "equation|evaluate|extremum|prove|system|inequality_solve|integer", "vars": [...], "goal": "...", "given": []} or null},',
+        '   {"level": "understand", "q": "Easy worked example", "answer": "exact final answer or proof", "solution": "complete, one step per line", "engine": {"kind": "equation|evaluate|extremum|prove|system|inequality_solve|integer", "vars": [...], "goal": "...", "given": []} or null},',
         '   {"level": "apply", "q": "Standard worked example", "answer": "...", "solution": "...", "engine": {...}},',
         '   {"level": "hard", "q": "Exam-level worked example", "answer": "...", "solution": "...", "engine": {...}}',
         ' ],',
@@ -39204,6 +39310,183 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
       return lines.join("\n");
     },
 
+    // ---- help that fades (T4): example 1 in full, example 2 without its last steps, the others alone. Code only, 0 Claude calls;
+    // it works on the solutions as written, so lessons saved earlier get it too. Downloads keep every full solution. ----
+    // Where each step of a solution ends (positions in the text): its lines, or its sentences when it is one line
+    stepEnds(sol) {
+      const s = String(sol || "");
+      const mask = s.replace(/```[\s\S]*?(```|$)|\$\$[\s\S]*?(\$\$|$)|\$[^$\n]*\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\\begin\{(\w+)\}[\s\S]*?\\end\{\3\}/g, (m) => "$".repeat(m.length));
+      const cut = (re) => {
+        const ends = [];
+        let from = 0;
+        const add = (to) => {
+          const t = s.slice(from, to).trim();
+          if (!t) return;
+          // a formula on its own line belongs to the line before it; a title or "… :" to what follows
+          if (ends.length && /^(\$\$|\\\[)/.test(t)) ends[ends.length - 1] = to;
+          else ends.push(to);
+          from = to;
+        };
+        for (const m of mask.matchAll(re)) {
+          const t = s.slice(from, m.index).trim();
+          if (/^#|[:：]\**$/.test(t) && !/^(\$\$|\\\[)/.test(t)) continue;
+          add(m.index);
+        }
+        add(s.length);
+        return ends;
+      };
+      const lines = cut(/\n+/g);
+      return lines.length > 1 ? lines : cut(/(?<=[^\s\d][.;!?])\s+(?=[\p{Lu}$(])/gu);
+    },
+    // The values of a short answer: [{ name, x }], or null when it is not just one or a few numbers
+    valuesOf(text) {
+      const s = Placement._tidy(text).replace(/[.\s]+$/, "");
+      if (!s || s.length > 120 || /\([^()]*[;,][^()]*\)/.test(s) || /[≠≥≤<>∈]|\\(ne|ge|le|in|neq|geq|leq|geqslant|leqslant)(?![a-z])|không|vô nghiệm|(^|\s)(not?|t|k)(\s|$)/.test(s)) return null;
+      const read = (sep) => {
+        const out = [];
+        for (const raw of s.replace(sep, ";").replace(/\s(và|and|or|hoặc|hay)\s/g, ";").split(/[;\n]/)) {
+          const p = raw.trim();
+          if (!p) continue;
+          const m = p.match(/^(.*(?:=|:|\sis|\slà|\sbằng))\s*([^=:]+)$/);
+          const num = (m ? m[2] : p).replace(/^(is|là|bằng)\s/, "").trim();
+          const n = Placement._num(num.replace(/^±\s*/, ""), true);
+          if (!n) return null;
+          const name = m ? m[1].replace(/(=|:|\sis|\slà|\sbằng)$/, "").trim() : "";
+          out.push({ name, x: n.x });
+          if (/^±/.test(num)) out.push({ name, x: -n.x });
+        }
+        return out.length ? out : null;
+      };
+      return [read(/,(?!\d)|(?<!\d),/g), /\d,\d/.test(s) ? read(/,/g) : null].filter(Boolean);
+    },
+    // The student's answer against the lesson's: "right" | "differs" | "unread" (not comparable: nothing is claimed)
+    compareAnswer(it, text) {
+      const want = this.valuesOf(it && it.answer), got = this.valuesOf(text);
+      if (!want || !got || !want.length || !got.length) return "unread";
+      const vars = ((it.engine && it.engine.vars) || []).map((v) => String(v).toLowerCase());
+      const flat = (t) => Placement._tidy(t).replace(/[\s{}]/g, "");
+      const q0 = "|" + flat(String(it.q || "").replace(/\$+/g, "|")) + "|", short = (n) => n.replace(/[\s_{}]/g, "");
+      const unknown = (n) => (/^[a-zα-ω](\d{1,2}|')?$/.test(short(n)) ? short(n).replace(/\d+$/, "") : "");
+      const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+      // A value of the quantity asked for: "8", "x = 8" for an equation, "min A = 8"; not "x = 8" when a minimum is asked
+      const fits = (v) => {
+        if (!v.name) return true;
+        const u = unknown(v.name);
+        if (u) return !(vars.includes(u) && ["extremum", "evaluate", "prove"].includes(it.engine.kind));
+        const nm = flat(v.name), at = nm ? q0.indexOf(nm) : -1;   // the whole expression in the question, not a piece of it
+        return (at > 0 && !/[-+*/^=(\\√]/.test(q0[at - 1]) && !/[-+*/^(\d]/.test(q0[at + nm.length])) || /^((the |its )?(answer|min(imum)?|max(imum)?|gtnn|gtln|giá trị (lớn|nhỏ) nhất|đáp số|kết quả)( value)?( of| của)?( [a-z])?)$/.test(v.name);
+      };
+      const same = (w, g) => {
+        const names = (l) => new Set(l.map((v) => unknown(v.name)).filter(Boolean));
+        const nw = names(w), ng = names(g);
+        if (nw.size > 1 || ng.size > 1) {
+          // several unknowns: every value must carry its name on both sides
+          if (w.concat(g).some((v) => !unknown(v.name))) return null;
+          const has = (a, b) => a.every((v) => b.some((u) => unknown(u.name) === unknown(v.name) && near(u.x, v.x)));
+          return has(w, g) && has(g, w);
+        }
+        if (nw.size && ng.size && [...nw][0] !== [...ng][0]) return null;
+        const has = (a, b) => a.every((v) => b.some((u) => near(u.x, v.x)));
+        return has(w, g) && has(g, w);
+      };
+      let seen = false;
+      for (const w of want) for (const g of got) {
+        if (!g.every(fits)) continue;
+        const r = same(w, g);
+        if (r) return "right";
+        if (r === false) seen = true;
+      }
+      return seen ? "differs" : "unread";
+    },
+    // Does this part of the solution already state the final answer?
+    _tells(text, answer) {
+      const flat = (t) => String(t || "").replace(/\$|\\left|\\right|\\[,;! ]|\\displaystyle|[\s{}]/g, "").replace(/\\[dt]frac/g, "\\frac").toLowerCase();
+      const parts = String(answer || "").split(/;|,(?!\d)|\s(?:và|and|or|hoặc|hay)\s/).map((p) => flat(p.replace(/\.\s*$/, "").split("=").pop())).filter(Boolean);
+      if (!parts.length || /^(proof|chứngminh|đpcm)/.test(flat(answer))) return false;
+      // "|" = the end of a formula, or a word: "$x = 2$ or", "= 2 khi" state the value 2; "= 2x" does not
+      const t = flat(String(text || "").replace(/\$+/g, "|").replace(/\s(?=\p{L}{2,}(\s|$))/gu, "|"));
+      return parts.every((p) => {
+        for (let i = t.indexOf(p); i >= 0; i = t.indexOf(p, i + 1)) {
+          if (p.length > 6 || (/(=|≥|≤|\\geq?|\\leq?|\\geqslant|\\leqslant|là|is|bằng|:|\\in)\|?$/.test(t.slice(0, i)) && !/^(\d|[.,]\d|[\^/*+√a-z\\(-])/.test(t.slice(i + p.length)))) return true;
+        }
+        return false;
+      });
+    },
+    // How example i is shown: { kind: "full" | "fade" | "alone", ends, shown }
+    stageOf(ls, i) {
+      const ex = ls.examples[i], ends = this.stepEnds(ex.solution), n = ends.length;
+      if (i === 0 || !n) return { kind: "full", ends, shown: n };
+      let keep = i === 1 ? n - Math.ceil(n / 3) : 0;
+      while (keep > 0 && this._tells(ex.solution.slice(0, ends[keep - 1]), ex.answer)) keep--;
+      const st = (ls.fade || {})[i] || {};
+      return { kind: keep ? "fade" : "alone", ends, shown: Math.min(n, Math.max(keep, Number(st.shown) || 0)) };
+    },
+    renderExample(ls, i, vi) {
+      const ex = ls.examples[i], S = this.stageOf(ls, i), n = S.ends.length;
+      ls.fade = ls.fade || {};
+      const st = (ls.fade[i] = ls.fade[i] || {});
+      const box = document.createElement("div");
+      box.className = "lesson-ex"; box.dataset.stage = S.kind; box.dataset.ex = i;
+      const md = (text, cls) => { const d = document.createElement("div"); d.className = "md" + (cls ? " " + cls : ""); setMD(d, text); box.appendChild(d); return d; };
+      const note = (text, cls) => { const p = document.createElement("p"); p.className = "footnote" + (cls ? " " + cls : ""); p.textContent = text; box.appendChild(p); return p; };
+      const btn = (label, act, fn, cls) => { const b = document.createElement("button"); b.type = "button"; b.className = cls || "ghost small"; b.dataset.act = act; b.textContent = label; b.addEventListener("click", fn); return b; };
+      const redo = () => { this.saveSoon(); this.renderHubSection(); };
+      const kind = { full: vi ? "lời giải đầy đủ" : "full solution", fade: vi ? "em làm tiếp các bước cuối" : "you finish the last steps", alone: vi ? "em tự làm" : "on your own" }[S.kind];
+      md("### " + (vi ? "Ví dụ " : "Example ") + (i + 1) + " (" + kind + ")\n" + (ex.q || ""));
+      if (S.kind === "alone") { const idea = IdeaCards.node({ text: ex.q, key: "ls:" + ls.id + ":" + i, vi }); if (idea) box.appendChild(idea); }
+      if (S.shown) md("**" + (vi ? "Lời giải:" : "Solution:") + "**\n\n" + String(ex.solution || "").slice(0, S.ends[S.shown - 1]), "lesson-steps");
+      if (S.kind === "full") return box;
+      if (S.shown < n) {
+        const ta = document.createElement("textarea");
+        ta.rows = 2; ta.value = st.text || "";
+        ta.placeholder = vi ? "Viết các bước còn lại ra giấy, rồi nhập đáp số ở đây…" : "Work out the remaining steps on paper, then type your final answer here…";
+        ta.setAttribute("aria-label", vi ? "Đáp số của em" : "Your final answer");
+        ta.addEventListener("input", () => { st.text = ta.value; });
+        const row = document.createElement("div");
+        row.className = "coach-actions";
+        row.append(
+          btn(vi ? "So đáp số" : "Compare my answer", "lesson-compare", () => { if (!ta.value.trim()) return; st.r = this.compareAnswer(ex, ta.value); redo(); }, "primary small"),
+          btn(vi ? "Mở thêm một bước (" + S.shown + "/" + n + ")" : "Show one more step (" + S.shown + "/" + n + ")", "lesson-step", () => { st.shown = S.shown + 1; redo(); }),
+          btn(vi ? "Xem hết lời giải" : "Show the whole solution", "lesson-all", () => { st.shown = n; redo(); }));
+        box.append(ta, row);
+      }
+      if (st.r) {
+        const unsure = ex.keyCheck === "checked" ? "" : (vi ? " (Engine chưa kiểm được đáp số này.)" : " (The engine couldn't check that answer.)");
+        note({
+          right: (vi ? "Khớp với đáp số của bài học. Mở lời giải để so cách làm." : "Same as the lesson's answer. Open the solution to compare the working.") + unsure,
+          differs: (vi ? "Khác đáp số của bài học. Xem lại các bước của em, hoặc mở thêm một bước." : "Different from the lesson's answer. Go over your steps, or show one more.") + unsure,
+          unread: vi ? "Không so tự động được câu trả lời này. Mở từng bước rồi tự đối chiếu." : "This answer can't be compared automatically. Show the steps one at a time and check it yourself."
+        }[st.r] || "", "lesson-said").dataset.r = st.r;
+      }
+      return box;
+    },
+    // One "why?" question after the full example; the student compares with sections 2 and 4, nobody grades it
+    renderWhy(ls, vi) {
+      ls.fade = ls.fade || {};
+      const st = (ls.fade.why = ls.fade.why || {});
+      const box = document.createElement("div");
+      box.className = "lesson-why";
+      const p = document.createElement("div");
+      p.className = "md";
+      setMD(p, "**" + (vi ? "Vì sao?" : "Why?") + "** " + (vi ? "Điều gì trong đề của Ví dụ 1 cho phép dùng phương pháp này? Trả lời bằng một câu, rồi so với bài học." : "What in Example 1 allows you to use this method? Answer in one sentence, then compare with the lesson."));
+      const inp = document.createElement("textarea");
+      inp.rows = 2; inp.value = st.text || "";
+      inp.setAttribute("aria-label", vi ? "Câu trả lời của em" : "Your answer");
+      inp.addEventListener("input", () => { st.text = inp.value; });
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "ghost small"; b.dataset.act = "lesson-why";
+      b.textContent = st.open ? (vi ? "Ẩn phần so sánh" : "Hide the comparison") : (vi ? "So với bài học" : "Compare with the lesson");
+      b.addEventListener("click", () => { st.open = !st.open; this.saveSoon(); this.renderHubSection(); });
+      box.append(p, inp, b);
+      if (st.open) {
+        const d = document.createElement("div");
+        d.className = "md lesson-why-open";
+        setMD(d, "**" + (vi ? "Điều kiện cần có:" : "What must hold:") + "** " + (ls.statement || "") + "\n\n**" + (vi ? "Dấu hiệu nhận biết:" : "How to recognise it:") + "** " + (ls.recognise || ""));
+        box.appendChild(d);
+      }
+      return box;
+    },
+
     async downloadMd(lesson) {
       if (!lesson) return;
       const vi = this._langKey(lesson.lang) === "vi";
@@ -39421,8 +39704,20 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
           card.appendChild(actions);
 
           const body = document.createElement("div");
-          body.className = "md lesson-body";
-          setMD(body, this.toMarkdown(ls).replace(/^# .*\n+/, "").replace(/## 7\.[\s\S]*$/, ""));
+          body.className = "lesson-body";
+          const part = (text) => { const d = document.createElement("div"); d.className = "md"; setMD(d, text); body.appendChild(d); };
+          const exs = (ls.examples || []).filter(Boolean);
+          const md = this.toMarkdown(Object.assign({}, ls, { examples: [] })).replace(/^# .*\n+/, "").replace(/\n## 7\. [\s\S]*$/, "");
+          const at = md.lastIndexOf("\n## 6. ");
+          part(md.slice(0, at));
+          if (exs.length) {
+            const view = ls.examples.length === exs.length ? ls : Object.assign(ls, { examples: exs });
+            exs.forEach((ex, i) => {
+              body.appendChild(this.renderExample(view, i, vi));
+              if (i === 0 && ex.solution) body.appendChild(this.renderWhy(view, vi));
+            });
+          }
+          part(md.slice(at + 1));
           card.appendChild(body);
 
           // Section 7 interactive Mini Check
@@ -39465,7 +39760,8 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
                 if (!ta.value.trim()) return;
                 const exact = String(it.answer || "").replace(/\$/g, "").trim().toLowerCase();
                 const gotTxt = ta.value.replace(/\$/g, "").trim().toLowerCase();
-                if (exact && exact !== "proof" && (gotTxt === exact || gotTxt.includes(exact))) {
+                // the same text or the same number(s); "12" or "x ≠ 2" is not "2"
+                if (exact && exact !== "proof" && (gotTxt === exact || this.compareAnswer(it, ta.value) === "right")) {
                   A.result = { score: Number(it.marks) || 1, verdict: "correct", feedback: vi ? "Chính xác!" : "Correct!" };
                 } else if (sample) {
                   go.disabled = true;
@@ -41745,6 +42041,11 @@ The numerator $2$ is positive, so the fraction is positive on $(-1,0)$ and on $(
     // Attach revealed hints, coach nudge, unlocked solution, and post-correct explain-back box
     attachPanels(box, set, it, idx, A, vi) {
       const step = Number(A.hintStep || 0);
+      // Hard items: what to try first (not a hint about this item, so it does not count as one)
+      if (typeof IdeaCards !== "undefined" && !A.result && (it.bucket === "challenge" || it.level === "hard")) {
+        const idea = IdeaCards.node({ text: it.q, key: "hw:" + set.id + ":" + idx, vi });
+        if (idea) box.appendChild(idea);
+      }
       const rungNames = vi ? ["Hướng đi", "Bước chính", "Gần xong"] : ["Direction", "Key step", "Nearly done"];
       if (step > 0 && Array.isArray(it.hints)) {
         const hBox = document.createElement("div");
